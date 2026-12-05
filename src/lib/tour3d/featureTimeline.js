@@ -18,6 +18,7 @@ const KIND_META = {
   omrade:          { type: 'område',        radiusM: 120, priority: 2, area: true },
   stedsnavn:       { type: 'sted',          radiusM: 120, priority: 2 },
   'hytte-navn':    { type: 'hytte',         radiusM: 150, priority: 4 },
+  kirke:           { type: 'kirke',         radiusM: 150, priority: 4 },
   nve:             { type: 'vannstasjon',   radiusM: 300, priority: 2 },
 }
 
