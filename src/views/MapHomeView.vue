@@ -1,25 +1,14 @@
 <script setup>
-import { ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import AppMenuButton from '../components/AppMenuButton.vue'
 import MapLibrary from '../components/MapLibrary.vue'
 
-// Forsiden. Selve biblioteket (faner, Mine kart, Mine ruter, lag-nytt-flyten)
-// ligger i MapLibrary, som deles med modalen hovedmenyen åpner. Her ligger bare
-// toppbaren, tekst-skaleringen og speilingen av fanen mot ?tab=kart|rute — så
-// delte lenker og hovedmenyens navigasjon lander på riktig fane.
+// Forsiden. Selve biblioteket (Mine kart, lag-nytt-flyten) ligger i MapLibrary,
+// som deles med modalen hovedmenyen åpner. Her ligger bare toppbaren og
+// tekst-skaleringen.
 const { uiTextScale } = useUiTextScale()
-const route = useRoute()
 const router = useRouter()
-
-const activeTab = ref(route.query.tab === 'rute' ? 'rute' : 'kart')
-watch(() => route.query.tab, (t) => { if (t === 'rute' || t === 'kart') activeTab.value = t })
-// Hold URL-en i takt med fanen, så en refresh (og delte lenker) beholder den.
-watch(activeTab, (t) => {
-  if ((route.query.tab ?? 'kart') === t) return
-  router.replace({ path: '/', query: { ...route.query, tab: t } })
-})
 
 // «Flere valg» ender her. v6.5.45: `?gps=1` er borte — søkefeltets grønne pin
 // bygger nå kartet på stedet, den navigerer ikke hit.
@@ -56,7 +45,7 @@ function apnePicker() {
          Siden scroller selv (ingen indre overflow-container), så mobil-nettleserens
          adressefelt oppfører seg normalt. Global tekststørrelse skalerer flaten. -->
     <main class="mx-auto w-full max-w-[700px] px-4 pt-4 pb-32" :style="{ zoom: uiTextScale }">
-      <MapLibrary v-model:tab="activeTab" @open-picker="apnePicker" />
+      <MapLibrary @open-picker="apnePicker" />
     </main>
   </div>
 </template>

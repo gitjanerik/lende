@@ -3,9 +3,8 @@
 // Modulnivå-state (singleton, som useAppMenu): hovedmenyens slider, ringen rundt
 // hamburgeren og Lende-chattens verktøy skal svare på det samme spørsmålet, og
 // tre kopier av tilstanden ville kommet i utakt straks én av dem satte den.
-// Derfor bor den her og ikke i en visning: funksjonen er like nyttig i
-// Turplanleggeren som i kartet, og en wake-lock som dør når man bytter modus er
-// en wake-lock man ikke tør stole på.
+// Derfor bor den her og ikke i en visning: en wake-lock som dør når man
+// bytter visning er en wake-lock man ikke tør stole på.
 //
 // NEDTELLINGEN ER EFEMER MED VILJE. Den lagres ikke i localStorage: forgjengeren
 // («Hold skjerm våken»-bryteren i Format-fanen, v10.1.24 → v6.6.4) var en

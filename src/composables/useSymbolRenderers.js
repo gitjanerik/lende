@@ -6,7 +6,6 @@
 // Forelderen eier SVG-verten og all tilstand (destrukturert inn); watchene
 // som kaller rendererne ligger fortsatt i MapView.
 import { onScopeDispose } from 'vue'
-import { isomCatalog, buildPointSymbolDef } from '../lib/symbolizer.js'
 import { lagRotasjonsBudsjett, rotasjonEndret } from '../lib/mykRotasjon.js'
 import { logPerf } from '../lib/perfLog.js'
 import { polylineToPath } from '../lib/pathUtils.js'
@@ -334,39 +333,10 @@ export function useSymbolRenderers({
     if (!sti.isLoop.value && b) layer.appendChild(dot(b.svgX, b.svgY, '#dc2626'))
   }
 
-  // Sørg for at annoterings-symbolenes <symbol id="iso-sym-X"> finnes i kart-
-  // SVG-ens <defs>. Nødvendig fordi mapBuilder (v9.1.10+) kun emitterer defs
-  // for symboler som faktisk BRUKES av auto-features i body — annoterings-
-  // symboler (knaus/stein/brønn/bro) plasseres klient-side og er typisk ikke
-  // auto-brukt, så <use href="#iso-sym-knaus"> fant ingenting (kun stedsmerke,
-  // som har egen custom-rendering, virket). Vi injiserer de manglende defs-ene
-  // fra katalogen. Stedsmerke hoppes over (rendres via appendStedsmerkeSymbol).
-  function ensureAnnotationDefs(svg) {
-    const ns = 'http://www.w3.org/2000/svg'
-    let defs = svg.querySelector('defs')
-    if (!defs) {
-      defs = document.createElementNS(ns, 'defs')
-      svg.insertBefore(defs, svg.firstChild)
-    }
-    for (const s of ANNOTATION_SYMBOLS) {
-      if (s.symbolKey === 'stedsmerke') continue
-      const id = `iso-sym-${s.symbolKey}`
-      if (svg.querySelector(`[id="${id}"]`)) continue
-      const spec = isomCatalog.pointSymbols?.[s.symbolKey]
-      if (!spec) continue
-      const parsed = new DOMParser().parseFromString(
-        `<svg xmlns="${ns}">${buildPointSymbolDef(id, spec)}</svg>`, 'image/svg+xml')
-      const symEl = parsed.querySelector('symbol')
-      if (symEl) defs.appendChild(document.importNode(symEl, true))
-    }
-  }
-
   function renderAnnotations() {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg) return
-    ensureAnnotationDefs(svg)
     const ns = 'http://www.w3.org/2000/svg'
-    const xlink = 'http://www.w3.org/1999/xlink'
     let layer = svg.querySelector('#annotation-layer')
     if (!layer) {
       layer = document.createElementNS(ns, 'g')
@@ -377,40 +347,25 @@ export function useSymbolRenderers({
     }
     layer.replaceChildren()
 
-    // Symbol-størrelse: ~32 CSS px på skjerm uansett zoom-nivå. ISOM-print-
-    // størrelse (1.5–2 mm = 6–7.5 px) er usynlig på telefon ved standard
-    // kart-zoom (5 km bbox i ~380 px container → 1 m ≈ 0.076 CSS px).
-    // pxToUserUnits konverterer ønsket skjerm-px til user-units (meter)
-    // basert på faktisk getBoundingClientRect — inkluderer pinch-zoom CSS-
-    // transform så symbolet holder konstant skjerm-størrelse.
-    const SYMBOL_M = pxToUserUnits(32)
-    const HALF = SYMBOL_M / 2
+    // ~32 CSS px på skjerm uansett zoom-nivå: pxToUserUnits regner om til
+    // user-units (meter) fra den faktiske boksen, pinch-zoom inkludert.
+    const HALF = pxToUserUnits(32) / 2
 
     for (const a of annot.annotations.value) {
       if (a.type !== 'point') continue
       const sym = ANNOTATION_SYMBOLS.find(s => s.code === a.isomCode)
       if (!sym) continue
-      // Per-type synlighet (drawer-laget «Annoteringer»). Når brukeren skjuler
-      // f.eks. alle «Knaus» beholdes annotasjonen i lagring men ikke rendres.
-      if (!annot.visibleTypes.value.has(sym.symbolKey)) continue
 
       const g = document.createElementNS(ns, 'g')
-      // Stedsmerke (rød dråpe-pin) og stedsnavn skal alltid vises «opp» på
-      // skjermen selv om kartet er rotert. Counter-rotate g-en med samme
-      // mengde som kartets rotasjon, rundt anker-punktet (som nå er (0,0)
-      // etter translate). applyUprightLabels() oppdaterer transformen ved
-      // hver rotasjons-endring uten å re-rendre noden (v8.9.3).
-      if (sym.symbolKey === 'stedsmerke') {
-        g.setAttribute('transform', `translate(${a.x},${a.y}) rotate(${-rotation.value})`)
-      } else {
-        g.setAttribute('transform', `translate(${a.x},${a.y})`)
-      }
+      // Pinnen skal stå «opp» på skjermen selv om kartet er rotert.
+      // applyUprightLabels() oppdaterer transformen ved hver rotasjons-endring
+      // uten å re-rendre noden (v8.9.3).
+      g.setAttribute('transform', `translate(${a.x},${a.y}) rotate(${-rotation.value})`)
       g.setAttribute('data-annot-id', a.id)
       g.setAttribute('data-annot-type', sym.symbolKey)
 
-      // Lys ring (lilla) bak symbolet er et editor-hint som vises kun mens
-      // brukeren er i annoteringsmodus. Når modusen lukkes (deselect i
-      // drawer) forsvinner ringen og symbolet rendres «rent» som på print.
+      // Lys ring (lilla) bak pinnen er et editor-hint som vises kun mens
+      // brukeren plasserer.
       if (annot.isAnnotateMode.value) {
         const halo = document.createElementNS(ns, 'circle')
         halo.setAttribute('cx', '0')
@@ -424,24 +379,9 @@ export function useSymbolRenderers({
         g.appendChild(halo)
       }
 
-      if (sym.symbolKey === 'stedsmerke') {
-        // I annoteringsmodus tegnes pin-en statisk (brukeren plasserer/
-        // justerer — animasjon ville vært forstyrrende). Når kartet
-        // gjenåpnes fra lagring rendres med squash & stretch hver 5s, med
-        // tilfeldig pre-roll pr instans så ikke alle spretter i takt.
-        // (Spillmodus skjules tidligere via early return ovenfor.)
-        appendStedsmerkeSymbol(g, HALF, !annot.isAnnotateMode.value)
-      } else {
-        const use = document.createElementNS(ns, 'use')
-        const href = `#iso-sym-${sym.symbolKey}`
-        use.setAttribute('href', href)
-        use.setAttributeNS(xlink, 'xlink:href', href)
-        use.setAttribute('x', String(-HALF))
-        use.setAttribute('y', String(-HALF))
-        use.setAttribute('width', String(SYMBOL_M))
-        use.setAttribute('height', String(SYMBOL_M))
-        g.appendChild(use)
-      }
+      // Mens man plasserer tegnes pinnen statisk; ellers med squash & stretch
+      // hver 5 s, med tilfeldig pre-roll pr instans.
+      appendStedsmerkeSymbol(g, HALF, !annot.isAnnotateMode.value)
 
       layer.appendChild(g)
     }
@@ -914,7 +854,7 @@ export function useSymbolRenderers({
 
   return {
     pxToUserUnits, renderHighlight, renderProximityTarget, renderMeasure,
-    renderRoutes, ensureAnnotationDefs, renderAnnotations,
+    renderRoutes, renderAnnotations,
     applyUprightLabels, roadRefUprightDeg, renderTracks, updateUserDot,
     mykRotasjonTikk, stoppMykRotasjon, nullstillMykRotasjon,
   }

@@ -143,7 +143,7 @@ const himmelTvang = (() => {
   try { return localStorage.getItem(HIMMEL_TVANG_KEY) === '1' } catch { return false }
 })()
 const TIME_SCALES = [64, 128, 256]
-const HUD_FELTER = ['gaatt', 'igjen', 'hoyde', 'stigning', 'eta']
+const HUD_FELTER = ['tur', 'eta', 'hoyde', 'stigning']
 
 const phase = ref('loading')      // loading | ready | no-dem | no-webgl | error
 // Kortet for en severdighet: den man TRYKKET på vinner over den turen stopper

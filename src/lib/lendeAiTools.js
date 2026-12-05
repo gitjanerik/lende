@@ -13,7 +13,7 @@
 //  • Skjemaene er OpenAI-stil function-defs — det Workers AI-modellene leser.
 
 import { geocodePlace } from './geocode.js'
-import { listMaps, loadMap, listGravelRoutes } from './mapStorage.js'
+import { listMaps, loadMap } from './mapStorage.js'
 import { buildSearchIndex, filterIndex, formatAreaShort, foldName } from '../composables/useMapSearch.js'
 import { svgToWgs84, wgs84ToSvg, punktSkalaForMeta } from './utm.js'
 import { tilesAreGridCompatible, tileOffset, flisTakForAreal } from './tileCache.js'
@@ -74,9 +74,9 @@ export const AI_TOOLS = [
   {
     type: 'function',
     function: {
-      name: 'mine_kart_og_ruter',
+      name: 'mine_kart',
       description:
-        'List brukerens lagrede turkart og grusruter (navn, id, størrelse, sist endret) — når brukeren viser til egne kart/ruter, eller id trengs for et annet kart enn det i konteksten.',
+        'List brukerens lagrede turkart (navn, id, størrelse, sist endret) — når brukeren viser til egne kart, eller id trengs for et annet kart enn det i konteksten.',
       parameters: { type: 'object', properties: {} },
     },
   },
@@ -84,11 +84,11 @@ export const AI_TOOLS = [
     type: 'function',
     function: {
       name: 'apne_kart',
-      description: 'Åpne et av brukerens lagrede turkart. Finn id med mine_kart_og_ruter først.',
+      description: 'Åpne et av brukerens lagrede turkart. Finn id med mine_kart først.',
       parameters: {
         type: 'object',
         properties: {
-          kartId: { type: 'string', description: 'Kart-id fra mine_kart_og_ruter' },
+          kartId: { type: 'string', description: 'Kart-id fra mine_kart' },
         },
         required: ['kartId'],
       },
@@ -562,18 +562,13 @@ export function pekereFraSvar(res) {
 }
 
 /** Kompakt liste-projeksjon for modellen — små tokens, nok til å velge. */
-export function projectForModel(maps, routes) {
+export function projectForModel(maps) {
   return {
     kart: maps.map((m) => ({
       id: m.id,
       navn: m.navn ?? 'Uten navn',
       kmBredde: m.meta?.widthM ? +(m.meta.widthM / 1000).toFixed(1) : null,
       sistEndret: m.updatedAt ?? m.createdAt ?? null,
-    })),
-    grusruter: routes.map((r) => ({
-      id: r.id,
-      navn: r.navn ?? 'Uten navn',
-      sistEndret: r.updatedAt ?? r.createdAt ?? null,
     })),
   }
 }
@@ -966,15 +961,14 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
         if (harSenter) rader.sort((a, b) => a.avstandKmFraKartet - b.avstandKmFraKartet)
         return { treff: rader }
       }
-      case 'mine_kart_og_ruter': {
-        const [maps, routes] = await Promise.all([listMaps(), listGravelRoutes()])
-        return projectForModel(maps ?? [], routes ?? [])
+      case 'mine_kart': {
+        return projectForModel((await listMaps()) ?? [])
       }
       case 'apne_kart': {
         const id = String(args?.kartId ?? '')
         const maps = await listMaps()
         const kart = (maps ?? []).find((m) => m.id === id)
-        if (!kart) return { feil: `Fant ikke kart med id «${id}». Bruk mine_kart_og_ruter.` }
+        if (!kart) return { feil: `Fant ikke kart med id «${id}». Bruk mine_kart.` }
         onNavigate?.()
         await navigerTil({ name: 'kart-vis', params: { id } })
         return { ok: true, aapnet: kart.navn ?? id }
@@ -1035,7 +1029,7 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
       }
       case 'sok_i_kartet': {
         const løst = await losKart(args, kontekst)
-        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart_og_ruter.` }
+        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart.` }
         const { id, kart } = løst
         const maks = Math.min(Math.max(Number(args?.maks) || 8, 1), 30)
 
@@ -1105,7 +1099,7 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
           return { ok: true, fjernet: true, merknad: 'Markeringen er fjernet fra kartet.' }
         }
         const løst = await losKart(args, kontekst)
-        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart_og_ruter.` }
+        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart.` }
         const { id, kart } = løst
         const navn = String(args?.navn ?? '').trim()
 
@@ -1335,8 +1329,8 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
         if (!løst) {
           return {
             feil: args?.kartId
-              ? `Fant ikke kart med id «${args.kartId}». Bruk mine_kart_og_ruter.`
-              : 'Ingen kart er åpent — finn kartId med mine_kart_og_ruter og oppgi den, eller be brukeren åpne kartet.',
+              ? `Fant ikke kart med id «${args.kartId}». Bruk mine_kart.`
+              : 'Ingen kart er åpent — finn kartId med mine_kart og oppgi den, eller be brukeren åpne kartet.',
           }
         }
         const { id, kart } = løst
@@ -1382,7 +1376,7 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
       }
       case 'foreslaa_rundtur': {
         const løst = await losKart(args, kontekst)
-        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart_og_ruter.` }
+        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart.` }
         const { id, kart } = løst
         const fliser = await mosaikkFliser(id, kart)
         const naboer = fliser.slice(1)
@@ -1441,7 +1435,7 @@ export async function runTool(name, args, { onNavigate, kontekst } = {}) {
       case 'foreslaa_tur':
       case 'vis_tur_i_3d': {
         const løst = await losKart(args, kontekst)
-        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart_og_ruter.` }
+        if (!løst) return { feil: `Fant ikke kart med id «${args?.kartId}». Bruk mine_kart.` }
         const { id, kart } = løst
         // Vaktpost: punkter utenfor mosaikken (typisk feil geokode-treff) skal
         // ikke starte en tur — chatten forblir åpen og modellen må forklare.
@@ -1920,7 +1914,7 @@ export function temaOnskeFra(tekst, temaer = listThemes()) {
 export function toolStatusLabel(name, args) {
   switch (name) {
     case 'sok_sted': return `Søker etter «${args?.navn ?? '…'}» …`
-    case 'mine_kart_og_ruter': return 'Ser i kartene og rutene dine …'
+    case 'mine_kart': return 'Ser i kartene dine …'
     case 'apne_kart': return 'Åpner kartet …'
     case 'foreslaa_nytt_kart': return 'Gjør klart nytt kart …'
     case 'lag_kart': return 'Starter kartbygging …'

@@ -144,13 +144,13 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       </p>
     </div>
 
-    <!-- Kompassnåla nede til høyre. Default: trykket vender arket mot nord og
+    <!-- Kompassnåla i topprada. Default: trykket vender arket mot nord og
          rører ikke zoomen — se useKompassNord for hvorfor. -->
     <PrefBryterRad v-model="kompassZoomUt"
                    tittel="Zoom ut når du vender mot nord"
                    aria-av="Ikke zoom ut når du vender mot nord"
                    aria-pa="Zoom ut når du vender mot nord">
-      Kompassnåla nede til høyre vender kartet mot nord. Av: zoomen står som den
+      Kompassnåla øverst til høyre vender kartet mot nord. Av: zoomen står som den
       er, så du beholder nærbildet. På: kartet zoomes samtidig ut til hele arket
       vises. Hold nåla inne for å gjøre det motsatte av valget her, én gang.
     </PrefBryterRad>

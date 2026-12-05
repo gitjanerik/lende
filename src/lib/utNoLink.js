@@ -1,7 +1,6 @@
 // UT.no-kartlenke (v12.1.16): åpne DNTs turkart på et gitt punkt.
 // Hash-formatet er https://ut.no/kart#<zoom>/<breddegrad>/<lengdegrad> —
-// samme konvensjon som Mapbox/Leaflet-hash. Delt mellom Ruteplanleggeren
-// (long-press-pin) og turkartet (MapView).
+// samme konvensjon som Mapbox/Leaflet-hash.
 
 export const UTNO_ZOOM_MIN = 4
 export const UTNO_ZOOM_MAX = 16

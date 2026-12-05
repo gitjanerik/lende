@@ -49,7 +49,7 @@ export const SNARVEI_MIN_H = 44
 // Det som gikk ut, og hvor det gikk:
 //   sok, innstillinger  → topprada, der de lå (MapView)
 //   utno, gmaps         → øverst i infopanelet (ContextMenuSheet)
-//   chat                → Lende-FAB-en nede til høyre, som i ruteplanleggeren
+//   chat                → Lende-FAB-en nede til høyre
 //                         (og TILBAKE hit i v7.8.17, sist i lista — se under)
 //   strek, relieff      → Innstillinger → Kartstil (v7.4.0)
 //
@@ -101,7 +101,7 @@ export const SNARVEIER = [
   { id: 'runde',      label: 'Runde', aria: 'Gå en runde' },
   { id: 'maaling',    label: 'Mål',   aria: 'Måling' },
   { id: 'tre-d',      label: '3D',    aria: 'Se kartet i 3D' },
-  { id: 'annotering', label: 'Merk',  aria: 'Annotering', kunEgne: true },
+  { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
   { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },
   { id: 'info',       label: 'Info',  aria: 'Informasjon om stedet' },
   // NATT ER EN VEKSEL, OG DEN VISER HANDLINGEN OG IKKE TILSTANDEN (v7.8.6):

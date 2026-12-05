@@ -88,10 +88,9 @@ export function byggVertSvg(sourceRoot, { doc = document } = {}) {
   klippTilArket(svg, doc)
 
   // v10.2.9 (perf): detalj-lagene (data-detail="1": dybdepunkt/dybdekurve) er
-  // usynlige på hovedkartet (display:none) men kostet likevel parse,
-  // style-recalc og deep-clone ved hver buildDetailInset. Løft dem UT av
-  // live-DOM-en og la kalleren holde dem i en ref — inset-en (eneste konsument)
-  // appender kloner derfra i stedet.
+  // usynlige på hovedkartet (display:none) men kostet likevel parse og
+  // style-recalc. Løft dem UT av live-DOM-en og la kalleren holde dem i en
+  // ref — «Dybde»-laget (eneste konsument) appender kloner derfra.
   const detaljLag = []
   for (const g of svg.querySelectorAll('[data-detail="1"]')) {
     detaljLag.push(g)

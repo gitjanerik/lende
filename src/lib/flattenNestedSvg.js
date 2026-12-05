@@ -1,7 +1,7 @@
 // Flater nestede <svg>-elementer ut til klippede <g transform>-grupper.
 //
-// Bakgrunn: turrapporten (og kart med detalj-inset) nester et kart-<svg> med
-// egen viewBox inne i et ytre <svg>. Nettlesere rendrer dette korrekt på skjerm
+// Bakgrunn: turrapporten nester et kart-<svg> med egen viewBox inne
+// i et ytre <svg>. Nettlesere rendrer dette korrekt på skjerm
 // og til canvas, MEN Chromiums print-sti («Lagre som PDF» / window.print())
 // håndterer ikke nestede SVG-viewporter riktig — innholdet flommer utover eller
 // skaleres feil. Ved å erstatte hvert nestede <svg x y width height viewBox>

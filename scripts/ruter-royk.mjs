@@ -23,7 +23,6 @@ const BASE = `http://localhost:${PORT}/lende`
 const RUTER = [
   ['/',               '/lende/',               'body'],
   ['/nytt',           '/lende/nytt',           'body'],
-  ['/rute',           '/lende/rute',           'body'],
   ['/tegnforklaring', '/lende/tegnforklaring',  'body'],
   ['/om',             '/lende/om',             'text=Om Lende'],
   // Redirectene. /about er den viktigste: den er den offentlige lenka utenfra.
@@ -33,11 +32,14 @@ const RUTER = [
   // til forsiden — den kan stå i et bokmerke eller på en hjemskjerm, og en
   // modus som er borte skal lande et sted og ikke på ingenting.
   ['/fritt',          '/lende/',               'body'],
+  // Ruteplanleggeren (til v9.0.1) er slettet på samme måte. En delt rute-lenke
+  // bar ruta i query-en; den skal lande på forsiden og ikke på en tom side.
+  ['/rute',           '/lende/',               'body'],
+  ['/ruteplanlegger?fra=a', '/lende/',         'body'],
   // Query MÅ bevares gjennom funksjons-redirecten — den er skrevet som
   // `redirect: to => ({ name, query: to.query })`, og det er den formen en
   // major-oppgradering av ruteren typisk rører.
   ['/kart/nytt?lat=59.84&lon=10.41', '/lende/nytt?lat=59.84&lon=10.41', 'body'],
-  ['/ruteplanlegger?fra=a',          '/lende/rute?fra=a',               'body'],
 ]
 
 const sov = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -69,20 +71,14 @@ page.on('pageerror', (e) => jsFeil.push(e.message))
 try {
   for (const [fra, forventet, bevis] of RUTER) {
     // Nullstill lagret state FØR hver navigasjon. Uten dette forurenser løkka
-    // seg selv: et besøk på /rute får GravelPlannerView til å skrive
-    // `lende-last-mode`, og da sender boot-hooken en senere fersk last av «/»
-    // videre til /rute. Første utgave av denne testen rapporterte det som at
-    // «/kart → /» var brutt i vue-router 5. Det var riktig app-atferd og en feil
-    // i testen. Boot-hooken testes for seg, lenger ned.
+    // seg selv: en visning som monterer skriver `lende-last-mode` (forsiden og
+    // kartet gjør det), og da sender boot-hooken en senere fersk last av «/»
+    // videre dit. Boot-hooken testes for seg, lenger ned.
     //
-    // v5.23.0: nullstillingen måtte hardnes. Å tømme rett etter
-    // `domcontentloaded` er en KAPPESTRID mot appen som nettopp startet:
-    // står det fortsatt «rute» i lageret, sender boot-hooken denne lasten
-    // videre til /rute, GravelPlannerView monterer og skriver nøkkelen på
-    // nytt — og gjør den det ETTER at vi tømte, overlever verdien til neste
-    // navigasjon. Feilen dukket opp som «/kart → / landet på /rute» i én
-    // CI-kjøring og forsvant i den neste, på identisk app-kode. Vi lar derfor
-    // boot-en gjøre seg ferdig først, tømmer, og VERIFISERER at det ble tomt.
+    // Å tømme rett etter `domcontentloaded` er en KAPPESTRID mot appen som
+    // nettopp startet: visningen kan skrive nøkkelen ETTER at vi tømte, og da
+    // overlever verdien til neste navigasjon. Vi lar derfor boot-en gjøre seg
+    // ferdig først, tømmer, og VERIFISERER at det ble tomt.
     await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 45_000 })
     const tøm = () => page.evaluate(() => {
       try {
@@ -115,14 +111,35 @@ try {
   s2.on('pageerror', (e) => jsFeil.push(e.message))
   await s2.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
   await s2.evaluate(() => {
-    localStorage.setItem('lende-last-mode', 'rute')
+    localStorage.setItem('lende-last-mode', 'kart')
+    localStorage.setItem('lende-last-map', 'vardasen')
     localStorage.removeItem('lende-boot-pending')
   })
   await s2.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
   await sov(900)
   const bootUrl = new URL(s2.url()).pathname
-  sjekk('boot-gjenopptak: «/» → forrige modus', bootUrl === '/lende/rute',
-    bootUrl === '/lende/rute' ? 'sendt til /rute' : `ble stående på ${bootUrl}`)
+  sjekk('boot-gjenopptak: «/» → forrige kart', bootUrl === '/lende/kart/vardasen',
+    bootUrl === '/lende/kart/vardasen' ? 'sendt til kartet' : `ble stående på ${bootUrl}`)
+  await s2.close()
+
+  // En som sist sto i Ruteplanleggeren har `rute` liggende i lageret. Modusen
+  // er slettet (v9.0.2), og verdien skal bety «forsiden» — ikke en redirect til
+  // en sti som igjen redirecter, og ikke en tom side.
+  const s2b = await ctx.newPage()
+  s2b.on('pageerror', (e) => jsFeil.push(e.message))
+  // Lageret settes fra /om: forrige sjekk etterlot et kart som siste modus, og
+  // et besøk på «/» ville montert MapView, som skriver nøklene tilbake.
+  await s2b.goto(`${BASE}/om`, { waitUntil: 'domcontentloaded' })
+  await s2b.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('lende-last-mode', 'rute')
+  })
+  await s2b.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+  await sov(900)
+  const ruteArv = new URL(s2b.url()).pathname
+  sjekk('boot-gjenopptak: en lagret «rute»-modus lander på forsiden', ruteArv === '/lende/',
+    `landet på ${ruteArv}`)
+  await s2b.close()
 
   // «NYTT TURKART» I HOVEDMENYEN (v7.8.14), raden som avløste Fritt lende.
   // Tre ting måles, og alle tre er nettverksfrie — byggingen som følger etter
@@ -146,32 +163,52 @@ try {
   await sov(900)
   await sM.locator('button[aria-label="Åpne meny"]').click()
   await sov(500)
-  const menyRader = await sM.evaluate(() => [...document.querySelectorAll('.am-row-main')]
-    .map((b) => b.innerText.replace(/\n/g, ' · ')))
-  const nyttRad = menyRader.find((t) => /^Nytt turkart/.test(t)) ?? ''
+  // «NYTT TURKART» ER MENYENS CTA FRA v9.0.2: øverst, i aksentfargen, og den
+  // eneste knappen i menyen med fylt flate. Sjekken måler rekkefølgen i DOM-en
+  // og at flata faktisk er fylt — en CTA som har mistet fargen er en vanlig rad.
+  const meny = await sM.evaluate(() => {
+    const tekst = (el) => el.innerText.replace(/\s*\n\s*/g, ' · ').trim()
+    const cta = document.querySelector('.am-cta')
+    const kart = document.querySelector('.am-kart')
+    const forste = cta?.closest('.am-primary')?.querySelector('button')
+    return {
+      cta: cta ? tekst(cta) : '',
+      kart: kart ? tekst(kart) : '',
+      ctaForst: !!cta && forste === cta
+        && !!kart && !!(cta.compareDocumentPosition(kart) & Node.DOCUMENT_POSITION_FOLLOWING),
+      fylt: cta ? getComputedStyle(cta).backgroundColor : '',
+      alt: document.querySelector('.app-menu')?.innerText ?? '',
+    }
+  })
   sjekk('hovedmenyen har «Nytt turkart» med størrelse og kilde',
-    /^Nytt turkart · \d+ × \d+ km · fra din posisjon$/.test(nyttRad),
-    nyttRad || menyRader.join(' / ') || 'fant ingen rader')
-  sjekk('hovedmenyen har ingen Fritt lende-rad igjen',
-    !menyRader.some((t) => /Fritt lende/.test(t)), menyRader.length + ' rader')
+    /^Nytt turkart · \d+ × \d+ km · fra din posisjon$/.test(meny.cta),
+    meny.cta || 'fant ingen CTA')
+  sjekk('«Nytt turkart» står øverst som fylt CTA, foran «Mine kart»',
+    meny.ctaForst && /^Mine kart/.test(meny.kart) && !/rgba\(0, 0, 0, 0\)|transparent/.test(meny.fylt),
+    `først=${meny.ctaForst}, flate=${meny.fylt}, så «${meny.kart}»`)
+  sjekk('hovedmenyen har verken Fritt lende eller ruter igjen',
+    !/Fritt lende|Mine ruter|Ny rute|Ruteplanlegger/.test(meny.alt), 'ingen slike rader')
 
   await sM.evaluate(() => {
     navigator.geolocation.getCurrentPosition = (_ok, feil) => feil({ code: 1, message: 'denied' })
   })
-  await sM.locator('.am-row-main').nth(2).click()
+  await sM.locator('.am-cta').click()
   await sov(400)
   const varsel = await sM.evaluate(() => {
     const el = document.querySelector('[role="alert"]')
     if (!el) return null
-    const rader = [...document.querySelectorAll('.am-row')]
-    const sisteRad = rader[rader.length - 1].getBoundingClientRect()
+    const cta = document.querySelector('.am-cta').getBoundingClientRect()
+    const kart = document.querySelector('.am-kart').getBoundingClientRect()
+    const r = el.getBoundingClientRect()
     return {
       tekst: el.innerText.trim(),
-      underRaden: el.getBoundingClientRect().top >= sisteRad.top,
+      // Mellom knappen og neste rad: et svar et annet sted enn spørsmålet
+      // leses ikke.
+      underRaden: r.top >= cta.bottom - 1 && r.bottom <= kart.top + 1,
       harX: !!el.querySelector('button'),
     }
   })
-  sjekk('avvist GPS gir et varsel rett under raden, med en X',
+  sjekk('avvist GPS gir et varsel rett under knappen, med en X',
     varsel?.tekst === 'GPS-tillatelse avvist' && varsel.underRaden && varsel.harX,
     varsel ? `«${varsel.tekst}», under=${varsel.underRaden}, X=${varsel.harX}` : 'ingen boks')
 
@@ -197,7 +234,7 @@ try {
     await sM.evaluate(() => {
       navigator.geolocation.getCurrentPosition = (_ok, feil) => feil({ code: 1, message: 'denied' })
     })
-    await sM.locator('.am-row-main').nth(2).click()
+    await sM.locator('.am-cta').click()
     await sov(400)
     return sM.evaluate(() => {
       const el = document.querySelector('[role="alert"] span')
@@ -240,8 +277,8 @@ try {
   sjekk('X-en skjuler varselet i utsnitts-velgeren', vBorte, vBorte ? 'borte' : 'står igjen')
   await sV.close()
 
-  // /om er lukkede seksjoner med søk fra v8.0.13 (Turkart og Ruteplanlegger
-  // var faner, og Fritt lende-fana falt i v7.8.14). Sjekken trykker på en
+  // /om er lukkede seksjoner med søk fra v8.0.13 (Fritt lende-fana falt i
+  // v7.8.14 og Ruteplanlegger-seksjonen i v9.0.2). Sjekken trykker på en
   // overskrift og søker, fordi det er de to tingene som kan være brutt uten at
   // markupen ser annerledes ut. Nettverksfri.
   const s6 = await ctx.newPage()
@@ -250,17 +287,20 @@ try {
   await sov(700)
   const seksjoner = await s6.evaluate(() => [...document.querySelectorAll('[data-seksjon] > summary')]
     .map((el) => el.textContent.trim()))
-  sjekk('/om har Turkart og Ruteplanlegger som seksjoner, og ingen Fritt lende',
-    seksjoner.includes('Turkart') && seksjoner.includes('Ruteplanlegger') && !seksjoner.includes('Fritt lende'),
+  sjekk('/om har Turkart som seksjon, og verken Ruteplanlegger eller Fritt lende',
+    seksjoner.includes('Turkart') && !seksjoner.includes('Ruteplanlegger') && !seksjoner.includes('Fritt lende'),
     seksjoner.join(', ') || 'fant ingen')
   const lukket = await s6.evaluate(() => [...document.querySelectorAll('[data-seksjon]')].every((d) => !d.open))
   sjekk('/om: seksjonene er lukket fra start', lukket, lukket ? 'alle lukket' : 'noen åpne')
 
-  await s6.locator('summary', { hasText: 'Ruteplanlegger' }).first().click()
+  await s6.locator('summary', { hasText: 'Turkart' }).first().click()
   await sov(300)
-  const ruteTekst = await s6.evaluate(() => document.body.innerText)
-  sjekk('/om: Ruteplanlegger-seksjonen åpnes og forklarer seg',
-    /grus- og stiruter/i.test(ruteTekst), 'seksjonen åpnet')
+  const turkartApen = await s6.evaluate(() => [...document.querySelectorAll('[data-seksjon]')]
+    .some((d) => d.open && d.querySelector('summary').textContent.trim() === 'Turkart'
+      && d.innerText.trim().length > 200))
+  sjekk('/om: Turkart-seksjonen åpnes og forklarer seg', turkartApen, turkartApen ? 'seksjonen åpnet' : 'lukket eller tom')
+  await s6.locator('summary', { hasText: 'Turkart' }).first().click()
+  await sov(200)
 
   await s6.fill('#om-sok', 'meridian')
   await sov(300)
@@ -335,7 +375,7 @@ try {
   await sov(700)
   await sN.locator('button[aria-label="Åpne meny"]').click()
   await sov(400)
-  await sN.locator('.am-row-main').first().click()          // «Mine kart»
+  await sN.locator('.am-kart').click()
   await sov(700)
   await sN.locator('[role="dialog"] button', { hasText: 'Flere valg' }).first().click()
   await sov(900)

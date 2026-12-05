@@ -239,11 +239,13 @@ const props = defineProps({
   // [{ id, label, aria }] i brukerens rekkefølge.
   snarveier: { type: Array, required: true },
   uiTextScale: { type: Number, default: 1 },
-  /**
-   * Er KARTET mørkt? Ikke UI-temaet — raden ligger rett på arket, som
-   * kompassnåla nede til høyre.
-   */
+  /** Flatas valør — UI-temaets fra v9.0.2, som knappene i topprada. */
   mork: { type: Boolean, default: false },
+  /**
+   * Er KARTET mørkt? Står det i motsatt valør av flata, brukes den tettere
+   * skiva (`KART_SKIVE_LETT_KRYSS`). null = ukjent, altså samme valør.
+   */
+  kartMork: { type: Boolean, default: null },
 
   // ── Nivå 2: kart-knottene ────────────────────────────────────────────────
   // Rådata, ikke tilstand: komponenten viser trinnet den får og sier fra når
@@ -301,11 +303,12 @@ const emit = defineEmits([
  */
 const flateStil = computed(() => {
   const b = kartBlekk(props.mork)
+  const kryss = props.kartMork !== null && props.kartMork !== props.mork
   return {
     // DEN LETTE SKIVA, ikke nålas (v7.8.20). Alfa oppleves etter AREAL: 0,82 på
     // en 48 px nål er en skive man knapt merker, den samme over raden er
     // turkartets største overlegg. Se `KART_SKIVE_LETT`.
-    '--color-overlay': kartSkiveLett(props.mork),
+    '--color-overlay': kartSkiveLett(props.mork, kryss),
     // Til tekst som står PÅ blekket («Ferdig»), altså motsatt vei: en
     // halvgjennomsiktig tekstfarge slipper flata under gjennom bokstavene.
     '--kart-skive-opak': kartSkiveOpak(props.mork),

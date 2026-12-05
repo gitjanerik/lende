@@ -92,11 +92,11 @@ describe('parseTextToolCalls', () => {
     // Faktisk observert (v4.4.2): modellen gjorde ett ekte kall og skrev det
     // neste som tekst i samme svar.
     const { toolCalls, text } = parseTextToolCalls(
-      'Jeg åpner listen over dine kart og ruter.[mine_kart_og_ruter()]',
-      ['mine_kart_og_ruter'],
+      'Jeg åpner listen over dine kart og ruter.[mine_kart()]',
+      ['mine_kart'],
     )
     expect(toolCalls).toHaveLength(1)
-    expect(toolCalls[0].name).toBe('mine_kart_og_ruter')
+    expect(toolCalls[0].name).toBe('mine_kart')
     expect(toolCalls[0].args).toEqual({})
     expect(text).toBe('Jeg åpner listen over dine kart og ruter.')
   })
@@ -118,9 +118,9 @@ describe('extractToolCalls', () => {
   it('leser klassisk format med objekt-argumenter', () => {
     const kall = extractToolCalls({
       response: '',
-      tool_calls: [{ name: 'mine_kart_og_ruter', arguments: {} }],
+      tool_calls: [{ name: 'mine_kart', arguments: {} }],
     })
-    expect(kall[0].name).toBe('mine_kart_og_ruter')
+    expect(kall[0].name).toBe('mine_kart')
     expect(kall[0].args).toEqual({})
     expect(kall[0].id).toBe('verktoey_0')
   })

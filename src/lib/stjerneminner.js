@@ -60,8 +60,8 @@ export function stjerneAntall(liste) {
 
 /**
  * Ringens farge. Den skal LESES som en markering på både et kremgult ISOM-ark
- * og et natt-tema, og gult er allerede appens farge for «brukerens egen
- * vurdering» (stjernene i Mine ruter). Derfor samme familie, men to valører:
+ * og et natt-tema, og gult er appens farge for «brukerens egen
+ * vurdering». Derfor samme familie, men to valører:
  * en lys gulltone forsvinner mot kremgult papir, og en mørk forsvinner i natta.
  *
  * @param {boolean} morktTema
@@ -69,4 +69,28 @@ export function stjerneAntall(liste) {
  */
 export function stjerneRingFarge(morktTema) {
   return morktTema ? '#ffd24a' : '#8a5f00'
+}
+
+// Ringen er 8 mm mot ikonets 3,2–3,6 mm: den skal leses som en markering RUNDT
+// symbolet og ikke som en del av det, og pulsen vokser utover herfra.
+export const RING_MM = 8
+/** Minste diameter på skjermen, i CSS-px. */
+export const RING_MIN_PX = 40
+const MM_TIL_ENHET = 96 / 25.4
+
+/**
+ * Faktoren ringen blåses opp med for å holde RING_MIN_PX på skjermen.
+ *
+ * Ringen er mm i et rom av bakke-meter, altså ~30 m i terrenget. Et lagret
+ * turkart åpner zoomet ut til hele arket, og der er 30 m halvannen piksel:
+ * markeringen fantes, men kunne ikke ses (meldt fra felt, v9.0.2). Under gulvet
+ * er ringen derfor en SKJERM-størrelse; over det følger den kartet som før.
+ *
+ * @param {number} pxPerM  skjerm-px per bakke-meter
+ * @returns {number}
+ */
+export function stjerneRingSkala(pxPerM) {
+  if (!(pxPerM > 0)) return 1
+  const px = RING_MM * MM_TIL_ENHET * pxPerM
+  return px >= RING_MIN_PX ? 1 : RING_MIN_PX / px
 }

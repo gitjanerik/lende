@@ -67,7 +67,6 @@ import { useLabelDensity } from '../composables/useLabelDensity.js'
 import { useStrokeTuning } from '../composables/useStrokeTuning.js'
 import { useTrailColors } from '../composables/useTrailColors.js'
 import { useReliefSettings } from '../composables/useReliefSettings.js'
-import { useDetailInset } from '../composables/useDetailInset.js'
 import { useHeritageLayers } from '../composables/useHeritageLayers.js'
 import { useHydroStations } from '../composables/useHydroStations.js'
 import { useReliefRender } from '../composables/useReliefRender.js'
@@ -108,7 +107,6 @@ import { SNARVEI_REKKEFOLGE_KEY, STANDARD_REKKEFOLGE, normaliserRekkefolge,
 import { norwegianName } from '../lib/placeName.js'
 import { useEksterneLenker } from '../composables/useEksterneLenker.js'
 import { useKompassNord } from '../composables/useKompassNord.js'
-import AnnotationIcon from '../components/AnnotationIcon.vue'
 import TrackElevationSheet from '../components/TrackElevationSheet.vue'
 import PerfLogModal from '../components/PerfLogModal.vue'
 import AppModal from '../components/AppModal.vue'
@@ -142,6 +140,7 @@ import { hasAiToken } from '../lib/lendeAi.js'
 import { isomCatalog, buildPointSymbolDef } from '../lib/symbolizer.js'
 import { formatDenom } from '../lib/mapColophon.js'
 import { kartSkive, kartBlekk } from '../lib/kartFlate.js'
+import { useUiTheme } from '../composables/useUiTheme.js'
 import { lagTappVakt, DOBBEL_VENT_MS } from '../lib/rentTapp.js'
 import { ruteUtsnitt } from '../lib/ruteUtsnitt.js'
 import { sampleProfile } from '../lib/elevationProfile.js'
@@ -545,8 +544,8 @@ const MAIN_DRAWER_PEEK_PX = 84
 const CONTEXT_DRAWER_PEEK_PX = 76
 const drawer = useDraggableDrawer({ expandedHeight: 0.45, minimizedPeek: MAIN_DRAWER_PEEK_PX, maxTopGapPx: MAX_DRAWER_TOP_GAP_PX })
 // Long-press kontekstmeny: nå SAMME UX som hovedmenyen — maksimer / standard /
-// minimer (v11.0.61). Minimert viser håndtak + koordinat-header; resten (inset
-// + info) skjules under skjermkanten. Lukkes fortsatt helt med X.
+// minimer (v11.0.61). Minimert viser håndtak + koordinat-header; resten (info
+// og valg) skjules under skjermkanten. Lukkes fortsatt helt med X.
 const contextDrawer = useDraggableDrawer({ expandedHeight: 0.45, minimizedPeek: CONTEXT_DRAWER_PEEK_PX, maxTopGapPx: MAX_DRAWER_TOP_GAP_PX, allowMinimize: true })
 // ── FUNKSJONS-SKUFFENE (v6.6.0) ───────────────────────────────────────────
 // Måling, Sporing og Annotering var faner i innstillings-skuffen. Nå har hver
@@ -675,11 +674,6 @@ const panel = useResizablePanel('map-panel-width')
 const panelOffsetPx = computed(() =>
   isDesktop.value && showControls.value ? panel.width.value : 0
 )
-// Høyre-offset for flytende kontroller (kompass + FAB): rett til venstre for
-// panelet på desktop, ellers standard 12px (= right-3).
-const floatRightStyle = computed(() => ({
-  right: (panelOffsetPx.value > 0 ? panelOffsetPx.value + 12 : 12) + 'px',
-}))
 // Horisontal midtstilling for midtstilte overlays (tittel-badge, toasts,
 // highlight-chip): sentrer i den SYNLIGE kart-flaten, ikke hele viewporten,
 // så de ikke drifter til venstre når side-panelet er åpent/endrer bredde.
@@ -1210,6 +1204,7 @@ function oppdaterStrekZoomKomp() {
   const pxPerM = fit * (scale.value || 1)
   settStrekZoomKomp(strekZoomKomp(pxPerM))
   settTekstZoomKomp(tekstZoomKomp(pxPerM, m.widthM), TEKST_GLORIE_PX / pxPerM)
+  stjerne.settZoom(pxPerM)
 }
 watch([scale, meta, isGesturing, animating], () => {
   if (strekKompTimer) clearTimeout(strekKompTimer)
@@ -1769,8 +1764,8 @@ const {
 // som kaller dem blir her.
 const {
   pxToUserUnits, renderHighlight, renderProximityTarget, renderMeasure,
-  renderRoutes, ensureAnnotationDefs, renderAnnotations,
-  applyUprightLabels, roadRefUprightDeg, renderTracks, updateUserDot,
+  renderRoutes, renderAnnotations,
+  applyUprightLabels, renderTracks, updateUserDot,
   mykRotasjonTikk, stoppMykRotasjon, nullstillMykRotasjon,
 } = useSymbolRenderers({
   svgHostRef, wrapperRef, wrapperSize, scale, rotation,
@@ -1992,14 +1987,11 @@ watch(mapId, (id) => {
 }, { immediate: true })
 
 // ── Long-press kontekstmeny — flyttet til useContextLookups ─────────────
-// Inset-refene og de detachede detalj-lagene blir her (setupHostSvg
-// re-tilordner detachedDetailLayers, og useDetailInset bruker dem).
+// De detachede detalj-lagene blir her (setupHostSvg re-tilordner dem).
 const contextSheetRef = ref(null)      // bottom-sheet-elementet (for into-focus)
-const detailInsetRef = ref(null)       // mini-SVG detalj-inset i bottom-sheeten
-const DETAIL_INSET_M = 1000            // 1×1 km roambart vindu rundt punktet
 // Detalj-lag (data-detail="1") løftet UT av hovedkartets DOM i setupHostSvg
-// (perf — de er usynlige der men kostet parse/recalc/clone). Inset-en kloner
-// inn herfra. Erstattes ved hver setupHostSvg (nytt kart = nye noder).
+// (perf — de er usynlige der men kostet parse/recalc/clone). «Dybde»-laget
+// kloner inn herfra. Erstattes ved hver setupHostSvg (nytt kart = nye noder).
 let detachedDetailLayers = []
 
 // Deklarert FØR useContextLookups-kallet (closeContextMenu lukker panelet).
@@ -2037,7 +2029,7 @@ const {
 
 // ── BUNNLINJA (v4.8.2, gjenopprettet i v7.2.0, delt med kompasset i v7.7.6) ──
 // Ett flytende element nederst til høyre (Lende-FAB-en) og ett nederst til
-// venstre (linjalen med kompass-nåla) står fast nederst, dokker rett over en
+// venstre (linjalen; kompassnåla flyttet til topprada i v9.0.2) står fast nederst, dokker rett over en
 // minimert peek-kant, og forsvinner når et ark er dratt opp. ALLE arkene mates
 // inn, også hjelpe-arkene: de deler z-40 med FAB-en, og et ark senere i DOM-en
 // ville dekket den stille. Deklarert her fordi contextMenuOpen kommer fra
@@ -2051,18 +2043,22 @@ const {
 // nøyaktig det som kan komme i utakt uten at noen test ser det, og bredde-
 // unntaket (`roomy`) er symmetrisk — arket er midtstilt, så det er like mye
 // kart igjen på hver side.
-// Flata alt krom PÅ arket deler: kart-skiva følger arkets valør, ikke UI-temaet.
+// Flata alt krom PÅ arket deler. Den følger UI-TEMAET fra v9.0.2 (bestilt):
+// knappene er appens og skal se ut som appen, også når kartet står i «Natt».
+// Linjalen tegnes derimot rett på arket og følger fortsatt `isDark`.
+const { resolved: uiTema } = useUiTheme()
+const uiMork = computed(() => uiTema.value === 'dark')
 const kartFlateStil = computed(() => ({
-  background: kartSkive(isDark.value),
-  color: kartBlekk(isDark.value).ink,
+  background: kartSkive(uiMork.value),
+  color: kartBlekk(uiMork.value).ink,
   boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
-  '--color-focus-ring': kartBlekk(isDark.value).ink,
+  '--color-focus-ring': kartBlekk(uiMork.value).ink,
 }))
 const dokkHoyde = ref(0)
 const dokkBredde = ref(0)
 const renFlate = ref(false)
-// Står dokka i veien for linjalen og kompasset? Ikke når det er plass til dem
-// PÅ HVER SIDE av den — da hviler de på bunnlinja, og dokka koster ingen høyde.
+// Står dokka i veien for linjalen? Ikke når det er plass til den ved SIDEN av
+// dokka — da hviler den på bunnlinja, og dokka koster ingen høyde.
 const DOKK_SIDEROM_PX = 200
 const dokkLofter = computed(() => {
   if (!(dokkSynlig.value && !renFlate.value && dokkHoyde.value)) return false
@@ -2070,7 +2066,7 @@ const dokkLofter = computed(() => {
   return !(w && dokkBredde.value && (w - dokkBredde.value) / 2 >= DOKK_SIDEROM_PX)
 })
 // Den frie flata lende-pilene holder seg innenfor: under topprada, over dokka
-// og raden med linjal og kompass.
+// og linjal-raden.
 const kantRamme = computed(() => {
   const z = overleggSkala.value || 1
   const dokk = dokkSynlig.value && dokkHoyde.value ? dokkHoyde.value + 8 : 0
@@ -2080,9 +2076,9 @@ const kantRamme = computed(() => {
     side: 16,
   }
 })
-// Første ledige høyde over det som står i bunnen: raden med linjal og kompass
-// (som selv hviler over dokka eller et ark på peek), eller dokka alene når de
-// to står PÅ HVER SIDE av den.
+// Første ledige høyde over det som står i bunnen: linjal-raden (som selv
+// hviler over dokka eller et ark på peek), eller dokka alene når linjalen
+// står ved SIDEN av den.
 const dokkFri = computed(() => {
   const staar = dokkSynlig.value && !renFlate.value && dokkHoyde.value
   if (staar && !dokkLofter.value) {
@@ -2103,9 +2099,9 @@ const bunnFloat = useFloatAboveSheets(
   {
     mapWidthPx: () => wrapperSize.value.w,
     // På desktop er Innstillinger et sidepanel, ikke et ark: FAB-en beholder
-    // bunnen og skyves i stedet til venstre for panelet (floatRightStyle).
+    // bunnen.
     panelMode: () => isDesktop.value && showControls.value,
-    // Linjalen og kompasset hviler OVER dokka, ikke bak den.
+    // Linjalen hviler OVER dokka, ikke bak den.
     restPx: () => (dokkLofter.value ? dokkHoyde.value + 8 : 0),
   }
 )
@@ -2149,8 +2145,7 @@ const {
   startPositioning: () => startPositioning(),
 })
 
-// gmapsUrl/streetViewUrl bor i lib/externalMapLinks.js (v12.1.17 — delt med
-// Ruteplanleggerens long-press-pin).
+// gmapsUrl/streetViewUrl bor i lib/externalMapLinks.js.
 
 async function onCopyCoords() {
   const info = contextMenuInfo.value
@@ -2233,7 +2228,7 @@ function onSelectRoute(idx) {
 // ── HELE RUTA I BILDET (v9.0.0) ─────────────────────────────────────────────
 // Målet bekreftes med siktet midt i skjermen, så starten ligger ofte utenfor
 // og resten bak rute-panelet. Når forslagene kommer, legges ruta i den FRIE
-// flata — under panelet, over linjal og kompass. Kartet zoomes bare UT: en kort
+// flata — under panelet, over linjalen. Kartet zoomes bare UT: en kort
 // rute skal ikke kaste brukeren inn i et nærbilde hen ikke ba om, og ei rute
 // som alt ligger fritt, flytter ingenting.
 const RUTE_LUFT_PX = 28
@@ -2533,7 +2528,7 @@ function onApneEksterntKart(id) {
 }
 function onSnarvei(id) { SNARVEI_HANDLING[id]?.() }
 
-// Løftet over kompasset og linjalen mens dokka er åpen — se malen.
+// Løftet over linjalen mens dokka er åpen — se malen.
 const snarveiApen = ref(false)
 
 // ── DOKKA OG «REN KARTFLATE» (v9.0.0) ───────────────────────────────────────
@@ -2568,8 +2563,8 @@ function settRenFlate(pa) {
   renHintTimer = setTimeout(() => { renHint.value = false }, 3200)
 }
 // Alt som krever krommet, henter det tilbake. Og dokka avmonteres uten å si
-// fra at den ikke lenger er åpen — uten nullstillingen her blir linjalen og
-// kompasset stående skjult etter et ark som åpnet over en utfoldet dokk.
+// fra at den ikke lenger er åpen — uten nullstillingen her blir linjalen
+// stående skjult etter et ark som åpnet over en utfoldet dokk.
 watch(dokkSynlig, (synlig) => {
   if (synlig) return
   settRenFlate(false)
@@ -2940,37 +2935,11 @@ const {
 })
 
 
-// Detalj-inset (lupe) — flyttet til useDetailInset; watch-en blir her.
-// Bryteren over insetet (v7.8.5) bor HER og ikke i arket: insetet bygges på
-// nytt hver gang skuffa maksimeres, og en tilstand som bodde i komponenten
-// ville vært borte nettopp da. Den nullstilles når arket lukkes — «av» er
-// lesetilstanden, der et loddrett drag over mini-kartet ruller arket.
-const insetGester = ref(false)
-const { buildDetailInset, settInsetGester, tilbakestillInset } = useDetailInset({
-  detailInsetRef, svgHostRef, contextMenuPoint, detachedDetailLayers,
-  rotation, roadRefUprightDeg, meta, DETAIL_INSET_M,
-  insetGesterPa: () => insetGester.value,
-})
-function settInsetGesterFraArk(pa) {
-  insetGester.value = !!pa
-  settInsetGester(insetGester.value)
-}
-
-// isMaximized er med fordi inset-verten er v-if-gated på maksimert skuffe
-// (unngår dobbelt crosshair-utsnitt) — elementet finnes først da.
-watch([contextMenuOpen, contextMenuPoint, () => contextDrawer.isMaximized.value], async () => {
-  if (!contextMenuOpen.value) { insetGester.value = false; return }
-  await nextTick()
-  buildDetailInset()
-})
-
 watch(() => annot.annotations.value, () => renderAnnotations(), { deep: true })
 
 // Lilla ring rundt symbolene er en hint for at man er i annoteringsmodus
 // — re-render når modusen toggles slik at ringen forsvinner ut av modus.
-// Per-type visibility (Annoteringer-laget) trigger også re-render.
 watch(() => annot.isAnnotateMode.value, () => renderAnnotations())
-watch(() => annot.visibleTypes.value, () => renderAnnotations())
 
 // Re-render symboler (annoteringer + bruker-pos dot + spor) når pinch-zoom
 // endrer seg, slik at de holder konstant skjerm-størrelse uansett zoom-nivå.
@@ -3117,17 +3086,6 @@ watch(rotation, () => {
 watch(meta, () => nullstillMykRotasjon())
 
 
-// Slå opp symbolKey + label for en lagret annotering. Faller tilbake til
-// råverdien fra entry hvis isomCode ikke matcher noen kjent type (skulle
-// ikke skje, men beskytter mot kart-data som er lagret med en eldre
-// ANNOTATION_SYMBOLS-liste).
-function labelForAnnotation(a) {
-  const sym = ANNOTATION_SYMBOLS.find(s => s.code === a.isomCode)
-  return {
-    symbolKey: sym?.symbolKey ?? '',
-    label: sym?.label ?? `Kode ${a.isomCode}`,
-  }
-}
 
 // Eksport og print (SVG / PNG 300 dpi / PDF / nettleser-print) bor i
 // useKartEksport.js. Markup-byggingen der er delikat: temaet bakes inn,
@@ -3348,58 +3306,36 @@ onUnmounted(() => {
          og de trenger ingen etikett — men de SKALERER med tekststørrelsen, for
          et ikon leses som tekst. Kartnavnet er tekst og gjør det samme.
 
-         KARTNAVNET FÅR HELE PLASSEN MELLOM DE TO (v7.8.1). Det sto på
-         `max-w-[42%]` av rada, altså ~150 px på en 360 px-telefon — mindre enn
-         halvparten av den ledige stripa — så «Skålsjøen, Lørenskog
-         (Skålsjøhytta)» ble til «Skålsjøen, L…» med tomrom på begge sider.
-         Navnet ligger nå i en `flex-1 min-w-0`-innpakning mellom de to faste
-         ikonene, og pilla vokser bare til sitt eget innhold (`w-max` +
-         `max-w-full`), så et kort navn er fortsatt en kort pille. Lufta er
-         `gap-2` på rada og ikke marger på hver del, så de tre delene kan aldri
-         komme i utakt.
+         KARTNAVNET STÅR IKKE HER LENGER (v9.0.2). Det bor øverst i
+         søkepanelet, med rediger-knappen ved siden av: navnet er noe man slår
+         opp, ikke noe man leser mens man går, og pilla lå midt over den delen
+         av kartet man oftest ser MOT. Plassen den ga fra seg er kompassnålas —
+         til venstre for søket — så bunnen av kartet har bare linjalen igjen.
 
-         `max-w-full` er målt og virker inne i `zoom`-laget: prosenten løses mot
-         forelderens EKTE skjermbredde, i motsetning til `vw`/`vh` (v6.3.12).
-         Derfor kan pilla beholde sin egen zoom og likevel stoppe på kanten. -->
+         «REN KARTFLATE» SKJULER DELENE, IKKE RADA. Nåla skal bli stående når
+         arket IKKE står mot nord: den er da det eneste som sier hvor nord er. -->
     <div data-topprad
          class="absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 pb-3
-                pointer-events-none transition-[right,opacity,transform] duration-200"
-         :class="renFlate ? 'kart-chrome--skjult-opp' : ''" :inert="renFlate || undefined"
+                pointer-events-none transition-[right] duration-200"
          :style="{ right: panelOffsetPx + 'px',
                    paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }">
       <div class="shrink-0 flex items-center gap-2 pointer-events-auto">
-        <AppMenuButton variant="float" :kart-mork="isDark" :skjult="renFlate" />
-      </div>
-
-      <!-- ALT I TOPPRADA BRUKER KART-SKIVA (v9.0.0), som kompasset og dokka:
-           én flate over arket, ikke tre. Pilla er 36 px høy for øyet og 44 for
-           fingeren (`::after`). -->
-      <div data-kartnavn-plass class="flex-1 min-w-0 flex justify-center pointer-events-none">
-        <button v-if="canRenameMap" @click="openRename" data-kartnavn
-                aria-label="Gi kart nytt navn" :style="[{ zoom: overleggSkala }, kartFlateStil]"
-                class="kart-pille pointer-events-auto w-max max-w-full px-3.5 rounded-full
-                       text-[13px] font-medium
-                       flex items-center gap-1.5 active:scale-95 transition">
-          <span class="truncate">{{ mapTitle }}</span>
-          <svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0 opacity-60" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-               aria-hidden="true">
-            <path d="M12 20h9"/>
-            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-          </svg>
-        </button>
-        <div v-else data-kartnavn :style="[{ zoom: overleggSkala }, kartFlateStil]"
-             class="kart-pille w-max max-w-full px-3.5 rounded-full
-                    text-[13px] font-medium flex items-center">
-          <span class="truncate">{{ mapTitle }}</span>
-        </div>
+        <AppMenuButton variant="float" :kart-mork="uiMork" :skjult="renFlate" />
       </div>
 
       <div class="shrink-0 flex items-center gap-2 pointer-events-auto">
+        <KompassKnapp
+          :visible="hasTouch && !loading && !(renFlate && rotationSliderDeg === 0)"
+          :azimut="rotationSliderDeg"
+          :mork="uiMork"
+          :ui-text-scale="overleggSkala"
+          :zoom-ut="kompassZoomUt"
+          @nord="onResetAndRefreshGps($event)" />
         <button @click="openSearch" aria-label="Søk i kart" data-sok-knapp
                 :style="[{ zoom: overleggSkala }, kartFlateStil]"
                 class="rounded-full w-11 h-11 flex items-center justify-center
-                       active:scale-95 transition">
+                       active:scale-95 transition-[opacity,transform] duration-200"
+                :class="renFlate ? 'kart-chrome--skjult-opp' : ''" :inert="renFlate || undefined">
           <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="7"/>
@@ -3437,7 +3373,7 @@ onUnmounted(() => {
         <SnarveiRad ref="snarveiRadRef"
                     :snarveier="synligeSnarveier"
                     :ui-text-scale="overleggSkala"
-                    :mork="isDark"
+                    :mork="uiMork" :kart-mork="isDark"
                     :strek-trinn="strokeStepIndex" :strek-trinn-antall="STROKE_STEPS.length"
                     :strek-skala="strokeScale"
                     :relief-trinn="snarveiReliefTrinn"
@@ -3477,6 +3413,9 @@ onUnmounted(() => {
       :global-results="globalResults"
       :global-searching="globalSearching"
       :ui-text-scale="uiTextScale"
+      :kart-navn="mapTitle"
+      :kan-gi-navn="canRenameMap"
+      @gi-navn="closeSearch(); openRename()"
       @keydown="onSearchKeydown"
       @close="closeSearch"
       @select="selectSearchResult"
@@ -3560,7 +3499,7 @@ onUnmounted(() => {
          som strek og relieff hadde i v7.4.0. Porten er uendret: uten
          invitasjonstoken finnes snarveien ikke, som knappen ikke gjorde.
          Hjørnet den etterlot er kompassnålas nå — se lenger ned.
-         Ruteplanleggeren og innholdssidene beholder sin FAB (LendeChatFab). -->
+         Innholdssidene beholder sin FAB (LendeChatFab). -->
 
     <!-- Kart-flate. Unified transform (translate ∘ rotate ∘ scale) på ett
          enkelt indre div. Lar finger-pivot styre rotasjons-/zoom-senter
@@ -3767,27 +3706,6 @@ onUnmounted(() => {
       :scale-bar="scaleBar"
       :mork="isDark"
       :ui-text-scale="overleggSkala" />
-
-    <!-- KOMPASSNÅLA STÅR NEDERST TIL HØYRE (v7.8.17), i selve hjørnet.
-         Historikken er kort: FAB (til v1.0.77), fast knapp i snarvei-raden
-         (til v7.3.0), over linjalen nede til venstre (v7.3.2–v7.8.3), og så
-         RETT OVER Lende-knappen (v7.8.4). Det siste løftet fantes bare fordi
-         den knappen sto under; nå som chatten er en snarvei, er hjørnet ledig
-         og nåla har rykket ned i det. Den deler dermed bunnlinje med linjalen
-         nede til venstre, som er den samme `useFloatAboveSheets` — ett tall,
-         to kanter.
-         Bare med berøring: uten rotasjon finnes ingen azimut å nullstille, og
-         desktop har retningsrosa i søyla.
-         `mork` er ARKETS valør og ikke UI-temaet — skiva ligger på kartet. -->
-    <KompassKnapp
-      :visible="hasTouch && !loading && !bunnSkjult && !(renFlate && rotationSliderDeg === 0)"
-      :azimut="rotationSliderDeg"
-      :mork="isDark"
-      :ui-text-scale="overleggSkala"
-      :bottom="bunnFloat.bottomStyle.value"
-      :right-style="floatRightStyle"
-      :zoom-ut="kompassZoomUt"
-      @nord="onResetAndRefreshGps($event)" />
 
     <!-- Kontrollpanel (drawer). Desktop (≥768px): høyrestilt fullhøyde side-
          panel (som illustrasjons-sporet). Mobil: dragbart bunn-ark. -->
@@ -4021,7 +3939,7 @@ onUnmounted(() => {
     <!-- Bare maksimert tilstand dimmer + sperrer kartet (modal: tapp utenfor
          = lukk). Standard/minimert lar kartet stå synlig og interaktivt bak
          arket (pointer-events-none) så man kan panorere/zoome hovedkartet for
-         kontekst, uavhengig av mini-kartets eget zoom-nivå i arket. -->
+         kontekst. -->
     <!-- Kulturminne-detalj-skuff — trekt ut til KulturminneSheet (v1.0.8).
          Henting/cache blir her (openKulturminneDetail). -->
     <!-- ── FUNKSJONS-SKUFFENE (v6.6.0) ──────────────────────────────────
@@ -4053,12 +3971,10 @@ onUnmounted(() => {
         :dismiss-gps-tip="dismissGpsTip" :punkt-skala="punktSkala" />
     </FunksjonDrawer>
 
-    <FunksjonDrawer :open="annoteringOpen" :drawer="annoteringDrawer" etikett="Annotering"
+    <FunksjonDrawer :open="annoteringOpen" :drawer="annoteringDrawer" etikett="Stedsmerker"
                     :ui-text-scale="uiTextScale"
                     @lukk="avsluttAnnotering">
-      <DrawerAnnotateTab
-        :annot="annot" :select-symbol="selectSymbol"
-        :label-for-annotation="labelForAnnotation" />
+      <DrawerAnnotateTab :annot="annot" :select-symbol="selectSymbol" />
     </FunksjonDrawer>
 
     <KulturminneSheet
@@ -4084,20 +4000,15 @@ onUnmounted(() => {
          v-if-søsken i samme <Transition> er en dev-kompileringsfeil (krever
          nøyaktig ett barn; sjekken er dev-only, derfor passerte prod-bygget). -->
     <!-- Long-press-kontekstmeny — trekt ut til ContextMenuSheet (v1.0.8).
-         All punkt-info/oppslag-logikk blir her; DOM-refene (ark + detalj-
-         inset-vert) settes tilbake i forelderens refs via funksjons-props. -->
+         All punkt-info/oppslag-logikk blir her; arkets DOM-ref settes tilbake
+         i forelderens ref via en funksjons-prop. -->
     <ContextMenuSheet
       :context-menu-open="contextMenuOpen"
       :context-menu-info="contextMenuInfo"
       :context-drawer="contextDrawer"
       :set-sheet-el="el => { contextSheetRef = el }"
-      :set-inset-el="el => { detailInsetRef = el }"
-      :inset-gester="insetGester"
-      :on-sett-inset-gester="settInsetGesterFraArk"
-      :on-tilbakestill-inset="tilbakestillInset"
       :context-action-state="contextActionState"
       :ui-text-scale="uiTextScale"
-      :DETAIL_INSET_M="DETAIL_INSET_M"
       :lake-query="lakeQuery"
       :verne-query="verneQuery"
       :nasjonalparker="nasjonalparkerVist"
@@ -4266,8 +4177,6 @@ onUnmounted(() => {
    enten feltet er skjult eller ikke. Målt her, ikke gjettet. */
 .nav-soyle { scrollbar-width: none; }
 
-.kart-pille { position: relative; height: 36px; }
-.kart-pille::after { content: ''; position: absolute; inset: -4px 0; }
 .nav-soyle::-webkit-scrollbar { display: none; }
 
 /* .shortcut-btn bor i SnarveiRad.vue fra v6.6.0 — sammen med målingen

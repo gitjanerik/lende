@@ -1,19 +1,14 @@
 <script setup>
 // Long-press-kontekstmenyen (bottom-sheet), skilt ut fra MapView v1.0.8.
-// Template-kroppen er flyttet verbatim: verdier inn som props, handlinger som
-// funksjons-props. De to DOM-referansene forelderen trenger (arket for
-// into-focus, detalj-inset-verten for det imperative mini-kartet) leveres
-// tilbake via funksjons-refs (setSheetEl/setInsetEl) — forelderens
-// buildDetailInset/attachInsetPanZoom er uendret.
+// Verdier inn som props, handlinger som funksjons-props. Arkets DOM-referanse
+// (for into-focus) leveres tilbake via funksjons-refen setSheetEl.
 import { ref, computed, watch } from 'vue'
-import { ANNOTATION_SYMBOLS } from '../../composables/useMapAnnotations.js'
 import AnnotationIcon from '../AnnotationIcon.vue'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
 import VaerIkon from '../VaerIkon.vue'
 import { formatDistanceM, bearingToCompass } from '../../lib/mapContext.js'
 import { hasAiToken } from '../../lib/lendeAi.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
-import { useLiggende } from '../../composables/useLiggende.js'
 
 // Chat-avsnittet i oppdagbarhets-tipset vises kun for inviterte (samme
 // token-gate som LendeChatFab) — uinviterte skal ikke se funksjonen.
@@ -21,22 +16,13 @@ const harChat = hasAiToken()
 // Faktaark, Wikipedia og SNL herfra følger hovedmenyens bryter for eksterne
 // lenker — se useEksterneLenker.
 const { eksternTarget } = useEksterneLenker()
-const { erLiggende } = useLiggende()
 const props = defineProps({
   contextMenuOpen: { type: Boolean, default: false },
   contextMenuInfo: { type: Object, default: null },
   contextDrawer: { type: Object, required: true },
   setSheetEl: { type: Function, required: true },
-  setInsetEl: { type: Function, required: true },
-  // Gest-bryteren over detalj-insetet (v7.8.5). Tilstanden bor i MapView —
-  // insetet bygges på nytt hver gang skuffa maksimeres, og en lokal `ref` her
-  // ville mistet valget nettopp da.
-  insetGester: { type: Boolean, default: false },
-  onSettInsetGester: { type: Function, required: true },
-  onTilbakestillInset: { type: Function, required: true },
   contextActionState: { type: String, default: 'idle' },
   uiTextScale: { type: Number, default: 1 },
-  DETAIL_INSET_M: { type: Number, default: 500 },
   lakeQuery: { type: Object, default: null },
   verneQuery: { type: Object, default: null },
   // Nasjonalparker som dekker kartet helt eller delvis (meta.nasjonalparker).
@@ -104,7 +90,16 @@ watch(() => props.proximityPanelOpen, (apen) => { if (apen) flereApen.value = tr
 const antallFlere = computed(() =>
   3 + (props.ctxCanNavigate ? 2 : 0) + (props.ctxCanMeasure ? 1 : 0)
   + ['parkering', 'toalett', 'holdeplass'].filter((t) => props.poiCounts[t]).length
-  + (props.ctxCanAnnotate ? ANNOTATION_SYMBOLS.length : 0))
+  + (props.ctxCanAnnotate ? 1 : 0))
+
+// ÉN FLIS-STIL for alle valgene (v9.0.1): ikon over en kort etikett, i samme
+// rutenett. Handlingene var brede rader og «Nærmeste herfra» fliser — to former
+// for samme slags valg, og radene ble full bredde straks teksten ble større.
+const FLIS = 'flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition '
+  + 'active:scale-[0.98] disabled:opacity-35 disabled:active:scale-100'
+const FLIS_HVILE = 'bg-ink/5 border-ink/10 text-ink-2'
+const FLIS_IKON = 'w-7 h-7 flex items-center justify-center shrink-0 [&>svg]:w-5 [&>svg]:h-5'
+const FLIS_TEKST = 'text-[11px] text-center leading-snug'
 
 // `<details>` eier sin egen `open`, mens tilstanden bor i MapView (og i
 // localStorage). Handleren synker DEM og ikke seg selv: den kaller bare når de
@@ -190,9 +185,6 @@ function formatDistance(m) {
             <div class="text-ink text-[13px] font-mono tabular-nums leading-tight">
               {{ contextMenuInfo.lat.toFixed(5) }}, {{ contextMenuInfo.lon.toFixed(5) }}
             </div>
-            <!-- Snarvei: kopier koordinater uten å scrolle ned til
-                 handlings-knappene under detalj-inset-en. Samme handler +
-                 tilstands-feedback som knappen der nede. -->
             <button @click="onCopyCoords"
                     aria-label="Kopier koordinater"
                     class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center
@@ -222,7 +214,7 @@ function formatDistance(m) {
           </div>
         </div>
       </div>
-      <!-- Scrollbar kropp: detalj-inset (uten zoom) + tekst-info (zoom-bar).
+      <!-- Scrollbar kropp.
            Skjult når skuffen er minimert (v11.0.61) → kun koordinat-header
            peeker, lik hovedmenyen. -->
       <div v-show="!contextDrawer.isMinimized.value"
@@ -307,77 +299,77 @@ function formatDistance(m) {
            står utenfor tekst-info-blokka lenger ned. -->
       <div v-if="flereApen" id="punkt-flere-valg" data-flere-valg-panel
            class="border-b border-ink/8" :style="{ zoom: uiTextScale }">
-      <div class="px-4 pt-3 rutenett">
+      <div class="px-4 pt-3 rutenett rutenett-tre">
         <button @click="onShareMap"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 6 L9 4 L15 6 L21 4 V18 L15 20 L9 18 L3 20 Z"/>
-            <path d="M9 4 V18 M15 6 V20"/>
-          </svg>
-          <span>Del kart</span>
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6 L9 4 L15 6 L21 4 V18 L15 20 L9 18 L3 20 Z"/><path d="M9 4 V18 M15 6 V20"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Del kart</span>
         </button>
         <button @click="onShareMapWithContextPlace"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
-            <circle cx="12" cy="10" r="3"/>
-          </svg>
-          <span>Del kart og sted</span>
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Del kart og sted</span>
         </button>
         <button v-if="ctxCanNavigate" @click="onNavigateHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-          </svg>
-          <span>Naviger hit</span>
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Naviger hit</span>
         </button>
         <button v-if="ctxCanNavigate" @click="onRoundTripHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 2.1 21 6l-4 3.9"/>
-            <path d="M21 6H9a6 6 0 0 0 0 12h1"/>
-            <circle cx="6.5" cy="18" r="2.5"/>
-          </svg>
-          <span>Gå en runde herfra</span>
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 2.1 21 6l-4 3.9"/><path d="M21 6H9a6 6 0 0 0 0 12h1"/><circle cx="6.5" cy="18" r="2.5"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Runde herfra</span>
         </button>
         <button v-if="ctxCanMeasure" @click="onStartMeasureHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 21 9 15 13 19 21 11"/>
-            <path d="M5 19 V21 H7 M19 11 V13 H21"/>
-          </svg>
-          <span>Start måling her</span>
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 21 9 15 13 19 21 11"/><path d="M5 19 V21 H7 M19 11 V13 H21"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Start måling</span>
         </button>
-        <button @click="toggleProximityPanel"
-                :aria-expanded="proximityPanelOpen"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug transition"
-                :class="proximityPanelOpen
-                        ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
-                        : 'bg-ink/5 border-ink/10 text-ink-2'">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="2.5"/>
-            <path d="M12 5.5 a6.5 6.5 0 0 1 6.5 6.5 M12 2.5 a9.5 9.5 0 0 1 9.5 9.5"/>
-            <path d="M12 18.5 a6.5 6.5 0 0 1 -6.5 -6.5 M12 21.5 a9.5 9.5 0 0 1 -9.5 -9.5"/>
-          </svg>
-          <span>Nærhetsvarsel</span>
+        <button @click="toggleProximityPanel" :aria-expanded="proximityPanelOpen"
+                :class="[FLIS, proximityPanelOpen
+                         ? 'bg-sky-500/25 border-sky-400/60 text-sky-100' : FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="2.5"/><path d="M12 5.5 a6.5 6.5 0 0 1 6.5 6.5 M12 2.5 a9.5 9.5 0 0 1 9.5 9.5"/><path d="M12 18.5 a6.5 6.5 0 0 1 -6.5 -6.5 M12 21.5 a9.5 9.5 0 0 1 -9.5 -9.5"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Nærhetsvarsel</span>
         </button>
+        <!-- Stedsmerke — kun for bruker-kart, og ikke mens sporing/måling pågår. -->
+        <button v-if="ctxCanAnnotate" @click="onPlaceAnnotationFromContext('stedsmerke')"
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON"><AnnotationIcon/></span>
+          <span :class="FLIS_TEKST">Stedsmerke</span>
+        </button>
+      </div>
+      <div v-if="ctxBusy" class="px-4 pt-2 text-[10px] text-ink-4 leading-snug">
+        Avslutt pågående {{ measureMode ? 'måling' : 'sporing' }} for flere valg.
       </div>
 
       <!-- Nærhetsvarsel-config: avstand, varseltype og trigger-adferd.
@@ -478,27 +470,21 @@ function formatDistance(m) {
       <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
         Nærmeste herfra
       </div>
-      <div class="px-4 pb-1 rutenett rutenett-tre">
+      <div class="px-4 pb-4 rutenett rutenett-tre">
         <button @click="nearestPoiFromPoint('parkering')" :disabled="!poiCounts.parkering"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
+                :class="[FLIS, FLIS_HVILE]">
           <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[13px] font-bold
                        flex items-center justify-center shrink-0">P</span>
-          <span class="text-[11px] text-center leading-snug">Parkering</span>
+          <span :class="FLIS_TEKST">Parkering</span>
         </button>
         <button @click="nearestPoiFromPoint('toalett')" :disabled="!poiCounts.toalett"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
+                :class="[FLIS, FLIS_HVILE]">
           <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[9px] font-bold
                        flex items-center justify-center shrink-0">WC</span>
-          <span class="text-[11px] text-center leading-snug">Toalett</span>
+          <span :class="FLIS_TEKST">Toalett</span>
         </button>
         <button @click="nearestPoiFromPoint('holdeplass')" :disabled="!poiCounts.holdeplass"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
+                :class="[FLIS, FLIS_HVILE]">
           <span class="w-7 h-7 rounded-md bg-[#1f5d8a] flex items-center justify-center shrink-0">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="#fff">
               <path d="M6 3 h12 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 v1.5 a1 1 0 0 1 -2 0 V18 H8 v1.5 a1 1 0 0 1 -2 0 V16 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z"/>
@@ -507,31 +493,10 @@ function formatDistance(m) {
               <circle cx="15.5" cy="14" r="1.2" fill="#1f5d8a"/>
             </svg>
           </span>
-          <span class="text-[11px] text-center leading-snug">Buss / tog</span>
+          <span :class="FLIS_TEKST">Buss / tog</span>
         </button>
       </div>
 
-      <!-- Plasser annotering — kun for bruker-kart, og ikke mens
-           sporing/måling pågår. -->
-      <template v-if="ctxCanAnnotate">
-        <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
-          Plasser annotering
-        </div>
-        <div class="px-4 pb-4 rutenett">
-          <button v-for="s in ANNOTATION_SYMBOLS" :key="s.code"
-                  @click="onPlaceAnnotationFromContext(s.symbolKey)"
-                  class="px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98]
-                         flex items-center gap-2 bg-ink/5 border-ink/10 text-ink-2">
-            <AnnotationIcon :symbol-key="s.symbolKey"/>
-            <span class="min-w-0 text-left leading-snug">{{ s.label }}</span>
-          </button>
-        </div>
-      </template>
-      <div v-else class="px-4 pt-3 pb-4 text-[10px] text-ink-4 leading-snug">
-        <template v-if="ctxBusy">
-          Avslutt pågående {{ measureMode ? 'måling' : 'sporing' }} for flere valg.
-        </template>
-      </div>
       </div>
 
       <!-- Blått oppdagbarhets-tips: vises kun når arket åpnes via Info-snarveien
@@ -597,86 +562,6 @@ function formatDistance(m) {
             </p>
           </div>
         </details>
-      </div>
-
-      <!-- Detalj-inset: roambart 500×500 m utsnitt (start 250 m) med alle
-           detaljer (dybdetall, dybdekurver, sjø-POI) avslørt. Pan + zoom,
-           ingen rotasjon. Fungerer uten GPS. Vises KUN når skuffen er
-           maksimert — ellers ser man samme utsnitt/crosshair dobbelt (kartet
-           bak + minikartet).
-
-           OG ALDRI I LIGGENDE (v7.8.32). Der er maksimert den ENESTE stillingen
-           (se useLiggende.js), så «kun maksimert» ville betydd «alltid» — og
-           insetet er en kvadratisk boks på 90 % av bredden i en skuff som har
-           355 px å gi. Det er nettopp den dobbelt-visningen regelen over finnes
-           for å unngå, bare uten en stilling å vike til. -->
-      <div v-if="contextDrawer.isMaximized.value && !erLiggende" class="px-4 pt-3">
-        <!-- Etikettene skalerer, selve insetet gjør det ikke: det er et kart,
-             ikke tekst, og har sin egen `aspect`-boks. -->
-        <!-- `flex-wrap` (v6.5.77): ved 200 % får ikke «Detaljer · 500 × 500 m»
-             og gest-hintet plass på samme linje, og uten bryting delte begge
-             seg midt i seg selv — to ord over hverandre i hver ende. Hintet
-             faller nå ned på en egen linje i stedet. -->
-        <div class="flex flex-wrap items-baseline justify-between gap-x-2 mb-1"
-             :style="{ zoom: uiTextScale }">
-          <span class="text-[10px] uppercase tracking-wide text-ink-4">
-            Detaljer · {{ DETAIL_INSET_M }} × {{ DETAIL_INSET_M }} m
-          </span>
-          <!-- Gest-bryteren (v7.8.5). Hintet var en påstand — insetet TOK
-               draget, også det loddrette, så et forsøk på å rulle videre i
-               arket zoomet mini-kartet i stedet. Nå er hintet etiketten til
-               bryteren som slår gestene på, og AV er standard: da lar insetet
-               draget gå videre til arket. -->
-          <label class="flex items-center gap-1.5 cursor-pointer select-none">
-            <span class="text-[10px] text-ink-4">dra · knip for zoom</span>
-            <button type="button" role="switch" :aria-checked="insetGester"
-                    @click="onSettInsetGester(!insetGester)"
-                    class="relative w-9 h-5 rounded-full transition-colors shrink-0"
-                    :class="insetGester ? 'bg-emerald-500' : 'bg-ink/15'">
-              <span class="absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all"
-                    :class="insetGester ? 'left-[1.125rem]' : 'left-0.5'" />
-            </button>
-          </label>
-        </div>
-        <!-- `relative` bærer krysshår-knappen; `touch-none` følger bryteren, for
-             den er nettopp det som hindrer arket i å rulle under fingeren. -->
-        <div class="relative w-[90%] max-w-[380px] mx-auto">
-          <div :ref="setInsetEl"
-               class="aspect-[16/9] rounded-lg overflow-hidden
-                      border border-ink/10 bg-[#fefae0]"
-               :class="insetGester ? 'touch-none' : ''"></div>
-          <!-- Veien tilbake til utsnittet insetet åpnet med — det røde krysset
-               midt i bildet. Den vises bare med gestene på: uten dem kan man
-               ikke ha flyttet noe, og en knapp som ikke gjør noe er verre enn
-               ingen knapp. Kvadratisk og 28 px: den ligger OPPÅ kartet, så den
-               skal ta minst mulig av det. -->
-          <button v-if="insetGester" type="button" @click="onTilbakestillInset"
-                  aria-label="Sentrer detaljkartet på punktet"
-                  class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-md flex items-center
-                         justify-center bg-surface/90 border border-ink/15 text-ink-2
-                         shadow active:scale-90 transition">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="6"/>
-              <line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>
-              <line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>
-            </svg>
-          </button>
-        </div>
-        <!-- Kart-fakta og kilde-fakta (v7.8.5): de sto i arkets header, over
-             koordinatene man faktisk kom hit for. Målestokk, ekvidistanse,
-             ISOM-variant og DEM-kilde beskriver ARKET og ikke punktet — de
-             hører til detaljbildet, ikke til oppslaget. -->
-        <div v-if="printScaleLabel || equidistanceLabel || mapSourceLabel"
-             class="mt-1.5 text-[10px] text-ink-4 tabular-nums leading-snug"
-             :style="{ zoom: uiTextScale }">
-          <div v-if="printScaleLabel || equidistanceLabel">
-            <span v-if="printScaleLabel">{{ printScaleLabel }}</span>
-            <span v-if="printScaleLabel && equidistanceLabel"> · </span>
-            <span v-if="equidistanceLabel">{{ equidistanceLabel }}</span>
-          </div>
-          <div v-if="mapSourceLabel">{{ mapSourceLabel }}</div>
-        </div>
       </div>
 
       <!-- Tekst-info-blokk: skaleres av tekststørrelse-kontrollen (zoom). -->
@@ -772,9 +657,23 @@ function formatDistance(m) {
             </span>
           </span>
         </div>
-        <div v-if="mapDataLabel" class="flex items-baseline gap-2 text-[12px]">
+        <!-- Arkets egne fakta samlet: størrelse, målestokk, ekvidistanse og
+             kilder. De sto under detaljkartet til det ble fjernet (v9.0.1). -->
+        <div v-if="mapDataLabel || printScaleLabel || equidistanceLabel || mapSourceLabel"
+             data-kartfakta class="flex items-baseline gap-2 text-[12px]">
           <span class="text-ink-4 w-20 shrink-0">Kartdata</span>
-          <span class="text-ink tabular-nums">{{ mapDataLabel }}</span>
+          <span class="min-w-0 tabular-nums">
+            <span v-if="mapDataLabel" class="block text-ink">{{ mapDataLabel }}</span>
+            <span v-if="printScaleLabel || equidistanceLabel"
+                  class="block text-[10px] text-ink-3 leading-snug">
+              <template v-if="printScaleLabel">{{ printScaleLabel }}</template>
+              <template v-if="printScaleLabel && equidistanceLabel"> · </template>
+              <template v-if="equidistanceLabel">{{ equidistanceLabel }}</template>
+            </span>
+            <span v-if="mapSourceLabel" class="block text-[10px] text-ink-3 leading-snug">
+              {{ mapSourceLabel }}
+            </span>
+          </span>
         </div>
         <!-- Vær fra MET Norway. Nedbøren skriver PERIODEN med («0,4 mm/1 t» vs
              «/6 t») fordi MET slutter å levere 1-times-oppløsning etter et

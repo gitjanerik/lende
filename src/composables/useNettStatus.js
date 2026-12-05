@@ -1,8 +1,8 @@
 import { ref, computed, onScopeDispose } from 'vue'
 
 // Én kilde til «er vi på nett?». Lå i tre kopier med MOTSATT FORTEGN fram til
-// v6.5.0 — MapView init-et `navigator.onLine === false`, GravelPlannerView
-// `!navigator.onLine` — og en migrasjon som snur et fortegn er en stille feil.
+// v6.5.0 — MapView init-et `navigator.onLine === false`, den nå slettede
+// ruteplanleggeren `!navigator.onLine` — og en migrasjon som snur et fortegn er en stille feil.
 // Derfor eksponeres BEGGE retningene som computeds; ingen kaller trenger å
 // negere selv.
 //

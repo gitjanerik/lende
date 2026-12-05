@@ -211,7 +211,7 @@ Sovende — uoppnåelig med dagens ekvidistanse-liste (10/20/25/50 i `equidistan
 - Gaussisk konturglatting (krever DEM ≤ 3,5 m, `mapBuilder.js:1175`) — kyst-oppgraderingen stopper på 5 m.
 - Eldre lagrede kart med 5 m ekvidistanse kan nå grenene via `useMapExtend` (`m.equidistance`).
 
-Bekreftet levende, så ingen rydder dem: `tileCache.js` (mosaikk-tak), `webMercator.js` og `tileBackground.js` (picker/ruteplanlegger), `skeleton.js` (via `detectCliffs`), `ventendeFliser.js`, `linjeDedup.js`.
+Bekreftet levende, så ingen rydder dem: `tileCache.js` (mosaikk-tak), `tileBackground.js` (picker; `webMercator.js` falt med ruteplanleggeren i v9.0.2), `skeleton.js` (via `detectCliffs`), `ventendeFliser.js`, `linjeDedup.js`.
 
 ### F. Målinger som mangler
 

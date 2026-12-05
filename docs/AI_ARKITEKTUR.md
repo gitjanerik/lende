@@ -68,7 +68,7 @@ function-defs via Workers AI), appen kjører dem lokalt i nettleseren mot
 samme maskineri som resten av appen. Ingen remote-MCP, ingen ny infrastruktur.
 
 - **Verktøysettet** (`src/lib/lendeAiTools.js`): `sok_sted` (geocode.js),
-  `mine_kart_og_ruter` (mapStorage), `apne_kart`, `foreslaa_nytt_kart`
+  `mine_kart` (mapStorage), `apne_kart`, `foreslaa_nytt_kart`
   (navigerer til /nytt med utfylte felter — brukeren bekrefter og bygger
   selv), `vis_tur_i_3d` (dyplenke-params som `parseTourQuery` leser).
 - **Løkka** bor i `useLendeChat.send`: maks 4 verktøy-runder, sekvensiell

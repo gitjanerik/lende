@@ -1,20 +1,18 @@
 <script setup>
-// Kart- og rute-biblioteket: fane-veksler, «Mine kart» med lag-nytt-flyten, og
-// «Mine ruter» med del/stjerne/slett. Trukket ut av MapHomeView (v2.4.16) fordi
-// hovedmenyen nå åpner de samme listene som modal — forsiden og modalen deler
-// denne komponenten i stedet for å duplisere 500 linjer liste-logikk.
+// Kart-biblioteket: «Mine kart» med lag-nytt-flyten. Trukket ut av MapHomeView
+// (v2.4.16) fordi hovedmenyen åpner den samme lista som modal — forsiden og
+// modalen deler denne komponenten i stedet for å duplisere liste-logikken.
 //
 // Verten eier ramme, padding, scroll og tekst-skalering; her ligger innholdet.
-import { ref, computed, watch, nextTick, onMounted, onActivated, onUnmounted, onDeactivated } from 'vue'
+import { ref, computed, watch, onMounted, onActivated, onUnmounted, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
-import { listMaps, loadMap, deleteMap, clearAll, renameMap, listGravelRoutes, deleteGravelRoute, updateGravelRoute } from '../lib/mapStorage.js'
+import { listMaps, loadMap, deleteMap, clearAll, renameMap } from '../lib/mapStorage.js'
 import { importerKartPakke } from '../lib/kartImport.js'
 import { PAKKE_FILENDELSE, lesefeilPaaNorsk } from '../lib/kartPakke.js'
 import { delEllerLastNedFil, pakkKartTilFil } from '../lib/kartFilDeling.js'
 import { APP_VERSION } from '../version.js'
 import { arkExtentFor } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
-import { routeShareToken, MAX_SHARE_ROUTES } from '../lib/routeShare.js'
 import { stjerneAntall } from '../lib/stjerneminner.js'
 
 // Entall/flertall skrives ut fordi tittelen er hele setningen brukeren hører
@@ -35,12 +33,7 @@ import { reverseGeocode } from '../lib/geocode.js'
 import { gpsFeilTekst, GPS_IKKE_STOTTET } from '../lib/gpsFeil.js'
 import { mikrofonFeilForklaring } from '../lib/mikrofonFeil.js'
 
-// Fanen eies av VERTEN: forsiden speiler den mot ?tab=, modalen setter den fra
-// menyvalget. Toveis, så brukeren kan bytte fane inne i begge.
 const props = defineProps({
-  tab: { type: String, default: 'kart' },
-  // Fane-raden øverst. Av i menyens modaler — se malen for hvorfor.
-  showTabs: { type: Boolean, default: true },
   // Forsiden viser PWA-install-CTA-en nederst; i modalen ville den bare
   // konkurrert med menyens egen «Installer som app».
   showInstall: { type: Boolean, default: true },
@@ -59,7 +52,7 @@ const props = defineProps({
 // navigerte knappen alltid, så i modalen forsvant både menyen og modalen.
 // v6.5.45: nyttelasten { gps: true } er borte. Den grønne knappen i søkefeltet
 // BYGGER nå her — se onGpsBygg — så «Flere valg» åpnes bare av «Flere valg».
-const emit = defineEmits(['update:tab', 'open-picker', 'navigert'])
+const emit = defineEmits(['open-picker', 'navigert'])
 
 const router = useRouter()
 
@@ -87,29 +80,9 @@ const maps = ref([])
 const alleFliser = ref([])
 const loading = ref(true)
 
-// ── Faner: Turkart / Ruteplanlegger ───────────────────────────────────────
-// Hjem-siden er fellesside for begge modusene: «Turkart»-fanen viser lag-nytt +
-// Mine kart, «Ruteplanlegger»-fanen viser Mine ruter. Hovedmenyen navigerer hit
-// med ?tab=kart|rute.
-const activeTab = ref(props.tab === 'rute' ? 'rute' : 'kart')
-watch(() => props.tab, (t) => { if (t === 'rute' || t === 'kart') activeTab.value = t })
-watch(activeTab, (t) => emit('update:tab', t))
-
 // Lag-nytt-flyten (søk/GPS/Flere valg) vises alltid øverst i fanen — søk er
 // hovedflyten, også når brukeren har kart fra før (v3.0.20; det gamle
 // «+ Nytt kart»-utfoldingssteget er fjernet).
-
-const savedRoutes = ref([])
-
-function formatRouteInfo(r) {
-  const parts = []
-  if (Number.isFinite(r.lengthM)) parts.push(`${(r.lengthM / 1000).toFixed(1)} km`)
-  if (Number.isFinite(r.gravelShare)) parts.push(`${Math.round(r.gravelShare * 100)} % grus`)
-  if (r.opprettet) {
-    parts.push(new Date(r.opprettet).toLocaleDateString('no-NO', { day: '2-digit', month: 'short', year: 'numeric' }))
-  }
-  return parts.join(' · ')
-}
 
 // ALL navigasjon ut av dette panelet går her, og `navigert` fyres FØR pushen.
 // Samme lærdom som den slettede Fritt lende-snarveien (v6.5.33): verten lukker
@@ -125,145 +98,6 @@ function gaaTil(to) {
   emit('navigert')
   router.push(to)
 }
-
-function openRoute(id) {
-  gaaTil({ name: 'ruteplanlegger', query: { open: id } })
-}
-
-async function onDeleteRoute(id, navn) {
-  if (!confirm(`Slett rute "${navn}"?`)) return
-  await deleteGravelRoute(id)
-  savedRoutes.value = savedRoutes.value.filter(r => r.id !== id)
-}
-
-async function onDeleteAllRoutes() {
-  if (!confirm(`Slett alle ${savedRoutes.value.length} rutene?`)) return
-  for (const r of savedRoutes.value) await deleteGravelRoute(r.id)
-  savedRoutes.value = []
-}
-
-// Stjernemerking 1–5 (portert fra planleggerens «Mine ruter»-ark): samme
-// stjerne igjen = fjern. Feltet heter `stjerner` i lagringen.
-async function onSetStars(id, stjerner) {
-  const n = Math.max(0, Math.min(5, Math.round(stjerner)))
-  const updated = await updateGravelRoute(id, { stjerner: n || null })
-  if (updated) savedRoutes.value = savedRoutes.value.map(r => (r.id === id ? updated : r))
-}
-
-// ── Sortering + stjernefilter (portert fra arket; samme localStorage-nøkkel
-// så preferansen overlever flyttingen). Filteret er økt-lokalt. ─────────────
-const SORT_LS_KEY = 'lende-ruteplanlegger-sortering'
-const SORT_FIELDS = [
-  { key: 'opprettet', label: 'Dato' },
-  { key: 'lengde', label: 'Lengde' },
-  { key: 'grus-km', label: 'Km grus' },
-  { key: 'grus', label: '% grus' },
-  { key: 'stjerner', label: 'Stjerner' },
-]
-function loadSort() {
-  try {
-    const v = JSON.parse(localStorage.getItem(SORT_LS_KEY) ?? 'null')
-    if (v && SORT_FIELDS.some((f) => f.key === v.key) && ['asc', 'desc'].includes(v.dir)) return v
-  } catch { /* noop */ }
-  return { key: 'opprettet', dir: 'desc' }
-}
-const savedSort = ref(loadSort())
-watch(savedSort, (v) => {
-  try { localStorage.setItem(SORT_LS_KEY, JSON.stringify(v)) } catch { /* noop */ }
-}, { deep: true })
-const starFilter = ref(0)              // 0 = alle, -1 = uvurderte, ellers EKSAKT antall stjerner
-
-const SORT_VALUE = {
-  opprettet: (r) => r.opprettet ?? 0,
-  lengde: (r) => r.lengthM ?? 0,
-  'grus-km': (r) => (r.gravelShare ?? 0) * (r.lengthM ?? 0),
-  grus: (r) => r.gravelShare ?? -1,
-  stjerner: (r) => r.stjerner ?? 0,
-}
-const visibleSavedRoutes = computed(() => {
-  const val = SORT_VALUE[savedSort.value.key] ?? SORT_VALUE.opprettet
-  const dir = savedSort.value.dir === 'asc' ? 1 : -1
-  // Eksakt stjerne-match; «Ingen» (-1) viser rutene som ennå ikke er vurdert.
-  return savedRoutes.value
-    .filter((r) => {
-      if (!starFilter.value) return true
-      const s = r.stjerner ?? 0
-      return starFilter.value === -1 ? s === 0 : s === starFilter.value
-    })
-    .slice()
-    .sort((a, b) => dir * (val(a) - val(b)) || (b.opprettet - a.opprettet))
-})
-
-// ── Deling (portert fra arket): én rute eller «Del mine ruter …»-velgemodus —
-// inntil MAX_SHARE_ROUTES i ÉN lenke (?r=<token>&r=…, se lib/routeShare.js).
-const shareState = ref('idle')    // 'idle' | 'copied' | 'error'
-let shareResetTimer = null
-
-async function performShare(url, title, text) {
-  if (!url) return
-  const shareData = { title, text, url }
-  if (typeof navigator.share === 'function') {
-    try {
-      if (typeof navigator.canShare === 'function' && !navigator.canShare(shareData)) {
-        throw new Error('share-data-rejected')
-      }
-      await navigator.share(shareData)
-      return
-    } catch (err) {
-      if (err?.name === 'AbortError') return
-      // fall gjennom til clipboard-fallback
-    }
-  }
-  try {
-    await navigator.clipboard.writeText(url)
-    shareState.value = 'copied'
-  } catch {
-    shareState.value = 'error'
-  }
-  if (shareResetTimer) clearTimeout(shareResetTimer)
-  shareResetTimer = setTimeout(() => { shareState.value = 'idle' }, 2200)
-}
-
-function shareUrlForTokens(tokens) {
-  const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}`
-  return `${base}/ruteplanlegger?${tokens.map((t) => 'r=' + encodeURIComponent(t)).join('&')}`
-}
-
-function onShareRoute(rec) {
-  const token = routeShareToken(rec)
-  if (!token) return
-  void performShare(shareUrlForTokens([token]), rec.navn, rec.navn)
-}
-
-const shareSelectMode = ref(false)
-const shareSelected = ref([])          // rute-id-er i valgt rekkefølge
-
-function startShareSelect() {
-  shareSelectMode.value = true
-  shareSelected.value = []
-}
-function cancelShareSelect() {
-  shareSelectMode.value = false
-  shareSelected.value = []
-}
-function toggleShareSelect(id) {
-  const cur = shareSelected.value
-  if (cur.includes(id)) shareSelected.value = cur.filter((x) => x !== id)
-  else if (cur.length < MAX_SHARE_ROUTES) shareSelected.value = [...cur, id]
-}
-function onShareSelectedRoutes() {
-  const recs = shareSelected.value
-    .map((id) => savedRoutes.value.find((r) => r.id === id))
-    .filter(Boolean)
-  const tokens = recs.map(routeShareToken).filter(Boolean)
-  if (!tokens.length) return
-  const navn = recs.map((r) => r.navn).filter(Boolean)
-  const tekst = tokens.length === 1
-    ? (navn[0] ?? 'Grusrute')
-    : `${tokens.length} grusruter: ${navn.slice(0, 3).join(', ')}${navn.length > 3 ? ' …' : ''}`
-  void performShare(shareUrlForTokens(tokens), tekst, tekst)
-}
-watch(activeTab, () => { cancelShareSelect() })
 
 // Standard kartstørrelse/format/ekvidistanse (settes i MapView «Innstillinger»).
 // Størrelse: null = DEFAULT_MAP_WIDTH_KM. Format styrer aspektet (kvadrat/
@@ -289,10 +123,7 @@ async function refresh() {
     const alle = await listMaps()
     alleFliser.value = alle
     maps.value = alle.filter(m => !m.isAuto)
-    savedRoutes.value = await listGravelRoutes()
-  } catch {
-    savedRoutes.value = []
-  } finally {
+  } catch { /* lista står som den var */ } finally {
     loading.value = false
   }
 }
@@ -517,8 +348,8 @@ const showResults = computed(() =>
 // samme — det er hele skillet mot «Flere valg», der et sted bare VELGES og
 // brukeren gjør resten av innstillingene selv.
 // Byggingen tar 5–30 sekunder mot Overpass og Kartverket, og overlegget som
-// dekker skjerma imens hadde ingen vei ut. Avbryteren er den samme
-// AbortController-en Ruteplanleggeren bruker — `buildMapFromCenter`
+// dekker skjerma imens hadde ingen vei ut. Avbryteren er en
+// AbortController — `buildMapFromCenter`
 // videresender signalet helt ned i hver enkelt henting.
 let byggAvbryter = null
 
@@ -627,7 +458,7 @@ watch(() => props.byggFra, (p) => {
 }, { immediate: true })
 
 // ── Tastaturnavigasjon (desktop) ────────────────────────────────────────
-// Samme combobox-mønster som MapPickerView/GravelPlannerView: pil ned/opp
+// Samme combobox-mønster som MapPickerView: pil ned/opp
 // markerer, Enter velger, Escape nullstiller. To lister deler mønsteret:
 //   1. Søketreff (når nedtrekket er åpent) — Enter bygger kart der.
 //   2. «Mine kart» (ellers) — Enter åpner det markerte kartet.
@@ -659,73 +490,17 @@ function onWindowKeydown(e) {
   onMapsKeydown(e)
 }
 
-// Piltaster bytter fane, som i APG-ens tab-mønster. Home/End tas med fordi de
-// er billige og forventet i en fane-rad med bare to elementer også.
-function onTabKeydown(e) {
-  const rekke = ['kart', 'rute']
-  const i = rekke.indexOf(activeTab.value)
-  let neste = null
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') neste = rekke[(i + 1) % rekke.length]
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') neste = rekke[(i - 1 + rekke.length) % rekke.length]
-  else if (e.key === 'Home') neste = rekke[0]
-  else if (e.key === 'End') neste = rekke[rekke.length - 1]
-  if (!neste) return
-  e.preventDefault()
-  activeTab.value = neste
-  nextTick(() => document.getElementById(`hjem-fane-${neste}`)?.focus())
-}
-
 // Duplikat-add er ufarlig (samme funksjonsreferanse er no-op), så mounted +
 // activated kan begge legge til — viewet lever i keep-alive.
 onMounted(() => window.addEventListener('keydown', onWindowKeydown))
 onActivated(() => window.addEventListener('keydown', onWindowKeydown))
-onUnmounted(() => {
-  window.removeEventListener('keydown', onWindowKeydown)
-  if (shareResetTimer) clearTimeout(shareResetTimer)
-})
+onUnmounted(() => window.removeEventListener('keydown', onWindowKeydown))
 onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
 </script>
 
 <template>
 
-  <!-- Fane-veksler (samme segment-stil som Om-siden): hjem-siden er felles
-       for turkart (Mine kart) og ruteplanlegger (Mine ruter).
-
-       IKKE I MODALENE (v6.5.35). Hovedmenyen åpner «Mine kart» og «Mine ruter»
-       som hver sin side med sin egen tittel, og en fane-rad der er en snarvei
-       til den andre halvdelen av appen midt inne i den ene: den motsier
-       tittelen over seg, og de to funksjonene brukes aldri samtidig. Etter at
-       modus-bryteren gikk ut av menyen (samme versjon) er menyen det ene
-       stedet man bytter halvdel — så raden hadde blitt appens siste sted der
-       navigasjonen mellom dem ligger gjemt inne i noe annet.
-
-       Hjem-siden BEHOLDER den: der er `?tab=` en ekte rute-kontrakt med egne
-       redirects og røyk-sjekker, og siden er per definisjon fellessiden. -->
-  <!-- Ekte tablist (v6.5.48): to knapper som SER ut som faner ble annonsert som
-       to uavhengige knapper, uten at noe sa hvilken halvdel man sto i. Roving
-       tabindex + piltaster er APG-mønsteret — TAB hopper til innholdet, pilene
-       bytter fane. -->
-  <div v-if="showTabs" role="tablist" aria-label="Mine kart og ruter"
-       @keydown="onTabKeydown"
-       class="flex gap-1 p-1 rounded-xl bg-ink/5 border border-ink/10 mb-4">
-    <button id="hjem-fane-kart" role="tab" :aria-selected="activeTab === 'kart'"
-            aria-controls="hjem-panel-kart" :tabindex="activeTab === 'kart' ? 0 : -1"
-            @click="activeTab = 'kart'"
-            class="flex-1 py-2 rounded-lg text-[13px] font-medium transition"
-            :class="activeTab === 'kart' ? 'bg-[#ffd84a] text-zinc-900' : 'text-ink-3 active:text-ink'">
-      Turkart{{ maps.length ? ` (${maps.length})` : '' }}
-    </button>
-    <button id="hjem-fane-rute" role="tab" :aria-selected="activeTab === 'rute'"
-            aria-controls="hjem-panel-rute" :tabindex="activeTab === 'rute' ? 0 : -1"
-            @click="activeTab = 'rute'"
-            class="flex-1 py-2 rounded-lg text-[13px] font-medium transition"
-            :class="activeTab === 'rute' ? 'bg-[#ffd84a] text-zinc-900' : 'text-ink-3 active:text-ink'">
-      Ruteplanlegger{{ savedRoutes.length ? ` (${savedRoutes.length})` : '' }}
-    </button>
-  </div>
-
-  <div id="hjem-panel-kart" role="tabpanel" aria-labelledby="hjem-fane-kart"
-       v-if="activeTab === 'kart'">
+  <div id="hjem-panel-kart">
   <!-- Lag-nytt-flyten (søk/GPS/Flere valg) ligger alltid øverst — søk er
        hovedflyten. Kartlista følger rett under, uten egen «Mine kart»-label. -->
   <div class="flex items-center justify-between mb-2 mt-3">
@@ -1054,227 +829,6 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
 
   <!-- Tegnforklaring-knappen er fjernet fra forsiden (v9.3.38) — den finnes
        fortsatt som hurtigvalg inne i kart-visningen (MapView-drawer). -->
-  </div>
-
-  <!-- Ruteplanlegger-fanen: Mine ruter øverst, «+ Ny rute» som diskret
-       handling. Hele forvaltnings-flyten (stjerner/sortering/deling) bor
-       HER — portert fra planleggerens gamle «Mine ruter»-ark. -->
-  <div id="hjem-panel-rute" role="tabpanel" aria-labelledby="hjem-fane-rute" v-else>
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <span class="text-ink-4 text-[11px] uppercase tracking-wide">Mine ruter
-        <span v-if="starFilter && savedRoutes.length"
-              class="normal-case tracking-normal">· {{ visibleSavedRoutes.length }} av {{ savedRoutes.length }}</span>
-      </span>
-      <button v-if="!loading && savedRoutes.length > 0"
-              @click="gaaTil('/rute')"
-              class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[12px] font-medium
-                     bg-emerald-700 text-white
-                     transition active:scale-95">
-        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-             stroke-width="2.4" stroke-linecap="round">
-          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        Ny rute
-      </button>
-    </div>
-
-    <!-- Verktøylinje (kun med flere ruter): velg-modus-handlinger ELLER
-         sortering (persistert) + stjernefilter + dele-inngang. -->
-    <div v-if="savedRoutes.length > 1" class="mb-3 space-y-1.5">
-      <template v-if="shareSelectMode">
-        <div class="flex gap-1.5">
-          <button @click="onShareSelectedRoutes" :disabled="!shareSelected.length"
-                  class="flex-1 px-3 py-2 rounded-lg text-[12px] font-semibold border transition
-                         active:scale-95 disabled:opacity-40 bg-emerald-500/20
-                         border-emerald-400/50 text-emerald-100">
-            {{ shareState === 'copied' ? 'Lenke kopiert!'
-               : `Del ${shareSelected.length ? `(${shareSelected.length})` : ''} ruter` }}
-          </button>
-          <button @click="cancelShareSelect"
-                  class="px-3 py-2 rounded-lg text-[12px] font-medium border bg-ink/5
-                         border-ink/15 text-ink-3 active:scale-95 transition">Avbryt</button>
-        </div>
-        <div class="text-[10px] text-ink-4">
-          Trykk på rutene du vil dele (inntil {{ MAX_SHARE_ROUTES }}) — mottakeren får alle i én lenke.
-        </div>
-      </template>
-      <div v-else class="flex gap-1.5 items-center">
-        <label class="sr-only" for="hjem-rute-sortering">Sorter etter</label>
-        <select id="hjem-rute-sortering" v-model="savedSort.key"
-                class="flex-1 min-w-0 px-2 py-1.5 rounded-lg text-[11px] bg-surface-2 border
-                       border-ink/15 text-ink-2">
-          <option v-for="f in SORT_FIELDS" :key="f.key" :value="f.key">{{ f.label }}</option>
-        </select>
-        <button @click="savedSort.dir = savedSort.dir === 'desc' ? 'asc' : 'desc'"
-                :aria-label="savedSort.dir === 'desc' ? 'Synkende — bytt til stigende' : 'Stigende — bytt til synkende'"
-                class="shrink-0 w-8 h-8 rounded-lg border bg-ink/5 border-ink/15 text-ink-2
-                       flex items-center justify-center active:scale-95 transition">
-          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <template v-if="savedSort.dir === 'desc'">
-              <line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/>
-            </template>
-            <template v-else>
-              <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
-            </template>
-          </svg>
-        </button>
-        <label class="sr-only" for="hjem-rute-stjernefilter">Stjernefilter</label>
-        <select id="hjem-rute-stjernefilter" v-model.number="starFilter"
-                class="shrink-0 w-[5.5rem] px-2 py-1.5 rounded-lg text-[11px] bg-surface-2 border
-                       border-ink/15"
-                :class="starFilter ? 'text-amber-300 border-amber-400/40' : 'text-ink-2'">
-          <option :value="-1">Ingen</option>
-          <option :value="0">★ Alle</option>
-          <option :value="5">★ 5</option>
-          <option :value="4">★ 4</option>
-          <option :value="3">★ 3</option>
-          <option :value="2">★ 2</option>
-          <option :value="1">★ 1</option>
-        </select>
-        <button @click="startShareSelect"
-                class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border
-                       bg-sky-500/25 border-sky-400/60 text-sky-100 active:scale-95 transition">
-          Del …
-        </button>
-      </div>
-    </div>
-
-    <div v-if="savedRoutes.length && !visibleSavedRoutes.length"
-         class="text-[13px] text-ink-4 text-center py-6">
-      <template v-if="starFilter === -1">Alle rutene er vurdert — ingen uten stjerner.</template>
-      <template v-else>Ingen ruter med {{ starFilter }} {{ starFilter === 1 ? 'stjerne' : 'stjerner' }} ennå.</template>
-    </div>
-
-    <!-- I velg-modus toggler HELE kortet valget (samme UX som arket). -->
-    <div v-for="rec in visibleSavedRoutes" :key="rec.id"
-         class="mb-2 rounded-lg border overflow-hidden"
-         :class="[shareSelectMode ? 'cursor-pointer active:opacity-80 transition' : '',
-                  shareSelectMode && shareSelected.includes(rec.id)
-                    ? 'ring-1 ring-sky-400/70 bg-sky-500/[0.08] border-sky-400/40'
-                    : 'border-ink/10 bg-ink/[0.03]']"
-         @click="shareSelectMode && toggleShareSelect(rec.id)">
-      <!-- Samme oppdeling som kart-kortet (v6.5.47): teksten får hele bredden,
-           og det man kan GJØRE med ruta ligger under den. Del og slett satt før
-           til høyre for navnet og spiste den bredden de to tekstlinjene trengte.
-           I velg-modus er kortet én trykkflate, så åpne-knappen faller bort. -->
-      <component :is="shareSelectMode ? 'div' : 'button'"
-                 :type="shareSelectMode ? undefined : 'button'"
-                 @click="shareSelectMode || openRoute(rec.id)"
-                 class="w-full text-left flex items-center gap-3 px-4 pt-3"
-                 :class="shareSelectMode ? 'pb-3' : 'pb-1 active:opacity-70 transition'">
-        <!-- Samme grunn som på kart-kortet: identisk på hver rad, og dyrt i
-             bredde på en stående telefon med stor tekst. -->
-        <svg viewBox="0 0 24 24" class="hidden md:block w-5 h-5 shrink-0 text-ink-4" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-             aria-hidden="true">
-          <circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/>
-          <path d="M9 19h6a3 3 0 0 0 3-3V8"/><path d="M6 16V8a3 3 0 0 1 3-3h6"/>
-        </svg>
-        <div class="flex-1 min-w-0">
-          <div class="font-medium text-[14px] truncate text-ink">{{ rec.navn }}</div>
-          <div class="text-[12px] text-ink-4 truncate">{{ formatRouteInfo(rec) }}</div>
-        </div>
-        <!-- Velg-modus: sjekkboks-visual i stedet for del/slett -->
-        <div v-if="shareSelectMode"
-             class="shrink-0 w-6 h-6 rounded-md border flex items-center justify-center transition"
-             :class="shareSelected.includes(rec.id) ? 'bg-sky-500 border-sky-400' : 'border-ink/30'">
-          <svg v-if="shareSelected.includes(rec.id)" viewBox="0 0 24 24" class="w-4 h-4 text-ink"
-               fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"
-               stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-        </div>
-      </component>
-
-      <!-- Stjernemerking 1–5: samme stjerne igjen = fjern. Den står OVER
-           handlingsraden og i motsatt ende av den: en stjerne er en vurdering
-           man endrer ofte og bommer på uten straff, mens slett-knappen er
-           endelig. Ligger de på samme linje, er de to naboer på 8 px. -->
-      <div v-if="!shareSelectMode" class="px-3 pl-11 flex items-center gap-0.5">
-        <button v-for="s in 5" :key="s" type="button"
-                @click="onSetStars(rec.id, (rec.stjerner ?? 0) === s ? 0 : s)"
-                :aria-label="`Gi ${s} ${s === 1 ? 'stjerne' : 'stjerner'}`"
-                :aria-pressed="(rec.stjerner ?? 0) >= s"
-                class="w-9 h-9 flex items-center justify-center active:scale-90 transition
-                       focus-visible:outline-2 focus-visible:outline-offset-1
-                       focus-visible:outline-amber-400 rounded-lg"
-                :class="(rec.stjerner ?? 0) >= s ? 'text-amber-400' : 'text-ink-4'">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" aria-hidden="true"
-               :fill="(rec.stjerner ?? 0) >= s ? 'currentColor' : 'none'"
-               stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Handlingsraden ligger UTENFOR åpne-knappen, ikke oppå den: en knapp i
-           en knapp er ugyldig markup. Motsatt ende av stjernene, med en hel
-           raddbredde imellom. -->
-      <div v-if="!shareSelectMode" class="flex items-center justify-end gap-1 px-3 pb-2">
-        <button type="button" @click="onShareRoute(rec)" :aria-label="`Del ${rec.navn}`"
-                class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
-                       active:bg-ink/10 active:text-ink
-                       focus-visible:outline-2 focus-visible:outline-offset-1
-                       focus-visible:outline-emerald-400">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-          </svg>
-        </button>
-        <button type="button" @click="onDeleteRoute(rec.id, rec.navn)"
-                :aria-label="`Slett ${rec.navn}`"
-                class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
-                       active:bg-ink/10 active:text-ink
-                       focus-visible:outline-2 focus-visible:outline-offset-1
-                       focus-visible:outline-emerald-400">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="3 6 5 6 21 6"/>
-            <path d="M19 6 L18 20 a2 2 0 0 1 -2 2 H8 a2 2 0 0 1 -2 -2 L5 6"/>
-            <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <!-- Samme tonede destruktive stil som «Slett alle kart» over (v4.8.3). -->
-    <button v-if="!loading && savedRoutes.length > 1 && !shareSelectMode"
-            @click="onDeleteAllRoutes"
-            class="w-full mt-3 rounded-lg px-4 py-2.5 text-[13px] font-medium border transition
-                   bg-red-500/15 border-red-400/40 text-red-100
-                   active:bg-red-500/25 active:scale-[0.99]
-                   flex items-center justify-center gap-2">
-      <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 7h16M9 7V5h6v2m-8 0 1 13h8l1-13"/>
-      </svg>
-      Slett alle ({{ savedRoutes.length }}) ruter
-    </button>
-
-    <div v-if="!loading && savedRoutes.length === 0"
-         class="mt-10 flex flex-col items-center text-center">
-      <svg viewBox="0 0 24 24" class="w-14 h-14 text-ink-4" fill="none"
-           stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/>
-        <path d="M9 19h6a3 3 0 0 0 3-3V8"/><path d="M6 16V8a3 3 0 0 1 3-3h6"/>
-      </svg>
-      <div class="mt-4 text-[15px] font-semibold text-ink-2">Ingen lagrede ruter ennå</div>
-      <div class="mt-1.5 text-[13px] text-ink-4 leading-relaxed max-w-[18rem]">
-        Planlegg en rute fra A til B i ruteplanleggeren og lagre den — så finner du den igjen her.
-      </div>
-      <button @click="gaaTil('/rute')"
-              class="mt-5 w-full py-3.5 rounded-xl bg-emerald-700 text-white font-semibold
-                     flex items-center justify-center gap-2 shadow-md
-                     active:scale-[0.99] transition">
-        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/>
-          <path d="M9 19h6a3 3 0 0 0 3-3V8"/><path d="M6 16V8a3 3 0 0 1 3-3h6"/>
-        </svg>
-        <span>Åpne ruteplanleggeren</span>
-      </button>
-    </div>
   </div>
 
   <!-- «Installer som app»: nederst, diskret — skal ikke konkurrere med

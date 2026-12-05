@@ -8,6 +8,16 @@ export function fmtKm(m) {
   return `${km.toFixed(1).replace('.', ',')} km`
 }
 
+/**
+ * «Gått av totalt» i ÉN streng: «1,7/3,4 km». Enheten står én gang, så boksen
+ * rommer begge tallene der det før sto to bokser.
+ */
+export function fmtKmAv(gaattM, totaltM) {
+  if (!Number.isFinite(gaattM) || !Number.isFinite(totaltM)) return '–'
+  const tall = (m) => fmtKm(m).replace(' km', '')
+  return `${tall(Math.min(gaattM, totaltM))}/${tall(totaltM)} km`
+}
+
 export function fmtDurationMin(min) {
   if (!Number.isFinite(min) || min < 0) return null
   const rounded = Math.round(min)

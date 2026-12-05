@@ -293,14 +293,12 @@ const SJEKKER = [
     },
   },
   {
-    // v7.8.5: mini-kartet i punkt-arket TOK draget — også det loddrette — så et
-    // forsøk på å rulle videre i arket zoomet insetet i stedet. Gestene ligger
-    // nå bak en bryter som er AV som standard, og krysshår-knappen (veien
-    // tilbake til utsnittet man åpnet med) finnes bare når den er PÅ.
-    // Enhetstester ser ingenting av dette: `touch-action` og viewBox-en er
-    // begge layout/DOM-tilstand i et imperativt bygget SVG.
-    navn: 'detalj-insetets gester ligger bak en bryter, og krysshåret sentrerer',
-    domene: 'ContextMenuSheet + useDetailInset',
+    // v9.0.1: mini-kartet i punkt-arket er FJERNET på bestilling. Det som sto
+    // under det — målestokk, ekvidistanse og kildene — står nå sammen med
+    // kartstørrelsen i «Kartdata»-rada, og det er den delen som ikke må bli
+    // med ut.
+    navn: 'punkt-arket har kartfakta og ikke noe minikart',
+    domene: 'ContextMenuSheet',
     async kjør(page) {
       await lukkDrawer(page)
       await page.evaluate(() => {
@@ -312,7 +310,6 @@ const SJEKKER = [
         }))
       })
       await page.waitForTimeout(600)
-      // Detalj-blokka er v-if-gatet på MAKSIMERT skuffe — dra håndtaket opp.
       const h = await page.evaluate(() => {
         const el = [...document.querySelectorAll('.cursor-grab')]
           .find((e) => e.offsetParent && e.closest('.drawer-shell'))
@@ -330,104 +327,33 @@ const SJEKKER = [
       await page.mouse.up()
       await page.waitForTimeout(700)
 
-      const les = () => page.evaluate(() => {
-        const ark = document.querySelector('.drawer-shell')
-        const label = [...ark.querySelectorAll('label')]
-          .find((l) => /knip for zoom/.test(l.textContent))
-        const blokk = label?.closest('.px-4')
-        const host = blokk?.querySelector('div[class*="aspect-"]')
-        const svg = host?.querySelector('svg')
-        const header = ark.querySelector('.border-b')
+      const d = await page.evaluate(() => {
+        const ark = [...document.querySelectorAll('.drawer-shell')].find((e) => e.offsetParent)
+        const fakta = ark?.querySelector('[data-kartfakta]')
         return {
-          harBryter: !!label?.querySelector('button[role="switch"]'),
-          pa: label?.querySelector('button[role="switch"]')?.getAttribute('aria-checked'),
-          touch: svg ? getComputedStyle(svg).touchAction : null,
-          viewBox: svg?.getAttribute('viewBox') ?? null,
+          fakta: fakta?.innerText.replace(/\s+/g, ' ').trim() ?? null,
+          kart: ark ? ark.querySelectorAll('svg.isom-map, svg[viewBox] [data-layer]').length : -1,
+          bryter: !!ark && /knip for zoom/.test(ark.innerText),
           krysshår: !!document.querySelector('[aria-label="Sentrer detaljkartet på punktet"]'),
-          blokkTekst: blokk?.innerText ?? '',
-          headerTekst: header?.innerText ?? '',
         }
       })
-
-      const av = await les()
-      if (!av.harBryter) throw new Error('fant ingen gest-bryter over detalj-insetet')
-      if (av.pa !== 'false') throw new Error('bryteren står PÅ fra start — den skal være av')
-      if (av.touch === 'none') {
-        throw new Error('insetet svelger draget med bryteren av — arket kan ikke rulles')
-      }
-      if (av.krysshår) throw new Error('krysshår-knappen vises med gestene av')
-      // Kart-faktaene flyttet ut av headeren og inn under Detaljer (v7.8.5).
-      const fakta = /1:\s?\d|Høydekurver|ISOM/i
-      if (fakta.test(av.headerTekst)) {
-        throw new Error('kart-faktaene står ennå i headeren')
-      }
-      if (!fakta.test(av.blokkTekst)) {
-        throw new Error('kart-faktaene kom ikke med under Detaljer')
-      }
-
-      await page.locator('label:has-text("knip for zoom") button[role="switch"]').first().click()
-      await page.waitForTimeout(300)
-      const pa = await les()
-      if (pa.pa !== 'true') throw new Error('bryteren slo ikke på')
-      if (pa.touch !== 'none') throw new Error('gestene ble ikke slått på (touch-action står igjen)')
-      if (!pa.krysshår) throw new Error('krysshår-knappen kom ikke fram med bryteren på')
-
-      // Panorer, og se at krysshåret legger utsnittet tilbake der det startet.
-      const midt = await page.evaluate(() => {
-        const svg = document.querySelector('.drawer-shell div[class*="aspect-"] svg')
-        const r = svg.getBoundingClientRect()
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-      })
-      await page.mouse.move(midt.x, midt.y)
-      await page.mouse.down()
-      for (let i = 1; i <= 6; i++) {
-        await page.mouse.move(midt.x - i * 8, midt.y - i * 4)
-        await page.waitForTimeout(20)
-      }
-      await page.mouse.up()
-      await page.waitForTimeout(200)
-      const flyttet = await les()
-      if (flyttet.viewBox === pa.viewBox) {
-        throw new Error('draget flyttet ikke utsnittet — gest-gaten slipper ingenting gjennom')
-      }
-      await page.locator('[aria-label="Sentrer detaljkartet på punktet"]').first().click()
-      await page.waitForTimeout(250)
-      const tilbake = await les()
-      if (tilbake.viewBox !== pa.viewBox) {
-        throw new Error(`krysshåret sentrerte ikke: ${tilbake.viewBox} mot ${pa.viewBox}`)
-      }
-
-      // v8.0.34: insetet viste ALLE navn, i en skrift som vokste med hvert
-      // knip — navn oppå hverandre i 60 px på et tett ark. Zoom inn og mål
-      // det man ser: ingen etikett høyere enn en lesbar linje, og ingen to
-      // synlige oppå hverandre. Demokartet har ingen navn; da måles bare at
-      // passet kjører uten å kaste.
-      await page.mouse.move(midt.x, midt.y)
-      for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(30) }
-      await page.waitForTimeout(300)
-      const navn = await page.evaluate(() => {
-        const svg = document.querySelector('.drawer-shell div[class*="aspect-"] svg')
-        const B = svg.getBoundingClientRect()
-        const r = [...svg.querySelectorAll('text[data-label]:not([data-label="veinummer"])')]
-          .filter((t) => t.style.visibility !== 'hidden' && !t.closest('defs'))
-          .map((t) => t.getBoundingClientRect())
-          .filter((q) => q.width && q.right > B.left && q.left < B.right
-            && q.bottom > B.top && q.top < B.bottom)
-        let oppa = 0
-        for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
-          if (r[i].left < r[j].right && r[j].left < r[i].right
-              && r[i].top < r[j].bottom && r[j].top < r[i].bottom) oppa++
-        }
-        return { n: r.length, oppa, hoyest: Math.round(Math.max(0, ...r.map((q) => Math.min(q.height, q.width)))) }
-      })
-      if (navn.hoyest > 40) throw new Error(`en etikett i insetet er ${navn.hoyest} px høy etter zoom`)
-      if (navn.oppa) throw new Error(`${navn.oppa} par av synlige etiketter ligger oppå hverandre i insetet`)
-      await page.locator('[aria-label="Sentrer detaljkartet på punktet"]').first().click()
-
       await page.locator('button[aria-label="Lukk"]').first().click()
       await page.waitForTimeout(400)
-      return `av → arket ruller, på → ${flyttet.viewBox.split(' ')[0]} og krysshåret tilbake; `
-        + `${navn.n} etiketter etter zoom, ingen oppå hverandre`
+
+      if (d.kart || d.bryter || d.krysshår) {
+        throw new Error('punkt-arket har fortsatt et minikart eller kontrollene til det')
+      }
+      if (!d.fakta) throw new Error('«Kartdata»-rada mangler i punkt-arket')
+      if (!/\d+([,.]\d+)? × \d+([,.]\d+)? km/.test(d.fakta)) {
+        throw new Error(`kartstørrelsen mangler i kartfakta: «${d.fakta}»`)
+      }
+      if (!/1:[\d\s\u00a0\u202f]+/.test(d.fakta) || !/Høydekurver/i.test(d.fakta)) {
+        throw new Error(`målestokk eller ekvidistanse mangler i kartfakta: «${d.fakta}»`)
+      }
+      if (!/ISOM|DEM/.test(d.fakta)) {
+        throw new Error(`kildelinja mangler i kartfakta: «${d.fakta}»`)
+      }
+      return `uten minikart; «${d.fakta}»`
     },
   },
   {
@@ -464,6 +390,12 @@ const SJEKKER = [
       const telling = await page.evaluate(() => ({
         lovet: Number((document.querySelector('[data-flere-valg]').textContent.match(/\d+/) ?? [])[0]),
         vist: document.querySelectorAll('[data-flere-valg-panel] button:not(:disabled)').length,
+        // v9.0.1: ÉN flis-stil. Handlingene var brede rader og «Nærmeste
+        // herfra» fliser; nå skal hver knapp i lista ha samme bredde.
+        bredder: [...document.querySelectorAll('[data-flere-valg-panel] button')]
+          .map((b) => Math.round(b.getBoundingClientRect().width)),
+        annotering: /Plasser annotering|Knaus|Brønn/.test(
+          document.querySelector('[data-flere-valg-panel]').innerText),
         // Lista skal stå OVER infoen, ikke under den.
         over: (() => {
           const p = document.querySelector('[data-flere-valg-panel]')
@@ -476,6 +408,10 @@ const SJEKKER = [
         throw new Error(`knappen lover ${telling.lovet} valg, lista viser ${telling.vist}`)
       }
       if (!telling.over) throw new Error('lista foldet seg ikke ut rett under knapperaden')
+      if (Math.max(...telling.bredder) - Math.min(...telling.bredder) > 1) {
+        throw new Error(`valgene har ulik bredde (${[...new Set(telling.bredder)].join(', ')} px) — de skal være like fliser`)
+      }
+      if (telling.annotering) throw new Error('ISOM-annoteringene står i lista igjen — bare stedsmerket skal være der')
       // 100 → 125 → 150 → 200. Knappen runder tilbake til 100 på det femte.
       let prosent = 0
       for (let i = 0; i < 4; i++) {
@@ -2985,9 +2921,9 @@ const SJEKKER = [
         return {
           radTopp: Math.round(radTopp),
           meny: finn('[data-hovedmeny-knapp]'),
-          // `data-kartnavn` og ikke aria-label: på et innebygd demokart kan
-          // navnet ikke endres, og da er det en statisk pille uten etikett.
-          navn: finn('[data-kartnavn]'),
+          // KARTNAVNET ER UTE AV TOPPRADA (v9.0.2): det står øverst i
+          // søkepanelet, og skal ikke kunne snike seg tilbake som en pille.
+          navnIRada: !!document.querySelector('[data-topprad] [data-kartnavn]'),
           sok: finn('button[aria-label="Søk i kart"]'),
           // TANNHJULET ER UTE AV TOPPRADA (v7.6.0) — «Valg» er en snarvei. Den
           // skal ikke kunne snike seg tilbake i god tro og gi to veier til
@@ -2999,8 +2935,10 @@ const SJEKKER = [
       if (topp.oppsett) {
         throw new Error('tannhjulet står i topprada igjen — innstillingene er snarveien «Valg»')
       }
-      for (const [id, y] of [['hamburgeren', topp.meny], ['kartnavnet', topp.navn],
-                             ['søket', topp.sok]]) {
+      if (topp.navnIRada) {
+        throw new Error('kartnavnet står i topprada igjen — det bor øverst i søkepanelet')
+      }
+      for (const [id, y] of [['hamburgeren', topp.meny], ['søket', topp.sok]]) {
         if (y == null) throw new Error(`${id} har ingen synlig boks — er den flyttet inn i raden igjen?`)
         if (y >= topp.radTopp) {
           throw new Error(`${id} står på ${y}, altså ikke over snarvei-raden på ${topp.radTopp}`)
@@ -3098,7 +3036,7 @@ const SJEKKER = [
 
       // NØYTRAL TILSTAND: raden skal ikke stå åpen inn i neste sjekk.
       await lukkSnarveiRad(page)
-      return `topprada øverst (${topp.meny}/${topp.navn}/${topp.sok}), dokka nederst `
+      return `topprada øverst (${topp.meny}/${topp.sok}), dokka nederst `
         + `(${topp.radTopp} av ${vinduH}), tannhjulet ute, håndtak ${geo.strekBredde} px `
         + 'midtstilt over raden, «Sorter» fristilt over håndtaket '
         + 'og borte i sorterings-modus'
@@ -3258,13 +3196,13 @@ const SJEKKER = [
         // bare den første raden sammenlagt. `klikkSnarvei` drar den ut først.
         await klikkSnarvei(page, 'annotering')
         await page.waitForTimeout(600)
-        await klikkTekst(page, /^Knaus$/)
+        await klikkTekst(page, /^Plasser stedsmerke$/)
         await page.waitForTimeout(400)
         if (!await indikator()) {
-          throw new Error('valgte «Knaus», men kartet sier ikke at det venter på et trykk')
+          throw new Error('slo på plassering, men kartet sier ikke at det venter på et trykk')
         }
 
-        await lukkFunksjonsSkuff(page, 'Annotering')
+        await lukkFunksjonsSkuff(page, 'Stedsmerker')
         if (await indikator()) {
           throw new Error('arket er lukket, men kartet venter fortsatt på et annoterings-trykk')
         }
@@ -3926,7 +3864,7 @@ const SJEKKER = [
     // EGEN KONTEKST MED `hasTouch`, fordi zoom-søyla er berøringens kontroll:
     // standard-konteksten rapporterer `pointer: fine` og får desktop-søyla i
     // stedet, så sjekken ville hoppet stille over det den finnes for.
-    navn: 'kompassnåla nede til høyre står i hvile og følger arket',
+    navn: 'kompassnåla i topprada står i hvile og følger arket',
     domene: 'KompassKnapp',
     krever: 'ektekart',
     maksMs: 120_000,
@@ -4470,7 +4408,7 @@ const SJEKKER = [
     //
     // EGEN KONTEKST MED `hasTouch` — kompasset gis bare til berøring, så
     // standard-konteksten ville hoppet stille over punkt 4.
-    navn: 'posisjonen er en vanlig snarvei som sentrerer, og nåla står over dokka',
+    navn: 'posisjonen er en vanlig snarvei som sentrerer, og nåla står i topprada',
     domene: 'SnarveiRad',
     maksMs: 120_000,
     async kjør(page) {
@@ -4541,21 +4479,21 @@ const SJEKKER = [
           const st = getComputedStyle(knapp)
           const pille = document.querySelector('.snarvei-pille')?.getBoundingClientRect()
           const handtak = document.querySelector('.snarvei-handle')?.getBoundingClientRect()
+          const sok = document.querySelector('[data-sok-knapp]')?.getBoundingClientRect()
           return {
-            // DOKKA STÅR UNDER (v9.0.0): nåla og linjalen hviler over den, bula
-            // medregnet, og ingen av dem ligger bak den.
-            overDokka: (pille && handtak)
-              ? Math.round(Math.min(pille.top, handtak.top) - kr.bottom) : null,
+            // NÅLA STÅR I TOPPRADA (v9.0.2), rett til venstre for søket og på
+            // samme senterlinje. Linjalen hviler fortsatt over dokka.
+            iTopprada: !!knapp.closest('[data-topprad]'),
+            tilSok: sok ? Math.round(sok.left - kr.right) : null,
+            senterAvvik: sok
+              ? Math.round(Math.abs((kr.top + kr.bottom) / 2 - (sok.top + sok.bottom) / 2)) : null,
+            sokBredde: sok ? Math.round(sok.width) : null,
             linjalOverDokka: (pille && handtak && br)
               ? Math.round(Math.min(pille.top, handtak.top) - br.bottom) : null,
             linjalHarFlate: boks ? getComputedStyle(boks).backgroundColor : null,
             iRaden: !!knapp.closest('.snarvei-rad'),
             iBoksen: boks ? boks.contains(knapp) : null,
             harStrek: !!svgLinjal,
-            nede: kr.top > window.innerHeight / 2,
-            // HØYRE KANT: nåla skal ligge nærmere høyre skjermkant enn venstre,
-            // og linjalen skal fortsatt begynne helt ute til venstre.
-            tilHoyre: Math.round(window.innerWidth - kr.right),
             linjalVenstre: br ? Math.round(br.left) : null,
             bredde: Math.round(kr.width),
             rund: parseFloat(st.borderRadius) >= kr.width / 2 - 1,
@@ -4570,22 +4508,25 @@ const SJEKKER = [
         if (kompass.iRaden) throw new Error('kompasset står fortsatt i snarvei-raden')
         if (kompass.iBoksen === null) throw new Error('fant ingen linjal å måle mot')
         if (kompass.iBoksen) throw new Error('kompasset ligger inne i linjalen igjen')
-        if (!kompass.nede) throw new Error('kompasset står ikke i nedre halvdel av skjermen')
-        if (!kompass.harStrek) throw new Error('fant ingen målestokk-strek i linjalen')
-        if (!(kompass.overDokka >= 0)) {
-          throw new Error(`kompasset overlapper dokka med ${-kompass.overDokka} px — `
-            + 'det skal hvile OVER den (restPx i useFloatAboveSheets)')
+        if (!kompass.iTopprada) throw new Error('kompasset står ikke i topprada')
+        if (!(kompass.tilSok >= 4 && kompass.tilSok <= 16)) {
+          throw new Error(`kompasset står ${kompass.tilSok} px fra søket — `
+            + 'det skal stå rett til venstre for det, med radas egen luft')
         }
+        if (kompass.senterAvvik > 1) {
+          throw new Error(`kompasset og søket er ${kompass.senterAvvik} px ute av linje`)
+        }
+        if (kompass.bredde !== kompass.sokBredde) {
+          throw new Error(`kompasset er ${kompass.bredde} px og søket ${kompass.sokBredde} px `
+            + '— de to faste ikonene skal være like store')
+        }
+        if (!kompass.harStrek) throw new Error('fant ingen målestokk-strek i linjalen')
         if (!(kompass.linjalOverDokka >= 0)) {
           throw new Error(`linjalen overlapper dokka med ${-kompass.linjalOverDokka} px`)
         }
         if (!/rgba\(0, 0, 0, 0\)|transparent/.test(kompass.linjalHarFlate || '')) {
           throw new Error(`linjalen har fått en flate igjen (${kompass.linjalHarFlate}) — `
             + 'streken og tallet skal stå rett på arket')
-        }
-        if (!(kompass.tilHoyre >= 0 && kompass.tilHoyre < 40)) {
-          throw new Error(`nåla står ${kompass.tilHoyre} px fra høyre skjermkant `
-            + '— den skal ligge i det nedre HØYRE hjørnet (v7.8.4)')
         }
         if (!(kompass.linjalVenstre !== null && kompass.linjalVenstre < 40)) {
           throw new Error(`linjalen står ${kompass.linjalVenstre} px fra venstrekanten `
@@ -4692,8 +4633,8 @@ const SJEKKER = [
         if ((await les()).trykt !== 'false') {
           throw new Error('et trykk med merket i midten slo ikke posisjonen av')
         }
-        return `én linje ved 360 px, nåla ${kompass.bredde} px i høyre hjørne `
-          + `${kompass.overDokka} px over dokka (linjalen ${kompass.linjalOverDokka} px over, `
+        return `én linje ved 360 px, nåla ${kompass.bredde} px i topprada `
+          + `${kompass.tilSok} px fra søket (linjalen ${kompass.linjalOverDokka} px over dokka, `
           + `uten boks), av→på bytter flate (${pa.flate}), ikon ${k ? k.toFixed(1) : '?'}:1; `
           + `første fix sentrerte (${etterPa} px), panorert ${panorert} px → trykk sentrerte `
           + `(${sentrert} px) → trykk slo av`
@@ -4728,8 +4669,10 @@ const SJEKKER = [
     // Tre tilstander, og alle tre er i bestillingen: uten ark står begge
     // nederst, over et MINIMERT ark står begge like høyt over peek-kanten, og
     // med arket dratt opp er begge borte.
-    navn: 'linjalen og kompassnåla deler bunnlinje, og turkartet har ingen Lende-FAB',
-    domene: 'MapView (bunnlinja) + MapScaleAttribution + KompassKnapp',
+    // v9.0.2: NÅLA ER UTE AV BUNNEN. Den står i topprada, så bunnlinja er
+    // linjalens alene — og nåla skal bli STÅENDE når et ark slås opp.
+    navn: 'linjalen dokker over arket, nåla står i topprada, og turkartet har ingen Lende-FAB',
+    domene: 'MapView (bunnlinja + topprada) + MapScaleAttribution + KompassKnapp',
     maksMs: 150_000,
     async kjør(page) {
       const resultat = []
@@ -4765,7 +4708,8 @@ const SJEKKER = [
               .filter((e) => e.offsetParent)
             const bunn = (e) => (e ? Math.round(vh - e.getBoundingClientRect().bottom) : null)
             return {
-              nal: bunn(nal),
+              nalITopp: !!nal?.closest('[data-topprad]') && nal.getBoundingClientRect().width > 0,
+              nal: sk ? Math.round(vh - sk.getBoundingClientRect().bottom) : null,
               linjal: sk ? Math.round(vh - sk.getBoundingClientRect().bottom) : null,
               // FAB-en er borte fra turkartet (v7.8.17). Aria-etiketten er
               // FabClusters egen rene chat-modus, altså nøyaktig den knappen
@@ -4777,13 +4721,11 @@ const SJEKKER = [
             }
           })
           const like = (m, hva) => {
-            if (m.nal === null || m.linjal === null) {
-              throw new Error(`ved ${skala * 100} %, ${hva}: `
-                + `${m.nal === null ? 'nåla' : 'linjalen'} er borte — begge skal stå`)
+            if (m.linjal === null) {
+              throw new Error(`ved ${skala * 100} %, ${hva}: linjalen er borte — den skal stå`)
             }
-            if (Math.abs(m.nal - m.linjal) > 2) {
-              throw new Error(`ved ${skala * 100} %, ${hva}: nåla står ${m.nal} px `
-                + `over skjermkanten og linjalen ${m.linjal} px — de skal dele bunnlinje`)
+            if (!m.nalITopp) {
+              throw new Error(`ved ${skala * 100} %, ${hva}: nåla står ikke i topprada`)
             }
           }
 
@@ -4804,10 +4746,13 @@ const SJEKKER = [
           await p2.waitForTimeout(1200)
           const midt = await les()
           if (!midt.arkHoyde) throw new Error('holdet åpnet ikke punkt-arket')
-          if (midt.nal !== null || midt.linjal !== null) {
-            throw new Error(`ved ${skala * 100} % står `
-              + `${midt.nal !== null ? 'nåla' : 'linjalen'} igjen under et `
-              + 'oppslått ark — begge skal være borte')
+          if (midt.linjal !== null) {
+            throw new Error(`ved ${skala * 100} % står linjalen igjen under et `
+              + 'oppslått ark — den skal være borte')
+          }
+          if (!midt.nalITopp) {
+            throw new Error(`ved ${skala * 100} % forsvant nåla med arket — `
+              + 'topprada er ikke bunnens, og nåla skal stå')
           }
 
           const ark = await p2.locator('.drawer-shell').first().boundingBox()
@@ -4822,12 +4767,12 @@ const SJEKKER = [
           }
           like(peek, 'over et minimert ark')
           if (!(peek.nal > peek.arkHoyde)) {
-            throw new Error(`ved ${skala * 100} % ligger begge ${peek.nal} px over kanten, `
-              + `men arkets peek er ${peek.arkHoyde} px — de står bak arket`)
+            throw new Error(`ved ${skala * 100} % ligger linjalen ${peek.nal} px over kanten, `
+              + `men arkets peek er ${peek.arkHoyde} px — den står bak arket`)
           }
           // OG IKKE SVEVENDE HØYT OVER DET: zoom-fella ga dobbelt avstand.
           if (peek.nal > peek.arkHoyde + 40) {
-            throw new Error(`ved ${skala * 100} % står de ${peek.nal - peek.arkHoyde} px `
+            throw new Error(`ved ${skala * 100} % står linjalen ${peek.nal - peek.arkHoyde} px `
               + 'over arkets peek-kant — skalerer zoomen plasseringen igjen?')
           }
           resultat.push(`${skala * 100} %: ${fritt.nal} px fritt, ingen FAB, `
@@ -4870,7 +4815,7 @@ const SJEKKER = [
     //     gamle glyfen lå 2,24 px for lavt (hale ned mot venstre), og en
     //     zoomet flate ganger opp skjevheten. Målt her mot SVG-ens EGEN boks,
     //     altså på glyfen og ikke på hvilken knapp som tilfeldigvis bærer den —
-    //     samme ikon står i FAB-en på forsiden og i ruteplanleggeren.
+    //     samme ikon står i FAB-en på forsiden.
     navn: 'Lende-chatten er siste snarvei, og bare med invitasjonstoken',
     domene: 'lib/snarveier (kunChat) + MapView SNARVEI_HANDLING',
     maksMs: 120_000,
@@ -7153,7 +7098,7 @@ const SJEKKER = [
         await page.locator('button[aria-label="Åpne meny"]').click({ timeout: 10_000 })
         await page.locator('aside[aria-label="Hovedmeny"]')
           .waitFor({ state: 'visible', timeout: 10_000 })
-        await page.locator('button.am-row-main', { hasText: 'Mine kart' })
+        await page.locator('button.am-kart')
           .click({ timeout: 10_000 })
 
         const modal = page.locator('[role="dialog"][aria-label="Mine kart"]')
@@ -7245,7 +7190,7 @@ const SJEKKER = [
         await page.locator('button[aria-label="Åpne meny"]').click({ timeout: 10_000 })
         await page.locator('aside[aria-label="Hovedmeny"]')
           .waitFor({ state: 'visible', timeout: 10_000 })
-        await page.locator('button.am-row-main', { hasText: 'Mine kart' })
+        await page.locator('button.am-kart')
           .click({ timeout: 10_000 })
         const modal = page.locator('[role="dialog"][aria-label="Mine kart"]')
         await modal.waitFor({ state: 'visible', timeout: 10_000 })
@@ -7357,6 +7302,11 @@ const SJEKKER = [
           () => !!document.querySelector('[data-kulturminne-id="royk-1"] > .stjerne-ring'),
           null, { timeout: 15_000 })
 
+        // Gulvet skrives når zoomen har SATT seg (140 ms debounce i MapView).
+        await page.waitForFunction(
+          () => document.querySelector('[data-kulturminne-id="royk-1"] > .stjerne-ring')
+            ?.hasAttribute('transform'),
+          null, { timeout: 10_000 })
         const ring = await evalMedTak(page, () => {
           const merket = document.querySelector('[data-kulturminne-id="royk-1"] > .stjerne-ring')
           const umerket = document.querySelector('[data-kulturminne-id="royk-2"] > .stjerne-ring')
@@ -7366,6 +7316,12 @@ const SJEKKER = [
             farge: cs.color,
             treff: cs.pointerEvents,
             pulser: merket.querySelectorAll('.stjerne-puls').length,
+            // SKJERMSTØRRELSEN HAR ET GULV (v9.0.2). Ringen er 8 mm i et rom
+            // av bakke-meter, altså halvannen piksel når hele arket er i
+            // bildet — den fantes, men kunne ikke ses på et gjenåpnet kart.
+            bredde: Math.round(merket.querySelector('.stjerne-ring-fast').getBoundingClientRect().width),
+            fast: Number(getComputedStyle(merket.querySelector('.stjerne-ring-fast')).opacity),
+            flate: !!merket.querySelector('.stjerne-ring-flate'),
             // Ringen skal ligge UNDER symbolet, altså først i markøren.
             forst: merket.parentElement.firstElementChild === merket,
           }
@@ -7377,11 +7333,19 @@ const SJEKKER = [
         if (ring.treff !== 'none') throw new Error(`ringen tar trykk (${ring.treff})`)
         if (ring.pulser !== 2) throw new Error(`ventet to pulser, fant ${ring.pulser}`)
         if (!ring.forst) throw new Error('ringen ligger over symbolet, ikke under')
+        if (ring.bredde < 30) {
+          throw new Error(`ringen er ${ring.bredde} px på et kart zoomet ut til hele arket — `
+            + 'gulvet (stjerneRingSkala) skal holde den synlig')
+        }
+        if (!(ring.fast >= 0.9) || !ring.flate) {
+          throw new Error(`omrisset står på ${ring.fast} og flata ${ring.flate ? 'finnes' : 'mangler'} `
+            + '— markeringen skal være tydelig også når pulsene er svake')
+        }
 
         await page.locator('button[aria-label="Åpne meny"]').click({ timeout: 10_000 })
         await page.locator('aside[aria-label="Hovedmeny"]')
           .waitFor({ state: 'visible', timeout: 10_000 })
-        await page.locator('button.am-row-main', { hasText: 'Mine kart' })
+        await page.locator('button.am-kart')
           .click({ timeout: 10_000 })
         const modal = page.locator('[role="dialog"][aria-label="Mine kart"]')
         await modal.waitFor({ state: 'visible', timeout: 10_000 })
@@ -7391,7 +7355,7 @@ const SJEKKER = [
         if (!tekst.endsWith('1')) throw new Error(`ventet «1» i pilla, fant «${tekst}»`)
 
         await page.keyboard.press('Escape')
-        return `ring i kartet (${ring.farge}), pille med 1 i Mine kart`
+        return `ring i kartet (${ring.farge}, ${ring.bredde} px), pille med 1 i Mine kart`
       } finally {
         await rydd().catch(() => {})
       }
@@ -7675,7 +7639,7 @@ const SJEKKER = [
     // EGEN KONTEKST OG IKKE `setViewportSize`, med vilje: tekstskalaen må stå i
     // localStorage FØR appen laster, og en kontekst som lukkes etterpå kan per
     // konstruksjon ikke etterlate hverken vindu eller skala til neste sjekk.
-    navn: 'liggende: én snarvei-rad, knotter på linje, skuffer uten håndtak og uten inset',
+    navn: 'liggende: én snarvei-rad, knotter på linje og skuffer uten håndtak',
     domene: 'useLiggende + SnarveiRad + useDraggableDrawer',
     maksMs: 120_000,
     async kjør(page) {
@@ -7823,26 +7787,17 @@ const SJEKKER = [
         })
         await lukkSnarveiRad(p2)
 
-        // OG PUNKT-ARKETS DETALJ-INSET SKAL VÆRE BORTE (v7.8.32). Gaten var
-        // «kun når skuffa er maksimert», og i liggende er maksimert den eneste
-        // stillingen — altså «alltid». Et kvadratisk minikart på 90 % av
-        // bredden i en skuff som har 355 px å gi er nettopp den dobbelt-
-        // visningen gaten fantes for å unngå.
+        // Punkt-arket skal åpne MED innhold i liggende, der maksimert er den
+        // eneste stillingen.
         await klikkSnarvei(p2, 'info')
         await p2.waitForTimeout(500)
         const punkt = await p2.evaluate(() => {
           const lukk = [...document.querySelectorAll('button')].find((b) =>
             b.offsetParent && b.getAttribute('aria-label') === 'Lukk')
           if (!lukk) return null
-          const inset = [...document.querySelectorAll('span')].filter((e) =>
-            e.offsetParent && /^Detaljer · \d+ × \d+ m$/.test(e.textContent.trim()))
-          return { inset: inset.length, tekst: document.body.innerText.length }
+          return { tekst: document.body.innerText.length }
         })
         if (!punkt) throw new Error('punkt-arket åpnet ikke i liggende')
-        if (punkt.inset) {
-          throw new Error('detalj-insetet står i punkt-arket i liggende — '
-            + 'gaten leser «maksimert», som der betyr «alltid»')
-        }
         if (punkt.tekst < 200) throw new Error('punkt-arket åpnet uten innhold i liggende')
         await p2.evaluate(() => {
           [...document.querySelectorAll('button')]
@@ -7923,7 +7878,7 @@ const SJEKKER = [
 
         return `${rad.antall} snarveier på én rad ved 200 %, knottene side om side på `
           + `hver sin linje, måle-skuffa ${skuff.høyde}/${skuff.vh} px uten håndtak, `
-          + 'punkt-arket uten detalj-inset'
+          + 'punkt-arket med innhold'
       } finally {
         await ctx.close()
       }
@@ -8069,26 +8024,84 @@ const SJEKKER = [
     },
   },
   {
-    // KARTNAVNET FÅR HELE STRIPA MELLOM HAMBURGEREN OG SØKET (v7.8.1), og
-    // rename-arket følger tekststørrelsen som alle andre paneler.
+    // KNAPPENE FØLGER UI-TEMAET, IKKE KARTET (v9.0.2, bestilt). Topprada og
+    // dokka fulgte arkets valør fra v7.8.18; nå er de appens knapper og ser ut
+    // som appen — lyse i lyst tema, mørke i mørkt — også når kartet står i
+    // motsatt valør. Sjekken måler BEGGE temaene på samme (lyse) ark, og at
+    // dokka bytter til den tettere skiva i krysset: en lett mørk flate over et
+    // lyst ark er der blekket taper kontrast.
+    navn: 'topprada og dokka følger UI-temaet, ikke kartets valør',
+    domene: 'MapView (kartFlateStil) + SnarveiRad + lib/kartFlate',
+    async kjør(page) {
+      const les = async (tema) => {
+        await page.evaluate((t) => localStorage.setItem('lende-ui-theme', t), tema)
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+          null, { timeout: 30_000 })
+        await lukkDrawer(page)
+        await page.waitForFunction(() => !!document.querySelector('.snarvei-rad'),
+          null, { timeout: 10_000 })
+        return page.evaluate(() => {
+          const sok = document.querySelector('[data-sok-knapp]')
+          const meny = document.querySelector('[data-hovedmeny-knapp]')
+          const rad = document.querySelector('.snarvei-rad')
+          let el = rad, dokk = ''
+          while (el && !dokk) { dokk = el.style?.getPropertyValue('--color-overlay') ?? ''; el = el.parentElement }
+          return {
+            ui: document.documentElement.dataset.theme,
+            sok: getComputedStyle(sok).backgroundColor,
+            sokBlekk: getComputedStyle(sok).color,
+            meny: meny ? getComputedStyle(meny).backgroundColor : '',
+            dokk: dokk.replace(/\s/g, ''),
+          }
+        })
+      }
+      try {
+        const lys = await les('lyst')
+        const mork = await les('mørkt')
+        const flat = (v) => v.replace(/\s/g, '')
+        if (lys.ui !== 'light' || mork.ui !== 'dark') {
+          throw new Error(`temaet ble ikke satt (${lys.ui}/${mork.ui})`)
+        }
+        if (flat(lys.sok) !== 'rgba(255,255,255,0.82)' || flat(mork.sok) !== 'rgba(26,26,30,0.82)') {
+          throw new Error(`søke-knappen følger ikke UI-temaet: lyst ${lys.sok}, mørkt ${mork.sok}`)
+        }
+        if (flat(lys.meny) !== flat(lys.sok) || flat(mork.meny) !== flat(mork.sok)) {
+          throw new Error(`hamburgeren og søket har ulik flate: ${mork.meny} mot ${mork.sok}`)
+        }
+        if (lys.sokBlekk === mork.sokBlekk) throw new Error('blekket byttet ikke med temaet')
+        // Vardåsen er et LYST ark: lyst UI er samme valør (0,68), mørkt er kryss (0,86).
+        if (lys.dokk !== 'rgba(255,255,255,0.68)' || mork.dokk !== 'rgba(26,26,30,0.86)') {
+          throw new Error(`dokka: lyst ${lys.dokk}, mørkt ${mork.dokk} — ventet lett skive i `
+            + 'samme valør og den tettere i kryss')
+        }
+        return `lyst UI ${flat(lys.sok)}, mørkt UI ${flat(mork.sok)}; dokka ${lys.dokk} → ${mork.dokk}`
+      } finally {
+        await page.evaluate(() => localStorage.removeItem('lende-ui-theme')).catch(() => {})
+        await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => {})
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+          null, { timeout: 30_000 }).catch(() => {})
+      }
+    },
+  },
+  {
+    // KARTNAVNET STÅR ØVERST I SØKEPANELET (v9.0.2), med rediger-knappen ved
+    // siden av, og rename-arket følger tekststørrelsen som alle andre paneler.
     //
-    // Navnet sto på `max-w-[42%]` av topprada — under halvparten av den ledige
-    // plassen — så «Skålsjøen, Lørenskog (Skålsjøhytta)» ble klippet til
-    // «Skålsjøen, L…» med tomrom på begge sider. Ingenting av dette finnes i
-    // en enhetstest: DOM-en er identisk enten pilla får 42 % eller 100 %, og
-    // prosjektet kan ikke montere en Vue-komponent i vitest.
+    // Navnet var en pille midt i topprada (v7.8.1–v9.0.1). Det er noe man slår
+    // opp, ikke noe man leser mens man går, og pilla lå midt over den delen av
+    // kartet man ser MOT. Ingenting av dette finnes i en enhetstest: prosjektet
+    // kan ikke montere en Vue-komponent i vitest.
     //
     // FEM TING MÅLES, og sjekken seeder sitt eget kart fordi demokartene er
-    // BUILTIN — der kan navnet ikke endres, så verken pilla eller arket finnes:
-    //   • innpakningen SPENNER stripa mellom de to faste ikonene;
-    //   • det er LUFT igjen på begge sider (gap-en, ikke marger);
-    //   • et langt navn bruker mer enn det gamle 42 %-taket;
-    //   • pilla holder seg innenfor stripa OGSÅ ved 200 %, altså at
-    //     `max-w-full` løses mot forelderens ekte bredde inne i `zoom`-laget
-    //     (til forskjell fra `vw`/`vh`, v6.3.12);
+    // BUILTIN — der kan navnet ikke endres, så blyanten finnes ikke:
+    //   • topprada bærer IKKE navnet, hverken åpen eller lukket;
+    //   • søkepanelet viser HELE navnet, over søkefeltet;
+    //   • navnet og blyanten holder seg innenfor panelet OGSÅ ved 200 %;
+    //   • blyanten åpner rename-arket (og søket viker for det);
     //   • rename-arket har A-knappen, og innholdet vokser mens X-en står.
-    navn: 'kartnavnet fyller stripa, og rename-arket følger tekststørrelsen',
-    domene: 'MapView (topprada) + RenameMapDialog',
+    navn: 'kartnavnet står øverst i søkepanelet, og rename-arket følger tekststørrelsen',
+    domene: 'MapSearchOverlay (kartnavn) + RenameMapDialog',
     async kjør(page) {
       const ID = 'royk-kartnavn'
       const NAVN = 'Skålsjøen, Lørenskog (Skålsjøhytta) — østre løype'
@@ -8116,25 +8129,32 @@ const SJEKKER = [
         db.close()
       }, [ID, NAVN])
 
-      const mål = () => page.evaluate(() => {
-        const boks = (v) => {
-          const e = document.querySelector(v)
-          if (!e) return null
-          const r = e.getBoundingClientRect()
-          return {
-            v: Math.round(r.left), h: Math.round(r.right),
-            b: Math.round(r.width), y: Math.round(r.height),
+      // Åpner søket, måler navneraden, og lar panelet STÅ åpent — kalleren
+      // trykker på blyanten etterpå.
+      const mål = async () => {
+        await page.locator('[data-sok-knapp]').click()
+        await page.locator('[data-kartnavn-rad]').waitFor({ state: 'visible', timeout: 10_000 })
+        return page.evaluate(() => {
+          const boks = (e) => {
+            if (!e) return null
+            const r = e.getBoundingClientRect()
+            return { v: Math.round(r.left), h: Math.round(r.right),
+                     t: Math.round(r.top), b: Math.round(r.bottom), y: Math.round(r.height) }
           }
-        }
-        const rad = document.querySelector('[data-kartnavn-plass]')?.parentElement
-        return {
-          meny: boks('[data-hovedmeny-knapp]'),
-          sok: boks('[data-sok-knapp]'),
-          plass: boks('[data-kartnavn-plass]'),
-          navn: boks('[data-kartnavn]'),
-          radBredde: rad ? Math.round(rad.getBoundingClientRect().width) : 0,
-        }
-      })
+          const rad = document.querySelector('[data-kartnavn-rad]')
+          const navn = rad?.querySelector('[data-kartnavn]')
+          return {
+            iTopprada: !!document.querySelector('[data-topprad] [data-kartnavn]'),
+            panel: boks(rad?.parentElement),
+            navn: boks(navn),
+            tekst: navn?.textContent.trim() ?? '',
+            klippet: navn ? navn.scrollWidth > navn.clientWidth + 1 : null,
+            blyant: boks(rad?.querySelector('button[aria-label="Gi kart nytt navn"]')),
+            felt: boks(document.querySelector('[role="combobox"]')),
+            lupe: !!document.querySelector('[data-sok-rad] > svg'),
+          }
+        })
+      }
 
       const settSkala = async (v) => {
         await page.evaluate((x) => { localStorage.setItem('lende-ui-text-scale', String(x)) }, v)
@@ -8153,59 +8173,44 @@ const SJEKKER = [
         await lukkDrawer(page)
         await lukkSnarveiRad(page)
 
+        const lukketNavn = await page.evaluate(() => document.querySelectorAll('[data-kartnavn]').length)
+        if (lukketNavn) {
+          throw new Error('kartnavnet vises med søket lukket — står pilla i topprada igjen?')
+        }
+        const kontroller = (m, hva) => {
+          if (m.iTopprada) throw new Error(`${hva}: kartnavnet står i topprada`)
+          if (!m.navn || !m.felt || !m.panel) throw new Error(`${hva}: fant ikke navneraden i søkepanelet`)
+          if (m.tekst !== NAVN) throw new Error(`${hva}: panelet viser «${m.tekst}», ikke hele navnet`)
+          if (m.klippet) throw new Error(`${hva}: navnet er klippet i panelet`)
+          if (m.navn.b > m.felt.t) throw new Error(`${hva}: navnet står ikke OVER søkefeltet`)
+          if (!m.blyant) throw new Error(`${hva}: rediger-knappen mangler`)
+          if (m.blyant.h > m.panel.h + 1 || m.navn.v < m.panel.v - 1) {
+            throw new Error(`${hva}: navneraden renner ut av panelet`)
+          }
+          if (m.navn.h > m.blyant.v) throw new Error(`${hva}: navnet går inn i rediger-knappen`)
+          if (m.lupe) throw new Error(`${hva}: søkefeltet har fått lupe-ikonet tilbake`)
+          if (Math.abs(m.felt.v - m.navn.v) > 1) {
+            throw new Error(`${hva}: søkefeltet (${m.felt.v}) flukter ikke med navnet (${m.navn.v})`)
+          }
+        }
         const ved100 = await mål()
-        for (const [id, m] of [['hamburgeren', ved100.meny], ['søket', ved100.sok],
-                               ['navne-innpakningen', ved100.plass], ['kartnavnet', ved100.navn]]) {
-          if (!m || m.b <= 0) throw new Error(`fant ingen synlig ${id}`)
-        }
-        const stripe = ved100.sok.v - ved100.meny.h
-        // SPENNET: innpakningen skal ta hele stripa minus de to gapene. Er den
-        // smalere, er `flex-1` borte og pilla har et tak igjen.
-        if (ved100.plass.b < stripe - 24) {
-          throw new Error(`navne-innpakningen er ${ved100.plass.b} px av en stripe på `
-            + `${stripe} px — har den mistet flex-1?`)
-        }
-        // LUFTA: gap-2 på rada, ikke marger på delene. Uten den klistrer pilla
-        // seg til ikonene ved et langt navn.
-        const luftV = ved100.plass.v - ved100.meny.h
-        const luftH = ved100.sok.v - ved100.plass.h
-        if (luftV < 4 || luftH < 4) {
-          throw new Error(`for lite luft rundt navnet (${luftV} px mot hamburgeren, `
-            + `${luftH} px mot søket)`)
-        }
-        // DET GAMLE TAKET: et navn på 50 tegn skal bruke mer enn 42 % av rada.
-        const andel = ved100.navn.b / Math.max(1, ved100.radBredde)
-        if (andel <= 0.45) {
-          throw new Error(`kartnavnet bruker bare ${Math.round(andel * 100)} % av topprada `
-            + 'med et langt navn — står max-w-[42%] tilbake?')
-        }
-        if (ved100.navn.h > ved100.plass.h + 1) {
-          throw new Error('kartnavnet renner ut av sin egen innpakning')
-        }
+        kontroller(ved100, 'ved 100 %')
+        await page.locator('button[aria-label="Lukk søk"]').click()
 
-        // 200 %: `max-w-full` inne i zoom-laget skal fortsatt stoppe på kanten.
         await settSkala(2)
         const ved200 = await mål()
-        if (!ved200.navn || !ved200.sok) throw new Error('kartnavnet kom ikke tilbake ved 200 %')
-        // VEKSTEN MÅLES I HØYDE, ikke i bredde. Med et langt navn er pilla alt
-        // klemt mot stripa ved 100 %, og stripa KRYMPER ved 200 % fordi
-        // hamburgeren og søket vokser — så bredden går ned selv når teksten blir
-        // dobbelt så stor. Første utgave målte bredde og feilet på 310 → 230 px.
+        kontroller(ved200, 'ved 200 %')
         if (!(ved200.navn.y > ved100.navn.y * 1.4)) {
           throw new Error(`kartnavnet vokste ikke med tekststørrelsen `
             + `(${ved100.navn.y} → ${ved200.navn.y} px høyt)`)
         }
-        if (ved200.navn.h > ved200.sok.v) {
-          throw new Error(`kartnavnet går ${ved200.navn.h - ved200.sok.v} px inn i søket ved `
-            + '200 % — løses max-w-full mot forelderens ekte bredde?')
-        }
-        if (ved200.navn.v < ved200.meny.h) {
-          throw new Error('kartnavnet går inn i hamburgeren ved 200 %')
-        }
 
         // RENAME-ARKET: A-knappen står, innholdet vokser, X-en blir stående.
-        await page.locator('[data-kartnavn]').click()
+        await page.locator('button[aria-label="Gi kart nytt navn"]').click()
         await page.waitForTimeout(400)
+        if (await page.locator('[data-kartnavn-rad]').count()) {
+          throw new Error('søkepanelet står igjen bak rename-arket')
+        }
         const ark = await page.evaluate(() => {
           const felt = document.querySelector('input[placeholder="Navn på kart"]')
           if (!felt) return null
@@ -8240,7 +8245,8 @@ const SJEKKER = [
         await page.waitForTimeout(200)
 
         await settSkala(1)
-        await page.locator('[data-kartnavn]').click()
+        await page.locator('[data-sok-knapp]').click()
+        await page.locator('button[aria-label="Gi kart nytt navn"]').click()
         await page.waitForTimeout(400)
         const felt100 = await page.evaluate(() => {
           const f = document.querySelector('input[placeholder="Navn på kart"]')
@@ -8253,9 +8259,8 @@ const SJEKKER = [
             + `${ark.feltHoyde} px) — ligger zoomen på kroppen?`)
         }
 
-        return `stripa ${stripe} px, navnet ${ved100.navn.b} px bredt `
-          + `(${Math.round(andel * 100)} % av rada) og ${ved100.navn.y} → ${ved200.navn.y} px `
-          + `høyt, innenfor søket ved 200 %; rename-arket ${felt100} → ${ark.feltHoyde} px `
+        return `navnet øverst i søkepanelet, ${ved100.navn.y} → ${ved200.navn.y} px `
+          + `høyt og innenfor panelet ved 200 %; rename-arket ${felt100} → ${ark.feltHoyde} px `
           + `med A-knappen i ${ark.aHoyde} px`
       } finally {
         await page.evaluate(() => { localStorage.setItem('lende-ui-text-scale', '1') }).catch(() => {})
@@ -8391,12 +8396,14 @@ const SJEKKER = [
       await lukkDrawer(page)
       await lukkSnarveiRad(page)
       const les = () => page.evaluate(() => {
-        const topp = document.querySelector('[data-topprad]')
+        // Topprada selv skjules ikke lenger (v9.0.2): kompassnåla står i den og
+        // skal bli stående når arket er dreid. Det er SØKET som måles.
+        const topp = document.querySelector('[data-sok-knapp]')
         const dokk = document.querySelector('[data-dokk]')
         const meny = document.querySelector('[data-hovedmeny-knapp]')
         const kart = document.querySelector('svg.isom-map')
         return {
-          topp: !!topp?.hasAttribute('inert'),
+          topp: !!topp?.closest('[inert]'),
           dokk: !!dokk?.hasAttribute('inert'),
           toppOpasitet: topp ? Number(getComputedStyle(topp).opacity) : null,
           meny: !!meny?.hasAttribute('inert'),
@@ -8439,14 +8446,14 @@ const SJEKKER = [
       await page.waitForTimeout(800)
       const ren = await les()
       if (!ren.topp || !ren.dokk) {
-        throw new Error(`ett trykk på tomt kart skjulte ikke krommet (topprad inert=${ren.topp}, dokk inert=${ren.dokk})`)
+        throw new Error(`ett trykk på tomt kart skjulte ikke krommet (søk inert=${ren.topp}, dokk inert=${ren.dokk})`)
       }
       if (!ren.sokInert) throw new Error('søkeknappen kan fortsatt nås med tastatur bak den skjulte topprada')
       if (!ren.meny || ren.menyOpasitet > 0.01) {
         throw new Error(`hamburgeren står igjen alene (inert=${ren.meny}, opasitet=${ren.menyOpasitet}) — `
           + 'den er teleportert til <body> og må skjules for seg')
       }
-      if (ren.toppOpasitet > 0.01) throw new Error(`topprada er inert, men synlig (opasitet ${ren.toppOpasitet})`)
+      if (ren.toppOpasitet > 0.01) throw new Error(`søkeknappen er inert, men synlig (opasitet ${ren.toppOpasitet})`)
       if (ren.piler) throw new Error(`${ren.piler} lende-pil(er) står igjen på den rene kartflata`)
       if (!ren.linjal) throw new Error('linjalen forsvant med krommet — den skal stå')
       if (!ren.hint) throw new Error('ingen beskjed om hvordan man henter knappene tilbake')
@@ -8639,6 +8646,14 @@ const SJEKKER = [
               .filter((b) => b.offsetParent && b.getAttribute('aria-label') === 'Vis turen i 3D'
                 && !b.closest('[data-sti-panel]')).length,
             iPanelet: !!document.querySelector('[data-sti-panel]')?.innerText.includes('Vis turen i 3D'),
+            marger: (() => {
+              const p = document.querySelector('[data-sti-panel]')
+              const bruk = [...p.querySelectorAll('button')].find((b) => /Bruk rute/.test(b.innerText))
+              const kryss = p.querySelector('[data-panel-kryss]').getBoundingClientRect()
+              const b = bruk.getBoundingClientRect()
+              return { v: Math.round(b.left - panel.left), h: Math.round(panel.right - b.right),
+                       kryssOver: Math.round(kryss.bottom - b.top) }
+            })(),
           }
         })
         if (m.mangler) throw new Error('fant ingen rute-strek å måle')
@@ -8650,6 +8665,11 @@ const SJEKKER = [
         }
         if (m.pinner) throw new Error(`${m.pinner} «3D»-pinne(r) ligger på kartet igjen — inngangen er panelets knapp`)
         if (!m.iPanelet) throw new Error('«Vis turen i 3D» mangler i rute-panelet')
+        if (Math.abs(m.marger.v - m.marger.h) > 1) {
+          throw new Error(`rute-panelets knapper står skjevt (${m.marger.v} px til venstre, ${m.marger.h} til høyre) `
+            + '— krysset tar en kolonne av panelet igjen')
+        }
+        if (m.marger.kryssOver > 0) throw new Error('krysset i rute-panelet ligger oppå «Bruk rute»')
         await page.locator('[aria-label="Avslutt stifinner"]').first().click()
         await page.waitForTimeout(400)
         return `ruta ligger ${-m.overPanelBunn} px under panelet og helt innenfor kartflata; ingen 3D-pinner på kartet`

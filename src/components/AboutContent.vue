@@ -164,12 +164,12 @@ function tilPersonvern() {
       </div>
       <h2 class="text-2xl font-semibold text-ink">Lende</h2>
       <p class="text-[13px] leading-relaxed text-ink-3">
-        Turkart og ruteplanlegging bygget fra
+        Turkart bygget fra
         <strong class="font-semibold text-ink-2">ymse kartdata</strong>.
-        Turkartene bygges som print-kvalitets vektorkart rett i nettleseren,
-        og ruteplanleggeren tar deg
+        Kartene bygges som print-kvalitets vektorkart rett i nettleseren,
+        og stifinneren tar deg
         <strong class="font-semibold text-ink-2">ut i lende</strong>
-        med stil – med mest mulig grusvei fra A til B.
+        langs stiene og veiene på kartet.
       </p>
       <a href="#personvern" @click.prevent="tilPersonvern"
          class="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-2
@@ -339,8 +339,8 @@ function tilPersonvern() {
         <strong class="text-ink">arket lastes ferdig rotert, så sann nord er
         opp.</strong> To ting som ligger rett nord–sør i terrenget gjør det da
         også på skjermen, og kompasset i handa er enig med kartet. Har du dreid
-        kartet, legger et trykk på <strong class="text-ink">kompassnåla nede til
-        høyre</strong> det med nord opp igjen — uten å flytte deg eller endre
+        kartet, legger et trykk på <strong class="text-ink">kompassnåla øverst til
+        høyre</strong>, ved siden av søket, det med nord opp igjen — uten å flytte deg eller endre
         zoomen — og «opp» er sann nord, ikke rutenettets. Hold fingeren på nåla
         for å zoome ut til hele arket samtidig; i Preferanser kan du bytte om
         hva trykket og holdet gjør.
@@ -528,9 +528,6 @@ function tilPersonvern() {
       </div>
     </details>
 
-    <!-- Turkart og Ruteplanlegger var to faner fram til v8.0.13. Som
-         sammenleggbare seksjoner finner søket begge, og en fane som skjuler
-         halve innholdet trengs ikke når alt er lukket fra start. -->
     <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
       <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
         <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">Turkart</h3>
@@ -756,39 +753,6 @@ function tilPersonvern() {
       </div>
     </details>
 
-    <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
-      <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">Ruteplanlegger</h3>
-        <svg viewBox="0 0 24 24" class="om-pil w-4 h-4 shrink-0 text-ink-4" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </summary>
-      <div class="px-4 pb-4 space-y-4">
-        <div class="space-y-2">
-          <h4 class="text-sm font-semibold text-ink">Hva det er</h4>
-          <p class="text-[13px] leading-relaxed text-ink-2">
-            En planlegger for grus- og stiruter: sett start og mål, få et forslag
-            langs sti- og grusnettet med <strong class="text-ink">høydeprofil</strong>,
-            veibeskrivelse og lengde — og eksporter hele turen som
-            <strong class="text-ink">GPX</strong> til klokke eller GPS.
-          </p>
-        </div>
-        <div class="space-y-2">
-          <h4 class="text-sm font-semibold text-ink">Teknikken</h4>
-          <ul class="text-[13px] leading-relaxed text-ink-2 space-y-1.5 list-disc pl-5">
-            <li>Lende kobler stiene og veiene på kartet sammen til et nett og
-              finner korteste vei gjennom det.</li>
-            <li>Ruteforslagene med mest mulig grus kommer fra tjenesten
-              <strong class="text-ink">BRouter</strong>, og underlaget vises i
-              farger på kartet. Punktene du setter — start, via og mål — sendes
-              til <em>brouter.de</em> når du ber om en rute, sammen med Lendes
-              egne innstillinger for hvor gjerne ruta skal velge grus.</li>
-            <li>Høydeprofilen leses ut av samme høydemodell som turkartet, og hele ruten kan
-              gjøres om til et turkart sentrert på strekket.</li>
-          </ul>
-        </div>
-      </div>
-    </details>
-
     <!-- Rammeverk, kilder og copyright. -->
     <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
       <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
@@ -802,19 +766,14 @@ function tilPersonvern() {
         og <strong class="text-ink">Tailwind CSS</strong>. Kartgeometri behandles med
         d3-contour, polygon-clipping og graphology. Appen kjører fullt og helt i
         nettleseren og kan installeres som app — ingen konto og ingen database hos oss.
-        Kartdata hentes direkte fra kildene, og ruteberegningen i Ruteplanleggeren
-        går til BRouter (brouter.de). Værvarsel, kulturminner og vannmålestasjoner
+        Kartdata hentes direkte fra kildene. Værvarsel, kulturminner og vannmålestasjoner
         hentes gjennom Lendes egen lille server, fordi de kildene ikke kan spørres
         rett fra nettleseren. Den samme serveren leverer kartdataene fra
         OpenStreetMap, ferdig klargjort én gang i måneden.
       </p>
       <div class="text-[12px] leading-relaxed text-ink-3 space-y-1 pt-1 border-t border-ink/10">
         <p>Kartdata © <strong class="text-ink-2">OpenStreetMap</strong>-bidragsytere (ODbL),
-          via månedlige uttrekk fra <strong class="text-ink-2">Geofabrik</strong>.
-          Ruter fra Ruteplanleggeren er avledet av de samme dataene og deles på
-          samme vilkår — GPX-filene bærer henvisningen.</p>
-        <p>Ruteberegning: <strong class="text-ink-2">BRouter</strong> (brouter.de),
-          MIT-lisens, drevet på donasjoner.</p>
+          via månedlige uttrekk fra <strong class="text-ink-2">Geofabrik</strong>.</p>
         <p>Høydemodell, N50 og sjøkart: <strong class="text-ink-2">Kartverket</strong> (NLOD / CC BY 4.0).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:
@@ -859,7 +818,7 @@ function tilPersonvern() {
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Det du lager, blir på enheten din.</strong>
-        Kart, ruter, GPS-spor, markeringer, stjernemerkinger og innstillinger
+        Kart, GPS-spor, stedsmerker, stjernemerkinger og innstillinger
         lagres i nettleseren på enheten. Du
         sletter alt ved å slette kartene i appen eller tømme nettstedsdataene
         for denne siden.
@@ -867,8 +826,8 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Det som må sendes for å lage kartet.</strong>
         For å bygge et kart sendes kartutsnittet — og dermed omtrent hvor du er —
-        til de åpne kildene: Kartverket/Geonorge, NVE og Miljødirektoratet, og
-        til BRouter når du planlegger en rute. Kartdata fra OpenStreetMap,
+        til de åpne kildene: Kartverket/Geonorge, NVE og Miljødirektoratet.
+        Kartdata fra OpenStreetMap,
         værvarsel, kulturminner og vannmålestasjoner hentes gjennom Lendes egen
         server. Den husker svarene en kort stund, men ikke hvem som spurte.
         Svarer den ikke, hentes kartdataene rett fra OpenStreetMap. Søker du
@@ -913,7 +872,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Deling skjer bare når du ber om det.</strong>
         En delingslenke inneholder kartutsnittet, og en delt kartfil inneholder
-        hele kartet — men aldri GPS-spor eller markeringer. Lenker ut av appen,
+        hele kartet — men aldri GPS-spor eller stedsmerker. Lenker ut av appen,
         som «Åpne i Google Maps», tar med seg koordinatene til den tjenesten.
       </p>
       </div>

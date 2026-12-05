@@ -1,6 +1,6 @@
 // Overpass-transport: speil-kappløp + retry med backoff. Flyttet ordrett ut av
-// mapBuilder.js (v12.1.0) så Ruteplanleggerens grusvei-overlay kan gjenbruke
-// samme battle-testede nettverkslag uten å dra inn hele kart-pipelinen.
+// mapBuilder.js (v12.1.0), så nettverkslaget kan brukes uten hele
+// kart-pipelinen.
 //
 // Overpass-ventetid er den dominerende flaskehalsen i kart-bygging (81–97 % av
 // total tid, målt v9.3.25 — 4,7–11,5 s), og det varierer hvilket speil som er

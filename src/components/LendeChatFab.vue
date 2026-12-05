@@ -19,8 +19,7 @@ import FabCluster from './FabCluster.vue'
 // Ligger på z-[60]: under meny-backdrop (200) og modaler (210), så den dekkes
 // naturlig når noe annet er åpent — ingen tilstands-wiring trengs.
 //
-// Rutene under får IKKE den globale knappen, av to ULIKE grunner. Skillet er
-// verdt å holde, for grunnene tåler ulike endringer:
+// Ruta under får IKKE den globale knappen:
 //
 //   kart-vis               — chatten er en SNARVEI i raden over kartet
 //     (v7.8.17, lib/snarveier.js). Fram til v7.8.16 var grunnen en egen
@@ -29,13 +28,11 @@ import FabCluster from './FabCluster.vue'
 //     her ville vært en ANDRE inngang til chatten, og den ville dessuten lagt
 //     seg oppå nåla. Merk at porten er den samme i begge ender — snarveien
 //     bærer `kunChat`, og `hasAiToken()` gater denne knappen.
-//   ruteplanlegger         — har sin egen FabCluster nede til høyre, og
-//     ankeret eier chatten der. Fjernes klyngen, skal ruta ut av lista igjen.
 //
 // `fritt-lende` sto her til v7.8.14 med en TREDJE grunn — modusen var bevisst
 // funksjonsløs og skulle ikke ha chat i det hele tatt. Ruta er slettet, og med
 // den den eneste oppføringen som ikke handlet om en FabCluster.
-const UTEN_GLOBAL_CHAT = ['kart-vis', 'ruteplanlegger']
+const UTEN_GLOBAL_CHAT = ['kart-vis']
 
 const { openChat } = useLendeChat()
 // `overleggSkala`: knappen svever oppå innholdet, altså chrome — og i liggende

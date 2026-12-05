@@ -175,7 +175,7 @@ export function useKartKnotter({
   // Zoom-kompensasjonen (lib/zoomKomp.js) ganges inn HER, i den ene variabelen
   // kartets bakte CSS kjenner — så den virker på hvert kart som alt er bygget.
   // Brukerens egen verdi står ved siden av i --strek-bruker, for alt som kloner
-  // arket og ikke skal arve zoomen (eksport, 3D-tekstur, detalj-inset).
+  // arket og ikke skal arve zoomen (eksport, 3D-tekstur).
   let strekZoomFaktor = 1
   function applyStrokeScale() {
     const svg = svgHostRef.value?.querySelector('svg')
@@ -191,8 +191,8 @@ export function useKartKnotter({
 
   // Per-element strek-overstyring (Strek-FAB-panelet): injiserer !important-regler
   // som slår kartets bakede symbolizer-CSS. Nøytrale sliders → tom CSS → identisk
-  // rendering med i dag. Ghost-fliser og detalj-inset arver reglene siden de
-  // nestes/klones inn under samme SVG-rot; eksport klones fra live-DOM → WYSIWYG.
+  // rendering med i dag. Ghost-fliser arver reglene siden de
+  // nestes inn under samme SVG-rot; eksport klones fra live-DOM → WYSIWYG.
   function applyStrokeOverrides() {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg) return

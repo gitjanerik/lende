@@ -1,14 +1,14 @@
 <script setup>
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useAppMenu } from '../composables/useAppMenu.js'
 import { useUiTextScale, UI_TEXT_MIN, UI_TEXT_MAKS } from '../composables/useUiTextScale.js'
 import { useUiTheme } from '../composables/useUiTheme.js'
 import { useHoldVaken } from '../composables/useHoldVaken.js'
 import { MAKS_MINUTTER } from '../lib/holdVaken.js'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
-import { listMaps, listGravelRoutes } from '../lib/mapStorage.js'
-import { mapsSummary, routesSummary } from '../lib/menuSummary.js'
+import { listMaps } from '../lib/mapStorage.js'
+import { mapsSummary } from '../lib/menuSummary.js'
 import { gpsFeilTekst, GPS_IKKE_STOTTET } from '../lib/gpsFeil.js'
 import { useMapSizePreference, DEFAULT_MAP_WIDTH_KM } from '../composables/useMapSizePreference.js'
 import AppModal from './AppModal.vue'
@@ -26,10 +26,8 @@ const { sistOppdatert: osmSistOppdatert } = useOsmOppdatering()
 // den delte useAppMenu-tilstanden, så meny-knappen i enhver visning åpner denne.
 // Lukkes på valg, backdrop-klikk, Escape og rute-endring.
 //
-// v2.4.13 — ryddet i tre nivåer etter design-handoff:
-//   1. primærvalgene er kort med antall/undertekst, kontekst og visning er rader
-//   2. Om appen + versjon er dempet under en skillelinje
-// Modus-segmentet som lå øverst er fjernet i v6.5.35 — se «Modus» under.
+// Øverst står «Nytt turkart» som menyens ene handlingsknapp, så «Mine kart»,
+// så innstillingene; Om appen + versjon er dempet under en skillelinje.
 // Tekststørrelsen er én slider (100–200 %) som skalerer menyen live: rot-fonten
 // er 16 px × faktor, og alt innhold er i em.
 
@@ -44,13 +42,11 @@ const { theme, setTheme } = useUiTheme()
 // blokk nederst uten naboer. Den har nå naboer: Innstillinger →
 // Preferanser, som er fana for det som gjelder DEG og ikke arket.
 // Tilstanden er den samme singletonen (useEksterneLenker), så hver utgående
-// lenke i appen — Turplanleggeren inkludert — følger valget som før.
+// lenke i appen følger valget som før.
 
 // ── Hold skjermen våken ──────────────────────────────────────────────────────
 // Flyttet hit fra Innstillinger → Format (v6.6.4). Den lå fire trykk unna, i en
-// fane om papirformat og høydekurver, og gjaldt bare kartet — mens funksjonen er
-// like nødvendig i Turplanleggeren. Hovedmenyen er den ene flaten begge
-// halvdelene deler.
+// fane om papirformat og høydekurver.
 //
 // Formen byttet samtidig: av/på-bryteren ble en NEDTELLING. En bryter må slås
 // av igjen, og den som glemmer det finner en tom telefon; en time som løper ut
@@ -67,82 +63,23 @@ const vakenTekst = computed(() => (holdVaken.aktiv.value
   : 'Av'))
 
 const route = useRoute()
-const router = useRouter()
 
-// ── Modus ────────────────────────────────────────────────────────────────────
-// Modusen LESES av appens tilstand (hvilken rute/fane vi står i) i stedet for å
-// være en egen preferanse.
-//
-// SEGMENTBRYTEREN ØVERST ER FJERNET (v6.5.35), og med den den ene knappen som
-// gjorde modus til et VALG. Den så ut som faner over et innhold som ikke var
-// faner: radene under er bibliotek og innstillinger, ikke to sider av det
-// segmentet sto over. Navigasjonen bor nå i radene selv, som en pil høyre —
-// «gå til funksjonen» — der «+» sto. For Turplanleggeren var «+ Ny rute»
-// dessuten NØYAKTIG samme navigasjon som segmentet, altså to knapper med én
-// handling; for Turkart åpnet «+» en modal som «Mine kart» uansett åpner selv
-// (søkefeltet står øverst i den).
-//
-// `mode` lever videre, men BARE for å vise hvor du er (`is-card` på raden).
-// Den bestemmer ikke lenger hva som står i menyen eller i hvilken rekkefølge.
-const mode = computed(() =>
-  (route.name === 'ruteplanlegger' || route.query.tab === 'rute') ? 'plan' : 'kart')
-
-function go(to, last) {
-  close()
-  if (last) { try { localStorage.setItem('lende-last-mode', last) } catch { /* ignorer */ } }
-  router.push(to)
-}
-// ── Primærvalg ───────────────────────────────────────────────────────────────
-// Antall lagrede kart/ruter hentes ved hver åpning — menyen er den ene flaten
-// der tallene skal stemme, og lesingen går mot det lette meta-storet.
+// ── «Mine kart» ──────────────────────────────────────────────────────────────
+// Antall lagrede kart hentes ved hver åpning — menyen er den ene flaten der
+// tallet skal stemme, og lesingen går mot det lette meta-storet.
 const maps = ref([])
-const routes = ref([])
 async function loadCounts() {
   try { maps.value = (await listMaps()).filter((m) => !m.isAuto) } catch { maps.value = [] }
-  try { routes.value = await listGravelRoutes() } catch { routes.value = [] }
 }
 watch(menuOpen, (open) => { if (open) void loadCounts() }, { immediate: true })
-
-const PRIMARY = [
-  {
-    id: 'kart', label: 'Mine kart', sheet: 'kart',
-    to: '/', last: 'kart', goLabel: 'Gå til Turkart',
-    d: 'M4 8.5 12 4.5l8 4-8 4-8-4Zm0 5 8 4 8-4m-16 0',
-  },
-  {
-    id: 'plan', label: 'Mine ruter', sheet: 'rute',
-    to: '/rute', last: 'rute', goLabel: 'Gå til Turplanlegger',
-    // STREKEN MÅ RØRE BEGGE SIRKLENE (v7.8.6). Den gamle bar to `m`-hopp
-    // relativt til det lukkede sirkel-subpathet, og landet dermed nede til
-    // venstre for den nederste sirkelen: stammen sluttet i løse lufta 5 enheter
-    // under den øverste, og halen gikk forbi den nederste. Ruta er nå ett eget
-    // subpath i ABSOLUTTE koordinater, fra nedre kant av sirkel 1 (6,5 · 8,5)
-    // til venstre kant av sirkel 2 (15 · 18) — to kvartsvinger om en rett strekk.
-    d: 'M6.5 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm11 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'
-     + 'M6.5 8.5v4a3 3 0 0 0 3 3h3a2.5 2.5 0 0 1 2.5 2.5',
-  },
-]
-// REKKEFØLGEN ER FAST: Turkart øverst, alltid (v6.5.35). Den fulgte modusen —
-// «Mine kart» først i Turkart, «Mine ruter» først i Turplanleggeren — og en meny
-// som stokker om på seg selv etter hvor du står er en meny man må LESE hver gang
-// framfor å treffe på muskelminne. Hvor du er, sies av kort-markeringen
-// (`is-card`), som ikke flytter noe.
-const primaryRows = computed(() => PRIMARY.map((p) => ({
-  ...p,
-  meta: p.id === 'kart' ? mapsSummary(maps.value) : routesSummary(routes.value),
-})))
+const mineKartMeta = computed(() => mapsSummary(maps.value))
 
 // ── «Nytt turkart» ───────────────────────────────────────────────────────────
-// TREDJE RAD I am-primary, der Fritt lende sto til v7.8.14. Modusen er slettet,
-// og plassen er gitt til det den egentlig lovte: ETT kart, der du står, uten et
-// skjema først. Forskjellen er at arket nå er et vanlig turkart — det får navn,
-// havner i «Mine kart» og kan deles — så løftet om «ingen innstillinger» kan
-// holdes uten at prisen er et ark som forsvinner.
-//
-// Raden er den eneste i menyen med en «+» og ikke en pil: de to over GÅR et
-// sted, denne LAGER noe. Underteksten sier hva man får før man trykker —
-// bredden er brukerens egen standard (`mapSizeKm`, default 8 km), ikke en
-// konstant, ellers ville den løyet for alle som har dratt slideren.
+// MENYENS ENE HANDLINGSKNAPP, ØVERST (v9.0.2). Den var tredje rad, formet som
+// «Mine kart» og «Mine ruter» over seg; med Ruteplanleggeren ute er den det
+// eneste i menyen som LAGER noe, og den eneste fylte grønne flata. Underteksten
+// sier hva man får før man trykker — bredden er brukerens egen standard
+// (`mapSizeKm`, default 8 km), ikke en konstant.
 //
 // POSISJONEN HENTES HER, BYGGINGEN SKJER I «Mine kart». En avvist tillatelse
 // skal sies der knappen står — derfor `getCurrentPosition` i denne fila — men
@@ -261,7 +198,7 @@ async function onInstall() {
 // øverst til høyre) — uklart hvilket som gjorde hva. Nå lukker menyen seg når
 // en modal åpnes: ett lag, ett kryss. Gjelder alle menyens modaler, ikke bare
 // «Mine kart» — ellers ville halvparten oppført seg på den ene måten.
-const sheet = ref(null)   // 'kart' | 'rute' | 'nytt' | 'om' | null
+const sheet = ref(null)   // 'kart' | 'nytt' | 'om' | null
 
 // «Nytt kart»-skjemaet har to innganger — menyens «+» og «Flere valg».
 // v6.5.45: den tredje er borte. Søkefeltets grønne pin bygger nå kartet der den
@@ -353,18 +290,64 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       </div>
 
       <div class="am-scroll">
-        <!-- «INSTALLER SOM APP» ER MENYENS FØRSTE RAD OG DEN ENESTE GULE
-             (v7.8.29). Den lå nederst under skillelinja, i samme dempede grå
-             som «Om appen» — altså formet som det man leser til slutt, mens den
-             er det ene valget i menyen som endrer hva Lende ER for brukeren:
-             installert får man egen ikon på hjemskjermen, full skjerm og en
-             app som starter uten URL-stripe. Gult er appens egen aksent fra før
-             (hamburger-ringen, våken-sporet) og finnes ingen andre steder i
-             menyen, så raden kan ikke forveksles med de grønne som navigerer.
-             Undertittelen er et LØFTE og ikke en forklaring av knappen — det er
-             det gult gjør her.
-             Raden vises bare når appen ikke alt kjører installert; se
-             `showInstall`. Da er menyens første rad «Mine kart», som før. -->
+        <div class="am-primary">
+          <!-- «Nytt turkart» er HELE flata én knapp: pluss-tegnet til høyre er
+               en del av den, ikke en knapp til med samme handling. -->
+          <button type="button" class="am-cta" :aria-busy="gpsLeter" @click="nyttTurkart()">
+            <span class="am-cta-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 21.5s7-6.2 7-11.5a7 7 0 1 0-14 0c0 5.3 7 11.5 7 11.5Z" />
+                <circle cx="12" cy="10" r="2.6" />
+              </svg>
+            </span>
+            <span class="am-cta-tekst">
+              <span class="am-cta-tittel">Nytt turkart</span>
+              <!-- `is-svar` er ikke pynt: i liggende skjules meta-linjene for
+                   å spare høyde, men «Finner posisjonen din …» er SVARET på
+                   trykket man nettopp gjorde — skjules det, ser knappen ut til
+                   å ikke gjøre noe mens GPS-en jobber. -->
+              <span class="am-cta-meta" :class="{ 'is-svar': gpsLeter }">{{
+                gpsLeter ? 'Finner posisjonen din …' : nyttKartMeta }}</span>
+            </span>
+            <svg class="am-cta-pluss" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5.5v13M5.5 12h13" />
+            </svg>
+          </button>
+
+          <!-- Varselet står RETT UNDER knappen det gjelder, ikke øverst i
+               menyen: en avvist tillatelse er svaret på det trykket, og et svar
+               et annet sted enn spørsmålet leses ikke. X-en er den eneste veien
+               ut — boksen skal ikke forsvinne av seg selv, for da rekker man
+               ikke å lese hvorfor knappen ikke gjorde noe. -->
+          <GpsFeilVarsel v-if="gpsFeil" :tekst="gpsFeil" @lukk="gpsFeil = ''" />
+
+          <button type="button" class="am-row am-kart" @click="openSheet('kart')">
+            <span class="am-row-icon">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 8.5 12 4.5l8 4-8 4-8-4Zm0 5 8 4 8-4m-16 0" />
+              </svg>
+            </span>
+            <span class="am-row-main">
+              <span class="am-row-title">Mine kart</span>
+              <span class="am-row-meta">{{ mineKartMeta }}</span>
+            </span>
+            <svg class="am-row-pil" viewBox="0 0 24 24" width="18" height="18" fill="none"
+                 stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                 stroke-linejoin="round" aria-hidden="true">
+              <path d="m9.5 6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- «INSTALLER SOM APP» ER MENYENS ENESTE GULE RAD (v7.8.29). Gult er
+             appens egen aksent (hamburger-ringen, våken-sporet) og finnes ingen
+             andre steder i menyen, så raden kan ikke forveksles med den grønne
+             som lager noe. Den står UNDER «Nytt turkart» og «Mine kart»
+             (v9.0.2): to fylte flater rett over hverandre konkurrerer om det
+             samme blikket. Vises bare når appen ikke alt kjører installert. -->
         <button v-if="showInstall" type="button" class="am-install" @click="onInstall">
           <span class="am-install-icon">
             <!-- Telefon med pluss: «legg den på hjemskjermen». Nedlastings-
@@ -381,81 +364,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
             <span class="am-install-meta">Fritt lende på tur!</span>
           </span>
         </button>
-
-        <!-- Nivå 1: primærvalgene. Øverste rad (aktiv modus) er kortet. -->
-        <div class="am-primary">
-          <!-- `is-card` markerer HVOR DU ER og ikke hvilken rad som er øverst
-               (v6.5.35). Den fulgte indeksen, som var det samme så lenge lista
-               ble stokket om etter modus; med fast rekkefølge må den lese
-               modusen selv, ellers ville «Mine kart» sett aktiv ut i
-               Turplanleggeren. -->
-          <div v-for="p in primaryRows" :key="p.id" class="am-row"
-               :class="{ 'is-card': mode === p.id }">
-            <span class="am-row-icon">
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
-                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path :d="p.d" />
-              </svg>
-            </span>
-            <button type="button" class="am-row-main" @click="openSheet(p.sheet)">
-              <span class="am-row-title">{{ p.label }}</span>
-              <span class="am-row-meta">{{ p.meta }}</span>
-            </button>
-            <button type="button" class="am-add" :aria-label="p.goLabel"
-                    @click="go(p.to, p.last)">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M5 12h13m-5.5-6 6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- «NYTT TURKART» — tredje rad, der Fritt lende sto (v7.8.14).
-               Den bryter med de to over på ett punkt med vilje: knappen til
-               høyre er en PLUSS og ikke en pil. «Mine kart» og «Mine ruter»
-               går et sted man kan bli; denne lager noe og forsvinner. Samme
-               grønne `am-add`-flate, så de tre radene fortsatt leses som ett
-               nivå — det er glyfen som sier forskjellen, ikke formen.
-
-               Ikonet til venstre er en kart-nål og ikke et kompass: raden
-               handler om STEDET (der du står), mens Fritt lende-kompasset
-               handlet om en modus. Meta-linja bærer brukerens egen
-               standardbredde, ikke en konstant — se `nyttKartMeta`.
-
-               Ingen `is-card`: raden er ikke et sted man KAN stå. -->
-          <div class="am-row">
-            <span class="am-row-icon">
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
-                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 21.5s7-6.2 7-11.5a7 7 0 1 0-14 0c0 5.3 7 11.5 7 11.5Z" />
-                <circle cx="12" cy="10" r="2.6" />
-              </svg>
-            </span>
-            <button type="button" class="am-row-main" @click="nyttTurkart()">
-              <span class="am-row-title">Nytt turkart</span>
-              <!-- `is-svar` er ikke pynt: i liggende skjules meta-linjene for
-                   å spare høyde, men «Finner posisjonen din …» er SVARET på
-                   trykket man nettopp gjorde — skjules det, ser raden ut til å
-                   ikke gjøre noe mens GPS-en jobber. -->
-              <span class="am-row-meta" :class="{ 'is-svar': gpsLeter }">{{
-                gpsLeter ? 'Finner posisjonen din …' : nyttKartMeta }}</span>
-            </button>
-            <button type="button" class="am-add" aria-label="Lag nytt turkart der du er"
-                    :disabled="gpsLeter" @click="nyttTurkart()">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
-                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 5.5v13M5.5 12h13" />
-              </svg>
-            </button>
-          </div>
-
-          <!-- Varselet står RETT UNDER raden det gjelder, ikke øverst i menyen:
-               en avvist tillatelse er svaret på det trykket, og et svar et annet
-               sted enn spørsmålet leses ikke. X-en er den eneste veien ut —
-               boksen skal ikke forsvinne av seg selv, for da rekker man ikke å
-               lese hvorfor knappen ikke gjorde noe. -->
-          <GpsFeilVarsel v-if="gpsFeil" :tekst="gpsFeil" @lukk="gpsFeil = ''" />
-        </div>
 
         <!-- Appens utseende. LEDETEKSTEN «Visning» ER BORTE (v7.8.13): med
              hjelp-blokka over slettet er dette den første blokka i menyen, og
@@ -551,11 +459,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
   <!-- Menyens «sider» ligger OPPÅ menyen (eget lag over z-201), så ESC eller X
        tar deg tilbake til menyen slik du forlot den. -->
-  <AppModal :open="sheet === 'kart' || sheet === 'rute'"
-            :title="sheet === 'rute' ? 'Mine ruter' : 'Mine kart'" @close="sheet = null">
+  <AppModal :open="sheet === 'kart'" title="Mine kart" @close="sheet = null">
     <div class="px-4 py-4">
-      <MapLibrary :tab="sheet === 'rute' ? 'rute' : 'kart'" :show-install="false"
-                  :show-tabs="false" :bygg-fra="byggFraPos"
+      <MapLibrary :show-install="false" :bygg-fra="byggFraPos"
                   @open-picker="apnePicker"
                   @navigert="sheet = null" />
     </div>
@@ -684,7 +590,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .am-seg-btn {
   /* Like brede segmenter (flex-basis 0), men min-width 0 så teksten faktisk kan
-     krympe: ved 150 % tekststørrelse er «Turplanlegger» bredere enn halve
+     krympe: ved 150 % tekststørrelse kan en etikett bli bredere enn sin del av
      skuffen, og uten dette brøt den ut av kontrolleren. */
   flex: 1 1 0;
   min-width: 0;
@@ -715,14 +621,69 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 18px) + 32px);
 }
 
+/* ── «Nytt turkart» og «Mine kart» ──
+   Handlingsknappen er menyens eneste fylte grønne flate. Teksten er hardkodet
+   `--am-on-accent` og ikke `--am-text`: aksenten er lys i begge temaer. */
+.am-primary { display: flex; flex-direction: column; gap: 10px; }
+.am-cta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 17px 16px;
+  border-radius: 16px;
+  background: var(--am-accent);
+  color: var(--am-on-accent);
+  text-align: left;
+}
+.am-cta:active { transform: scale(0.985); }
+.am-cta[aria-busy="true"] { opacity: 0.8; }
+.am-cta-icon { display: grid; place-items: center; flex: 0 0 auto; }
+.am-cta-tekst { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.am-cta-tittel { font-size: 1.12em; font-weight: 700; letter-spacing: -0.005em; }
+.am-cta-meta { font-size: 0.78em; opacity: 0.82; }
+.am-cta-pluss { flex: 0 0 auto; }
+
+.am-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--am-card);
+  box-shadow: inset 0 0 0 1px var(--am-ring);
+  color: inherit;
+  text-align: left;
+}
+.am-row:active { opacity: 0.7; }
+.am-row-icon {
+  width: 26px;
+  display: grid;
+  place-items: center;
+  color: var(--am-accent);
+  flex: 0 0 auto;
+}
+.am-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.am-row-title { font-size: 1.05em; font-weight: 600; }
+.am-row-meta { font-size: 0.78em; color: var(--am-dim); }
+.am-row-pil { flex: 0 0 auto; color: var(--am-dim); }
+/* LIGGENDE: META-LINJENE ER BORTE (v7.8.31). Menyen har alle valgene sine i
+   behold — det var bestillingen — men «11 lagrede · sist Galdhøpiggen, Lom i
+   dag» er tre linjer ved 200 % tekst, og på en 411 px høy skjerm er det tre
+   linjer som dytter en knapp ut av rullefeltet. Tittelen sier hva raden gjør;
+   meta-linja sier hvor mye som ligger der, og det tallet står uansett inne i
+   arket raden åpner. */
+:root[data-liggende] .am-row-meta,
+:root[data-liggende] .am-cta-meta:not(.is-svar) { display: none; }
+
 /* ── «Installer som app» ──
    Menyens eneste gule flate. #ffd84a er appens egen aksent (hamburger-ringen,
    våken-sporet), og den er lys i BEGGE temaer — derfor er teksten hardkodet
    mørk her og ikke `var(--am-text)`, som ville blitt hvit-på-gult i mørkt tema.
-   Den står utenfor `.am-primary` fordi den ikke er et sted man går, og lufta
-   ned til «Mine kart» er derfor rullefeltets BLOKK-gap (22 px) og ikke
-   `.am-primary`s rad-gap (10 px). Ingen egen marg her — to kilder til samme
-   avstand kommer i utakt første gang noen rører den ene. */
+   Lufta opp til «Mine kart» er rullefeltets BLOKK-gap (22 px). Ingen egen marg
+   her — to kilder til samme avstand kommer i utakt første gang noen rører den
+   ene. */
 .am-install {
   display: flex;
   align-items: center;
@@ -739,59 +700,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .am-install-tekst { display: flex; flex-direction: column; min-width: 0; }
 .am-install-tittel { font-size: 1.05em; font-weight: 600; }
 .am-install-meta { font-size: 0.78em; color: rgba(26, 29, 22, 0.72); }
-
-/* ── Nivå 1: primærkort ── */
-/* Kunngjøring. Aksentkant til venstre og ingen bilde — den skal leses på ett
-   blikk og så være ferdig. */
-
-.am-primary { display: flex; flex-direction: column; gap: 10px; }
-.am-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 16px;
-  background: transparent;
-}
-.am-row.is-card { background: var(--am-card); box-shadow: inset 0 0 0 1px var(--am-ring); }
-.am-row-icon {
-  width: 26px;
-  display: grid;
-  place-items: center;
-  color: var(--am-accent);
-  flex: 0 0 auto;
-}
-.am-row-main {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-}
-.am-row-main:active { opacity: 0.7; }
-.am-row-title { font-size: 1.05em; font-weight: 600; }
-.am-row-meta { font-size: 0.78em; color: var(--am-dim); }
-/* LIGGENDE: META-LINJENE ER BORTE (v7.8.31). Menyen har alle valgene sine i
-   behold — det var bestillingen — men «11 lagrede · sist Galdhøpiggen, Lom i
-   dag» er tre linjer ved 200 % tekst, og på en 411 px høy skjerm er det tre
-   linjer som dytter en knapp ut av rullefeltet. Tittelen sier hva raden gjør;
-   meta-linja sier hvor mye som ligger der, og det tallet står uansett inne i
-   arket raden åpner. */
-:root[data-liggende] .am-row-meta:not(.is-svar) { display: none; }
-.am-add {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  background: var(--am-accent);
-  color: var(--am-on-accent);
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-}
-.am-add:active { transform: scale(0.92); }
 
 /* ── Nivå 2: kontekst-rader ── */
 .am-block { display: flex; flex-direction: column; gap: 4px; }

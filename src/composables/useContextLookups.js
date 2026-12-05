@@ -126,8 +126,7 @@ export function useContextLookups({
 
   function openContextMenuAt(clientX, clientY) {
     // Long-press skal være no-op mens et annet overlay (søk, on-the-fly) eier
-    // UI-en, eller mens et ferskt kart fortsatt fyller inn detaljer
-    // (detalj-insetet ville ellers vist halvbygd data).
+    // UI-en, eller mens et ferskt kart fortsatt fyller inn detaljer.
     if (buildingOnTheFly.value || searchOpen.value ||
         fillingInDetails.value || sti.blocking.value) return
     const local = clientToSvgPoint(clientX, clientY)
@@ -141,7 +140,7 @@ export function useContextLookups({
     closeDrawer()
     // v9.3.3: INGEN auto-pan av hovedkartet. Brukeren har allerede plassert/
     // zoomet/rotert kartet slik de vil — å flytte det ved long-press var
-    // forvirrende og ødela oversikten. Punktet vises i pin + detalj-inset.
+    // forvirrende og ødela oversikten. Punktet vises med pin.
   }
 
   function closeContextMenu() {

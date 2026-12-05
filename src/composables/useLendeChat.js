@@ -12,8 +12,8 @@ import { sendLagKommando, useMapLayerControl } from './useMapLayerControl.js'
 import { prefTekst } from '../lib/rutePreferanse.js'
 
 // Global chat-tilstand (Fase 2 av KI-planen). Modul-skopet med vilje: modalen
-// monteres én gang i App.vue, knappene bor i toppfeltene på forsiden, i
-// kartvisningen og i planleggeren, og historikken skal overleve både
+// monteres én gang i App.vue, knappene bor i toppfeltene på forsiden og i
+// kartvisningen, og historikken skal overleve både
 // lukking av modalen og navigasjon mellom visninger. Konteksten (hvilket kart
 // brukeren ser på) settes av visningene via setChatContext og flettes inn i
 // system-prompten ved hvert send — modellen svarer altså alltid om det du ser
@@ -56,7 +56,7 @@ function systemPrompt() {
     'HANDLINGER: bare et verktøy som svarte ok kan endre noe. Skriv ALDRI at en tur er tegnet inn, et kart er opprettet/åpnet, et sted merket eller en innstilling endret uten ok fra verktøyet. Gir et verktøy «feil», gjengi feilen og foreslå neste steg. Utfør handlingen — skriv aldri et verktøykall som tekst (verken [navn(...)] eller JSON). «Ruta»/«ruten», «løypa»/«løypen» betyr det samme. Etter en navigering: én kort bekreftelse.',
     '3D: sett ALDRI vis3d uten at brukeren ba om 3D; tilby det gjerne som et spørsmål etter en tegnet tur.',
     'Ski: du vet ingenting om føre eller preparering — si det ærlig, og påstå aldri at en løype er preparert.',
-    'Det verktøyene ikke dekker, veileder du til: fottur i kartet → snarveien «Stifinner» eller hold fingeren på kartet og velg «Naviger hit» (aldri Turplanleggeren for fotturer); rundtur → «Runde»; luftlinje → «Måling»; info om et punkt → hold fingeren på det eller «Informasjon»; grus-/sykkelruter med GPX → «Turplanlegger» i hovedmenyen; kart over et nytt område → «Nytt turkart» i hovedmenyen. Finnes verken verktøy eller funksjon, si ærlig fra.',
+    'Det verktøyene ikke dekker, veileder du til: fottur i kartet → snarveien «Stifinner» eller hold fingeren på kartet og velg «Naviger hit»; rundtur → «Runde»; luftlinje → «Måling»; info om et punkt → hold fingeren på det eller «Informasjon»; kart over et nytt område → «Nytt turkart» i hovedmenyen. Finnes verken verktøy eller funksjon, si ærlig fra.',
     `UNDERLAG: ${prefTekst(rutePref.value)} Brukerens eget valg for Stifinneren, Runde og turene du foreslår. Sykkel/grus/kjørbar veg eller «gå på vei/sti» er et underlags-valg: sett_rutepreferanse eller «underlag» på turverktøyet. Straffen er en kostnad, ikke et forbud — lov aldri 100 %; si hvor mye som faktisk ble det når «underlag» kommer tilbake. Forklar ikke preferansen uoppfordret.`,
   ]
   if (context.value) {

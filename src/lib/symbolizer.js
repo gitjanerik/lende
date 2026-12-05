@@ -274,7 +274,7 @@ export function isFlowingWaterArea(tags) {
 }
 
 // Utfartsparkering vs. vanlig/privat parkering — regelsettet bor i
-// parkingRules.js (delt med Ruteplanleggeren, v12.1.16); re-eksporteres her
+// parkingRules.js (v12.1.16); re-eksporteres her
 // så eksisterende imports er uendret.
 export { isTrailheadParking } from './parkingRules.js'
 
@@ -816,8 +816,7 @@ export function buildIsomCss(catalog = isomCatalogDefault, patternIds, options =
   rules.push(`${root}:not(.zoom-near) [data-layer="bekk"] text { display: none; }`)
   // Dybde-tall to-trinns tetthet (mapBuilder grid-tynning): grov-cellevinnerne
   // (480 m, grunneste) vises alltid når dybde-laget er på; de fine (120 m,
-  // data-fine) holdes igjen til .zoom-near. Long-press-lupen setter .zoom-near
-  // på sin egen SVG-rot og viser dermed full lupe-tetthet.
+  // data-fine) holdes igjen til .zoom-near.
   rules.push(`${root}:not(.zoom-near) [data-label="dybde-tall"][data-fine] { display: none; }`)
   // v12.0.15 — Bymasse (522) er nå flat dempet flate og PÅ som default:
   // dempes ekstra ved utzoom så den ligger som kontekst, og trer tydeligere

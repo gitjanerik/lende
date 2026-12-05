@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   KILDE_BRUKER, KILDE_FREDET,
   minneNokkel, harStjerne, veksleStjerne, stjerneAntall, stjerneRingFarge,
+  stjerneRingSkala, RING_MM, RING_MIN_PX,
 } from './stjerneminner.js'
 
 describe('minneNokkel', () => {
@@ -85,5 +86,26 @@ describe('stjerneRingFarge', () => {
 
   it('er to ulike valører — én farge ville forsvunnet i den ene enden', () => {
     expect(stjerneRingFarge(true)).not.toBe(stjerneRingFarge(false))
+  })
+})
+
+describe('stjerneRingSkala', () => {
+  const MM = 96 / 25.4
+  const diameter = (pxPerM) => RING_MM * MM * pxPerM * stjerneRingSkala(pxPerM)
+
+  it('holder gulvet når hele arket er i bildet', () => {
+    // 8 km over en 400 px bred telefon: ringen er 1,5 px uten gulvet.
+    expect(diameter(0.05)).toBeCloseTo(RING_MIN_PX, 5)
+    expect(diameter(0.3)).toBeCloseTo(RING_MIN_PX, 5)
+  })
+
+  it('rører ikke en ring som alt er stor nok', () => {
+    expect(stjerneRingSkala(2)).toBe(1)
+    expect(stjerneRingSkala(RING_MIN_PX / (RING_MM * MM))).toBe(1)
+  })
+
+  it('krymper aldri ringen, og tåler en ukjent zoom', () => {
+    for (const z of [0.01, 0.1, 1, 10]) expect(stjerneRingSkala(z)).toBeGreaterThanOrEqual(1)
+    for (const z of [0, -1, NaN, undefined]) expect(stjerneRingSkala(z)).toBe(1)
   })
 })

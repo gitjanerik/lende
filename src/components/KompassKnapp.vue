@@ -1,28 +1,15 @@
 <script setup>
-// Kompassnåla som fristilt knapp i kartets NEDRE HØYRE HJØRNE (v7.8.17).
+// Kompassnåla i TOPPRADA, til venstre for søket (v9.0.2).
 //
-// HISTORIKKEN ER KORT OG VERDT Å KJENNE, for nåla har flyttet fire ganger og
-// hver flytting rettet noe konkret: den var en FAB (til v1.0.77), en fast
-// knapp i snarvei-raden (til v7.3.0), og så nede til VENSTRE over linjalen
-// (v7.3.2–v7.8.3). Det siste stedet var riktig i seg selv, men det etterlot
-// venstre kant med to ting som vokser med tekststørrelsen — nåla og linjalens
-// meterangivelse — mens høyre kant hadde ÉN knapp og ellers ingenting. Nåla
-// gikk derfor over og la seg RETT OVER Lende-knappen (v7.8.4).
+// Nåla har flyttet fem ganger, og hver flytting rettet noe konkret: FAB (til
+// v1.0.77), fast knapp i snarvei-raden (til v7.3.0), over linjalen nede til
+// venstre (v7.3.2–v7.8.3), nede til høyre (v7.8.4–v9.0.1). Hjørnet nede til
+// høyre var riktig så lenge topprada var full — hamburger, kartnavn, søk. Da
+// kartnavnet flyttet inn i søkepanelet, ble det plass i rada, og en knapp som
+// sto alene midt i kartflata kunne gå opp til de to andre faste ikonene.
 //
-// LØFTET ER BORTE IGJEN (v7.8.17), OG DET ER IKKE EN ANGRING AV v7.8.4.
-// `overChat` løftet nåla en knapphøyde pluss luft — «3rem × tekstskalaen»,
-// fordi Lende-knappen bærer `zoom` og faktisk er 96 px høy ved 200 %. Den
-// knappen finnes ikke lenger i turkartet: chatten er en snarvei i raden, og
-// hjørnet er nålas alene. Et løft over ingenting er en nål som svever, så
-// propen er slettet framfor å stå igjen på `false` hos hver kaller.
-// Kommer det en ny fast knapp i hjørnet, er løftet ni linjer å skrive om
-// igjen — og det er billigere enn en prop ingen vet hvorfor er der.
-//
-// TO BOKSER, OG SKILLET ER `zoom` — samme grep som i FabCluster, og av samme
-// grunn: `zoom` skalerer et elements EGNE offsets, så en `bottom` fra
-// useFloatAboveSheets ville blitt dobbelt så høy ved 200 %. Den ytre boksen
-// bærer plasseringen i ekte skjermpiksler, den indre bærer zoomen, forankret i
-// hjørnet så knappen vokser OPP og INN.
+// Knappen er en vanlig flyt-boks: forelderen (topprada i MapView) plasserer
+// den. `zoom` følger tekststørrelsen som søke-knappen ved siden av.
 import { computed } from 'vue'
 import SnarveiIkon from './SnarveiIkon.vue'
 import { useLongPress } from '../composables/useLongPress.js'
@@ -32,12 +19,9 @@ const props = defineProps({
   visible: { type: Boolean, default: false },
   /** Hvor nord ligger på skjermen, i grader med klokka. */
   azimut: { type: Number, default: 0 },
-  /** Er KARTET mørkt? Ikke UI-temaet — skiva ligger rett på arket. */
+  /** Skivas valør — UI-temaets, som de andre knappene i topprada. */
   mork: { type: Boolean, default: false },
   uiTextScale: { type: Number, default: 1 },
-  /** Bunnlinja, delt med linjalen nede til venstre (useFloatAboveSheets). */
-  bottom: { type: String, default: 'calc(env(safe-area-inset-bottom, 0px) + 0.75rem)' },
-  rightStyle: { type: Object, default: () => ({ right: '12px' }) },
   /**
    * Zoomer et VANLIG trykk ut til hele arket? Styrer bare teksten i
    * aria-label — knappen gjør ingen av de to selv, den sier hvilken av dem
@@ -112,35 +96,30 @@ const blekk = computed(() => kartBlekk(props.mork).ink)
 </script>
 
 <template>
-  <div v-if="visible"
-       class="absolute z-40 w-12 h-12 pointer-events-none select-none
-              transition-[bottom,right] duration-200"
-       :style="{ ...rightStyle, bottom }">
-    <div class="absolute bottom-0 right-0 w-12 h-12" :style="{ zoom: uiTextScale }">
-      <button type="button"
-              @pointerdown="press.onPointerDown"
-              @pointermove="press.onPointerMove"
-              @pointerup="press.onPointerUp"
-              @pointercancel="press.onPointerCancel"
-              @keydown="onKeydown"
-              @contextmenu="onContextMenu"
-              data-kompass-knapp
-              class="relative pointer-events-auto w-12 h-12 rounded-full grid place-items-center
-                     select-none active:scale-95 transition-transform
-                     touch-none [-webkit-touch-callout:none]"
-              :style="{ background: skive, color: blekk,
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.35)' }"
-              :aria-label="lest">
-        <SnarveiIkon id="kompass" class="w-8 h-8 pointer-events-none"
-                     :style="{ transform: `rotate(${azimut}deg)`,
-                               transition: 'transform 0.2s linear' }" />
-        <svg v-if="press.isHolding.value" viewBox="0 0 48 48"
-             class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
-          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
-                  stroke-linecap="round" :stroke-dasharray="RING_C"
-                  :stroke-dashoffset="ringOffset" transform="rotate(-90 24 24)"/>
-        </svg>
-      </button>
-    </div>
+  <div v-if="visible" class="w-11 h-11 shrink-0 select-none" :style="{ zoom: uiTextScale }">
+    <button type="button"
+            @pointerdown="press.onPointerDown"
+            @pointermove="press.onPointerMove"
+            @pointerup="press.onPointerUp"
+            @pointercancel="press.onPointerCancel"
+            @keydown="onKeydown"
+            @contextmenu="onContextMenu"
+            data-kompass-knapp
+            class="relative w-11 h-11 rounded-full grid place-items-center
+                   select-none active:scale-95 transition-transform
+                   touch-none [-webkit-touch-callout:none]"
+            :style="{ background: skive, color: blekk,
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.35)' }"
+            :aria-label="lest">
+      <SnarveiIkon id="kompass" class="w-7 h-7 pointer-events-none"
+                   :style="{ transform: `rotate(${azimut}deg)`,
+                             transition: 'transform 0.2s linear' }" />
+      <svg v-if="press.isHolding.value" viewBox="0 0 48 48"
+           class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+        <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
+                stroke-linecap="round" :stroke-dasharray="RING_C"
+                :stroke-dashoffset="ringOffset" transform="rotate(-90 24 24)"/>
+      </svg>
+    </button>
   </div>
 </template>

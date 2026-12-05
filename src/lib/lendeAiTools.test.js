@@ -756,12 +756,11 @@ describe('projectForModel', () => {
   it('projiserer kompakt og tåler hull i data', () => {
     const ut = projectForModel(
       [{ id: 'kart_a', navn: 'Håøya', meta: { widthM: 4200 }, updatedAt: 't1' }, { id: 'kart_b' }],
-      [{ id: 'rute_x', navn: 'Finnemarka rundt', createdAt: 't2' }]
     )
     expect(ut.kart[0]).toEqual({ id: 'kart_a', navn: 'Håøya', kmBredde: 4.2, sistEndret: 't1' })
     expect(ut.kart[1].navn).toBe('Uten navn')
     expect(ut.kart[1].kmBredde).toBeNull()
-    expect(ut.grusruter[0].sistEndret).toBe('t2')
+    expect(ut.grusruter).toBeUndefined()
   })
 })
 

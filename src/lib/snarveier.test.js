@@ -43,7 +43,7 @@ describe('katalogen', () => {
     // Det er ikke to navn på samme ting: «Merk» leses sammen med ikonet, mens
     // en skjermleser bare får ordet. Der finnes ingen kolonnebredde å spare.
     const merk = SNARVEIER.find(s => s.id === 'annotering')
-    expect(merk.aria).toBe('Annotering')
+    expect(merk.aria).toBe('Stedsmerker')
     expect(SNARVEIER.find(s => s.id === 'posisjon').aria).toBe('Posisjon')
   })
   it('kaller innstillingene «Valg» BEGGE steder (v7.6.0)', () => {
