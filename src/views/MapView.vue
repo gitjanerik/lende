@@ -2266,12 +2266,38 @@ function visHeleRuta() {
     focusX: RUTE_LUFT_PX + friW / 2, focusY: topp + friH / 2,
   })
 }
+// PANELET VOKSER ETTER FØRSTE BILDE: høydemeter-radene kommer når DEM-et har
+// svart, og da ligger rutas øverste ende bak panelet igjen. Vakta legger ruta
+// på nytt når panelets høyde endrer seg — i et kort vindu, og aldri etter at
+// brukeren selv har tatt i kartet.
+const RUTE_VAKT_MS = 2500
+let ruteVakt = null, ruteVaktTimer = null
+function stoppRuteVakt() {
+  ruteVakt?.disconnect()
+  ruteVakt = null
+  clearTimeout(ruteVaktTimer)
+}
+function startRuteVakt() {
+  stoppRuteVakt()
+  const panel = document.querySelector('[data-sti-panel]')
+  if (!panel || typeof ResizeObserver === 'undefined') return
+  let hoyde = panel.offsetHeight
+  ruteVakt = new ResizeObserver(() => {
+    if (panel.offsetHeight === hoyde) return
+    hoyde = panel.offsetHeight
+    visHeleRuta()
+  })
+  ruteVakt.observe(panel)
+  ruteVaktTimer = setTimeout(stoppRuteVakt, RUTE_VAKT_MS)
+}
 watch(() => [sti.mode.value, sti.routes.value], ([modus, ruter], [forrigeModus, forrigeRuter] = []) => {
-  if (modus !== 'showing' || !ruter?.length) return
+  if (modus !== 'showing' || !ruter?.length) { stoppRuteVakt(); return }
   if (forrigeModus === 'showing' && forrigeRuter === ruter) return
   // Panelet må ha fått sin endelige høyde før den frie flata kan måles.
-  nextTick(() => requestAnimationFrame(visHeleRuta))
+  nextTick(() => requestAnimationFrame(() => { visHeleRuta(); startRuteVakt() }))
 })
+watch(isGesturing, (g) => { if (g) stoppRuteVakt() })
+onUnmounted(stoppRuteVakt)
 // «+ Via» → gå til via-plukk (gult sikte). Bekreft via = skjermsenteret.
 function onBeginAddVia() {
   sti.beginAddVia()
