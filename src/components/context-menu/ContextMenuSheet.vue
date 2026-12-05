@@ -900,6 +900,10 @@ function formatDistance(m) {
                class="inline-block px-2.5 py-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-100 text-[11px]">
               {{ sourceLabel(placeWikiCard.source) }} ↗
             </a>
+            <a v-if="placeWikiCard.ekstra?.url" :href="placeWikiCard.ekstra.url" :target="eksternTarget" rel="noopener"
+               class="inline-block px-2.5 py-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-100 text-[11px]">
+              {{ sourceLabel(placeWikiCard.ekstra.source) }} ↗
+            </a>
             <!-- Sekundær: lenke til den overordnede «første del»-artikkelen
                  (selve stedet) når den har et eget oppslag. Ofte vil man lese
                  begge — f.eks. både «Hjerkinn stasjon» og «Hjerkinn». -->

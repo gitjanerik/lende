@@ -1,3 +1,8 @@
+## 2026-12-05 — v9.0.5: «Om stedet» viser tekst også når leksikonet bare gir en lenke
+
+Store norske leksikon lar bare artikler med fri lisens gjengis, og for de andre kom «Om stedet» i 3D-kortet opp med en lenke og ingen tekst. Nå hentes Wikipedia-ingressen i de tilfellene, med lenke til begge kildene; finnes det ingen tekst å vise, sier kortet at artikkelen må leses hos kilden. Samme retting gjelder sted-kortet i infopanelet i kartet, der et leksikon-treff uten tekst før kunne ta bort Wikipedia-ingressen.
+
+---
 ## 2026-12-05 — v9.0.4: «Om stedet» i 3D-kortet, og rundtur i hele bassenget under vann
 
 Kortet som kommer opp når en knappenål setter en severdighet i fokus i 3D, har fått en sammenlagt «Om stedet»-rad når Store norske leksikon eller Wikipedia har et oppslag om stedet — samme oppslag som infopanelet i kartet bruker. Raden er lukket til du åpner den, og viser da ingressen og lenke til kilden. Åpner du den ved et stopp underveis i en tur, venter turen mens du leser. Under vann er svømmeturen blitt en rundtur: i en stor innsjø går den fra det dypeste punktet ut til bassengets ytterkanter i hver himmelretning og hjem igjen, gjennom vannet og rundt øyer — også når bare en del av innsjøen ligger i kartutsnittet, da går runden i den delen som er med. Mindre innsjøer svømmes langs den dype renna eller til berget og samme vei tilbake. Alle turene ender nå der de begynte, med et stopp ved største dyp før oppstigningen; krysset på kortet tar deg opp med en gang.

@@ -148,10 +148,17 @@ function fmtObs(o, unit, digits = 1) {
         <div v-if="infoApen"
              class="max-h-[34vh] overflow-y-auto overscroll-contain touch-pan-y space-y-2 pb-1">
           <p v-if="info.extract" class="text-[0.75rem] text-white/85 leading-snug">{{ info.extract }}</p>
+          <p v-else class="text-[0.75rem] text-white/75 leading-snug">
+            {{ kildeNavn(info.source) }} har en artikkel om stedet. Teksten kan ikke gjengis her — les den hos kilden.
+          </p>
           <div v-if="info.url" class="flex flex-wrap gap-2">
             <a :href="info.url" :target="eksternTarget" rel="noopener"
                class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/25 bg-white/10 text-[0.6875rem]">
               {{ kildeNavn(info.source) }} ↗
+            </a>
+            <a v-if="info.ekstra?.url" :href="info.ekstra.url" :target="eksternTarget" rel="noopener"
+               class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/25 bg-white/10 text-[0.6875rem]">
+              {{ kildeNavn(info.ekstra.source) }} ↗
             </a>
             <a v-if="info.secondary?.url" :href="info.secondary.url" :target="eksternTarget" rel="noopener"
                class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/15 bg-white/5 text-white/85 text-[0.6875rem]">
