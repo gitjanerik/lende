@@ -1,3 +1,8 @@
+## 2026-12-05 — v8.0.33: Alle valgene i infopanelet samlet øverst
+
+Infopanelet hadde valg to steder: «Spør Lende», UT.no og Google Maps øverst, og resten — del kart, naviger hit, runde, måling, nærhetsvarsel, nærmeste parkering/toalett/holdeplass og annoteringene — helt nederst, under all info. Nå står en knapp «+ N valg» bak de to–tre første, og den folder resten ut rett under raden. Tallet er antallet valg som faktisk kan trykkes der og da. Lista er lukket hver gang panelet åpnes.
+
+---
 ## 2026-11-20 — v8.0.32: Roligere ned- og oppstigning i dykket
 
 Nedstigningen tar dobbelt så lang tid — rundt tre sekunder for de 280 metrene i Tyrifjorden i stedet for halvannet — så man rekker å se dybdetallet stige. Oppstigningen når svømmeturen avsluttes har fått dobbel tid på samme måte. Begge starter rolig, går fortest midtveis og bremser mykt inn.

@@ -415,6 +415,31 @@ const SJEKKER = [
       await page.waitForTimeout(500)
       const A = 'button[aria-label^="Tekststørrelse i grensesnittet"]'
       if (!(await page.locator(A).count())) throw new Error('punkt-arket åpnet seg ikke')
+      // v8.0.33: knappene som måles bor bak «+ N valg». Uten dette trykket
+      // måler sjekken et ark uten dem og er grønn uansett. Tallet på knappen
+      // skal dessuten være antallet valg lista faktisk viser.
+      const flere = page.locator('[data-flere-valg]').first()
+      if (!(await flere.count())) throw new Error('fant ikke «+ N valg» øverst i punkt-arket')
+      if (await page.locator('[data-flere-valg-panel]').count()) {
+        throw new Error('lista bak «+ N valg» sto åpen før noen trykket')
+      }
+      await flere.click()
+      await page.waitForTimeout(200)
+      const telling = await page.evaluate(() => ({
+        lovet: Number((document.querySelector('[data-flere-valg]').textContent.match(/\d+/) ?? [])[0]),
+        vist: document.querySelectorAll('[data-flere-valg-panel] button:not(:disabled)').length,
+        // Lista skal stå OVER infoen, ikke under den.
+        over: (() => {
+          const p = document.querySelector('[data-flere-valg-panel]')
+          const k = document.querySelector('[data-flere-valg]')
+          return !!p && !!(k.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING)
+            && p.getBoundingClientRect().top >= k.getBoundingClientRect().bottom - 1
+        })(),
+      }))
+      if (telling.lovet !== telling.vist) {
+        throw new Error(`knappen lover ${telling.lovet} valg, lista viser ${telling.vist}`)
+      }
+      if (!telling.over) throw new Error('lista foldet seg ikke ut rett under knapperaden')
       // 100 → 125 → 150 → 200. Knappen runder tilbake til 100 på det femte.
       let prosent = 0
       for (let i = 0; i < 4; i++) {
