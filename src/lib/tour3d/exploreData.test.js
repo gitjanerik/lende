@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parseHTML } from 'linkedom'
 import {
   collectAllFeatures, collectBrukerminnePins, collectGhostFeatures, clusterFeaturesByMeters,
-  groupOfKind, countByGroup, featureType, PIN_GROUPS,
+  groupOfKind, countByGroup, featureType, PIN_GROUPS, collectKirkePunkter, merkKirker, KIRKE_TOL_M,
 } from './exploreData.js'
 import { collectMapFeatures } from './tourData.js'
 
@@ -211,5 +211,47 @@ describe('featureType', () => {
   it('faller til «sted» for ukjente typer', () => {
     expect(featureType({ kind: 'tull' })).toBe('sted')
     expect(featureType(null)).toBe('sted')
+  })
+})
+
+describe('kirker er en egen kategori', () => {
+  it('et småbygg ved et kirkesymbol blir kirke, en hytte lenger unna står', () => {
+    const ut = merkKirker([
+      entry({ name: 'Sylling', kind: 'hytte-navn', x: 100, y: 100 }),
+      entry({ name: 'Bua', kind: 'hytte-navn', x: 100 + KIRKE_TOL_M + 20, y: 100 }),
+      entry({ name: 'Toppen', kind: 'peak', x: 100, y: 100 }),
+    ], [{ x: 110, y: 100 }])
+    expect(ut.map(e => e.kind)).toEqual(['kirke', 'hytte-navn', 'peak'])
+  })
+
+  it('navnet avgjør når symbolet mangler', () => {
+    const ut = merkKirker([
+      entry({ name: 'Sylling kirke', kind: 'hytte-navn' }),
+      entry({ name: 'Fjellkapell', kind: 'hytte-navn' }),
+      entry({ name: 'Kirkebakken hytte', kind: 'hytte-navn' }),
+      entry({ name: 'Kirkevannet', kind: 'vann-navn' }),
+    ])
+    expect(ut.map(e => e.kind)).toEqual(['kirke', 'kirke', 'hytte-navn', 'vann-navn'])
+  })
+
+  it('har egen gruppe, egen type og teller ikke som hytte', () => {
+    expect(groupOfKind('kirke')).toBe('kirke')
+    expect(featureType({ kind: 'kirke' })).toBe('kirke')
+    const c = countByGroup([{ kind: 'kirke' }, { kind: 'hytte-navn' }])
+    expect(c.kirke).toBe(1)
+    expect(c.hytte).toBe(1)
+    expect(collectAllFeatures([entry({ name: 'Sylling kirke', kind: 'kirke' })])).toHaveLength(1)
+  })
+
+  it('leser kirkesymbolene, også i en naboflis', () => {
+    const { document } = parseHTML(`<svg id="rot">
+      <g data-layer="kirke" data-iso="532"><g data-iso="532" transform="translate(50,60)"></g></g>
+      <g id="ghost-tiles"><svg x="1000" y="0">
+        <g data-layer="kirke" data-iso="532"><g data-iso="532" transform="translate(5,6)"></g></g>
+      </svg></g>
+    </svg>`)
+    expect(collectKirkePunkter(document.querySelector('#rot'))).toEqual([
+      { x: 50, y: 60 }, { x: 1005, y: 6 },
+    ])
   })
 })

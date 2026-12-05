@@ -117,6 +117,49 @@ export function collectGhostFeatures(svgEl) {
   return out
 }
 
+const TRANSLATE_RE = /translate\(\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*\)/
+
+/**
+ * Kirkesymbolene (ISOM 532) i aktiv flis OG naboflisene, i aktiv flis' meter.
+ * @param {Element} svgEl
+ * @returns {Array<{x:number, y:number}>}
+ */
+export function collectKirkePunkter(svgEl) {
+  const out = []
+  if (!svgEl?.querySelectorAll) return out
+  for (const g of svgEl.querySelectorAll('g[data-layer="kirke"] g[data-iso="532"]')) {
+    const m = TRANSLATE_RE.exec(g.getAttribute('transform') ?? '')
+    if (!m) continue
+    const { dx, dy } = nestedSvgOffset(g, svgEl)
+    const x = parseFloat(m[1]) + dx
+    const y = parseFloat(m[2]) + dy
+    if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x, y })
+  }
+  return out
+}
+
+// Etiketten står forskjøvet fra symbolet (dx i mm, skalert med arket), så
+// toleransen er romsligere enn bygget selv.
+export const KIRKE_TOL_M = 45
+const KIRKE_NAVN_RE = /(kirke|kyrkje|kirkje|kapell)\b/i
+
+/**
+ * Kartet gir HVERT navngitt småbygg etiketten `hytte-navn` — også kirker. I 3D
+ * er de en egen kategori: et bygg som står ved et kirkesymbol, eller som heter
+ * noe på -kirke/-kapell, får `kind: 'kirke'`. Gjøres her og ikke i byggeren, så
+ * kart som alt er lagret også får det riktig.
+ * @param {Array} index søkeindeks-oppføringer ({kind, name, x, y, …})
+ * @param {Array<{x:number, y:number}>} kirkePunkter fra collectKirkePunkter
+ */
+export function merkKirker(index, kirkePunkter = []) {
+  return (index ?? []).map(e => {
+    if (e?.kind !== 'hytte-navn') return e
+    const erKirke = KIRKE_NAVN_RE.test(e.name ?? '')
+      || kirkePunkter.some(k => Math.hypot(k.x - e.x, k.y - e.y) <= KIRKE_TOL_M)
+    return erKirke ? { ...e, kind: 'kirke' } : e
+  })
+}
+
 /**
  * Fredede kulturminner for HELE kartutsnittet (rutefri variant av
  * loadHeritageFeatures). Samme WFS og samme TTL-cache.
@@ -180,6 +223,7 @@ export const PIN_GROUPS = [
   { key: 'topp', label: 'Topper', kinds: ['peak', 'hoydepunkt'] },
   { key: 'vann', label: 'Vann og innsjøer', kinds: ['vann-navn', 'vann-omrade'] },
   { key: 'hytte', label: 'Hytter', kinds: ['hytte-navn'] },
+  { key: 'kirke', label: 'Kirker', kinds: ['kirke'] },
   { key: 'sted', label: 'Steder', kinds: ['stedsnavn', 'omrade'] },
   { key: 'vern', label: 'Naturreservat', kinds: ['naturreservat-navn', 'naturreservat'] },
   { key: 'nve', label: 'NVE-målestasjoner', kinds: ['nve'] },

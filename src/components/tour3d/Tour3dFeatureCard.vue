@@ -11,14 +11,14 @@ const props = defineProps({
 const emit = defineEmits(['skip'])
 
 const TYPE_LABELS = {
-  topp: 'Fjelltopp', vann: 'Vann', sted: 'Sted', hytte: 'Hytte',
+  topp: 'Fjelltopp', vann: 'Vann', sted: 'Sted', hytte: 'Hytte', kirke: 'Kirke',
   naturreservat: 'Naturreservat', kulturminne: 'Kulturminne',
   vannstasjon: 'Vannmålestasjon', 'område': 'Område',
   // Turens egne punkter — trykkbare nåler i 3D, ikke severdigheter.
   veipunkt: 'Turens punkt', parkering: 'Utfartsparkering', rast: 'Rasteplass',
 }
 const TYPE_ICONS = {
-  topp: '⛰️', vann: '💧', sted: '📍', hytte: '🏠',
+  topp: '⛰️', vann: '💧', sted: '📍', hytte: '🏠', kirke: '⛪',
   naturreservat: '🌿', kulturminne: '🏛️', vannstasjon: '💦', 'område': '🗺️',
   veipunkt: '🚩', parkering: '🅿️', rast: '🧺',
 }
