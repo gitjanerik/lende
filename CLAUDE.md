@@ -862,6 +862,11 @@ UI-temaet igjen i det menyen åpnes (`kartMork`-propen gjelder bare lukket).
 Knappene i topprada er 44 px (`--ovl-top` er regnet om); navne-pilla er 36 px
 for øyet og 44 for fingeren.
 
+**DOKKAS RAMME OG HÅNDTAK FØLGER ARKET, IKKE UI-TEMAET (v9.0.7)** 
+(ren CSS: `--ramme`/`--ramme-glorie` på `.snarvei-pille`, byttet av
+`.snarvei-pille--kartmork`): de har ingen flate bak seg, så de tegnes i arkets
+motsatte valør med en glorie i arkets egen. Cellene følger fortsatt UI-temaet.
+
 **LINJALEN HAR INGEN BOKS.** Streken og tallet tegnes rett på arket i arkets
 blekk, med en glorie i arkets valør — samme grep som kartets egne navn.
 Gloria er fire forskjøvne `text-shadow` og ikke `-webkit-text-stroke`: en strek

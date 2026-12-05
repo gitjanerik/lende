@@ -1,3 +1,9 @@
+## 2026-12-05 — v9.0.7: Dokkas ramme og håndtak står i kontrast til kartet
+
+Ramma rundt snarveiene og håndtaket i bula var blekk på 30 % og forsvant mot skog, kurver og relieff — håndtaket var vanskelig å finne. De tegnes nå i arkets motsatte valør (mørk strek på lyst kart, lys på mørkt) med en glorie i arkets egen valør bak, samme grep som linjalen. Håndtaket er 4 px og har samme glorie. Alt er ren CSS: to variabler på pilla og en klasse som følger arkets valør; en test leser fargene fra stilarket og måler dem mot hver kart-bunn.
+
+---
+
 ## 2026-12-05 — v9.0.6: Wikipedia først, og SNL bare med fri lisens
 
 Leksikon-oppslagene i infopanelet og i 3D-kortets «Om stedet» spør nå Wikipedia først. Store norske leksikon brukes bare der Wikipedia ikke har tekst, og bare for artikler med fri lisens (CC BY-SA 3.0): en artikkel med begrenset eller ukjent lisens er ikke lenger et treff i det hele tatt — verken tekst eller lenke. Under gjengitt SNL-tekst står «Tekst: Store norske leksikon, CC BY-SA 3.0» ved siden av lenken til artikkelen; forfatternavn vises ikke. SNL-bildet følger ikke lenger med i dataene, siden bilder har egen lisens og aldri ble vist. Cache-nøklene er byttet, så gamle oppslag hentes på nytt. Feltverdiene (`fri`/`begrenset`) er ikke målt mot SNLs API herfra.

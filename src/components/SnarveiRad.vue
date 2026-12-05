@@ -1010,7 +1010,7 @@ function celleTransform(i) {
          kunne markeres. -->
     <div ref="pilleRef"
          class="snarvei-pille pointer-events-auto flex flex-col items-stretch touch-none select-none"
-         :class="sorterer ? 'snarvei-pille--utenbule' : ''"
+         :class="[sorterer ? 'snarvei-pille--utenbule' : '', (kartMork ?? mork) ? 'snarvei-pille--kartmork' : '']"
          @pointerdown="onDraStart"
          :style="{ maxWidth: `calc(100vw - ${KANT_PX}px)`, maxHeight: PILLE_MAKS_H,
                    visibility: maalt ? 'visible' : 'hidden' }">
@@ -1199,10 +1199,10 @@ function celleTransform(i) {
    så en `overflow: hidden` her ville klippet nettopp den. Rulleboksen inni har
    sin egen, og den er den som skal klippe.
 
-   `--ramme` er blekket på 30 %: nok til å lese som en strek mot både en lys og
-   en mørk kart-bunn, lite nok til at ramma ikke konkurrerer med cellene. Den
-   var 40 % til v7.8.20, og en 40 % strek rundt et sett lyse brikker er den
-   samme grå-på-grå-en som fikk cellene til å se avslåtte ut.
+   RAMMA STÅR I KONTRAST TIL ARKET (v9.0.7): arkets motsatte valør, med en
+   glorie i arkets egen bak. Den var blekket på 30 %, og da forsvant håndtaket
+   mot skog og kurver. Fargene velges av `--kartmork`-klassen, som følger ARKET
+   og ikke UI-temaet; `kartFlate.test.js` leser dem herfra og måler dem.
 
    SORTERINGS-MODUS HAR INGEN BULE. Der er håndtaket byttet ut med en footer i
    full bredde, og en utbuling rundt ingenting er bare en bulk. `buleBredde`
@@ -1214,7 +1214,8 @@ function celleTransform(i) {
   /* BULA STIKKER OPP UTENFOR BOKSEN, og layouten vet det ikke. Uten denne
      margen legger «Sorter snarveier» / «Stil» seg oppå bula. */
   margin-top: var(--bule-d, 18px);
-  --ramme: color-mix(in oklab, var(--color-ink) 30%, transparent);
+  --ramme: #1c1917;
+  --ramme-glorie: rgba(255, 255, 255, 0.78);
   /* MÅLENE PÅ BULA SETTES AV `flateStil` PÅ YTTERSTE BOKS, og fallbacken står
      som andre argument i hver `var()` — ikke som en deklarasjon her. En
      `--bunn-h: 9px` på denne regelen ville VUNNET over den arvede verdien
@@ -1237,7 +1238,14 @@ function celleTransform(i) {
   pointer-events: none;
   overflow: visible;
 }
-.snarvei-ramme path { stroke: var(--ramme); }
+.snarvei-pille--kartmork {
+  --ramme: #f4f4f5;
+  --ramme-glorie: rgba(0, 0, 0, 0.6);
+}
+.snarvei-ramme path {
+  stroke: var(--ramme);
+  filter: drop-shadow(0 0 1px var(--ramme-glorie)) drop-shadow(0 0 1px var(--ramme-glorie));
+}
 
 /* Sorterings-modus har ingen bule, og da er det ingenting å holde av plass til. */
 .snarvei-pille--utenbule { margin-top: 0; }
@@ -1276,10 +1284,11 @@ function celleTransform(i) {
 }
 .snarvei-handle__strek {
   width: 42%;
-  height: 3px;
+  height: 4px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--color-ink) 45%, transparent);
-  transition: background 0.15s ease;
+  background: var(--ramme);
+  box-shadow: 0 0 0 1.5px var(--ramme-glorie);
+  transition: transform 0.15s ease;
 }
 
 /* Snarvei-cella: ikon over etikett, med sin EGEN mørkegrå flate (v7.5.0).
@@ -1533,11 +1542,9 @@ function celleTransform(i) {
 
 /* Håndtaket har ingen egen flate — det er streken som er knappen — men
    trykkflata skal svare, så hover/aktiv tar streken og ikke boksen. */
-.snarvei-handle:hover .snarvei-handle__strek {
-  background: color-mix(in oklab, var(--color-ink) 68%, transparent);
-}
+.snarvei-handle:hover .snarvei-handle__strek,
 .snarvei-handle:active .snarvei-handle__strek {
-  background: color-mix(in oklab, var(--color-ink) 80%, transparent);
+  transform: scaleX(1.12);
 }
 
 /* SIKKERHETSNETT i den umålte tilstanden: der er raden en flex-rad med
