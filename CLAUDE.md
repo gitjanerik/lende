@@ -862,10 +862,14 @@ UI-temaet igjen i det menyen åpnes (`kartMork`-propen gjelder bare lukket).
 Knappene i topprada er 44 px (`--ovl-top` er regnet om); navne-pilla er 36 px
 for øyet og 44 for fingeren.
 
-**DOKKAS RAMME OG HÅNDTAK SKIFTER MED KARTET UNDER (v9.0.8).** Streken er en
-maskert boks med `backdrop-filter: invert grayscale contrast` — ikke en farge.
-`mix-blend-mode` er MÅLT ubrukelig her: dokkas `z-index` (og SVG-ens
-`transform`) isolerer blandingen. Cellene følger fortsatt UI-temaet.
+**DOKKAS HÅNDTAK ER EN BRIKKE I KNAPPENES MATERIALE (v9.0.9).** Bula er fylt
+med skiva (`--color-overlay`) og håndtak-streken er blekk på den, så den leses
+likt over vann, skog og kurver. Ramma rundt er fast strek i arkets motsatte
+valør med glorie (`--ramme`, byttet av `.snarvei-pille--kartmork`, målt i
+`kartFlate.test.js`). To ting er prøvd og forkastet: en strek som bare står mot
+kartet (v9.0.7) og en `backdrop-filter`-invertert strek (v9.0.8) — ingen av dem
+var tydelige nok. `mix-blend-mode` virker ikke her: dokkas `z-index` isolerer
+blandingen.
 
 **LINJALEN HAR INGEN BOKS.** Streken og tallet tegnes rett på arket i arkets
 blekk, med en glorie i arkets valør — samme grep som kartets egne navn.
