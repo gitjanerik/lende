@@ -39,8 +39,8 @@ import { kartSkive, kartBlekk } from '../lib/kartFlate.js'
 const props = defineProps({
   variant: { type: String, default: 'header' },
   // Turkartet (v9.0.0): knappen ligger PÅ arket og bruker kart-skiva som
-  // kompasset og dokka — true/false = arkets valør, null = UI-temaets flate.
-  // Åpen står den over menyen og følger alltid UI-temaet.
+  // kompasset og dokka — true/false = skivas valør (UI-temaets fra v9.0.2),
+  // null = UI-temaets vanlige flate. Åpen står den over menyen.
   kartMork: { type: Boolean, default: null },
   // «Ren kartflate»: knappen er teleportert ut av topprada og må skjules selv.
   skjult: { type: Boolean, default: false },

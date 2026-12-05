@@ -1,10 +1,10 @@
 <script setup>
-// Live-statistikk for 3D-turen: høyde, km gått/igjen, stigning, gjenværende
-// tid — pluss tidsaksen, som er dra-bar: brukeren scrubber seg fram og
+// Live-statistikk for 3D-turen: km gått av totalt, gjenværende tid, høyde og
+// stigning — pluss tidsaksen, som er dra-bar: brukeren scrubber seg fram og
 // tilbake langs turen (kameraet følger, POI dukker opp, avspillingen pauses
 // automatisk når man slipper).
 import { ref, computed } from 'vue'
-import { fmtKm, fmtDurationMin, fmtMoh } from '../../lib/tour3d/tourFormat.js'
+import { fmtKmAv, fmtDurationMin, fmtMoh } from '../../lib/tour3d/tourFormat.js'
 
 const props = defineProps({
   stats: { type: Object, default: null },   // progress-payload fra motoren
@@ -12,29 +12,35 @@ const props = defineProps({
   // Hvilke felt som vises. «Tid igjen» faller bort av seg selv når turen ikke
   // har et gangtid-estimat, så en kortere liste trengs bare hvis et kall vil
   // vise mindre enn det den har.
-  felter: { type: Array, default: () => ['gaatt', 'igjen', 'hoyde', 'stigning', 'eta'] },
+  felter: { type: Array, default: () => ['tur', 'eta', 'hoyde', 'stigning'] },
 })
 const emit = defineEmits(['scrub-start', 'scrub', 'scrub-end'])
 
 const rows = computed(() => {
   const s = props.stats
   if (!s) return []
+  // «GÅTT» OG «IGJEN» ER ÉN BOKS (v9.0.2): «Tur 1,7/3,4 km». De to sa det
+  // samme fra hver sin ende, og fem bokser på en telefon ga 60 px til hver —
+  // «1117 moh» fikk ikke plass, og «Stigning»/«Tid igjen» ble klippet.
   const alle = {
-    gaatt: { label: 'Gått', value: fmtKm(s.alongM) },
-    igjen: { label: 'Igjen', value: fmtKm(s.remainingM) },
-    hoyde: { label: 'Høyde', value: fmtMoh(s.elevM) },
-    stigning: { label: 'Stigning', value: `↗ ${Math.round(s.ascentSoFarM ?? 0)} m` },
+    tur: { id: 'tur', label: 'Tur',
+           value: fmtKmAv(s.alongM, (s.alongM ?? 0) + (s.remainingM ?? 0)) },
     eta: fmtDurationMin(s.etaMin)
-      ? { label: 'Tid igjen', value: fmtDurationMin(s.etaMin) }
+      ? { id: 'eta', label: 'Tid igjen', value: fmtDurationMin(s.etaMin) }
       : null,
+    hoyde: { id: 'hoyde', label: 'Høyde', value: fmtMoh(s.elevM) },
+    stigning: { id: 'stigning', label: 'Stigning', value: `↗ ${Math.round(s.ascentSoFarM ?? 0)} m` },
   }
   return props.felter.map(k => alle[k]).filter(Boolean)
 })
 
-// Rutenettet følger antall bokser, så et kortere sett ikke etterlater hull.
+// Kolonnene tar bredde etter INNHOLDET (`auto`), ikke like brøker: «1117 moh»
+// og «12,4/18,6 km» trenger ulik plass, og like kolonner klippet den bredeste
+// mens den smaleste hadde luft. Blir det for trangt, er det den bredeste som
+// gir seg sist. Resten av bredden deles likt.
 const gridStyle = computed(() => (props.landscape
   ? {}
-  : { gridTemplateColumns: `repeat(${Math.max(1, rows.value.length)}, minmax(0, 1fr))` }))
+  : { gridTemplateColumns: `repeat(${rows.value.length || 1}, minmax(0, auto))` }))
 
 const trackRef = ref(null)
 const scrubbing = ref(false)
@@ -95,9 +101,9 @@ function onScrubKeydown(e) {
          ? 'flex flex-col gap-1.5 items-end'
          : 'grid gap-1.5 w-full'"
        :style="gridStyle">
-    <div v-for="r in rows" :key="r.label"
-         class="rounded-lg bg-black/72 backdrop-blur px-2 py-1.5 text-center min-w-0"
-         :class="landscape ? 'w-28 text-right px-3' : ''">
+    <div v-for="r in rows" :key="r.id" :data-hud="r.id"
+         class="rounded-lg bg-black/72 backdrop-blur py-1.5 min-w-0"
+         :class="[landscape ? 'w-28 text-right px-3' : (r.id === 'tur' ? 'text-left px-2' : 'text-center px-1.5')]">
       <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 truncate">{{ r.label }}</div>
       <div class="text-xs font-semibold text-white tabular-nums whitespace-nowrap">{{ r.value }}</div>
     </div>

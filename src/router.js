@@ -13,7 +13,6 @@ const routes = [
   { path: '/',               name: 'kart-hjem',      component: MapHomeView },
   { path: '/nytt',           name: 'kart-nytt',      component: () => import('./views/MapPickerView.vue') },
   { path: '/kart/:id',       name: 'kart-vis',       component: () => import('./views/MapView.vue') },
-  { path: '/rute',           name: 'ruteplanlegger', component: () => import('./views/GravelPlannerView.vue') },
   { path: '/tegnforklaring', name: 'tegnforklaring', component: () => import('./views/LegendView.vue') },
   { path: '/om',             name: 'om',             component: AboutView },
   { path: '/about',          redirect: { name: 'om' } },
@@ -22,7 +21,12 @@ const routes = [
   // interne literal-pushes og delte lenker lander fortsatt riktig.
   { path: '/kart',           redirect: { name: 'kart-hjem' } },
   { path: '/kart/nytt',      redirect: to => ({ name: 'kart-nytt', query: to.query }) },
-  { path: '/ruteplanlegger', redirect: to => ({ name: 'ruteplanlegger', query: to.query }) },
+  // Ruteplanleggeren (til v9.0.1) er slettet. Stiene kan stå i et bokmerke
+  // eller i en delt rute-lenke, og skal lande på forsiden — ikke på ingenting.
+  // `query: {}` er ikke pynt: vue-router arver query-en inn i en redirect som
+  // ikke nevner den, og en delt rute-lenke ville dratt `?fra=…&til=…` med seg.
+  { path: '/rute',           redirect: { name: 'kart-hjem', query: {} } },
+  { path: '/ruteplanlegger', redirect: { name: 'kart-hjem', query: {} } },
   // Fritt lende (v6.5.0–v7.8.14). Modusen er slettet, men stien kan stå i et
   // bokmerke eller på en hjemskjerm — og en modus som er borte skal lande på
   // forsiden, ikke på ingenting. Redirecten er ren opprydding og har ingen
@@ -48,9 +52,8 @@ const router = createRouter({
 })
 
 // App-start: gjenoppta der brukeren var sist. Kun ved FERSK last på forsiden
-// («/»); deep-lenker (delte kart, /rute?..., /kart/...) og all navigasjon
-// inne i appen røres ikke. Sist-modus/kart settes av MapHomeView, MapView og
-// GravelPlannerView; kartutsnittet (senter/zoom/rotasjon) gjenopprettes ved å
+// («/»); deep-lenker (delte kart, /kart/...) og all navigasjon inne i appen
+// røres ikke. Sist-modus/kart settes av MapLibrary og MapView; kartutsnittet (senter/zoom/rotasjon) gjenopprettes ved å
 // seede samme sessionStorage-init-prefs som mosaikk-promoteringen bruker
 // (promoteView → loadMap panorerer punktet til skjermsenter uten loader).
 let bootChecked = false
@@ -60,7 +63,6 @@ router.beforeEach((to) => {
   if (to.path !== '/') return
   try {
     const mode = localStorage.getItem('lende-last-mode')
-    if (mode === 'rute') return { name: 'ruteplanlegger' }
     if (mode === 'kart') {
       const id = localStorage.getItem('lende-last-map')
       if (!id) return

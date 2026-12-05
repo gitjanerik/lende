@@ -1,9 +1,8 @@
 # Lende
 
-**Turkart og ruteplanlegging** — ISOM-inspirerte sportskart bygget fra ekte
-norske kartdata (Kartverket, OSM, NVE, Naturbase), rendret som
-print-kvalitets SVG. Ruteplanlegger for grus og sti med høydeprofil og
-GPX-eksport. Vue 3 + Vite, PWA.
+**Turkart** — ISOM-inspirerte sportskart bygget fra ekte norske kartdata
+(Kartverket, OSM, NVE, Naturbase), rendret som print-kvalitets SVG, med
+stifinner, 3D og GPS-spor. Vue 3 + Vite, PWA.
 
 Live: https://gitjanerik.github.io/lende/
 

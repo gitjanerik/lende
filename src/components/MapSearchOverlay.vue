@@ -15,10 +15,14 @@ const props = defineProps({
   globalResults: { type: Array, default: () => [] },
   globalSearching: { type: Boolean, default: false },
   uiTextScale: { type: Number, default: 1 },     // global tekststørrelse (zoom)
+  /** Navnet på kartet man står i — står øverst i panelet fra v9.0.2. */
+  kartNavn: { type: String, default: '' },
+  /** Innebygde demokart kan ikke døpes om, og får ingen blyant. */
+  kanGiNavn: { type: Boolean, default: false },
 })
 const emit = defineEmits([
   'update:query', 'update:activeIndex',
-  'close', 'select', 'selectGlobal', 'keydown',
+  'close', 'select', 'selectGlobal', 'keydown', 'giNavn',
 ])
 
 const inputRef = ref(null)
@@ -52,13 +56,29 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
            input-feltet skal kunne krympe (flex) og ikke skyve kontroll-ikonene
            ut av raden, MÅ det ha min-w-0 — ellers holder input sin innholds-
            baserte min-bredde og ikonene havner utenfor skjermen. -->
-      <div class="px-3 py-2.5 flex items-center gap-2 border-b border-ink/10"
+      <!-- KARTNAVNET (v9.0.2). Det sto som en pille midt i topprada; nå er
+           det panelets overskrift. Navnet er IKKE trunkert til én linje: her
+           er det plass, og et navn man slår opp skal kunne leses helt. -->
+      <div v-if="kartNavn" data-kartnavn-rad
+           class="pl-4 pr-2 pt-2.5 pb-2 flex items-center gap-2 border-b border-ink/10"
            :style="{ zoom: uiTextScale }">
-        <svg viewBox="0 0 24 24" class="w-4 h-4 text-ink-3 shrink-0" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="7"/>
-          <line x1="20" y1="20" x2="16.65" y2="16.65"/>
-        </svg>
+        <div class="flex-1 min-w-0">
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-4 leading-tight">Turkart</div>
+          <div data-kartnavn class="text-[15px] font-semibold text-ink leading-snug break-words">{{ kartNavn }}</div>
+        </div>
+        <button v-if="kanGiNavn" type="button" @click="emit('giNavn')"
+                aria-label="Gi kart nytt navn"
+                class="treff-44 w-9 h-9 shrink-0 rounded-full flex items-center justify-center
+                       text-ink-2 bg-ink/8 active:bg-ink/15 active:scale-95 transition">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+        </button>
+      </div>
+      <div data-sok-rad class="pl-4 pr-3 py-2.5 flex items-center gap-2 border-b border-ink/10"
+           :style="{ zoom: uiTextScale }">
         <input :value="query" @input="emit('update:query', $event.target.value)"
                type="search" autocomplete="off"
                autocorrect="off" autocapitalize="off" spellcheck="false"

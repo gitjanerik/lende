@@ -13,7 +13,10 @@
 const DB_NAME = 'lende-maps'
 const STORE = 'maps'
 const META_STORE = 'meta'
-const GRAVEL_STORE = 'gravelRoutes'   // Ruteplanleggerens lagrede grusruter (v3)
+// ARV ETTER RUTEPLANLEGGEREN (slettet i v9.0.2). Storet opprettes fortsatt, så
+// skjemaet er det samme hos nye og gamle brukere uten en versjons-bump — en
+// bump ville gitt VersionError i en gammel, cachet klient. Ingenting leser det.
+const GRAVEL_STORE = 'gravelRoutes'
 const VERSION = 3
 
 let dbPromise = null
@@ -183,7 +186,7 @@ export async function renameMap(id, navn) {
 
 // Delvis oppdatering av et lagret kart (v6.5.52 — stjernemerkede kulturminner).
 // Leser og skriver i SAMME readwrite-transaksjon, så to raske trykk på
-// stjerna ikke kan overskrive hverandre — samme grep som updateGravelRoute.
+// stjerna ikke kan overskrive hverandre.
 //
 // Den finnes ved siden av saveMap fordi kallstedet her BARE eier ett felt: en
 // full `loadMap` → muter → `saveMap`-runde ville dratt hele SVG-en (flere MB)
@@ -296,64 +299,4 @@ export async function clearAll() {
   // `null` betyr ALLE: en lytter som bare sammenlikner id-er ville sett «Slett
   // alle» som en sletting av et annet kart enn sitt eget.
   meldSlettet(null)
-}
-
-// ---------- Ruteplanleggerens lagrede grusruter (gravelRoutes, v3) ----------
-// Record: { id, navn, opprettet, waypoints: [{lat,lon,name}], points:
-// [[lon,lat,ele]…] (DP-forenklet), segments|null, lengthM, gravelShare|null,
-// profileVersion }. Små records (typisk < 100 kB) → ingen meta-projeksjon,
-// listGravelRoutes leser alt.
-
-export function generateGravelRouteId() {
-  return 'grus_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-}
-
-export async function saveGravelRoute(route) {
-  const t = await tx('readwrite', GRAVEL_STORE)
-  t.objectStore(GRAVEL_STORE).put(route)
-  await new Promise((resolve, reject) => {
-    t.oncomplete = resolve
-    t.onerror = () => reject(t.error)
-    t.onabort = () => reject(t.error)
-  })
-  return route
-}
-
-export async function listGravelRoutes() {
-  const t = await tx('readonly', GRAVEL_STORE)
-  const all = await asPromise(t.objectStore(GRAVEL_STORE).getAll())
-  return all.sort((a, b) => b.opprettet - a.opprettet)
-}
-
-export async function loadGravelRoute(id) {
-  const t = await tx('readonly', GRAVEL_STORE)
-  return (await asPromise(t.objectStore(GRAVEL_STORE).get(id))) ?? null
-}
-
-// Delvis oppdatering av en lagret rute (v12.1.26 — stjernemerking). Leser og
-// skriver i SAMME readwrite-transaksjon så to raske patch-kall ikke kan
-// overskrive hverandre.
-export async function updateGravelRoute(id, patch) {
-  const t = await tx('readwrite', GRAVEL_STORE)
-  const store = t.objectStore(GRAVEL_STORE)
-  const rec = await asPromise(store.get(id))
-  if (!rec) return null
-  const next = { ...rec, ...patch }
-  store.put(next)
-  await new Promise((resolve, reject) => {
-    t.oncomplete = resolve
-    t.onerror = () => reject(t.error)
-    t.onabort = () => reject(t.error)
-  })
-  return next
-}
-
-export async function deleteGravelRoute(id) {
-  const t = await tx('readwrite', GRAVEL_STORE)
-  t.objectStore(GRAVEL_STORE).delete(id)
-  await new Promise((resolve, reject) => {
-    t.oncomplete = resolve
-    t.onerror = () => reject(t.error)
-    t.onabort = () => reject(t.error)
-  })
 }

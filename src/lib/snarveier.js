@@ -49,7 +49,7 @@ export const SNARVEI_MIN_H = 44
 // Det som gikk ut, og hvor det gikk:
 //   sok, innstillinger  → topprada, der de lå (MapView)
 //   utno, gmaps         → øverst i infopanelet (ContextMenuSheet)
-//   chat                → Lende-FAB-en nede til høyre, som i ruteplanleggeren
+//   chat                → Lende-FAB-en nede til høyre
 //                         (og TILBAKE hit i v7.8.17, sist i lista — se under)
 //   strek, relieff      → Innstillinger → Kartstil (v7.4.0)
 //

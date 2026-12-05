@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { relativeDayNo, mapsSummary, routesSummary } from './menuSummary.js'
+import { relativeDayNo, mapsSummary } from './menuSummary.js'
 
 // Fast referanse-tid så «i dag»/«i går» er deterministisk: 14. mars 2026, 10:00
 // lokal tid.
@@ -52,26 +52,5 @@ describe('mapsSummary', () => {
   })
   it('kart uten dato → bare antall og navn', () => {
     expect(mapsSummary([{ navn: 'Håøya' }], NOW)).toBe('1 lagret · sist Håøya')
-  })
-})
-
-describe('routesSummary', () => {
-  it('tom liste → oppfordring', () => {
-    expect(routesSummary([])).toBe('Ingen ruter ennå')
-    expect(routesSummary(undefined)).toBe('Ingen ruter ennå')
-  })
-  it('summerer lengden og runder til hele km over 10 km', () => {
-    const routes = [{ lengthM: 20500 }, { lengthM: 20500 }]
-    expect(routesSummary(routes)).toBe('2 ruter · 41 km planlagt')
-  })
-  it('under 10 km beholder én desimal med komma', () => {
-    expect(routesSummary([{ lengthM: 800 }])).toBe('1 rute · 0,8 km planlagt')
-  })
-  it('hopper over ruter uten lengde', () => {
-    expect(routesSummary([{ lengthM: 12000 }, {}, { lengthM: null }]))
-      .toBe('3 ruter · 12 km planlagt')
-  })
-  it('ingen lengde i det hele tatt → bare antall', () => {
-    expect(routesSummary([{}, {}])).toBe('2 ruter')
   })
 })

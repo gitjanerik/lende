@@ -9,15 +9,14 @@ import { updateMap } from '../lib/mapStorage.js'
 import {
   KILDE_BRUKER, KILDE_FREDET,
   minneNokkel, harStjerne, veksleStjerne, stjerneAntall, stjerneRingFarge,
+  stjerneRingSkala, RING_MM,
 } from '../lib/stjerneminner.js'
 
 const NS = 'http://www.w3.org/2000/svg'
-// Ringen er 8 mm mot ikonets 3,2–3,6 mm: den skal leses som en markering RUNDT
-// symbolet og ikke som en del av det, og pulsen vokser utover herfra.
-const RING_MM = 8
 
 export function useStjerneminner({ svgHostRef, mapId, isDark }) {
   const stjerner = ref([])
+  let skala = 1
   const antall = computed(() => stjerneAntall(stjerner.value))
 
   const kartId = () => (typeof mapId === 'function' ? mapId() : mapId?.value ?? mapId)
@@ -64,6 +63,17 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
     c.setAttribute('stroke-width', '0.13')
     sym.appendChild(c)
     defs.appendChild(sym)
+    // Flata bak ringen: en gul vask som finnes også i det øyeblikket pulsene
+    // er på sitt svakeste. Egen <symbol> fordi <use> ikke kan overstyre fyllet
+    // i den første.
+    const flate = document.createElementNS(NS, 'symbol')
+    flate.setAttribute('id', 'stjerne-flate-sym')
+    flate.setAttribute('viewBox', '-1 -1 2 2')
+    const f = document.createElementNS(NS, 'circle')
+    f.setAttribute('cx', '0'); f.setAttribute('cy', '0'); f.setAttribute('r', '0.86')
+    f.setAttribute('fill', '#ffc81f')
+    flate.appendChild(f)
+    defs.appendChild(flate)
   }
 
   function byggRing() {
@@ -82,14 +92,17 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
     // treff fra stien og nabomarkørene under seg.
     ring.style.pointerEvents = 'none'
     const halv = RING_MM / 2
-    const lagUse = () => {
+    const lagUse = (id = 'stjerne-ring-sym') => {
       const u = document.createElementNS(NS, 'use')
-      u.setAttribute('href', '#stjerne-ring-sym')
-      u.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', '#stjerne-ring-sym')
+      u.setAttribute('href', `#${id}`)
+      u.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', `#${id}`)
       u.setAttribute('x', `-${halv}mm`); u.setAttribute('y', `-${halv}mm`)
       u.setAttribute('width', `${RING_MM}mm`); u.setAttribute('height', `${RING_MM}mm`)
       return u
     }
+    const flate = lagUse('stjerne-flate-sym')
+    flate.setAttribute('class', 'stjerne-ring-flate')
+    ring.appendChild(flate)
     const fast = lagUse()
     fast.setAttribute('class', 'stjerne-ring-fast')
     ring.appendChild(fast)
@@ -126,10 +139,32 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
           // oppå diamanten ville skjult prikken som skiller de fem kategoriene.
           el.insertBefore(byggRing(), el.firstChild)
         }
-        el.querySelector(':scope > .stjerne-ring').style.color = farge
+        const ring = el.querySelector(':scope > .stjerne-ring')
+        ring.style.color = farge
+        settRingSkala(ring)
       }
     }
   }
 
-  return { stjerner, antall, kanLagre, load, erStjernet, veksle, merkAlle }
+  // Attributtet og ikke CSS-`transform`: det skalerer i markørens eget
+  // koordinatrom, rundt symbolets midte, uten å avhenge av `transform-box`.
+  function settRingSkala(ring) {
+    if (skala === 1) ring.removeAttribute('transform')
+    else ring.setAttribute('transform', `scale(${skala})`)
+  }
+
+  /**
+   * Hold ringen på en lesbar skjermstørrelse (`stjerneRingSkala`). Kalles når
+   * zoomen har SATT seg, aldri per frame: skrivingen gjør kartlaget skittent.
+   */
+  function settZoom(pxPerM) {
+    const ny = Math.round(stjerneRingSkala(pxPerM) * 100) / 100
+    if (ny === skala) return
+    skala = ny
+    const svg = svgHostRef.value?.querySelector('svg')
+    if (!svg) return
+    for (const ring of svg.querySelectorAll('.stjerne-ring')) settRingSkala(ring)
+  }
+
+  return { stjerner, antall, kanLagre, load, erStjernet, veksle, merkAlle, settZoom }
 }

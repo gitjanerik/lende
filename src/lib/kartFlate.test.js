@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  KART_SKIVE, KART_SKIVE_LETT, KART_BLEKK, kartSkive, kartSkiveLett, kartBlekk,
+  KART_SKIVE, KART_SKIVE_LETT, KART_SKIVE_LETT_KRYSS, KART_BLEKK,
+  kartSkive, kartSkiveLett, kartBlekk,
 } from './kartFlate.js'
 import { overBunn, kontrast, relativLuminans } from './uiKontrast.js'
 import { erMorktTema } from './mapSettingsApply.js'
@@ -33,11 +34,23 @@ function bunnerPerValor() {
 }
 
 describe('kartFlate', () => {
-  it('velger skive og blekk etter ARKETS valør', () => {
+  it('velger skive og blekk etter valøren den får', () => {
     expect(kartSkive(false)).toBe(KART_SKIVE.lys)
     expect(kartSkive(true)).toBe(KART_SKIVE.mork)
     expect(kartBlekk(false)).toBe(KART_BLEKK.lys)
     expect(kartBlekk(true)).toBe(KART_BLEKK.mork)
+  })
+
+  it('bytter til den tettere lette skiva når arket står i motsatt valør', () => {
+    expect(kartSkiveLett(false)).toBe(KART_SKIVE_LETT.lys)
+    expect(kartSkiveLett(true)).toBe(KART_SKIVE_LETT.mork)
+    expect(kartSkiveLett(false, true)).toBe(KART_SKIVE_LETT_KRYSS.lys)
+    expect(kartSkiveLett(true, true)).toBe(KART_SKIVE_LETT_KRYSS.mork)
+    for (const valor of ['lys', 'mork']) {
+      expect(delSkive(KART_SKIVE_LETT_KRYSS[valor]).alfa)
+        .toBeGreaterThan(delSkive(KART_SKIVE_LETT[valor]).alfa)
+      expect(delSkive(KART_SKIVE_LETT_KRYSS[valor]).alfa).toBeLessThan(1)
+    }
   })
 
   it('holder verdiene som fasit — de endres bare med vilje', () => {
@@ -100,10 +113,20 @@ describe('kartFlate', () => {
     expect(bunner.mork.length).toBeGreaterThan(0)
     // BEGGE vektene måles: den lette slipper mer av arket igjennom, så det er
     // DEN som først kommer i klem — og den er den store flata folk leser.
-    for (const [vekt, tab] of [['nål', KART_SKIVE], ['lett', KART_SKIVE_LETT]]) {
+    //
+    // FRA v9.0.2 FØLGER FLATENE UI-TEMAET, så flata og arket kan stå i hver sin
+    // valør. Nåla (0,82) og kryss-skiva måles derfor mot HVER bunn; den lette
+    // (0,68) bare mot bunnene i sin egen valør, som er de eneste den brukes på.
+    const alle = [...bunner.lys, ...bunner.mork]
+    const andre = { lys: bunner.mork, mork: bunner.lys }
+    for (const [vekt, tab, mot] of [
+      ['nål', KART_SKIVE, () => alle],
+      ['lett', KART_SKIVE_LETT, (v) => bunner[v]],
+      ['lett-kryss', KART_SKIVE_LETT_KRYSS, (v) => andre[v]],
+    ]) {
       for (const valor of ['lys', 'mork']) {
         const { hex, alfa } = delSkive(tab[valor])
-        for (const bunn of bunner[valor]) {
+        for (const bunn of mot(valor)) {
           const flate = overBunn(hex, alfa, bunn)
           for (const [niva, farge] of Object.entries(KART_BLEKK[valor])) {
             const k = kontrast(farge, flate)

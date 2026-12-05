@@ -1,6 +1,6 @@
 // Eksterne kart-lenker for et punkt (v12.1.17): Google Maps, Street View og
-// Vegvesenets Vegkart. Delt mellom turkartets long-press-ark (MapView) og
-// Ruteplanleggerens long-press-pin. UT.no-lenken bor i utNoLink.js.
+// Vegvesenets Vegkart, brukt av turkartets long-press-ark (MapView).
+// UT.no-lenken bor i utNoLink.js.
 
 import { wgs84ToUtm33 } from './utm.js'
 

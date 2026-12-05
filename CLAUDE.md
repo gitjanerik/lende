@@ -2,11 +2,11 @@
 
 ## Hva er Lende?
 
-Lende er en Vue 3-mobilapp for **turkart og ruteplanlegging**. Den bygger
+Lende er en Vue 3-mobilapp for **turkart**. Den bygger
 ISOM 2017-2-inspirerte sportskart fra ekte norske kartdata (Kartverket WCS
 DTM + DOM, OSM Overpass, N50, Sjøkart-WFS, NVE, Naturbase m.fl.) og rendrer
-print-kvalitets SVG. Ruteplanleggeren planlegger grus-/stiruter med
-høydeprofil, cue-liste og GPX-eksport.
+print-kvalitets SVG. Ruter finnes PÅ kartet (Stifinner og Runde); den egne
+ruteplanleggeren (`/rute`) ble slettet i v9.0.2.
 
 Prosjektet ble skilt ut fra `gitjanerik/svg-insights` (v12.1.67, juli 2026) —
 tegne- og font-sporene ble igjen der, CurveBall-spillet ble fjernet. Historikk
@@ -85,13 +85,11 @@ npm run mcp:protokoll  # Kjører MCP-protokollen mot lende-mcp i workerd:
   (CHM = DOM − DTM) ble slettet i v2.3.0 med begrunnelsen «Ga aldri synlig
   skog-nyanse», men sto oppført her som kjernefil helt til v5.23.0 — les
   seksjonen om arealdekke under før du bygger noe som antar den.
-- **Ruteplanlegging**: `routing.js` (graphology), `brouterClient.js`,
-  `gravelOverlay.js`, `routeElevation.js`, `gpxExport.js`;
-  view: `GravelPlannerView.vue` (`/rute`).
+- **Ruting på kartet**: `routing.js` (graphology), `useStifinner.js`
+  (Stifinner + Runde i MapView), `gpxExport.js` (`buildRouteGpx`, brukt av MCP).
 - **Views**: `MapHomeView.vue` (`/` — forsiden), `MapPickerView.vue`
-  (`/nytt`), `MapView.vue` (`/kart/:id`), `GravelPlannerView.vue` (`/rute`),
-  `LegendView.vue` (`/tegnforklaring`).
-- **Lagring**: IndexedDB — `lende-maps` (kart + grusruter, `mapStorage.js`),
+  (`/nytt`), `MapView.vue` (`/kart/:id`), `LegendView.vue` (`/tegnforklaring`).
+- **Lagring**: IndexedDB — `lende-maps` (kart, `mapStorage.js`),
   `lende-dem-tiles` (`demTileCache.js`), `lende-cache`
   (`protectedAreaCache.js`). localStorage-nøkler prefikses `lende-`.
 - **MCP-server**: `mcp/server.js` (15 verktøy: bygg_kart, planlegg_rute,
@@ -734,7 +732,9 @@ opsjon liggende er en stille datatap-vei), og hele Fritt lende-blokka i
 ## Viktig arkitektur-merknad — «Nytt turkart» spør om GPS, «Mine kart» bygger
 
 Raden i hovedmenyen (v7.8.14) er delt på tvers av to komponenter, og delingen er
-et valg som er lett å «rydde» bort i begge retninger:
+et valg som er lett å «rydde» bort i begge retninger. **Fra v9.0.2 er den ØVERST
+i menyen og en fylt CTA** (`.am-cta` i `.am-primary`), med «Mine kart»
+(`.am-kart`) og installer-knappen under — den er appens ene hovedhandling:
 
 **`AppMenu` henter POSISJONEN.** En avvist tillatelse skal sies der knappen står
 — et svar et annet sted enn spørsmålet leses ikke — så `getCurrentPosition` bor
@@ -833,7 +833,8 @@ hele skjermen, men en gest gjør det. Fire ting må stå:
 Navne-LOD-en ser ikke en skjult dokke som en hindring: selektoren er
 `[data-dokk]:not([inert]) .snarvei-pille`.
 
-**ETT MATERIALE PÅ ARKET: KART-SKIVA.** Topprada var UI-temaets nesten-svarte
+**ETT MATERIALE PÅ ARKET: KART-SKIVA.** (Valøren følger UI-TEMAET fra v9.0.2,
+og kartnavnet og kompasset har flyttet — se «v9.0.2» nederst.) Topprada var UI-temaets nesten-svarte
 `bg-overlay`, linjalen en svart boks, raden en lys ramme og kompasset en hvit
 skive — fire flater over samme kart. Hamburgeren, kartnavnet, søket,
 desktop-søyla, hintene og kompasset bruker nå `kartSkive`/`kartBlekk`
@@ -1271,8 +1272,8 @@ dyttet slideren nedover under draget. En røyk-sjekk spiller av `input` og
 av for hånd, og uten den halvdelen ville en tilbakeføring til `input` gått rett
 gjennom.
 
-**KOMPASSNÅLA BOR NEDE TIL HØYRE (v7.8.4; fra v9.0.0 rett over DOKKA)**
-(`KompassKnapp.vue`). Den har flyttet tre ganger: FAB (til v1.0.77), fast knapp i
+**KOMPASSNÅLA BOR NEDE TIL HØYRE (v7.8.4; fra v9.0.0 rett over DOKKA; FRA
+v9.0.2 I TOPPRADA — se «v9.0.2» nederst)** (`KompassKnapp.vue`). Den har flyttet tre ganger: FAB (til v1.0.77), fast knapp i
 snarvei-raden (til v7.3.0), linjal-boksen nede til venstre (v7.3.2–v7.8.3). Det
 siste stedet var riktig i seg selv, men etterlot venstre kant med TO ting som
 vokser med tekststørrelsen — nåla og linjalens meterangivelse — mens høyre kant
@@ -1319,6 +1320,7 @@ utenfor begge. Røyktesten måler at tekstfeltet vokser og at X-en blir stående
 den kan ikke enhetstestes, siden prosjektet ikke monterer Vue-komponenter.
 
 **KARTNAVNET I TOPPRADA FÅR HELE STRIPA MELLOM DE TO FASTE IKONENE (v7.8.1).**
+(Historikk: navnet bor i søkepanelet fra v9.0.2 — se «v9.0.2» nederst.)
 Det sto på `max-w-[42%]` av rada — under halvparten av den ledige plassen — så
 et vanlig norsk stedsnavn med kommune og hytte i parentes ble klippet til de
 første tolv tegnene med tomrom på begge sider. Navnet ligger nå i en `flex-1
@@ -1511,9 +1513,9 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   monterer ÉN rute (`/kart/:id`) og sier ingenting om at `/about` lander på `/om`
   eller at `redirect: to => ({ name, query: to.query })` fortsatt beholder
   query-en. Begge går i `royktest.yml`. Merk at testen MÅ nullstille
-  localStorage før hver navigasjon: et besøk på `/rute` får GravelPlannerView til
-  å skrive `lende-last-mode`, og da sender boot-hooken en senere fersk last av
-  «/» videre — første utgave rapporterte det som at `/kart → /` var brutt i
+  localStorage før hver navigasjon: et besøk på `/rute` fikk (til v9.0.2)
+  ruteplanleggeren til å skrive `lende-last-mode`, og da sendte boot-hooken en
+  senere fersk last av «/» videre — første utgave rapporterte det som at `/kart → /` var brutt i
   vue-router 5, og det var testen som forurenset seg selv.
 - **Uttrekk fra MapView har to obligatoriske gater (v5.8.1).** Tre
   monteringsfeil under v5.8.0-uttrekket gikk gjennom BÅDE `npm run test`
@@ -2802,6 +2804,59 @@ tynn, HOISTET innpakning — den brukes 40 steder over deklarasjonen.
 **De fire lagene uten tall fra arket er de som ikke ligger i arket:**
 kulturminner, arkeologiske kulturminner og vannmålestasjoner hentes live, og
 GPS-sporet er brukerens eget. De mates av forelderen gjennom sine egne props.
+
+## v9.0.2: ruteplanleggeren slettet, topprada ryddet, krommet følger UI-temaet
+
+**RUTEPLANLEGGEREN ER SLETTET, og det er en bestilling.** `/rute` med
+`GravelPlannerView`, «Mine ruter», BRouter-klienten, grus-overlegget,
+høydeprofil-composablene og rute-delingen er borte. Ikke gjenopprett noe av det
+fordi du finner et spor. **Det som står igjen, og hvorfor:**
+- **Stifinner og Runde i kartet, og MCP-rute-verktøyene** (`planlegg_rute`,
+  `planlegg_rundtur`, `eksporter_gpx` …). De er ruting PÅ et turkart, ikke
+  ruteplanleggeren. `buildRouteGpx` i `gpxExport.js` lever for MCP.
+- **Object store `gravelRoutes` i `lende-maps`.** Å fjerne den krever et
+  versjonsløft av databasen for data ingen leser; API-et rundt den er slettet.
+- **`/rute` og `/ruteplanlegger` som redirect til forsiden**, og boot-hooken
+  kjenner bare `lende-last-mode = 'kart'` — en lagret `'rute'` lander på «/».
+
+**KARTNAVNET BOR ØVERST I SØKEPANELET** (`data-kartnavn-rad` i
+`MapSearchOverlay`, med blyanten som åpner rename-arket). Det er noe man slår
+opp, ikke noe man leser mens man går, og pilla lå over den delen av kartet man
+oftest ser mot. Søkefeltet har ikke lupe-ikon: knappen man nettopp trykket på
+ER lupa, og feltet flukter med navnet over.
+
+**KOMPASSNÅLA STÅR I TOPPRADA, TIL VENSTRE FOR SØKET** — en vanlig flyt-boks
+(`KompassKnapp` har ikke lenger `bottom`/`rightStyle`), så bunnen av kartet har
+bare linjalen. **Ren kartflate skjuler DELENE i topprada, ikke rada:** nåla blir
+stående når arket ikke står mot nord, for da er den det eneste som sier hvor
+nord er.
+
+**KROMMET FØLGER UI-TEMAET, IKKE ARKETS VALØR** (`uiMork` i MapView →
+`kartFlateStil`, hamburgeren, nåla, dokka). Knappene er appens. To ting må stå:
+1. **Linjalen følger fortsatt ARKET** (`isDark`) — den tegnes rett på kartet.
+2. **Dokka er en lett skive over kartet, og kan nå stå i MOTSATT valør av det**
+   (`kartMork`-propen på `SnarveiRad`). Da brukes `KART_SKIVE_LETT_KRYSS`
+   (0,86 alfa): med 0,68 målte blekket ned til 2,8:1. Testen i
+   `kartFlate.test.js` måler begge kombinasjonene.
+
+**STJERNERINGEN HAR ET SKJERMGULV** (`stjerneRingSkala` i `lib/stjerneminner.js`,
+`settZoom` i `useStjerneminner`, kalt der zoomen har satt seg). Ringen er mm i
+bakke-meter og ble noen få piksler på et utzoomet ark — altså usynlig akkurat
+når man åpner et lagret kart og leter etter favorittene. Den skaleres opp til
+minst `RING_MIN_PX`, har en fylt gul flate bak pulsen, og skalaen settes som
+SVG-`transform`-attributt (ikke CSS) når zoomen har satt seg — aldri per frame.
+
+**VERKTØYPANELENES KRYSS TAR IKKE EN KOLONNE** (`MapModeChips`: måling,
+stifinner, følger rute, nærhetsvarsel). Krysset står absolutt i hjørnet, og
+bare linjene ved siden av det viker (`kryssPlass`, delt på tekstskalaen fordi
+linjene bærer `zoom`). **`.treff-44` setter `position: relative` og slår
+Tailwinds `.absolute`** — krysset har derfor en absolutt INNPAKNING.
+
+**3D-HUD-EN HAR FIRE FELT**: «Tur x/y km» (venstrestilt, `fmtKmAv`), tid
+igjen, høyde og stigning. «Gått» og «Igjen» var to felt for ett tall, og
+firesifret høyde fikk ikke plass. **Kolonnene er `minmax(0, auto)`, ikke like
+brøker:** feltene trenger ulik bredde, og like kolonner klippet «1117 moh» på en
+360 px-telefon mens «Tid igjen» hadde luft.
 
 ## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
 

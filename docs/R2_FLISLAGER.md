@@ -146,8 +146,7 @@ tilnærmet 0 %.** Hver PR ugyldiggjør hele lageret, og bøtta koster lagring ut
 noen gang å svare på et treff. Hele gevinsten forsvinner.
 
 Nøkkelen må derfor bruke en egen **`KART_PIPELINE_VERSJON`** som bare bumpes når
-byggingen faktisk endres — ikke når UI-et, 3D-viseren eller ruteplanleggeren
-endres.
+byggingen faktisk endres — ikke når UI-et eller 3D-viseren endres.
 
 ### Og den må ikke kunne glemmes
 
@@ -161,7 +160,7 @@ Den bør derfor **utledes i CI** som en hash over en eksplisitt fil-liste — de
 filene som faktisk bestemmer kart-innholdet (`mapBuilder.js`, `symbolizer.js`,
 `isomCatalog.json`, `dem.js`, `vannMerge.js`, fetcherne, `mcp/headless.js`).
 En eksplisitt liste, ikke et glob over `src/lib`, så en endring i
-ruteplanleggeren ikke tømmer bøtta uten grunn. Deploy-workflowen har allerede
+3D-viseren ikke tømmer bøtta uten grunn. Deploy-workflowen har allerede
 en beslektet path-filter-liste (`src/lib/**`, `mcp/headless.js`) å ta
 utgangspunkt i.
 

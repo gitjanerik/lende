@@ -1,7 +1,6 @@
-// Delte parkerings-regler for turkartet (mapBuilder/symbolizer) og
-// Ruteplanleggeren. Skilt ut i egen modul (v12.1.16) så planleggeren kan
-// gjenbruke NØYAKTIG samme regelsett uten å dra inn mapBuilder-kjeden
-// (polygon-clipping, DEM, sjøkart …) i sitt bundle. mapBuilder.js og
+// Delte parkerings-regler for turkartet (mapBuilder/symbolizer). Skilt ut i
+// egen modul (v12.1.16) så regelsettet kan brukes uten å dra inn
+// mapBuilder-kjeden (polygon-clipping, DEM, sjøkart …). mapBuilder.js og
 // symbolizer.js re-eksporterer herfra, så eksisterende imports/tester er
 // uendret.
 

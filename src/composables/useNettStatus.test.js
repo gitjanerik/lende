@@ -3,8 +3,8 @@ import { effectScope } from 'vue'
 import { useNettStatus } from './useNettStatus.js'
 
 // Fortegnet er hele poenget med denne composablen: de tre kopiene den avløste
-// init-et onLine med MOTSATT fortegn (`=== false` i MapView, `!` i
-// GravelPlannerView), og en migrasjon som snur ett av dem er en stille feil.
+// init-et onLine med MOTSATT fortegn (`=== false` i MapView, `!` i den
+// nå slettede ruteplanleggeren), og en migrasjon som snur ett av dem er en stille feil.
 // Testen holder BEGGE retningene fast.
 //
 function monter(onLineStart) {

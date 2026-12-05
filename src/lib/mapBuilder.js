@@ -48,8 +48,7 @@ import {
 } from './overpassClient.js'
 
 // Overpass-transporten (speil-kappløp + retry/backoff, klient-tak-konstanter)
-// bor i overpassClient.js (v12.1.0) — delt med Ruteplanleggerens grusvei-
-// overlay. Areal-skaleringen av taket er kart-spesifikk og bor her:
+// bor i overpassClient.js (v12.1.0). Areal-skaleringen av taket er kart-spesifikk og bor her:
 // Server-spørringen har timeout:90, men uten et klient-tak henger «Fyller inn
 // stier og detaljer …»-spinneren til server-timeouten slår inn. Baseline er
 // 60 s (v7.9.30 — de offentlige speilene bruker nå 40 s på et lite ark), men taket MÅ skalere med arealet: et stort kart (200–400 km²)
@@ -419,7 +418,7 @@ export function clusterHoldeplasser(nodes, minSepM = HOLDEPLASS_MIN_SEP_M) {
 }
 
 // Parkerings-uttynning (min-avstand + utfart-unntak) bor i parkingRules.js
-// (delt med Ruteplanleggeren, v12.1.16) — re-eksporteres her så eksisterende
+// (v12.1.16) — re-eksporteres her så eksisterende
 // imports/tester er uendret.
 export { thinParkering, PARKERING_MIN_SEP_M } from './parkingRules.js'
 

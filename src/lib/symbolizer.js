@@ -274,7 +274,7 @@ export function isFlowingWaterArea(tags) {
 }
 
 // Utfartsparkering vs. vanlig/privat parkering — regelsettet bor i
-// parkingRules.js (delt med Ruteplanleggeren, v12.1.16); re-eksporteres her
+// parkingRules.js (v12.1.16); re-eksporteres her
 // så eksisterende imports er uendret.
 export { isTrailheadParking } from './parkingRules.js'
 

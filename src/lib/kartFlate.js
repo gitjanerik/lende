@@ -20,6 +20,18 @@
  * Derfor bor paret her, i ÉN ren modul, og begge flatene spør den. Skal en
  * tredje ting legge seg på arket, spør den samme funksjonene.
  *
+ * FRA v9.0.2 FØLGER KNAPPENE UI-TEMAET, IKKE ARKET — og det er en bestilling.
+ * Topprada (hamburger, kompass, søk), dokka og hintene er appens knapper, og
+ * de skal se ut som appen: lyse i lyst tema, mørke i mørkt, også når kartet
+ * står i motsatt valør («Natt» på kartet i lyst UI). `mork` er derfor
+ * UI-temaets valør hos dem. Det som TEGNES PÅ arket — linjalen — følger
+ * fortsatt arket, for der er det arket som er bunnen.
+ *
+ * Prisen er at flata og arket kan stå i HVER SIN valør, og da er det arket som
+ * trekker kontrasten ned gjennom alfaen. Den lette skiva har derfor en tettere
+ * utgave for nettopp det tilfellet (`KART_SKIVE_LETT_KRYSS`), og testen måler
+ * hver flate mot HVER kart-bunn, ikke bare mot dem i samme valør.
+ *
  * ALFAEN ER IKKE PYNT. En ugjennomsiktig flate blir en klistrelapp på kartet;
  * på 0,82 leses den som en del av arket, og terrenget under aner man.
  *
@@ -75,6 +87,19 @@ export const KART_SKIVE_LETT = {
 }
 
 /**
+ * Den lette skiva når flata og arket står i HVER SIN valør (v9.0.2).
+ *
+ * En lys flate over et mørkt ark slipper mørket gjennom, og en mørk flate over
+ * et lyst ark slipper lyset gjennom — begge veier mot blekket. På 0,68 målte
+ * tredje blekk-nivå 2,8:1 i det verste krysset; 0,86 gir 5,3:1. I SAMME valør
+ * er 0,68 uendret: der hjelper arket kontrasten i stedet for å spise den.
+ */
+export const KART_SKIVE_LETT_KRYSS = {
+  lys:  'rgba(255,255,255,0.86)',
+  mork: 'rgba(26,26,30,0.86)',
+}
+
+/**
  * Skiva UTEN alfa — bare til tekst som står PÅ blekket, altså motsatt vei av
  * alt annet her («Ferdig»-knappen i sorterings-modus er den ene i dag).
  *
@@ -107,7 +132,7 @@ export const KART_BLEKK = {
   mork: { ink: '#f4f4f5', ink2: '#d4d4d8', ink3: '#b0b0b8' },
 }
 
-/** Skiva for arkets valør. `mork` er KARTETS tone, ikke UI-temaets. */
+/** Skiva i valøren `mork`. Den holder AA mot hver kart-bunn, i begge valører. */
 export function kartSkive(mork) {
   return mork ? KART_SKIVE.mork : KART_SKIVE.lys
 }
@@ -117,12 +142,16 @@ export function kartSkiveOpak(mork) {
   return mork ? KART_SKIVE_OPAK.mork : KART_SKIVE_OPAK.lys
 }
 
-/** Den lette skiva, til store flater. Se `KART_SKIVE_LETT`. */
-export function kartSkiveLett(mork) {
-  return mork ? KART_SKIVE_LETT.mork : KART_SKIVE_LETT.lys
+/**
+ * Den lette skiva, til store flater. `kryss` = arket står i motsatt valør av
+ * flata; se `KART_SKIVE_LETT_KRYSS`.
+ */
+export function kartSkiveLett(mork, kryss = false) {
+  const tab = kryss ? KART_SKIVE_LETT_KRYSS : KART_SKIVE_LETT
+  return mork ? tab.mork : tab.lys
 }
 
-/** Blekk-nivåene for arkets valør. `mork` er KARTETS tone, ikke UI-temaets. */
+/** Blekk-nivåene som leses av skiva i valøren `mork`. */
 export function kartBlekk(mork) {
   return mork ? KART_BLEKK.mork : KART_BLEKK.lys
 }

@@ -33,7 +33,7 @@ export function useAppMenu() {
   const open = () => { menuOpen.value = true }
   const close = () => { menuOpen.value = false }
   const toggle = () => { menuOpen.value = !menuOpen.value }
-  // 'kart' | 'rute' | 'nytt' | 'om' — samme navn som AppMenus egne.
+  // 'kart' | 'nytt' | 'om' — samme navn som AppMenus egne.
   const openMenuSheet = (navn) => { onsketSheet.value = navn }
   const byggNyttTurkartHer = () => { onsketNyttTurkart.value = true }
   const byggKartHer = (bestilling) => { onsketKartBygg.value = bestilling }

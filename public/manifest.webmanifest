@@ -1,7 +1,7 @@
 {
   "name": "Lende",
   "short_name": "Lende",
-  "description": "Turkart og ruteplanlegging — ISOM-inspirerte sportskart fra ekte norske kartdata",
+  "description": "Turkart — ISOM-inspirerte sportskart fra ekte norske kartdata",
   "lang": "no",
   "dir": "ltr",
   "start_url": "/lende/",
@@ -47,18 +47,6 @@
       "short_name": "Turkart",
       "description": "ISOM-symbolisert kart fra Kartverket og OSM",
       "url": "/lende/nytt",
-      "icons": [
-        {
-          "src": "icon-192.png",
-          "sizes": "192x192"
-        }
-      ]
-    },
-    {
-      "name": "Planlegg rute",
-      "short_name": "Ruteplanlegger",
-      "description": "Ruteplanlegger for grus og sti",
-      "url": "/lende/rute",
       "icons": [
         {
           "src": "icon-192.png",

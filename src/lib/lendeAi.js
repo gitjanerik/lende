@@ -322,7 +322,7 @@ export async function chatOnce({ messages, tools, toolNames, maxTokens = 1024, s
   // Tekst-tolkingen kjører ALLTID, ikke bare når tool-kanalen er tom: modellen
   // kan gjøre ett ekte kall og skrive det NESTE som tekst i samme svar (sett
   // v4.4.1: «… Vent litt. Jeg åpner listen over dine kart og ruter.
-  // [mine_kart_og_ruter()]»). Ellers blir klammeteksten stående i chatten og
+  // [mine_kart()]»). Ellers blir klammeteksten stående i chatten og
   // det andre kallet aldri utført.
   // Navnelista: eksplisitt `toolNames` når kalleren oppgir den (gjelder ALLE
   // runder, også de uten tools), ellers utledet fra tools som før.

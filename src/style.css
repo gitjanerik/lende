@@ -342,13 +342,18 @@ textarea:focus::placeholder {
    Pulsen skalerer en NESTET <g> uten egen transform: origo er da markørens eget
    (0,0), altså midt i symbolet, så ringen vokser fra sentrum uten
    `transform-box`. */
-.stjerne-ring-fast { opacity: 0.34; }
-.stjerne-puls { animation: stjerne-puls 2.6s ease-out infinite; }
-.stjerne-puls-2 { animation-delay: 1.3s; }
+/* Ringen var 34 % og pulsen 50 % til v9.0.1 — for svak til å finne igjen på et
+   lagret kart (meldt fra felt). Nå står omrisset nesten opakt over en gul
+   vask, og pulsen går lenger ut. Størrelsen på skjermen har dessuten et gulv
+   (`stjerneRingSkala`), satt som `transform`-attributt på `.stjerne-ring`. */
+.stjerne-ring-flate { opacity: 0.3; }
+.stjerne-ring-fast { opacity: 0.95; }
+.stjerne-puls { animation: stjerne-puls 2.4s ease-out infinite; }
+.stjerne-puls-2 { animation-delay: 1.2s; }
 @keyframes stjerne-puls {
-  0%   { transform: scale(0.62); opacity: 0.5; }
-  70%  { opacity: 0; }
-  100% { transform: scale(1.28); opacity: 0; }
+  0%   { transform: scale(0.7); opacity: 0.85; }
+  80%  { opacity: 0; }
+  100% { transform: scale(1.7); opacity: 0; }
 }
 
 /* UU (WCAG 2.3.3): pulsen er ren dekorasjon, så den skal stoppe helt for den
@@ -356,7 +361,8 @@ textarea:focus::placeholder {
    stedet — markeringen må fortsatt være å se, den skal bare stå stille. */
 @media (prefers-reduced-motion: reduce) {
   .stjerne-puls { display: none; }
-  .stjerne-ring-fast { opacity: 0.85; }
+  .stjerne-ring-fast { opacity: 1; }
+  .stjerne-ring-flate { opacity: 0.4; }
 }
 
 /* En liten knapp inne i en brikke (X-en i måle- og stifinner-brikka) er 24 px

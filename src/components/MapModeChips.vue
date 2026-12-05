@@ -49,6 +49,10 @@ defineEmits([
 // Boksene har prosent-tak på bredden, og teksten i dem vokser med skalaen —
 // et fast tak ville presset «1,23 km» over to linjer ved 200 %. Taket følger
 // derfor skalaen, med 92 % som gulv mot kanten av skjermen.
+// Krysset står absolutt i hjørnet og tar ikke en kolonne av panelet; bare
+// linjene ved siden av det viker. Delt på skalaen fordi linjene bærer zoom.
+const kryssPlass = computed(() => ({ paddingRight: `${20 / (props.uiTextScale || 1)}px` }))
+
 function maksBredde(pst) {
   return { maxWidth: `${Math.min(92, pst * (props.uiTextScale || 1))}%` }
 }
@@ -190,11 +194,11 @@ function formatElevationDiff(m) {
   <div v-if="measureMode" data-maal-boks
        class="on-accent absolute top-[var(--ovl-top)] left-3 z-20 rounded-md bg-emerald-600
               text-ink text-[11px] font-medium shadow-lg
-              tabular-nums flex items-start gap-1.5 pl-3 pr-1 py-2"
+              tabular-nums px-3 py-2"
        :style="maksBredde(55)">
-    <div class="flex-1 min-w-0" data-maal-tekst :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-emerald-100/90">Mål</div>
-      <div class="text-[13px] font-semibold">{{ formatDistance(measureStats.distM) }}</div>
+    <div class="min-w-0" data-maal-tekst :style="{ zoom: uiTextScale }">
+      <div class="text-[9px] uppercase tracking-wide text-emerald-100/90" :style="kryssPlass">Mål</div>
+      <div class="text-[13px] font-semibold" :style="kryssPlass">{{ formatDistance(measureStats.distM) }}</div>
       <div v-if="measureClosed" class="text-[11px] text-emerald-100/95">
         {{ formatArea(measureStats.areaM2) }}
       </div>
@@ -215,14 +219,16 @@ function formatElevationDiff(m) {
         Spør Lende
       </button>
     </div>
-    <button @click="$emit('stopMeasure')" aria-label="Avslutt måling"
-            class="treff-44 -mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
-                   text-ink active:scale-90 active:bg-ink/10 shrink-0">
-      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
-      </svg>
-    </button>
+    <div class="absolute top-1.5 right-0.5" data-panel-kryss>
+      <button @click="$emit('stopMeasure')" aria-label="Avslutt måling"
+              class="treff-44 w-6 h-6 flex items-center justify-center rounded-md
+                     text-ink active:scale-90 active:bg-ink/10">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+             stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <!-- Stifinner-alert (grønn, X-knapp avslutter — samme mønster som måling).
@@ -231,22 +237,22 @@ function formatElevationDiff(m) {
   <div v-if="sti.active.value && sti.mode.value !== 'following'" data-sti-panel
        class="on-accent absolute top-[var(--ovl-top)] left-3 z-20 rounded-md bg-emerald-600
               text-ink text-[11px] font-medium shadow-lg
-              flex items-start gap-1.5 pl-3 pr-1 py-2"
+              px-3 py-2"
        :style="maksBredde(70)">
-    <div class="flex-1 min-w-0" :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-emerald-100/90">
+    <div class="min-w-0" data-sti-innhold :style="{ zoom: uiTextScale }">
+      <div class="text-[9px] uppercase tracking-wide text-emerald-100/90" :style="kryssPlass">
         {{ sti.isLoop.value ? 'Rundtur' : 'Stifinner' }}
       </div>
       <template v-if="sti.mode.value === 'pickingStart'">
-        <div class="text-[12px] font-semibold">Velg startpunkt</div>
+        <div class="text-[12px] font-semibold" :style="kryssPlass">Velg startpunkt</div>
         <div class="text-[10px] text-emerald-100/90">Sikt med krysset, trykk Bekreft</div>
       </template>
       <template v-else-if="sti.mode.value === 'pickingDest'">
-        <div class="text-[12px] font-semibold">Velg mål</div>
+        <div class="text-[12px] font-semibold" :style="kryssPlass">Velg mål</div>
         <div class="text-[10px] text-emerald-100/90">Sikt med krysset, trykk Bekreft</div>
       </template>
       <template v-else-if="sti.mode.value === 'pickingVia'">
-        <div class="text-[12px] font-semibold">
+        <div class="text-[12px] font-semibold" :style="kryssPlass">
           {{ sti.isLoop.value
               ? (sti.via.value.length === 0 ? 'Velg vendepunkt' : `Vendepunkt ${sti.via.value.length + 1} av ${sti.MAX_VIA}`)
               : `Via-punkt ${sti.via.value.length + 1} av ${sti.MAX_VIA}` }}
@@ -255,7 +261,7 @@ function formatElevationDiff(m) {
       </template>
       <template v-else>
         <template v-if="sti.error.value">
-          <div class="text-[12px] font-semibold">{{ sti.error.value }}</div>
+          <div class="text-[12px] font-semibold" :style="kryssPlass">{{ sti.error.value }}</div>
           <div v-if="sti.diag.value" class="text-[9px] text-emerald-100/70 mt-0.5 tabular-nums break-all">
             {{ sti.diag.value }}
           </div>
@@ -267,7 +273,7 @@ function formatElevationDiff(m) {
           </div>
         </template>
         <template v-else>
-          <div class="text-[12px] font-semibold mb-1">
+          <div class="text-[12px] font-semibold mb-1" :style="kryssPlass">
             {{ sti.routes.value.length }} {{ sti.routes.value.length === 1 ? 'rute' : 'ruter' }}
           </div>
           <!-- Punkt lenger enn snap-taket fra stinettet (mål midt i et vann,
@@ -363,14 +369,16 @@ function formatElevationDiff(m) {
         </template>
       </template>
     </div>
-    <button @click="$emit('cancelStifinner')" aria-label="Avslutt stifinner"
-            class="treff-44 -mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
-                   text-ink active:scale-90 active:bg-ink/10 shrink-0">
-      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
-      </svg>
-    </button>
+    <div class="absolute top-1.5 right-0.5" data-panel-kryss>
+      <button @click="$emit('cancelStifinner')" aria-label="Avslutt stifinner"
+              class="treff-44 w-6 h-6 flex items-center justify-center rounded-md
+                     text-ink active:scale-90 active:bg-ink/10">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+             stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+    </div>
   </div>
 
   <!-- Følg rute (v1.0.52): minimert pill mens brukeren går ruta — kartet er
@@ -395,17 +403,17 @@ function formatElevationDiff(m) {
       </svg>
     </button>
     <div v-else
-         class="rounded-md bg-emerald-700 text-white text-[11px] font-medium shadow-lg
-                flex items-start gap-1.5 pl-3 pr-1 py-2">
-      <div class="flex-1 min-w-0" :style="{ zoom: uiTextScale }">
-        <div class="text-[9px] uppercase tracking-wide text-emerald-100/90">
+         class="relative rounded-md bg-emerald-700 text-white text-[11px] font-medium shadow-lg
+                px-3 py-2">
+      <div class="min-w-0" :style="{ zoom: uiTextScale }">
+        <div class="text-[9px] uppercase tracking-wide text-emerald-100/90" :style="kryssPlass">
           {{ sti.isLoop.value ? 'Følger rundtur' : 'Følger rute' }}
         </div>
-        <div v-if="followedRoute" class="text-[13px] font-semibold tabular-nums">
+        <div v-if="followedRoute" class="text-[13px] font-semibold tabular-nums" :style="kryssPlass">
           {{ formatDistance(followedRoute.lengthM) }}
           · {{ sti.estWalkMinutes(followedRoute.lengthM, stiSelectedClimb) }} min
         </div>
-        <div v-if="stiSelectedClimb" class="text-[10px] text-emerald-100/80 tabular-nums">
+        <div v-if="stiSelectedClimb" class="text-[10px] text-emerald-100/80 tabular-nums" :style="kryssPlass">
           ↑{{ Math.round(stiSelectedClimb.ascent) }} m ↓{{ Math.round(stiSelectedClimb.descent) }} m
         </div>
         <!-- Fremdrift: krever GPS. Utenfor ruta (>75 m) vises avstanden dit. -->
@@ -472,9 +480,9 @@ function formatElevationDiff(m) {
           </button>
         </div>
       </div>
-      <div class="flex flex-col shrink-0">
+      <div class="absolute top-1.5 right-0.5 flex flex-col">
         <button @click="followExpanded = false" aria-label="Minimer"
-                class="-mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
+                class="w-6 h-6 flex items-center justify-center rounded-md
                        text-ink active:scale-90 active:bg-ink/10">
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -482,7 +490,7 @@ function formatElevationDiff(m) {
           </svg>
         </button>
         <button @click="$emit('cancelStifinner')" aria-label="Avslutt rute"
-                class="-mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
+                class="w-6 h-6 flex items-center justify-center rounded-md
                        text-ink active:scale-90 active:bg-ink/10">
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -498,13 +506,13 @@ function formatElevationDiff(m) {
   <div v-if="proximity.active.value"
        class="on-accent absolute left-3 z-20 rounded-md bg-sky-600
               text-ink text-[11px] font-medium shadow-lg
-              tabular-nums flex items-start gap-1.5 pl-3 pr-1 py-2"
+              tabular-nums px-3 py-2"
        :style="maksBredde(60)"
        :class="(measureMode && sti.mode.value === 'following') ? 'top-[var(--ovl-top-3)]'
                : (measureMode || sti.active.value) ? 'top-[var(--ovl-top-2)]' : 'top-[var(--ovl-top)]'">
-    <div class="flex-1 min-w-0" :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-sky-100/90">Nærhetsvarsel</div>
-      <div class="text-[12px] font-semibold truncate">{{ proximity.active.value.label }}</div>
+    <div class="min-w-0" :style="{ zoom: uiTextScale }">
+      <div class="text-[9px] uppercase tracking-wide text-sky-100/90" :style="kryssPlass">Nærhetsvarsel</div>
+      <div class="text-[12px] font-semibold truncate" :style="kryssPlass">{{ proximity.active.value.label }}</div>
       <div v-if="proximity.status.value === 'triggered'" class="text-[12px] text-amber-200 font-semibold">
         Framme!
       </div>
@@ -515,9 +523,9 @@ function formatElevationDiff(m) {
         Venter på GPS-posisjon …
       </div>
     </div>
-    <button @click="proximity.cancel()" aria-label="Avbryt nærhetsvarsel"
-            class="-mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
-                   text-ink active:scale-90 active:bg-ink/10 shrink-0">
+    <button @click="proximity.cancel()" aria-label="Avbryt nærhetsvarsel" data-panel-kryss
+            class="absolute top-1.5 right-0.5 w-6 h-6 flex items-center justify-center rounded-md
+                   text-ink active:scale-90 active:bg-ink/10">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
            stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
         <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
