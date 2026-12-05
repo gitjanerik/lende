@@ -6,7 +6,6 @@
 // som props og leses med .value-idiomet, som ellers i appen. Handlinger som
 // involverer andre delsystemer sendes ut som events.
 import { computed, ref, watch } from 'vue'
-import { ANNOTATION_SYMBOLS } from '../composables/useMapAnnotations.js'
 import KartLaster from './KartLaster.vue'
 
 const props = defineProps({
@@ -171,7 +170,7 @@ function formatElevationDiff(m) {
     <div :style="{ zoom: uiTextScale }">
       Trykk på kartet for å plassere
       <div class="text-[9px] text-ink-2 mt-0.5">
-        {{ ANNOTATION_SYMBOLS.find(s => s.symbolKey === annot.selectedSymbol.value)?.label }}
+        Stedsmerke
       </div>
       <button v-if="chatAktiv" @click="$emit('chat')"
               class="pointer-events-auto mt-1.5 w-full flex items-center justify-center gap-1

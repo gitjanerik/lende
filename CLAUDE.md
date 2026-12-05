@@ -255,7 +255,7 @@ lang-trykk og det mjuke relieffet (hillshade). Ikke foreslå hybrid igjen.
    er små med hensikt (ISOM print-spec).
 
 Ikke skaler koordinatrommet «×10» — vurdert og forkastet (bryter GPS,
-detalj-inset, bakte mm→meter-konverteringer og `meta.widthM`-konsumenter).
+bakte mm→meter-konverteringer og `meta.widthM`-konsumenter).
 
 ## Viktig arkitektur-merknad — vann/sjø-stack
 
@@ -895,7 +895,7 @@ man måtte gjennom «Innstillinger» for å måle en avstand.
 **Skuffen er nå BARE innstillinger** — Kartlag, Kartstil, Stemning, Format,
 Eksport, Utvikler, i den rekkefølgen (grovest valg først). **Alt man GJØR er en
 snarvei**, katalogisert i `lib/snarveier.js`: Posisjon, Stifinner, Runde, Måling,
-3D, Annotering, Sporing, Info. (Fra v9.0.0 står snarveiene i DOKKA i bunnen av
+3D, Stedsmerker (id `annotering`), Sporing, Info. (Fra v9.0.0 står snarveiene i DOKKA i bunnen av
 kartet — se avsnittet over.) Legger du til noe nytt, er spørsmålet hvilken av
 de to det er — ikke hvilken fane som har plass.
 
@@ -2803,17 +2803,37 @@ tynn, HOISTET innpakning — den brukes 40 steder over deklarasjonen.
 kulturminner, arkeologiske kulturminner og vannmålestasjoner hentes live, og
 GPS-sporet er brukerens eget. De mates av forelderen gjennom sine egne props.
 
+## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
+
+Valgene bak «+ N valg» i `ContextMenuSheet` er LIKE FLISER i ett rutenett
+(`FLIS`-klassene, `rutenett-tre`): ikon over kort etikett. Handlingene var brede
+rader og «Nærmeste herfra» fliser, og radene ble full bredde straks teksten ble
+større. Et nytt valg er en flis til — ikke en rad.
+
+**De fire ISOM-annoteringene (knaus, stein, brønn, bro) er FJERNET, og det er
+en bestilling.** `ANNOTATION_SYMBOLS` har bare stedsmerket (code 999), og
+`useMapAnnotations.load` filtrerer bort eldre koder — de tegnes ikke og
+skrives bort ved neste lagring. Per-type-synligheten og `<use href="#iso-sym-…">`
+-veien i `renderAnnotations` falt med dem. Snarveien heter fortsatt
+`annotering` i katalogen (lagrede rekkefølger), men arket er «Stedsmerker».
+
+**Minikartet (detalj-insetet) er FJERNET, og det er også en bestilling.**
+`useDetailInset.js`, gest-bryteren og krysshåret er slettet. Det som sto under
+det — målestokk, ekvidistanse og kildelinja — står i «Kartdata»-rada
+(`data-kartfakta`) sammen med kartstørrelsen. `detachedDetailLayers` (dybdepunkt
+og dybdekurver løftet ut av live-DOM-en i `kartVert`) står igjen: «Dybde»-laget
+i `useLagStyring` kloner fortsatt derfra.
+
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 
 Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over
 `STREK_KNEKK_PX_PER_M` (`lib/zoomKomp.js`, ren) ganges en faktor inn i
-`--stroke-scale`, så streken bare følger en fjerdedel av zoomen. Tre ting er
+`--stroke-scale`, så streken bare følger en fjerdedel av zoomen. To ting er
 lette å «rydde» bort: (1) faktoren skrives når zoomen har SATT seg (debounce i
 MapView), aldri per frame — variabelen står på SVG-rota og en skriving
 rasteriserer hele arket. (2) Brukerens egen verdi står i `--strek-bruker`, og
 alt som KLONER arket (eksport, 3D-tekstur) kaller `nullstillZoomKomp` — ellers
-arver fila hvor langt inn man sto zoomet. (3) Detalj-insetet gjør det samme for
-tekst OG strek i sitt eget skjermrom (`useDetailInset.tynn`).
+arver fila hvor langt inn man sto zoomet.
 
 **HOVEDKARTETS TEKST ER KOMPENSERT FRA v9.0.0** (`tekstZoomKomp`). Skriften er
 også mm i bakke-meter: et stedsnavn på 5,8 mm var 88 px ved 4 px per meter og

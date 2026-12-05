@@ -106,8 +106,8 @@ export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks }) {
     applyLayerVisibility()
   })
 
-  // Dybde-lag (v11.0.54) — soundings + dybdekurver (Sjøkart) ligger detachet for
-  // long-press-inset-en (perf). «Dybde»-toggle (default AV) kloner dem inn som et
+  // Dybde-lag (v11.0.54) — soundings + dybdekurver (Sjøkart) ligger detachet
+  // (perf). «Dybde»-toggle (default AV) kloner dem inn som et
   // synlig hovedlag. Kun relevant når kartet faktisk har Sjøkart-dybde
   // (meta.depthSource === 'sjokart'); DEM-estimatet vises uansett som sjø-fyll.
   function applyDepthLayer() {

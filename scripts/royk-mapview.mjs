@@ -293,14 +293,12 @@ const SJEKKER = [
     },
   },
   {
-    // v7.8.5: mini-kartet i punkt-arket TOK draget — også det loddrette — så et
-    // forsøk på å rulle videre i arket zoomet insetet i stedet. Gestene ligger
-    // nå bak en bryter som er AV som standard, og krysshår-knappen (veien
-    // tilbake til utsnittet man åpnet med) finnes bare når den er PÅ.
-    // Enhetstester ser ingenting av dette: `touch-action` og viewBox-en er
-    // begge layout/DOM-tilstand i et imperativt bygget SVG.
-    navn: 'detalj-insetets gester ligger bak en bryter, og krysshåret sentrerer',
-    domene: 'ContextMenuSheet + useDetailInset',
+    // v9.0.1: mini-kartet i punkt-arket er FJERNET på bestilling. Det som sto
+    // under det — målestokk, ekvidistanse og kildene — står nå sammen med
+    // kartstørrelsen i «Kartdata»-rada, og det er den delen som ikke må bli
+    // med ut.
+    navn: 'punkt-arket har kartfakta og ikke noe minikart',
+    domene: 'ContextMenuSheet',
     async kjør(page) {
       await lukkDrawer(page)
       await page.evaluate(() => {
@@ -312,7 +310,6 @@ const SJEKKER = [
         }))
       })
       await page.waitForTimeout(600)
-      // Detalj-blokka er v-if-gatet på MAKSIMERT skuffe — dra håndtaket opp.
       const h = await page.evaluate(() => {
         const el = [...document.querySelectorAll('.cursor-grab')]
           .find((e) => e.offsetParent && e.closest('.drawer-shell'))
@@ -330,104 +327,33 @@ const SJEKKER = [
       await page.mouse.up()
       await page.waitForTimeout(700)
 
-      const les = () => page.evaluate(() => {
-        const ark = document.querySelector('.drawer-shell')
-        const label = [...ark.querySelectorAll('label')]
-          .find((l) => /knip for zoom/.test(l.textContent))
-        const blokk = label?.closest('.px-4')
-        const host = blokk?.querySelector('div[class*="aspect-"]')
-        const svg = host?.querySelector('svg')
-        const header = ark.querySelector('.border-b')
+      const d = await page.evaluate(() => {
+        const ark = [...document.querySelectorAll('.drawer-shell')].find((e) => e.offsetParent)
+        const fakta = ark?.querySelector('[data-kartfakta]')
         return {
-          harBryter: !!label?.querySelector('button[role="switch"]'),
-          pa: label?.querySelector('button[role="switch"]')?.getAttribute('aria-checked'),
-          touch: svg ? getComputedStyle(svg).touchAction : null,
-          viewBox: svg?.getAttribute('viewBox') ?? null,
+          fakta: fakta?.innerText.replace(/\s+/g, ' ').trim() ?? null,
+          kart: ark ? ark.querySelectorAll('svg.isom-map, svg[viewBox] [data-layer]').length : -1,
+          bryter: !!ark && /knip for zoom/.test(ark.innerText),
           krysshår: !!document.querySelector('[aria-label="Sentrer detaljkartet på punktet"]'),
-          blokkTekst: blokk?.innerText ?? '',
-          headerTekst: header?.innerText ?? '',
         }
       })
-
-      const av = await les()
-      if (!av.harBryter) throw new Error('fant ingen gest-bryter over detalj-insetet')
-      if (av.pa !== 'false') throw new Error('bryteren står PÅ fra start — den skal være av')
-      if (av.touch === 'none') {
-        throw new Error('insetet svelger draget med bryteren av — arket kan ikke rulles')
-      }
-      if (av.krysshår) throw new Error('krysshår-knappen vises med gestene av')
-      // Kart-faktaene flyttet ut av headeren og inn under Detaljer (v7.8.5).
-      const fakta = /1:\s?\d|Høydekurver|ISOM/i
-      if (fakta.test(av.headerTekst)) {
-        throw new Error('kart-faktaene står ennå i headeren')
-      }
-      if (!fakta.test(av.blokkTekst)) {
-        throw new Error('kart-faktaene kom ikke med under Detaljer')
-      }
-
-      await page.locator('label:has-text("knip for zoom") button[role="switch"]').first().click()
-      await page.waitForTimeout(300)
-      const pa = await les()
-      if (pa.pa !== 'true') throw new Error('bryteren slo ikke på')
-      if (pa.touch !== 'none') throw new Error('gestene ble ikke slått på (touch-action står igjen)')
-      if (!pa.krysshår) throw new Error('krysshår-knappen kom ikke fram med bryteren på')
-
-      // Panorer, og se at krysshåret legger utsnittet tilbake der det startet.
-      const midt = await page.evaluate(() => {
-        const svg = document.querySelector('.drawer-shell div[class*="aspect-"] svg')
-        const r = svg.getBoundingClientRect()
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
-      })
-      await page.mouse.move(midt.x, midt.y)
-      await page.mouse.down()
-      for (let i = 1; i <= 6; i++) {
-        await page.mouse.move(midt.x - i * 8, midt.y - i * 4)
-        await page.waitForTimeout(20)
-      }
-      await page.mouse.up()
-      await page.waitForTimeout(200)
-      const flyttet = await les()
-      if (flyttet.viewBox === pa.viewBox) {
-        throw new Error('draget flyttet ikke utsnittet — gest-gaten slipper ingenting gjennom')
-      }
-      await page.locator('[aria-label="Sentrer detaljkartet på punktet"]').first().click()
-      await page.waitForTimeout(250)
-      const tilbake = await les()
-      if (tilbake.viewBox !== pa.viewBox) {
-        throw new Error(`krysshåret sentrerte ikke: ${tilbake.viewBox} mot ${pa.viewBox}`)
-      }
-
-      // v8.0.34: insetet viste ALLE navn, i en skrift som vokste med hvert
-      // knip — navn oppå hverandre i 60 px på et tett ark. Zoom inn og mål
-      // det man ser: ingen etikett høyere enn en lesbar linje, og ingen to
-      // synlige oppå hverandre. Demokartet har ingen navn; da måles bare at
-      // passet kjører uten å kaste.
-      await page.mouse.move(midt.x, midt.y)
-      for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(30) }
-      await page.waitForTimeout(300)
-      const navn = await page.evaluate(() => {
-        const svg = document.querySelector('.drawer-shell div[class*="aspect-"] svg')
-        const B = svg.getBoundingClientRect()
-        const r = [...svg.querySelectorAll('text[data-label]:not([data-label="veinummer"])')]
-          .filter((t) => t.style.visibility !== 'hidden' && !t.closest('defs'))
-          .map((t) => t.getBoundingClientRect())
-          .filter((q) => q.width && q.right > B.left && q.left < B.right
-            && q.bottom > B.top && q.top < B.bottom)
-        let oppa = 0
-        for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
-          if (r[i].left < r[j].right && r[j].left < r[i].right
-              && r[i].top < r[j].bottom && r[j].top < r[i].bottom) oppa++
-        }
-        return { n: r.length, oppa, hoyest: Math.round(Math.max(0, ...r.map((q) => Math.min(q.height, q.width)))) }
-      })
-      if (navn.hoyest > 40) throw new Error(`en etikett i insetet er ${navn.hoyest} px høy etter zoom`)
-      if (navn.oppa) throw new Error(`${navn.oppa} par av synlige etiketter ligger oppå hverandre i insetet`)
-      await page.locator('[aria-label="Sentrer detaljkartet på punktet"]').first().click()
-
       await page.locator('button[aria-label="Lukk"]').first().click()
       await page.waitForTimeout(400)
-      return `av → arket ruller, på → ${flyttet.viewBox.split(' ')[0]} og krysshåret tilbake; `
-        + `${navn.n} etiketter etter zoom, ingen oppå hverandre`
+
+      if (d.kart || d.bryter || d.krysshår) {
+        throw new Error('punkt-arket har fortsatt et minikart eller kontrollene til det')
+      }
+      if (!d.fakta) throw new Error('«Kartdata»-rada mangler i punkt-arket')
+      if (!/\d+([,.]\d+)? × \d+([,.]\d+)? km/.test(d.fakta)) {
+        throw new Error(`kartstørrelsen mangler i kartfakta: «${d.fakta}»`)
+      }
+      if (!/1:[\d\s\u00a0\u202f]+/.test(d.fakta) || !/Høydekurver/i.test(d.fakta)) {
+        throw new Error(`målestokk eller ekvidistanse mangler i kartfakta: «${d.fakta}»`)
+      }
+      if (!/ISOM|DEM/.test(d.fakta)) {
+        throw new Error(`kildelinja mangler i kartfakta: «${d.fakta}»`)
+      }
+      return `uten minikart; «${d.fakta}»`
     },
   },
   {
@@ -464,6 +390,12 @@ const SJEKKER = [
       const telling = await page.evaluate(() => ({
         lovet: Number((document.querySelector('[data-flere-valg]').textContent.match(/\d+/) ?? [])[0]),
         vist: document.querySelectorAll('[data-flere-valg-panel] button:not(:disabled)').length,
+        // v9.0.1: ÉN flis-stil. Handlingene var brede rader og «Nærmeste
+        // herfra» fliser; nå skal hver knapp i lista ha samme bredde.
+        bredder: [...document.querySelectorAll('[data-flere-valg-panel] button')]
+          .map((b) => Math.round(b.getBoundingClientRect().width)),
+        annotering: /Plasser annotering|Knaus|Brønn/.test(
+          document.querySelector('[data-flere-valg-panel]').innerText),
         // Lista skal stå OVER infoen, ikke under den.
         over: (() => {
           const p = document.querySelector('[data-flere-valg-panel]')
@@ -476,6 +408,10 @@ const SJEKKER = [
         throw new Error(`knappen lover ${telling.lovet} valg, lista viser ${telling.vist}`)
       }
       if (!telling.over) throw new Error('lista foldet seg ikke ut rett under knapperaden')
+      if (Math.max(...telling.bredder) - Math.min(...telling.bredder) > 1) {
+        throw new Error(`valgene har ulik bredde (${[...new Set(telling.bredder)].join(', ')} px) — de skal være like fliser`)
+      }
+      if (telling.annotering) throw new Error('ISOM-annoteringene står i lista igjen — bare stedsmerket skal være der')
       // 100 → 125 → 150 → 200. Knappen runder tilbake til 100 på det femte.
       let prosent = 0
       for (let i = 0; i < 4; i++) {
@@ -3258,13 +3194,13 @@ const SJEKKER = [
         // bare den første raden sammenlagt. `klikkSnarvei` drar den ut først.
         await klikkSnarvei(page, 'annotering')
         await page.waitForTimeout(600)
-        await klikkTekst(page, /^Knaus$/)
+        await klikkTekst(page, /^Plasser stedsmerke$/)
         await page.waitForTimeout(400)
         if (!await indikator()) {
-          throw new Error('valgte «Knaus», men kartet sier ikke at det venter på et trykk')
+          throw new Error('slo på plassering, men kartet sier ikke at det venter på et trykk')
         }
 
-        await lukkFunksjonsSkuff(page, 'Annotering')
+        await lukkFunksjonsSkuff(page, 'Stedsmerker')
         if (await indikator()) {
           throw new Error('arket er lukket, men kartet venter fortsatt på et annoterings-trykk')
         }
@@ -7675,7 +7611,7 @@ const SJEKKER = [
     // EGEN KONTEKST OG IKKE `setViewportSize`, med vilje: tekstskalaen må stå i
     // localStorage FØR appen laster, og en kontekst som lukkes etterpå kan per
     // konstruksjon ikke etterlate hverken vindu eller skala til neste sjekk.
-    navn: 'liggende: én snarvei-rad, knotter på linje, skuffer uten håndtak og uten inset',
+    navn: 'liggende: én snarvei-rad, knotter på linje og skuffer uten håndtak',
     domene: 'useLiggende + SnarveiRad + useDraggableDrawer',
     maksMs: 120_000,
     async kjør(page) {
@@ -7823,26 +7759,17 @@ const SJEKKER = [
         })
         await lukkSnarveiRad(p2)
 
-        // OG PUNKT-ARKETS DETALJ-INSET SKAL VÆRE BORTE (v7.8.32). Gaten var
-        // «kun når skuffa er maksimert», og i liggende er maksimert den eneste
-        // stillingen — altså «alltid». Et kvadratisk minikart på 90 % av
-        // bredden i en skuff som har 355 px å gi er nettopp den dobbelt-
-        // visningen gaten fantes for å unngå.
+        // Punkt-arket skal åpne MED innhold i liggende, der maksimert er den
+        // eneste stillingen.
         await klikkSnarvei(p2, 'info')
         await p2.waitForTimeout(500)
         const punkt = await p2.evaluate(() => {
           const lukk = [...document.querySelectorAll('button')].find((b) =>
             b.offsetParent && b.getAttribute('aria-label') === 'Lukk')
           if (!lukk) return null
-          const inset = [...document.querySelectorAll('span')].filter((e) =>
-            e.offsetParent && /^Detaljer · \d+ × \d+ m$/.test(e.textContent.trim()))
-          return { inset: inset.length, tekst: document.body.innerText.length }
+          return { tekst: document.body.innerText.length }
         })
         if (!punkt) throw new Error('punkt-arket åpnet ikke i liggende')
-        if (punkt.inset) {
-          throw new Error('detalj-insetet står i punkt-arket i liggende — '
-            + 'gaten leser «maksimert», som der betyr «alltid»')
-        }
         if (punkt.tekst < 200) throw new Error('punkt-arket åpnet uten innhold i liggende')
         await p2.evaluate(() => {
           [...document.querySelectorAll('button')]
@@ -7923,7 +7850,7 @@ const SJEKKER = [
 
         return `${rad.antall} snarveier på én rad ved 200 %, knottene side om side på `
           + `hver sin linje, måle-skuffa ${skuff.høyde}/${skuff.vh} px uten håndtak, `
-          + 'punkt-arket uten detalj-inset'
+          + 'punkt-arket med innhold'
       } finally {
         await ctx.close()
       }

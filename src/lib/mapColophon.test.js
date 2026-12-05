@@ -166,7 +166,7 @@ describe('withColophon', () => {
     expect(out.match(/<\/svg>/g)).toHaveLength(1)
   })
 
-  it('legger seg etter nestede svg-viewporter (detalj-inset)', () => {
+  it('legger seg etter nestede svg-viewporter', () => {
     const nested = '<svg viewBox="0 0 4000 5000"><svg id="inset" viewBox="0 0 10 10"></svg></svg>'
     const out = withColophon(nested, { meta: META })
     expect(out.indexOf('data-kolofon')).toBeGreaterThan(out.indexOf('id="inset"'))

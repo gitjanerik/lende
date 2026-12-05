@@ -1,37 +1,30 @@
-// Annotering på et kart — brukeren kan plassere ISOM-symboler
-// (knaus, stein, brønn osv.) over auto-genererte data. Annotations
-// lagres i IndexedDB sammen med kartet.
+// Stedsmerker på et kart — brukeren plasserer røde dråpe-pinner over det
+// auto-genererte arket. De lagres i IndexedDB sammen med kartet.
 //
-// Annotation-typer (foreløpig kun point):
 //   { id, type: 'point', isomCode, x, y, label?, opprettet }
 //
 // Dataformat lagres som array på kartet sin entry.annotations.
+//
+// DE FIRE ISOM-SYMBOLENE (knaus, stein, brønn, bro) ER FJERNET (v9.0.1), og
+// lista har bare stedsmerket igjen. Den er fortsatt en liste fordi lagrings-
+// formatet bærer `isomCode`: et kart med eldre annoteringer leses uten dem
+// (`load` filtrerer), og de skrives bort ved neste lagring.
 
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { loadMap, saveMap } from '../lib/mapStorage.js'
 
-/** Tilgjengelige punktsymboler i annoteringsmodus. */
+// Code 999 ligger utenfor ISOM-rommet — stedsmerket er ikke et ISOM-symbol.
 export const ANNOTATION_SYMBOLS = [
-  { code: '213', symbolKey: 'knaus', label: 'Knaus' },
-  { code: '212', symbolKey: 'stein', label: 'Stein' },
-  { code: '310', symbolKey: 'brønn', label: 'Brønn / kilde' },
-  { code: '509', symbolKey: 'bro',   label: 'Bro / klopp' },
-  // Bonus — ikke en ISOM-kode. Rød dråpe-pin som spretter når den blir
-  // truffet av en ball i CurveInvaders + trigger Invaders-modus etter
-  // 4 treff. Code 999 reserverer plass utenfor ISOM-rommet. symbolKey
-  // matcher brand: 'stedsmerke'. (Eldre kode kalte den 'geocache' —
-  // ryddet i v8.8.3 fordi navnet ikke lenger reflekterer funksjonen.)
   { code: '999', symbolKey: 'stedsmerke', label: 'Stedsmerke' },
 ]
+
+const erKjent = (a) => ANNOTATION_SYMBOLS.some((s) => s.code === a?.isomCode)
 
 export function useMapAnnotations(mapId) {
   const annotations = ref([])
   const isAnnotateMode = ref(false)
-  const selectedSymbol = ref(null)        // 'knaus' | 'stein' | 'brønn' | null
+  const selectedSymbol = ref(null)        // 'stedsmerke' | null
   const isDirty = ref(false)
-  // Per-type synlighet — brukeren kan skjule f.eks. alle plasserte
-  // «Knaus»-symboler uten å slette dem. Default: alt synlig.
-  const visibleTypes = ref(new Set(ANNOTATION_SYMBOLS.map(s => s.symbolKey)))
 
   // preloaded: allerede-lest IndexedDB-entry fra kallerens loadMap — sparer en
   // full deserialisering av multi-MB SVG-strengen når kartet nettopp er lest.
@@ -41,7 +34,7 @@ export function useMapAnnotations(mapId) {
       return
     }
     const entry = preloaded ?? await loadMap(mapId)
-    annotations.value = entry?.annotations ?? []
+    annotations.value = (entry?.annotations ?? []).filter(erKjent)
     isDirty.value = false
   }
 
@@ -78,27 +71,8 @@ export function useMapAnnotations(mapId) {
     isDirty.value = true
   }
 
-  function toggleTypeVisibility(symbolKey) {
-    const next = new Set(visibleTypes.value)
-    if (next.has(symbolKey)) next.delete(symbolKey)
-    else next.add(symbolKey)
-    visibleTypes.value = next
-  }
-
-  /** Antall plasserte annoteringer pr symbolKey ({ knaus: 2, stein: 0, ... }). */
-  const countByType = computed(() => {
-    const result = {}
-    for (const sym of ANNOTATION_SYMBOLS) result[sym.symbolKey] = 0
-    for (const a of annotations.value) {
-      const sym = ANNOTATION_SYMBOLS.find(s => s.code === a.isomCode)
-      if (sym) result[sym.symbolKey]++
-    }
-    return result
-  })
-
   return {
-    annotations, isAnnotateMode, selectedSymbol, isDirty, visibleTypes,
-    countByType,
-    load, persist, addPoint, remove, clearAll, toggleTypeVisibility,
+    annotations, isAnnotateMode, selectedSymbol, isDirty,
+    load, persist, addPoint, remove, clearAll,
   }
 }

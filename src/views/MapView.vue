@@ -67,7 +67,6 @@ import { useLabelDensity } from '../composables/useLabelDensity.js'
 import { useStrokeTuning } from '../composables/useStrokeTuning.js'
 import { useTrailColors } from '../composables/useTrailColors.js'
 import { useReliefSettings } from '../composables/useReliefSettings.js'
-import { useDetailInset } from '../composables/useDetailInset.js'
 import { useHeritageLayers } from '../composables/useHeritageLayers.js'
 import { useHydroStations } from '../composables/useHydroStations.js'
 import { useReliefRender } from '../composables/useReliefRender.js'
@@ -108,7 +107,6 @@ import { SNARVEI_REKKEFOLGE_KEY, STANDARD_REKKEFOLGE, normaliserRekkefolge,
 import { norwegianName } from '../lib/placeName.js'
 import { useEksterneLenker } from '../composables/useEksterneLenker.js'
 import { useKompassNord } from '../composables/useKompassNord.js'
-import AnnotationIcon from '../components/AnnotationIcon.vue'
 import TrackElevationSheet from '../components/TrackElevationSheet.vue'
 import PerfLogModal from '../components/PerfLogModal.vue'
 import AppModal from '../components/AppModal.vue'
@@ -545,8 +543,8 @@ const MAIN_DRAWER_PEEK_PX = 84
 const CONTEXT_DRAWER_PEEK_PX = 76
 const drawer = useDraggableDrawer({ expandedHeight: 0.45, minimizedPeek: MAIN_DRAWER_PEEK_PX, maxTopGapPx: MAX_DRAWER_TOP_GAP_PX })
 // Long-press kontekstmeny: nå SAMME UX som hovedmenyen — maksimer / standard /
-// minimer (v11.0.61). Minimert viser håndtak + koordinat-header; resten (inset
-// + info) skjules under skjermkanten. Lukkes fortsatt helt med X.
+// minimer (v11.0.61). Minimert viser håndtak + koordinat-header; resten (info
+// og valg) skjules under skjermkanten. Lukkes fortsatt helt med X.
 const contextDrawer = useDraggableDrawer({ expandedHeight: 0.45, minimizedPeek: CONTEXT_DRAWER_PEEK_PX, maxTopGapPx: MAX_DRAWER_TOP_GAP_PX, allowMinimize: true })
 // ── FUNKSJONS-SKUFFENE (v6.6.0) ───────────────────────────────────────────
 // Måling, Sporing og Annotering var faner i innstillings-skuffen. Nå har hver
@@ -1769,8 +1767,8 @@ const {
 // som kaller dem blir her.
 const {
   pxToUserUnits, renderHighlight, renderProximityTarget, renderMeasure,
-  renderRoutes, ensureAnnotationDefs, renderAnnotations,
-  applyUprightLabels, roadRefUprightDeg, renderTracks, updateUserDot,
+  renderRoutes, renderAnnotations,
+  applyUprightLabels, renderTracks, updateUserDot,
   mykRotasjonTikk, stoppMykRotasjon, nullstillMykRotasjon,
 } = useSymbolRenderers({
   svgHostRef, wrapperRef, wrapperSize, scale, rotation,
@@ -1992,14 +1990,11 @@ watch(mapId, (id) => {
 }, { immediate: true })
 
 // ── Long-press kontekstmeny — flyttet til useContextLookups ─────────────
-// Inset-refene og de detachede detalj-lagene blir her (setupHostSvg
-// re-tilordner detachedDetailLayers, og useDetailInset bruker dem).
+// De detachede detalj-lagene blir her (setupHostSvg re-tilordner dem).
 const contextSheetRef = ref(null)      // bottom-sheet-elementet (for into-focus)
-const detailInsetRef = ref(null)       // mini-SVG detalj-inset i bottom-sheeten
-const DETAIL_INSET_M = 1000            // 1×1 km roambart vindu rundt punktet
 // Detalj-lag (data-detail="1") løftet UT av hovedkartets DOM i setupHostSvg
-// (perf — de er usynlige der men kostet parse/recalc/clone). Inset-en kloner
-// inn herfra. Erstattes ved hver setupHostSvg (nytt kart = nye noder).
+// (perf — de er usynlige der men kostet parse/recalc/clone). «Dybde»-laget
+// kloner inn herfra. Erstattes ved hver setupHostSvg (nytt kart = nye noder).
 let detachedDetailLayers = []
 
 // Deklarert FØR useContextLookups-kallet (closeContextMenu lukker panelet).
@@ -2940,37 +2935,11 @@ const {
 })
 
 
-// Detalj-inset (lupe) — flyttet til useDetailInset; watch-en blir her.
-// Bryteren over insetet (v7.8.5) bor HER og ikke i arket: insetet bygges på
-// nytt hver gang skuffa maksimeres, og en tilstand som bodde i komponenten
-// ville vært borte nettopp da. Den nullstilles når arket lukkes — «av» er
-// lesetilstanden, der et loddrett drag over mini-kartet ruller arket.
-const insetGester = ref(false)
-const { buildDetailInset, settInsetGester, tilbakestillInset } = useDetailInset({
-  detailInsetRef, svgHostRef, contextMenuPoint, detachedDetailLayers,
-  rotation, roadRefUprightDeg, meta, DETAIL_INSET_M,
-  insetGesterPa: () => insetGester.value,
-})
-function settInsetGesterFraArk(pa) {
-  insetGester.value = !!pa
-  settInsetGester(insetGester.value)
-}
-
-// isMaximized er med fordi inset-verten er v-if-gated på maksimert skuffe
-// (unngår dobbelt crosshair-utsnitt) — elementet finnes først da.
-watch([contextMenuOpen, contextMenuPoint, () => contextDrawer.isMaximized.value], async () => {
-  if (!contextMenuOpen.value) { insetGester.value = false; return }
-  await nextTick()
-  buildDetailInset()
-})
-
 watch(() => annot.annotations.value, () => renderAnnotations(), { deep: true })
 
 // Lilla ring rundt symbolene er en hint for at man er i annoteringsmodus
 // — re-render når modusen toggles slik at ringen forsvinner ut av modus.
-// Per-type visibility (Annoteringer-laget) trigger også re-render.
 watch(() => annot.isAnnotateMode.value, () => renderAnnotations())
-watch(() => annot.visibleTypes.value, () => renderAnnotations())
 
 // Re-render symboler (annoteringer + bruker-pos dot + spor) når pinch-zoom
 // endrer seg, slik at de holder konstant skjerm-størrelse uansett zoom-nivå.
@@ -3117,17 +3086,6 @@ watch(rotation, () => {
 watch(meta, () => nullstillMykRotasjon())
 
 
-// Slå opp symbolKey + label for en lagret annotering. Faller tilbake til
-// råverdien fra entry hvis isomCode ikke matcher noen kjent type (skulle
-// ikke skje, men beskytter mot kart-data som er lagret med en eldre
-// ANNOTATION_SYMBOLS-liste).
-function labelForAnnotation(a) {
-  const sym = ANNOTATION_SYMBOLS.find(s => s.code === a.isomCode)
-  return {
-    symbolKey: sym?.symbolKey ?? '',
-    label: sym?.label ?? `Kode ${a.isomCode}`,
-  }
-}
 
 // Eksport og print (SVG / PNG 300 dpi / PDF / nettleser-print) bor i
 // useKartEksport.js. Markup-byggingen der er delikat: temaet bakes inn,
@@ -4021,7 +3979,7 @@ onUnmounted(() => {
     <!-- Bare maksimert tilstand dimmer + sperrer kartet (modal: tapp utenfor
          = lukk). Standard/minimert lar kartet stå synlig og interaktivt bak
          arket (pointer-events-none) så man kan panorere/zoome hovedkartet for
-         kontekst, uavhengig av mini-kartets eget zoom-nivå i arket. -->
+         kontekst. -->
     <!-- Kulturminne-detalj-skuff — trekt ut til KulturminneSheet (v1.0.8).
          Henting/cache blir her (openKulturminneDetail). -->
     <!-- ── FUNKSJONS-SKUFFENE (v6.6.0) ──────────────────────────────────
@@ -4053,12 +4011,10 @@ onUnmounted(() => {
         :dismiss-gps-tip="dismissGpsTip" :punkt-skala="punktSkala" />
     </FunksjonDrawer>
 
-    <FunksjonDrawer :open="annoteringOpen" :drawer="annoteringDrawer" etikett="Annotering"
+    <FunksjonDrawer :open="annoteringOpen" :drawer="annoteringDrawer" etikett="Stedsmerker"
                     :ui-text-scale="uiTextScale"
                     @lukk="avsluttAnnotering">
-      <DrawerAnnotateTab
-        :annot="annot" :select-symbol="selectSymbol"
-        :label-for-annotation="labelForAnnotation" />
+      <DrawerAnnotateTab :annot="annot" :select-symbol="selectSymbol" />
     </FunksjonDrawer>
 
     <KulturminneSheet
@@ -4084,20 +4040,15 @@ onUnmounted(() => {
          v-if-søsken i samme <Transition> er en dev-kompileringsfeil (krever
          nøyaktig ett barn; sjekken er dev-only, derfor passerte prod-bygget). -->
     <!-- Long-press-kontekstmeny — trekt ut til ContextMenuSheet (v1.0.8).
-         All punkt-info/oppslag-logikk blir her; DOM-refene (ark + detalj-
-         inset-vert) settes tilbake i forelderens refs via funksjons-props. -->
+         All punkt-info/oppslag-logikk blir her; arkets DOM-ref settes tilbake
+         i forelderens ref via en funksjons-prop. -->
     <ContextMenuSheet
       :context-menu-open="contextMenuOpen"
       :context-menu-info="contextMenuInfo"
       :context-drawer="contextDrawer"
       :set-sheet-el="el => { contextSheetRef = el }"
-      :set-inset-el="el => { detailInsetRef = el }"
-      :inset-gester="insetGester"
-      :on-sett-inset-gester="settInsetGesterFraArk"
-      :on-tilbakestill-inset="tilbakestillInset"
       :context-action-state="contextActionState"
       :ui-text-scale="uiTextScale"
-      :DETAIL_INSET_M="DETAIL_INSET_M"
       :lake-query="lakeQuery"
       :verne-query="verneQuery"
       :nasjonalparker="nasjonalparkerVist"

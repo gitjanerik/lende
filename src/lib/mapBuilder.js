@@ -1128,14 +1128,14 @@ export function buildSvg(elements, bbox, options = {}) {
       }
       else if (cls.code === '560') { if (el.type === 'node') { holdeplasser.push(el); counts.holdeplass++ } }
       else if (cls.code === '526') { bommer.push(el); counts.bom++ }
-      // Dybdepunkt er et skjult detalj-lag (kun detalj-inset-en bruker det),
+      // Dybdepunkt er et skjult detalj-lag (bare «Dybde»-laget bruker det),
       // men det koster byte i filen — i tett kystby leverer WFS-en 5000+.
       else if (cls.code === 'dybdepunkt') { if (!droppet('dybdepunkt')) soundings.push(el) }
       else if (MARINE_POINT_CODES[cls.code]) { marinePoints.push({ el, code: cls.code }) }
       continue
     }
-    // Dybdekurver (Sjøkart 306) — samles til skjult detalj-lag (kun synlig
-    // i long-press-inset-en). 306 er ikke i LAYER_ORDER, så uten dette
+    // Dybdekurver (Sjøkart 306) — samles til skjult detalj-lag (bare synlig
+    // med «Dybde»-laget på). 306 er ikke i LAYER_ORDER, så uten dette
     // droppes den.
     if (cls.code === '306') { dybdekonturer.push(el); continue }
     // Isbre-NAVNEPUNKT bærer bare navnet. De har ingen flate å tegne, og ville
@@ -2939,7 +2939,7 @@ export function buildSvg(elements, bbox, options = {}) {
 
   // Maksdyp for oppmålte innsjøer (bakt fra NVE, `innsjoDybde.js`). Et
   // detalj-lag som sjøens dybde-tall: skjult på hovedkartet til `dybde`-laget
-  // slås på (Padling), synlig i lang-trykk-lupen. Linja står under navn og moh,
+  // slås på (Padling). Linja står under navn og moh,
   // med samme labelScale-stabling.
   const innsjoDybdeRader = lakeLabels.filter(l => l.maksDyp != null).map(l => {
     const linjer = (l.name ? 1 : 0) + (l.elev != null ? 1 : 0)
@@ -2976,22 +2976,20 @@ export function buildSvg(elements, bbox, options = {}) {
   const kulturminneLayerSvg = kulturminneSvg
     ? `  <g data-layer="kulturminne">\n${kulturminneSvg}\n  </g>\n` : ''
 
-  // ── Skjulte detalj-lag (kun synlig i long-press-inset-en) ────────────
+  // ── Skjulte detalj-lag (bare synlige med «Dybde»-laget på) ───────────
   // Dybdepunkt-soundings og dybdekurver ble «for voldsomt» på hovedkartet,
-  // så de emitteres med display:none og data-detail="1". Inset-en (MapView)
-  // kloner kart-innholdet i et 150×150 m vindu og skrur PÅ data-detail-lag.
+  // så de emitteres med display:none og data-detail="1". «Dybde»-laget
+  // (useLagStyring) kloner dem inn når det slås på.
   // Soundings: blå dybde-tall på hver node. Dybde rundes til heltall.
   //
   // Grid-tynning («grunneste vinner», gjeninnført fra v7.1.13): Sjøkart-WFS
   // leverer 5000+ soundings i tette havneområder (Trondheim havn) — uten
-  // tynning blir både hovedkartets dybde-lag og long-press-lupen vegg-til-
-  // vegg med tall. Behold punktet med MINST dybde per celle (grunneste =
+  // tynning blir hovedkartets dybde-lag vegg-til-vegg med tall. Behold punktet med MINST dybde per celle (grunneste =
   // mest sikkerhetsrelevant for kajakk). To trinn:
-  //   • FIN (120 m): alt som emitteres — lupe-tetthet (~8–12 tall i 350 m-
-  //     startvisningen) og taket for SVG-bytes.
+  //   • FIN (120 m): alt som emitteres — nærbilde-tettheten og taket for
+  //     SVG-bytes.
   //   • GROV (480 m): cellevinnerne vises alltid når dybde-laget er på;
-  //     resten merkes data-fine="1" og CSS-gates til .zoom-near på hoved-
-  //     kartet (lupen setter .zoom-near selv og viser alt).
+  //     resten merkes data-fine="1" og CSS-gates til .zoom-near.
   // v7.1.13-filteret (400 m) forsvant da sjøkart-modusen ble revet i
   // v8.9.11 og ble aldri gjeninnført med resten i v8.9.16.
   const DYBDE_GRID_FINE_M = 120
