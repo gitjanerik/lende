@@ -2240,8 +2240,10 @@ const RUTE_LUFT_PX = 28
 const RUTE_BUNN_PX = 96
 function visHeleRuta() {
   const m = meta.value, el = wrapperRef.value
-  const koord = sti.routes.value[sti.selectedRouteIdx.value]?.coordinates
-  if (!m?.widthM || !el || !koord?.length) return
+  // ALLE forslagene, ikke bare det valgte: et alternativ som går nord for
+  // startpunktet lå ellers bak panelet man velger det fra.
+  const koord = sti.routes.value.flatMap((r) => r?.coordinates || [])
+  if (!m?.widthM || !el || !koord.length) return
   const wr = el.getBoundingClientRect()
   const panel = document.querySelector('[data-sti-panel]')?.getBoundingClientRect()
   const topp = Math.max(84, panel ? panel.bottom - wr.top + 12 : 0)

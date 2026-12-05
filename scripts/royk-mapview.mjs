@@ -8571,7 +8571,9 @@ const SJEKKER = [
     // panelets — «ruta er i DOM-en» var sant også da halve lå utenfor.
     // 3D-pinnene i rutas ender er borte i samme slengen: de lå oppå start og
     // mål, og «Vis turen i 3D» står alt i panelet.
-    // Demokartet har ikke et stinett, så sjekken seeder et ark med én sti.
+    // Sjekken seeder to stier mellom samme ender. Den andre går NORD for
+    // startpunktet: alle forslagene skal ligge fritt, ikke bare det valgte —
+    // et alternativ bak panelet var det CI fant på det ekte stinettet.
     navn: 'Stifinner legger hele ruta i den frie flata, uten 3D-pinner oppå endene',
     domene: 'MapView.visHeleRuta + use3dEntry',
     maksMs: 120_000,
@@ -8581,7 +8583,9 @@ const SJEKKER = [
         tillegg: (b, h) => {
           const p = (fx, fy) => `${Math.round(b * fx)},${Math.round(h * fy)}`
           return `<g data-layer="sti" data-iso="505"><path d="M${p(0.2, 0.12)} L${p(0.3, 0.3)} `
-            + `L${p(0.5, 0.45)} L${p(0.6, 0.7)} L${p(0.8, 0.9)}" fill="none" stroke="#000" stroke-width="3"/></g>`
+            + `L${p(0.5, 0.45)} L${p(0.6, 0.7)} L${p(0.8, 0.9)}" fill="none" stroke="#000" stroke-width="3"/>`
+            + `<path d="M${p(0.2, 0.12)} L${p(0.45, 0.04)} L${p(0.7, 0.3)} L${p(0.8, 0.9)}" `
+            + `fill="none" stroke="#000" stroke-width="3"/></g>`
         },
       }, async () => {
         // Start øverst på stien, mål nederst: panorer så hvert punkt står under

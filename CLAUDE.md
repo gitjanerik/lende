@@ -862,7 +862,9 @@ man sto stille. Kursen er sann nord og arket kartnord; forskjellen er
 
 **HELE RUTA I BILDET** (`visHeleRuta`). Målet bekreftes med siktet midt i
 skjermen, så starten lå ofte utenfor og resten bak rute-panelet. Når
-forslagene kommer, legges ruta i den frie flata under panelet. Kartet zoomes
+forslagene kommer, legges ALLE forslagene i den frie flata under panelet — et
+alternativ nord for start lå ellers bak panelet man velger det fra — og på
+nytt om panelet vokser de første sekundene (høydemeter-radene kommer sent). Kartet zoomes
 bare UT, og ei rute som alt ligger fritt flytter ingenting. **3D-pinnene i
 rutas ender er borte:** de var tredje og fjerde inngang til «Vis turen i 3D» og
 lå oppå nettopp start og mål.
