@@ -377,7 +377,11 @@ Bassenget er det som ligger i 3D-utsnittet; runden går ikke utenfor kartet.
 **NÅLEKORTET I 3D HAR «OM STEDET» (v9.0.4)**, lukket som standard. Oppslaget
 bor i `lib/stedsInfo.js`, delt med infopanelet (`useContextLookups`). Kortet
 krever at treffet bærer NÅLAS navn (`oppslagGjelder`) — infopanelet svarer
-«hva er nærmest», kortet står under et navn.
+«hva er nærmest», kortet står under et navn. **Wikipedia har forrang fra
+v9.0.6**; SNL fyller bare inn der Wikipedia mangler tekst, bare for artikler
+med fri lisens (ellers ikke et treff — heller ingen lenke), uten bilde, og med
+kreditering (`kildeKreditt`) under teksten. Lisensporten bor i
+`parseSnlSearch`, ikke i visningene.
 
 **NED- OG OPPSTIGNINGEN ER TREG MED VILJE (v8.0.32):** dobbel tid mot før
 (`dykkSekvens` 'ned', `dykkeTur` 'stig'), inn-ut-kurve. Ellers rekker man ikke

@@ -1,7 +1,9 @@
-// Store norske leksikon (SNL) — foretrukket kilde for navne-oppslag.
+// Store norske leksikon (SNL) — reserven når Wikipedia ikke har teksten.
 //
-// SNL er et anerkjent, kuratert norsk oppslagsverk. Ved navne-oppslag (long-press
-// i kartet) prøver vi SNL FØRST og faller tilbake til Wikipedia. SNL har INGEN
+// Bare artikler med FRI lisens (CC BY-SA 3.0) brukes. En «begrenset» artikkel
+// — eller en uten lesbar lisens — er ikke et treff i det hele tatt: verken
+// tekst, lenke eller bilde. Bildet har sin egen lisens og tas aldri med.
+// SNL har INGEN
 // koordinater / ingen geosearch, så det kan kun svare på et KJENT navn — aldri
 // «hvilken artikkel ligger nærmest dette punktet» (det forblir Wikipedia-geosearch).
 //
@@ -9,11 +11,10 @@
 // → JSON-array, rangert (`rank`). Relevante felt: headword/title, clarification,
 // first_two_sentences (ren ingress), snippet (treff-utdrag, IKKE ingress),
 // first_image_url, article_url, license (pr. artikkel — «begrenset eller fri»),
-// encyclopedia_id (1=SNL, 3=SML, 4=NBL). Tekst er CC BY-SA (fri bruk m/kildehenvisning).
+// encyclopedia_id (1=SNL, 3=SML, 4=NBL).
 //
 // CORS: SNL-API-et må svare med CORS-headere for at klient-fetch skal virke. Gjør
-// det ikke, kaster fetch → vi returnerer null → kaller faller tilbake til Wikipedia.
-// Ingenting knekker; SNL vises bare ikke.
+// det ikke, kaster fetch → vi returnerer null. Ingenting knekker; SNL vises bare ikke.
 
 import { titleMatches } from './wikiSummary.js'
 
@@ -21,6 +22,7 @@ export const SNL_API = import.meta.env?.VITE_SNL_API_URL ?? 'https://snl.no/api/
 
 const SEARCH_LIMIT = 5
 const EXTRACT_MAX_CHARS = 280
+export const SNL_LISENS = 'CC BY-SA 3.0'
 
 // Fjern HTML (SNL-snippet har <mark>…</mark>-uthevinger), dekod vanlige entiteter,
 // kollaps mellomrom og trim. Kutt til en kort blurb ved ord-/setningsgrense.
@@ -49,21 +51,15 @@ export function snlLicenseIsFree(license) {
   return /\bcc\b|creative commons|by-sa|by\b|fri\b|free\b|offentlig/.test(s)
 }
 
-// Bygg vårt resultat-objekt fra ett SNL-søketreff.
 function snlItemToResult(item) {
   const url = item.article_url || (item.permalink ? `https://snl.no/${item.permalink}` : null)
-  // Ingress fra first_two_sentences (ren), ellers snippet (treff-utdrag). Vis tekst
-  // kun når lisensen er fri — ellers tittel + lenke (men ingen gjengitt tekst).
-  const raw = item.first_two_sentences || item.snippet || ''
-  const extract = snlLicenseIsFree(item.license) ? stripSnlHtml(raw) : ''
   return {
     source: 'snl',
     title: item.title || item.headword,
-    extract,
+    extract: stripSnlHtml(item.first_two_sentences || item.snippet || ''),
     url,
-    thumbnail: item.first_image_url ?? null,
     clarification: item.clarification ?? null,
-    license: item.license ?? null,
+    lisens: SNL_LISENS,
   }
 }
 
@@ -71,13 +67,13 @@ function snlItemToResult(item) {
  * REN: velg beste SNL-treff fra et `/search`-array.
  *  - kun SNL-verket (encyclopedia_id === 1) — dropp SML/NBL (biografier irrelevant)
  *  - kun treff der `accept(query, headword || title)` er sann (injisert matcher)
- *  - krever en brukbar URL
+ *  - kun artikler med fri lisens, med tekst og en brukbar URL
  *  - returnerer FØRSTE aksepterte (SNL er allerede rangert på `rank`)
  *
  * @param {Array} arr   rå SNL-søkerespons
  * @param {string} query  navnet vi søkte på
  * @param {(q:string,t:string)=>boolean} accept  matcher (titleMatches/placeNameMatches)
- * @returns {{source:'snl',title,extract,url,thumbnail,clarification,license}|null}
+ * @returns {{source:'snl',title,extract,url,clarification,lisens}|null}
  */
 export function parseSnlSearch(arr, query, accept = titleMatches) {
   if (!Array.isArray(arr) || arr.length === 0) return null
@@ -85,8 +81,9 @@ export function parseSnlSearch(arr, query, accept = titleMatches) {
     if (!item || item.encyclopedia_id !== 1) continue
     const head = item.headword || item.title
     if (!head || !accept(query, head)) continue
+    if (!snlLicenseIsFree(item.license)) continue
     const res = snlItemToResult(item)
-    if (!res.url) continue
+    if (!res.url || !res.extract) continue
     return res
   }
   return null

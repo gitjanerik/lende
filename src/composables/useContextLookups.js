@@ -17,7 +17,7 @@ import { summarizeRedListed } from '../lib/redListNo.js'
 import { groupSpecies } from '../lib/speciesGroups.js'
 import { fetchWikiSummary, titleMatches } from '../lib/wikiSummary.js'
 import { fetchSnlSummary } from '../lib/snlFetcher.js'
-import { hentStedsInfo, kildeNavn } from '../lib/stedsInfo.js'
+import { hentStedsInfo, kildeNavn, flettSnl } from '../lib/stedsInfo.js'
 import { fetchVarsel, naaVarsel } from '../lib/vaerFetcher.js'
 import { cacheGet, cacheSet, pointKey, naturtypePointKey, vaerPointKey, TTL } from '../lib/protectedAreaCache.js'
 import {
@@ -605,13 +605,12 @@ export function useContextLookups({
   async function loadVerneWiki(token, area) {
     const navn = area?.navn
     if (!navn) { patchVerne(token, { wiki: null }); return }
-    const key = `wiki2:${navn}|${area.verneform ?? ''}`   // v2: invaliderer pre-SNL cache
+    const key = `wiki3:${navn}|${area.verneform ?? ''}`
     try {
       let wiki = await cacheGet(key)
       if (!wiki) {
-        // SNL foretrekkes; Wikipedia som fallback.
-        wiki = await fetchSnlSummary(navn, { accept: titleMatches })
-          ?? await fetchWikiSummary(navn, { verneform: area.verneform })
+        wiki = await fetchWikiSummary(navn, { verneform: area.verneform })
+        if (!wiki?.extract) wiki = flettSnl(wiki, await fetchSnlSummary(navn, { accept: titleMatches }))
         if (wiki) cacheSet(key, wiki, TTL.wiki)
       }
       patchVerne(token, { wiki: wiki ?? null })
