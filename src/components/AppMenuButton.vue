@@ -4,6 +4,7 @@ import { useAppMenu } from '../composables/useAppMenu.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useHoldVaken } from '../composables/useHoldVaken.js'
 import { ringDash } from '../lib/holdVaken.js'
+import { kartSkive, kartBlekk } from '../lib/kartFlate.js'
 
 // Trigger for den globale hovedmenyen. Tre streker (hamburger) som animeres til
 // et kryss (X) når menyen er åpen. Deler tilstand med AppMenu via useAppMenu.
@@ -37,6 +38,12 @@ import { ringDash } from '../lib/holdVaken.js'
 
 const props = defineProps({
   variant: { type: String, default: 'header' },
+  // Turkartet (v9.0.0): knappen ligger PÅ arket og bruker kart-skiva som
+  // kompasset og dokka — true/false = arkets valør, null = UI-temaets flate.
+  // Åpen står den over menyen og følger alltid UI-temaet.
+  kartMork: { type: Boolean, default: null },
+  // «Ren kartflate»: knappen er teleportert ut av topprada og må skjules selv.
+  skjult: { type: Boolean, default: false },
 })
 
 const { menuOpen, toggle } = useAppMenu()
@@ -136,18 +143,23 @@ const menyLabel = computed(() => {
   return `${base}. Skjermen holdes våken i ${holdVaken.igjenMinutter.value} minutter til`
 })
 
+const paaKart = computed(() => props.kartMork !== null && !menuOpen.value)
 const knappStil = computed(() => {
   const z = skala.value
-  if (!pos.value) return { zoom: z }
+  const flate = paaKart.value
+    ? { background: kartSkive(props.kartMork), color: kartBlekk(props.kartMork).ink,
+        boxShadow: '0 1px 3px rgba(0,0,0,0.35)' }
+    : {}
+  if (!pos.value) return { zoom: z, ...flate }
   return {
-    zoom: z,
+    zoom: z, ...flate,
     top: `${Math.round(parseFloat(pos.value.top) / z)}px`,
     left: `${Math.round(parseFloat(pos.value.left) / z)}px`,
   }
 })
 
 const isFloat = computed(() => props.variant === 'float')
-const sizeClass = computed(() => (isFloat.value ? 'w-10 h-10' : 'w-9 h-9'))
+const sizeClass = computed(() => (isFloat.value ? 'w-11 h-11' : 'w-9 h-9'))
 const skinClass = computed(() => (isFloat.value
   ? 'bg-overlay text-ink shadow-lg'
   : 'bg-ink/5 border border-ink/10 text-ink-2'))
@@ -165,7 +177,10 @@ const skinClass = computed(() => (isFloat.value
         :aria-expanded="menuOpen"
         class="fixed z-[205] flex items-center justify-center rounded-full shrink-0
                active:scale-95 transition"
-        :class="[sizeClass, skinClass, { 'is-open': menuOpen, invisible: !pos }]"
+        :inert="(skjult && !menuOpen) || undefined"
+        :class="[sizeClass, skinClass,
+                 { 'is-open': menuOpen, invisible: !pos,
+                   'opacity-0 pointer-events-none': skjult && !menuOpen }]"
         :style="knappStil">
         <span class="menu-bars" :class="{ 'menu-bars-lg': isFloat }">
           <span class="menu-bar bar-top" />

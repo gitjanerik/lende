@@ -172,9 +172,21 @@ export function useKartKnotter({
   }
 
   // ---- applisering: strek, overstyring, sti-farger -----------------
+  // Zoom-kompensasjonen (lib/zoomKomp.js) ganges inn HER, i den ene variabelen
+  // kartets bakte CSS kjenner — så den virker på hvert kart som alt er bygget.
+  // Brukerens egen verdi står ved siden av i --strek-bruker, for alt som kloner
+  // arket og ikke skal arve zoomen (eksport, 3D-tekstur, detalj-inset).
+  let strekZoomFaktor = 1
   function applyStrokeScale() {
     const svg = svgHostRef.value?.querySelector('svg')
-    if (svg) svg.style.setProperty('--stroke-scale', String(strokeScale.value))
+    if (!svg) return
+    svg.style.setProperty('--strek-bruker', String(strokeScale.value))
+    svg.style.setProperty('--stroke-scale', String(Number((strokeScale.value * strekZoomFaktor).toFixed(4))))
+  }
+  function settStrekZoomKomp(k) {
+    if (!(k > 0) || Math.abs(k - strekZoomFaktor) < 0.01) return
+    strekZoomFaktor = k
+    applyStrokeScale()
   }
 
   // Per-element strek-overstyring (Strek-FAB-panelet): injiserer !important-regler
@@ -233,9 +245,30 @@ export function useKartKnotter({
   // Tekst-skala — settes som CSS-var på kart-SVG-en; alle [data-label]-font-sizes
   // ganges med den via calc() i symbolizer-CSS-en (se `fs()` der). Sanntid, ingen
   // re-render.
+  // Zoom-kompensasjonen (lib/zoomKomp.js) ganges inn her, som for streken.
+  // Brukerens egen verdi står i --tekst-bruker for alt som kloner arket.
+  let tekstZoomFaktor = 1
+  let tekstGlorie = null
   function applyLabelScale() {
     const svg = svgHostRef.value?.querySelector('svg')
-    if (svg) svg.style.setProperty('--label-scale', String(userLabelScale.value))
+    if (!svg) return
+    svg.style.setProperty('--tekst-bruker', String(userLabelScale.value))
+    svg.style.setProperty('--label-scale',
+      String(Number((userLabelScale.value * tekstZoomFaktor).toFixed(4))))
+    // Gloria er bakt i mm og vokser med zoomen selv om skriften ikke gjør det;
+    // kompensert skrift får den derfor som en fast skjermbredde.
+    svg.classList.toggle('navn-komp', tekstZoomFaktor < 1 && tekstGlorie != null)
+    if (tekstGlorie != null) svg.style.setProperty('--navn-glorie', `${tekstGlorie}px`)
+  }
+  /** @param {number} k faktor ≤ 1  @param {number} gloriEnheter glorie i brukerenheter */
+  function settTekstZoomKomp(k, gloriEnheter) {
+    if (!(k > 0)) return
+    const g = k < 1 && gloriEnheter > 0 ? Number(gloriEnheter.toFixed(3)) : null
+    if (Math.abs(k - tekstZoomFaktor) < 0.03 * tekstZoomFaktor && !(k === 1 && tekstZoomFaktor !== 1)) return
+    tekstZoomFaktor = k
+    tekstGlorie = g
+    applyLabelScale()
+    labelBoxCache().clear(); hooks.scheduleNameLOD()   // skriften endrer boksene
   }
   watch(labelScaleSlider, () => {
     applyLabelScale()
@@ -369,7 +402,7 @@ export function useKartKnotter({
     reliefPanelSaveDefault, reliefPanelReset,
     // gest-betydning
     // applisering (kalles også ved kart-bytte fra useMapLoadPipeline)
-    applyStrokeScale, applyStrokeOverrides, applyTrailColors,
+    applyStrokeScale, settStrekZoomKomp, settTekstZoomKomp, applyStrokeOverrides, applyTrailColors,
     applyLabelScale, applyLabelFonts,
   }
 }

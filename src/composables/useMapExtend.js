@@ -186,18 +186,14 @@ export function edgeLabelOffset(dir, rotationDeg = 0) {
 // panorert, mens nordøst krever at HJØRNET er nært. Derfor testes bare de aksene
 // der komponenten er ulik null.
 
-// Plassen de andre kontrollene tar, i wrapper-px. Tallene er målt mot chromet:
-// toppbaren (safe-area + 40 px knapp + 12 px luft) og modus-chip-raden under den
-// (--ovl-top = 4rem + safe-top, ~58 px høy) i toppen; målestokk/attribusjon
-// (~32 px) og FAB-klyngen (48 px + 12 px bunnluft) i bunnen. Safe-area er bakt
-// inn i slakken framfor å leses ut: `--safe-top` er en env()-verdi, og
-// getComputedStyle gir custom properties uoppløst.
-// Sidene har INGEN chrome — 30 px fram til v5.25.4 var bare en marg, og den
-// gjorde at de dokkede side-håndtakene fløt inne PÅ kartet i stedet for å ligge
-// langs kanten av det. 16 px setter trekant-spissen ~5 px fra viewportkanten:
-// den flukter med kartets ytterkant, som er hele poenget med formen. Toppen og
-// bunnen er derimot ekte chrome og står urørt.
-export const EDGE_FRAME_CHROME = { top: 168, bottom: 96, side: 16 }
+// Plassen de andre kontrollene tar, i wrapper-px, målt mot chromet (v9.0.0):
+// toppbaren (safe-area + 40 px knapp + luft) i toppen; dokka (~80 px med bula +
+// 12 px bunnluft) og raden med linjal og kompass over den (48 px + luft) i
+// bunnen. Safe-area er bakt inn i slakken framfor å leses ut: `--safe-top` er en
+// env()-verdi, og getComputedStyle gir custom properties uoppløst.
+// Sidene har INGEN chrome: 16 px setter trekant-spissen ~5 px fra
+// viewportkanten, så den flukter med kartets ytterkant.
+export const EDGE_FRAME_CHROME = { top: 84, bottom: 172, side: 16 }
 
 // Slakk rundt rammen før et anker regnes som «nært». 96 px ≈ to knappebredder:
 // håndtaket dukker opp litt før arkkanten faktisk glir inn i den frie flaten, så
@@ -293,6 +289,8 @@ export function useMapExtend({
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, renderGhostTiles,
   currentTheme, visibleLayers, userPos, maxTiles, refreshAutoTileCount,
   closeDrawer, closeSearch,
+  // Chromet rundt den frie flata følger tekststørrelsen og om dokka står.
+  rammeChrome = null,
 }) {
   // ── Mosaikk + manuell utvidelse ───────────────────────────────────────────
   // ARKET UTVIDES BARE PÅ BESTILLING (v6.5.22). Kanthåndtakene på arkkanten er
@@ -485,7 +483,7 @@ export function useMapExtend({
     if (!size?.w || !size?.h || !extendZonesVisible.value) return []
     const v = transformView()
     if (!v) return []
-    const frame = edgeSafeFrame(size)
+    const frame = edgeSafeFrame(size, rammeChrome?.() || EDGE_FRAME_CHROME)
     if (!frame) return []
     const b = extendZonesBounds()
     const counts = edgeTileCounts.value

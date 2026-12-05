@@ -2,6 +2,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SnarveiRad — turkart-modusens FUNKSJONER, som en skuff over kartet (v6.6.0).
 //
+// DOKKA STÅR I BUNNEN AV KARTET FRA v9.0.0, og skuffa åpnes OPPOVER.
+// Alt under er skrevet mens raden hang fra toppen, og beskriver fortsatt
+// hvordan den virker — gitteret, målingen, de tre nivåene, sorteringen. Det
+// som er speilet, er retningen: bula med håndtaket sitter ØVERST på pilla, et
+// drag OPP åpner ett nivå og et drag NED legger sammen, «Sorter snarveier» og
+// «Stil» står OVER pilla, og piltastene på håndtaket følger med (opp åpner).
+// Radene står i samme rekkefølge som før, første rad øverst: pilla vokser opp
+// og de neste radene kommer til syne under den første, som i et bunn-ark.
+// Der teksten under sier «ned» om å åpne og «under» om det som avdekkes, er
+// det skjermretningen fra før v9 — les det som «åpne» og «innenfor».
+// Hvorfor raden flyttet: se CLAUDE.md, «Dokka».
+//
 // RADEN ER ET GITTER, OG DEN ER EN EKTE SKUFF (v7.5.0).
 //
 // Fram til nå var den en flex-rad som målte hver knapp for seg og la resten bak
@@ -55,7 +67,7 @@
 // det brukeren har valgt før (eller «vektor», standarden) — den leses og settes
 // bare der nå.
 //
-// NED ÅPNER ETT NIVÅ, OPP MINIMERER I ETT STEG (`draSpenn` i lib/snarveier.js).
+// ÅPNE GÅR ETT NIVÅ, LEGGE SAMMEN GÅR I ETT STEG (`draSpenn` i lib/snarveier.js).
 // Å åpne er et valg man tar ett hakk om gangen og ser resultatet av; å legge
 // sammen er å bli ferdig, og da skal man ikke måtte dra to ganger for å få
 // kartet tilbake. Spennet klemmes MENS fingeren er nede og ikke bare ved
@@ -255,6 +267,9 @@ const props = defineProps({
 // altså sin egen stacking context, og et barn kan ikke klatre ut av den.
 const emit = defineEmits([
   'velg', 'flytt', 'tilbakestill', 'apen',
+  // Dokkas høyde i HVILE (én rad + bula), i piksler. Kallstedet løfter
+  // linjalen, kompasset og bannerne over den.
+  'hoyde', 'bredde',
   'set-strek-trinn', 'set-relief-trinn',
   // 'strek' | 'relieff' — kallstedet åpner Innstillinger → Stil og ruller
   // til seksjonen. Raden vet ikke hva en fane er, og skal ikke vite det.
@@ -301,19 +316,15 @@ const flateStil = computed(() => {
     // alle skalaer; det er bare formen som vokser. Tallene her MÅ være de samme
     // som `RAMME` i lib/snarveiRamme.js — banen og trykkflata skal ligge oppå
     // hverandre, og en test holder dem sammen.
-    // Bunn-stripa var 13 px til v7.8.22. Ni er nok til at siste rad ikke ligger
-    // klemt mot streken, og de fire pikslene var det tydeligste sløseriet i
-    // pilla: luft uten innhold, midt der øyet forventer at boksen slutter.
+    // Stripa mellom bula og første rad. Ni piksler er nok til at raden ikke
+    // ligger klemt mot streken.
     '--bunn-h': `${9 * (props.uiTextScale || 1)}px`,
     '--bule-d': `${RAMME.buleDybde * (props.uiTextScale || 1)}px`,
     '--bule-b': `${RAMME.buleBredde * (props.uiTextScale || 1)}px`,
-    // TRYKKFLATA ER 44 PX UANSETT HVOR GRUNN BULA ER (v7.8.22). Da bula ble
-    // knepet fra 22 til 18, ville en trykkflate på «to ganger bula» falt til
-    // 36 — altså en stille UU-regresjon som følge av et rent estetisk valg.
-    // Dette tallet er hvor langt flata må vokse OPPOVER for å nå 44, og det er
-    // regnet av de to som faktisk bestemmer det. Endrer bula seg igjen, følger
-    // trykkflata etter av seg selv.
-    '--trykk-opp': `${Math.max(0, SNARVEI_MIN_H - RAMME.buleDybde) * (props.uiTextScale || 1)}px`,
+    // TRYKKFLATA ER 44 PX UANSETT HVOR GRUNN BULA ER (v7.8.22). Dette tallet
+    // er hvor langt flata må vokse INN i pilla for å nå 44, regnet av de to
+    // som bestemmer det. Endrer bula seg, følger trykkflata etter av seg selv.
+    '--trykk-inn': `${Math.max(0, SNARVEI_MIN_H - RAMME.buleDybde) * (props.uiTextScale || 1)}px`,
     '--color-ink': b.ink,
     '--color-ink-2': b.ink2,
     '--color-ink-3': b.ink3,
@@ -335,7 +346,7 @@ const KANT_PX = 24
 // tallet er uendret, for kompasset er like høyt som den var. `dvh` og ikke `vh`: på mobil-Safari er `vh`
 // den STØRSTE viewporten, altså den uten adresselinje, og et tak regnet av den
 // er ikke et tak på skjermen man faktisk har.
-const PILLE_MAKS_H = 'calc(100dvh - var(--ovl-top, 4rem) - 3.5rem * var(--ui-skala, 1) - 2rem)'
+const PILLE_MAKS_H = 'calc(100dvh - var(--ovl-top, 4rem) - var(--dokk-bunn, 0.75rem) - var(--bule-d, 18px) - 0.75rem)'
 // Fjærkurven skuffa dokker med. Samme tall og samme kurve som
 // useDraggableDrawer bruker på hvert bunn-ark — «magneten» skal kjennes lik.
 const DOKK_MS = 220
@@ -556,6 +567,15 @@ onBeforeUnmount(() => { ro?.disconnect(); rammeRo?.disconnect(); losne?.() })
 // stilles på nytt for hver høyde draget passerer.
 watch(dra, () => { void nextTick(sjekkRull) })
 watch(apen, v => emit('apen', v))
+const hvileHoyde = computed(() => {
+  if (!maalt.value || !hLukket.value) return 0
+  const z = props.uiTextScale || 1
+  return Math.round(hLukket.value + (9 + RAMME.buleDybde) * z + RAMME.strek)
+})
+// Aldri 0: dokka monteres på nytt hver gang et ark lukkes, og en null i det
+// ene bildet målingen tar ville sluppet linjalen og kompasset ned og opp igjen.
+watch(hvileHoyde, v => { if (v > 0) emit('hoyde', v) }, { immediate: true })
+watch(rammeB, v => { if (v > 0) emit('bredde', v) }, { immediate: true })
 // SETTET, IKKE REKKEFØLGEN (v7.7.0). Målingen leter etter den BREDESTE cella,
 // og den er den samme uansett hvilken rekkefølge de står i — mens en ommåling
 // koster en skjult passering der raden står `visibility: hidden`. Den passeringen
@@ -600,11 +620,11 @@ function apneKartstil(seksjon) {
 // drag over pilla hører til kartet under, og en skuff som åpner seg fordi man
 // panorerte er verre enn en skuff man må sikte på.
 //
-// Retningen er den samme som i et bunn-ark, bare speilvendt: skuffa henger fra
-// toppen av skjermen, så NED er «vis mer» og OPP er «legg sammen».
+// Retningen er den samme som i et bunn-ark: OPP er «vis mer», NED er «legg
+// sammen» (v9.0.0; den var speilvendt så lenge skuffa hang fra toppen).
 //
 // OG RETNINGEN AVGJØR HVOR LANGT DRAGET REKKER (v7.8.0). Spennet hentes av
-// `draSpenn` i det draget tar tak — ned gir [nivå, nivå+1], opp gir [0, nivå] —
+// `draSpenn` i det draget tar tak — åpne gir [nivå, nivå+1], lukke gir [0, nivå] —
 // og både klemmingen underveis og dokkingen ved slipp bruker det samme paret.
 // Det er derfor et langt sveip ned fra sammenlagt STOPPER på nivå 1 i stedet
 // for å skyte forbi det: grensa er synlig mens fingeren er nede, ikke en
@@ -632,7 +652,7 @@ const start = ref(null)
 let sluk = false
 
 // BEVEGELSEN LYTTES PÅ VINDUET, IKKE PÅ PILLA, og alternativet er verre.
-// Skuffa vokser NEDOVER, så fingeren forlater pilla nesten med én gang — og et
+// Skuffa vokser med draget, og fingeren kan forlate pilla underveis — og et
 // `pointermove` som lander på kartet under bobler aldri opp hit. Den vanlige
 // kuren er `setPointerCapture` på `pointerdown`, men den kan vi ikke bruke:
 // med fangst aktiv leveres `click` til det FANGENDE elementet, altså pilla, og
@@ -681,7 +701,8 @@ function onDraStart(e) {
 function onDraFlytt(e) {
   const s = start.value
   if (!s) return
-  const dy = e.clientY - s.y
+  // Dokka står i BUNNEN (v9.0.0): opp er «vis mer», ned er «legg sammen».
+  const dy = s.y - e.clientY
   if (!s.tatt) {
     const dx = e.clientX - s.x
     if (Math.abs(dy) < SLOP_PX || Math.abs(dx) > Math.abs(dy)) return
@@ -692,7 +713,7 @@ function onDraFlytt(e) {
     // avstanden mellom de to endene i ekte høyde, med samme gulv som før: står
     // ikke skuffa til å vokse, ville en divisor på 0 gjort hvert drag til et
     // hopp rett til enden.
-    const sp = draSpenn(s.dra, dy > 0, SNARVEI_NIVAER)
+    const sp = draSpenn(s.dra, dy > 0, SNARVEI_NIVAER)   // dy > 0 = oppover = åpne
     s.lo = sp.lo
     s.hi = sp.hi
     s.niva = Math.max(1e-6, sp.hi - sp.lo)
@@ -740,7 +761,7 @@ function settDra(v) {
 // nivå, opp legger sammen helt. En pil som gikk ett hakk ned igjen ville vært
 // en annen modell enn den fingeren møter (SC 2.1.1 krever en vei, ikke en
 // annen vei).
-function tastHandtak(ned) { settDra(ned ? Math.floor(dra.value) + 1 : 0) }
+function tastHandtak(apne) { settDra(apne ? Math.floor(dra.value) + 1 : 0) }
 
 // ── Sortering ──────────────────────────────────────────────────────────────
 // Se filhodet for hvorfor dette er en MODUS og ikke en alltid-på-gest, og for
@@ -946,14 +967,34 @@ function celleTransform(i) {
 
 <template>
   <div class="flex flex-col items-center gap-2 w-full" :style="flateStil">
+    <!-- OVER DOKKA: «Sorter snarveier» og «Stil». De toner inn med draget og
+         står i DOM-en FØR pilla, så tab-rekkefølgen følger det man ser. -->
+    <div v-if="sorterAndel > 0.01 && !sorterer" class="pointer-events-auto flex items-center gap-2"
+         :style="{ zoom: uiTextScale, opacity: sorterAndel,
+                   pointerEvents: sorterAndel > 0.99 ? 'auto' : 'none' }">
+      <button type="button" class="rad-knott" @click="startSortering">
+        Sorter snarveier
+      </button>
+      <!-- «STIL» ER VEIEN TIL NIVÅ 2 UTEN ET ANDRE DRAG (v7.8.10). Knottene
+           ligger ett hakk lenger ned, og det hakket er den eneste veien dit
+           for den som ikke vet at skuffa har to nivåer — draget avdekker seg
+           selv bare når man alt drar. Knappen står ved siden av «Sorter
+           snarveier» fordi begge handler om SKUFFA og ikke om kartet, og den
+           deler dens skjebne: toner ut med det samme draget som toner
+           knottene inn, og er borte i sorterings-modus. -->
+      <button type="button" class="rad-knott" data-snarvei-stil
+              @click="apneKnotter">
+        Stil
+      </button>
+    </div>
     <!-- GRIPEFLATA ER HELE PILLA (v7.6.0). Pekerhandlerne står her og ikke på
-         håndtaket, så et sveip ned hvor som helst i boksen åpner skuffa.
+         håndtaket, så et sveip opp hvor som helst i boksen åpner skuffa.
          `touch-none` er ikke valgfritt: uten den ruller/panorerer nettleseren
          på første piksel og `pointermove` slutter å komme. -->
     <!-- PILLA ER EN RAMME, IKKE EN FLATE (v7.8.19). Se `.snarvei-pille`.
          `overflow-hidden` er BORTE herfra og flyttet til rulleboksen: med en
-         bule som stikker ned under bunnrammen ville pilla klippet nettopp det
-         som skal stikke ut.
+         bule som stikker ut over rammen ville pilla klippet nettopp det som
+         skal stikke ut.
 
          `select-none` ER IKKE PYNT, OG DEN KOSTET EN FEILSØKING. Uten den kan
          et pekertrykk i pilla starte nettleserens EGEN dra-og-slipp
@@ -970,9 +1011,25 @@ function celleTransform(i) {
          @pointerdown="onDraStart"
          :style="{ maxWidth: `calc(100vw - ${KANT_PX}px)`, maxHeight: PILLE_MAKS_H,
                    visibility: maalt ? 'visible' : 'hidden' }">
+      <!-- HÅNDTAKET ligger i bula ØVERST på dokka (v9.0.0) og står først i
+           pilla, så det er første tab-stopp. Et klikk gjør ingenting; pil opp
+           åpner ett nivå, pil ned legger sammen (SC 2.1.1). -->
+      <button v-if="!sorterer" type="button" data-snarvei-handle
+              class="snarvei-handle cursor-grab active:cursor-grabbing"
+              :aria-expanded="apen"
+              :aria-label="dra >= SNARVEI_NIVAER - 0.5
+                ? 'Legg sammen snarveiene'
+                : (apen ? 'Dra opp for strek og relieff' : 'Dra opp for flere snarveier og sortering')"
+              @keydown.up.prevent="tastHandtak(true)"
+              @keydown.down.prevent="tastHandtak(false)">
+        <span class="snarvei-handle__strek"
+              :style="{ opacity: drar ? 0.6 : 1 }"></span>
+      </button>
+
       <!-- RAMMA. Ligger UNDER innholdet (`z-0` mot cellenes egen stabling) og
            tar ingen trykk. `overflow: visible` er ikke nok alene — SVG-en er
-           høy nok til å romme bula, og den henger derfor ut av pilla nedover.
+           høy nok til å romme bula, og den stikker derfor ut av pilla oppover
+           (banen er speilet i CSS, se `.snarvei-ramme`).
            `non-scaling-stroke` trengs IKKE her, siden viewBox er 1:1 med
            pikslene; den ville bare skjult en dag der noen satte på en skalering
            uten å oppdage det. -->
@@ -1097,35 +1154,11 @@ function celleTransform(i) {
 
       </div>
 
-      <!-- HÅNDTAKET: appens grå drawer-håndtak, bunnplassert og midtstilt, med
-           SAMME luft rundt seg som i punkt-arket og funksjons-skuffene.
-           Fra v7.6.0 eier det ikke draget lenger — hele pilla gjør det — men
-           det blir stående, av to grunner: det er streken som SIER at boksen
-           kan dras, og det er den eneste veien inn i skuffa fra tastatur
-           (pil ned folder ut, pil opp legger sammen, SC 2.1.1). Et KLIKK gjør
-           fortsatt ingenting (v7.5.0). -->
-      <!-- HÅNDTAKET LIGGER I BULA (v7.8.21). Bula er nå en del av SVG-banen, og
-           knappen er derfor bare en trykkflate og en strek — den tegner ingen
-           kant selv. Absolutt plassert og midtstilt, med `top: 100%` så den
-           henger nøyaktig der banen buler ut. Bunn-stripa over den er
-           polstring på pilla (`--bunn-h`), ikke et element. -->
-      <button v-if="!sorterer" type="button" data-snarvei-handle
-              class="snarvei-handle cursor-grab active:cursor-grabbing"
-              :aria-expanded="apen"
-              :aria-label="dra >= SNARVEI_NIVAER - 0.5
-                ? 'Legg sammen snarveiene'
-                : (apen ? 'Dra ned for strek og relieff' : 'Dra ned for flere snarveier og sortering')"
-              @keydown.down.prevent="tastHandtak(true)"
-              @keydown.up.prevent="tastHandtak(false)">
-        <span class="snarvei-handle__strek"
-              :style="{ opacity: drar ? 0.6 : 1 }"></span>
-      </button>
-
       <!-- SORTERINGS-FOOTEREN står der håndtaket sto. Hintet er et `status`-
            felt: det sier både hva man kan gjøre og hva som NETTOPP skjedde, og
            en flytting med piltastene eller med to trykk har ellers ingen
            tilbakemelding for den som ikke ser gitteret. -->
-      <div v-else data-sorter-footer
+      <div v-if="sorterer" data-sorter-footer
            class="shrink-0 px-2 pt-1 pb-2 flex flex-col items-center gap-1.5">
         <p role="status" aria-live="polite" class="sr-only">{{ sorterHint }}</p>
         <div class="flex flex-wrap items-center justify-center gap-1.5"
@@ -1141,33 +1174,6 @@ function celleTransform(i) {
       </div>
     </div>
 
-    <!-- UNDER PILLA: «Sorter snarveier», den ene knotten som handler om RADEN og ikke om
-         kartet. Den toner inn med draget, som alt annet det avdekker, og
-         `pointer-events` følger med — en usynlig knapp skal ikke ta trykk.
-         Den er SKJULT i sorterings-modus: der er man alt inne i den, og på
-         NIVÅ 2 (v7.8.0): der handler skuffa om kartet, ikke om raden, og en
-         knapp som blir stående under et panel den ikke hører til leses som en
-         del av det. Den toner ut med det samme draget som toner panelet inn.
-
-         NAVNE-BRYTEREN STO HER FRAM TIL v7.7.6 og er fjernet — se filhodet. -->
-    <div v-if="sorterAndel > 0.01 && !sorterer" class="pointer-events-auto flex items-center gap-2"
-         :style="{ zoom: uiTextScale, opacity: sorterAndel,
-                   pointerEvents: sorterAndel > 0.99 ? 'auto' : 'none' }">
-      <button type="button" class="rad-knott" @click="startSortering">
-        Sorter snarveier
-      </button>
-      <!-- «STIL» ER VEIEN TIL NIVÅ 2 UTEN ET ANDRE DRAG (v7.8.10). Knottene
-           ligger ett hakk lenger ned, og det hakket er den eneste veien dit
-           for den som ikke vet at skuffa har to nivåer — draget avdekker seg
-           selv bare når man alt drar. Knappen står ved siden av «Sorter
-           snarveier» fordi begge handler om SKUFFA og ikke om kartet, og den
-           deler dens skjebne: toner ut med det samme draget som toner
-           knottene inn, og er borte i sorterings-modus. -->
-      <button type="button" class="rad-knott" data-snarvei-stil
-              @click="apneKnotter">
-        Stil
-      </button>
-    </div>
   </div>
 </template>
 
@@ -1200,14 +1206,11 @@ function celleTransform(i) {
    settes til 0, og banen blir et rent avrundet rektangel. */
 .snarvei-pille {
   position: relative;
-  /* Bunn-stripa mellom siste rad og bunnlinja. Var et element (kant-stumpene)
-     fram til v7.8.21; nå tegner banen streken, og dette er bare luft. */
-  padding-bottom: var(--bunn-h, 9px);
-  /* BULA HENGER UTENFOR BOKSEN, og layouten vet det ikke. Uten denne margen
-     regner flex-kolonnen med at pilla slutter ved bunnlinja, og «Sorter
-     snarveier» / «Stil» legger seg oppå bula — målt, ikke antatt. Margen er
-     nøyaktig bulas dybde; `gap-2` på innpakningen kommer i tillegg. */
-  margin-bottom: var(--bule-d, 18px);
+  /* Stripa mellom bula og første rad. Banen tegner streken; dette er luft. */
+  padding-top: var(--bunn-h, 9px);
+  /* BULA STIKKER OPP UTENFOR BOKSEN, og layouten vet det ikke. Uten denne
+     margen legger «Sorter snarveier» / «Stil» seg oppå bula. */
+  margin-top: var(--bule-d, 18px);
   --ramme: color-mix(in oklab, var(--color-ink) 30%, transparent);
   /* MÅLENE PÅ BULA SETTES AV `flateStil` PÅ YTTERSTE BOKS, og fallbacken står
      som andre argument i hver `var()` — ikke som en deklarasjon her. En
@@ -1220,53 +1223,51 @@ function celleTransform(i) {
      ramme uten fyll leses som en dobbel strek. */
 }
 
-/* Banen ligger under innholdet og tar ingen trykk. Den forankres i TOPPEN og
-   får vokse ned forbi pillas bunn — derfor ikke `inset: 0`. */
+/* Banen ligger under innholdet og tar ingen trykk. `rammeBane` tegner bula
+   UNDER boksen; dokka står i bunnen av skjermen og skal ha den over seg, så
+   banen forankres i bunnen og speiles. */
 .snarvei-ramme {
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
+  transform: scaleY(-1);
   pointer-events: none;
   overflow: visible;
 }
 .snarvei-ramme path { stroke: var(--ramme); }
 
 /* Sorterings-modus har ingen bule, og da er det ingenting å holde av plass til. */
-.snarvei-pille--utenbule { margin-bottom: 0; }
+.snarvei-pille--utenbule { margin-top: 0; }
 
 /* HÅNDTAKET SITTER I BULA OG TEGNER INGENTING AV DEN (v7.8.21). Banen har
-   overtatt kanten; dette er trykkflata og streken inni. `top: 100%` er pillas
-   bunnlinje, altså nøyaktig der banen buler ut. Draget kan uansett startes hvor
-   som helst i pilla (v7.6.0); dette er knappen man SIKTER på. */
+   overtatt kanten; dette er trykkflata og streken inni. `bottom: 100%` er pillas
+   topplinje, altså nøyaktig der banen buler ut (v9.0.0). Draget kan uansett
+   startes hvor som helst i pilla (v7.6.0); dette er knappen man SIKTER på. */
 .snarvei-handle {
   position: absolute;
-  top: 100%;
+  bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: center;
-  padding-top: calc(var(--bule-d, 18px) * 0.3);
+  padding-bottom: calc(var(--bule-d, 18px) * 0.3);
   width: var(--bule-b, 68px);
   height: var(--bule-d, 18px);
 }
-/* TRYKKFLATA ER STØRRE ENN BULA, OG DEN VOKSER BARE OPPOVER (v7.8.21).
-   Bula er 18 px dyp fordi det er så dypt en strek kan bule ned uten å bli en
-   boks — men 18 px er langt under WCAG 2.5.5, og knappen er eneste tastatur-
-   inngang til skuffa. `::after` gir den 44 px, og veksten leses av
-   `--trykk-opp` i stedet for å være «to ganger bula»: da fulgte trykkflata
-   bulas dybde, og en ren smaks-endring på formen kunne krympe et UU-mål uten
-   at noen så det (v7.8.22).
-   RETNINGEN ER IKKE VALGFRI: en flate som også vokste NEDOVER la seg over
-   nordpila i lende-pilenes dokkebånd (målt av røyktesten, ikke gjettet) — bula
-   henger alt utenfor pilla, og hver piksel til under den er en piksel inn i
-   noen andres flate. Oppover er det bare pillas egen bunn-stripe, der ingenting
-   annet står. */
+/* TRYKKFLATA ER STØRRE ENN BULA, OG DEN VOKSER BARE INN I PILLA (v7.8.21).
+   Bula er 18 px dyp fordi det er så dypt en strek kan bule uten å bli en boks —
+   men 18 px er langt under WCAG 2.5.5, og knappen er eneste tastatur-inngang
+   til skuffa. `::after` gir den 44 px, og veksten leses av `--trykk-inn`: en
+   ren smaks-endring på bulas form skal ikke kunne krympe et UU-mål (v7.8.22).
+   RETNINGEN ER IKKE VALGFRI: bula stikker alt ut av pilla, og hver piksel til
+   UTOVER er en piksel inn i noen andres flate (linjalen, kompasset, en
+   lende-pil). Innover er det bare pillas egen stripe over første rad. */
 .snarvei-handle::after {
   content: '';
   position: absolute;
-  top: calc(var(--trykk-opp, 26px) * -1);
-  bottom: 0;
+  top: 0;
+  bottom: calc(var(--trykk-inn, 26px) * -1);
   left: -10px;
   right: -10px;
 }
@@ -1416,7 +1417,7 @@ function celleTransform(i) {
 }
 .sorter-knapp--ferdig:hover { background: color-mix(in oklab, var(--color-ink) 85%, transparent); }
 
-/* KNOTTEN UNDER PILLA. Den bor UTENFOR den svarte boksen, og har derfor sin
+/* KNOTTEN OVER PILLA. Den bor UTENFOR rammen, og har derfor sin
    egen flate — samme pille-form som overlegget ellers, så den leses som en del
    av raden og ikke som noe på kartet. Vippebryter-sporet forsvant med
    navne-bryteren (v7.7.6); her står bare en knapp som GJØR noe. */

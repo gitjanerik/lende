@@ -208,22 +208,25 @@ export const SNARVEI_NIVAER = 2
  * Spennet et drag får bevege seg i, gitt hvor skuffa sto og hvilken vei
  * fingeren går.
  *
- * NED ÅPNER ETT NIVÅ OM GANGEN, OPP MINIMERER I ETT STEG. Asymmetrien er
+ * ÅPNE GÅR ETT NIVÅ OM GANGEN, LEGGE SAMMEN GÅR I ETT STEG. Asymmetrien er
  * bestilt, og den er den samme som i et hvilket som helst ark man drar fram:
  * å åpne er et valg man tar ett hakk av gangen og ser resultatet av, mens å
  * legge sammen er å bli ferdig — og da skal man ikke måtte dra to ganger for
- * å få kartet tilbake. Konsekvensen for draget er at spennet må klemmes MENS
- * fingeren er nede og ikke bare ved slipp: et langt sveip ned fra sammenlagt
- * skal stoppe på nivå 1 og vise at det stopper der.
+ * å få kartet tilbake. Spennet må klemmes MENS fingeren er nede og ikke bare
+ * ved slipp: et langt sveip fra sammenlagt skal stoppe på nivå 1 og vise at
+ * det stopper der.
  *
- * @param {number} fra   nivået skuffa sto i da draget startet
- * @param {boolean} ned  true = fingeren går nedover (åpne)
- * @param {number} maks  øverste nivå
+ * Funksjonen vet ikke hvilken vei som er «åpne» på skjermen. Dokka står i
+ * bunnen fra v9.0.0, så der er det OPP; kallstedet oversetter.
+ *
+ * @param {number} fra     nivået skuffa sto i da draget startet
+ * @param {boolean} apner  true = draget åpner skuffa
+ * @param {number} maks    øverste nivå
  * @returns {{lo: number, hi: number}} spennet draget klemmes til
  */
-export function draSpenn(fra, ned, maks = SNARVEI_NIVAER) {
+export function draSpenn(fra, apner, maks = SNARVEI_NIVAER) {
   const f = Math.max(0, Math.min(maks, Number(fra) || 0))
-  return ned ? { lo: f, hi: Math.min(maks, Math.floor(f) + 1) } : { lo: 0, hi: f }
+  return apner ? { lo: f, hi: Math.min(maks, Math.floor(f) + 1) } : { lo: 0, hi: f }
 }
 
 /** Flytter ett element fra `fra` til `til`. Utenfor rekkevidde = uendret. */

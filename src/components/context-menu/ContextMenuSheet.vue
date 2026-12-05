@@ -5,6 +5,7 @@
 // into-focus, detalj-inset-verten for det imperative mini-kartet) leveres
 // tilbake via funksjons-refs (setSheetEl/setInsetEl) — forelderens
 // buildDetailInset/attachInsetPanZoom er uendret.
+import { ref, computed, watch } from 'vue'
 import { ANNOTATION_SYMBOLS } from '../../composables/useMapAnnotations.js'
 import AnnotationIcon from '../AnnotationIcon.vue'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
@@ -95,6 +96,16 @@ const props = defineProps({
   infoTipMinimized: { type: Boolean, default: false },
   toggleInfoTip: { type: Function, required: true },
 })
+// «+ N valg»: lokal tilstand, lukket hver gang arket åpnes på nytt. Et åpent
+// nærhetsvarsel-panel bor inne i lista, så det holder den åpen.
+const flereApen = ref(false)
+watch(() => props.contextMenuOpen, (apen) => { if (!apen) flereApen.value = false })
+watch(() => props.proximityPanelOpen, (apen) => { if (apen) flereApen.value = true })
+const antallFlere = computed(() =>
+  3 + (props.ctxCanNavigate ? 2 : 0) + (props.ctxCanMeasure ? 1 : 0)
+  + ['parkering', 'toalett', 'holdeplass'].filter((t) => props.poiCounts[t]).length
+  + (props.ctxCanAnnotate ? ANNOTATION_SYMBOLS.length : 0))
+
 // `<details>` eier sin egen `open`, mens tilstanden bor i MapView (og i
 // localStorage). Handleren synker DEM og ikke seg selv: den kaller bare når de
 // to er uenige, så en re-render som setter `open` på nytt ikke slår tilbake i
@@ -274,6 +285,253 @@ function formatDistance(m) {
           </svg>
           Google Maps
         </button>
+        <!-- «+ N valg» (v8.0.33): resten av det man kan GJØRE med punktet sto
+             nederst, under all info — to steder for valg i samme ark. Knappen
+             folder dem ut rett under raden. Tallet er det som faktisk kan
+             trykkes: en utgrået «Toalett» telles ikke. -->
+        <button type="button" data-flere-valg @click="flereApen = !flereApen"
+                :aria-expanded="flereApen" aria-controls="punkt-flere-valg"
+                class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[12px]
+                       font-medium tabular-nums active:scale-95 transition"
+                :class="flereApen ? 'bg-ink/20 text-ink' : 'bg-ink/8 text-ink hover:bg-ink/12'">
+          + {{ antallFlere }} valg
+          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0 text-ink-3 transition-transform"
+               :class="flereApen ? 'rotate-180' : ''" fill="none" stroke="currentColor"
+               stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Resten av valgene, foldet ut av «+ N valg». Egen zoom-blokk: den
+           står utenfor tekst-info-blokka lenger ned. -->
+      <div v-if="flereApen" id="punkt-flere-valg" data-flere-valg-panel
+           class="border-b border-ink/8" :style="{ zoom: uiTextScale }">
+      <div class="px-4 pt-3 rutenett">
+        <button @click="onShareMap"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug
+                       bg-ink/5 border-ink/10 text-ink-2">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 6 L9 4 L15 6 L21 4 V18 L15 20 L9 18 L3 20 Z"/>
+            <path d="M9 4 V18 M15 6 V20"/>
+          </svg>
+          <span>Del kart</span>
+        </button>
+        <button @click="onShareMapWithContextPlace"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug
+                       bg-ink/5 border-ink/10 text-ink-2">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>Del kart og sted</span>
+        </button>
+        <button v-if="ctxCanNavigate" @click="onNavigateHere"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug
+                       bg-ink/5 border-ink/10 text-ink-2">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
+          </svg>
+          <span>Naviger hit</span>
+        </button>
+        <button v-if="ctxCanNavigate" @click="onRoundTripHere"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug
+                       bg-ink/5 border-ink/10 text-ink-2">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 2.1 21 6l-4 3.9"/>
+            <path d="M21 6H9a6 6 0 0 0 0 12h1"/>
+            <circle cx="6.5" cy="18" r="2.5"/>
+          </svg>
+          <span>Gå en runde herfra</span>
+        </button>
+        <button v-if="ctxCanMeasure" @click="onStartMeasureHere"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug
+                       bg-ink/5 border-ink/10 text-ink-2">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 21 9 15 13 19 21 11"/>
+            <path d="M5 19 V21 H7 M19 11 V13 H21"/>
+          </svg>
+          <span>Start måling her</span>
+        </button>
+        <button @click="toggleProximityPanel"
+                :aria-expanded="proximityPanelOpen"
+                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
+                       flex items-center gap-2 text-left leading-snug transition"
+                :class="proximityPanelOpen
+                        ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
+                        : 'bg-ink/5 border-ink/10 text-ink-2'">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="2.5"/>
+            <path d="M12 5.5 a6.5 6.5 0 0 1 6.5 6.5 M12 2.5 a9.5 9.5 0 0 1 9.5 9.5"/>
+            <path d="M12 18.5 a6.5 6.5 0 0 1 -6.5 -6.5 M12 21.5 a9.5 9.5 0 0 1 -9.5 -9.5"/>
+          </svg>
+          <span>Nærhetsvarsel</span>
+        </button>
+      </div>
+
+      <!-- Nærhetsvarsel-config: avstand, varseltype og trigger-adferd.
+           Krever aktiv GPS — uten den vises en Start GPS-prompt. -->
+      <div v-if="proximityPanelOpen" class="px-4 pt-3">
+        <div class="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
+          <template v-if="userPos.isWatching && ctxTooFarToArm">
+            <div class="flex items-start gap-2">
+              <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-amber-300 mt-0.5" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+                <path d="M12 9 v4 M12 17 h.01"/>
+              </svg>
+              <div class="text-[12px] text-ink leading-snug">
+                Du er {{ formatDistance(ctxDistFromUser) }} unna. Nærhetsvarsel er for
+                <span class="text-ink font-medium">siste etappe</span> og varsler kun mens
+                appen er åpen — aktiver det når du er innen 2 km av målet.
+              </div>
+            </div>
+          </template>
+          <template v-else-if="userPos.isWatching">
+            <div class="text-[11px] uppercase tracking-wide text-sky-100/80 mb-1.5">Varsle når jeg er innen</div>
+            <div class="rutenett rutenett-tre mb-3">
+              <button v-for="d in proximity.DISTANCE_OPTIONS" :key="d"
+                      @click="proximityCfg.distanceM = d"
+                      :aria-pressed="proximityCfg.distanceM === d"
+                      class="px-2 py-2 rounded-lg border text-center text-[13px] active:scale-[0.98] transition"
+                      :class="proximityCfg.distanceM === d
+                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-semibold'
+                              : 'bg-ink/5 border-ink/10 text-ink-3'">
+                {{ d }} m
+              </button>
+            </div>
+
+            <div class="text-[11px] uppercase tracking-wide text-sky-100/80 mb-1.5">Varseltype</div>
+            <div class="rutenett mb-3">
+              <button @click="proximityCfg.sound = !proximityCfg.sound"
+                      :aria-pressed="proximityCfg.sound"
+                      class="px-2 py-2 rounded-lg border text-center text-[12px] active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+                      :class="proximityCfg.sound
+                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-medium'
+                              : 'bg-ink/5 border-ink/10 text-ink-3'">
+                <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 5 L6 9 H2 v6 h4 l5 4 Z"/>
+                  <path d="M15.5 8.5 a5 5 0 0 1 0 7 M18.5 6 a9 9 0 0 1 0 12"/>
+                </svg>
+                Lyd
+              </button>
+              <button @click="proximityCfg.vibration = !proximityCfg.vibration"
+                      :aria-pressed="proximityCfg.vibration"
+                      class="px-2 py-2 rounded-lg border text-center text-[12px] active:scale-[0.98] transition flex items-center justify-center gap-1.5"
+                      :class="proximityCfg.vibration
+                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-medium'
+                              : 'bg-ink/5 border-ink/10 text-ink-3'">
+                <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="8" y="4" width="8" height="16" rx="1.5"/>
+                  <path d="M3 9 v6 M21 9 v6"/>
+                </svg>
+                Vibrering
+              </button>
+            </div>
+
+            <div class="text-[10px] text-sky-100/70 leading-snug mb-3">
+              Virker mens appen er åpen og GPS er på — kan ikke varsle i bakgrunnen. Skjermen
+              holdes automatisk våken sammenhengende mens varselet er aktivt (uavhengig av
+              «Hold skjerm våken»-bryteren). Alarmen ringer til du avbryter den.
+            </div>
+
+            <button @click="armProximityAlert"
+                    class="w-full px-3 py-2.5 rounded-lg bg-sky-500 text-white text-[13px] font-semibold
+                           active:scale-[0.98] transition flex items-center justify-center gap-2">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8 a6 6 0 0 0 -12 0 c0 7 -3 9 -3 9 h18 s-3 -2 -3 -9"/>
+                <path d="M13.7 21 a2 2 0 0 1 -3.4 0"/>
+              </svg>
+              Aktiver varsel
+            </button>
+          </template>
+          <template v-else>
+            <div class="text-[12px] text-ink-2 mb-2 leading-snug">
+              Nærhetsvarsel krever aktiv GPS — start posisjonering for å varsle når du nærmer deg stedet.
+            </div>
+            <button @click="startPositioning"
+                    class="w-full px-3 py-2.5 rounded-lg bg-sky-500 text-white text-[13px] font-semibold
+                           active:scale-[0.98] transition">
+              Start GPS
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Nærmeste POI relativt til DETTE punktet. Highlighter med rosa
+           puls-ring (samme som søk). Knappen gråes ut når kartet ikke har
+           typen (f.eks. ingen holdeplass i utsnittet). -->
+      <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
+        Nærmeste herfra
+      </div>
+      <div class="px-4 pb-1 rutenett rutenett-tre">
+        <button @click="nearestPoiFromPoint('parkering')" :disabled="!poiCounts.parkering"
+                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
+                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
+                       disabled:opacity-35 disabled:active:scale-100">
+          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[13px] font-bold
+                       flex items-center justify-center shrink-0">P</span>
+          <span class="text-[11px] text-center leading-snug">Parkering</span>
+        </button>
+        <button @click="nearestPoiFromPoint('toalett')" :disabled="!poiCounts.toalett"
+                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
+                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
+                       disabled:opacity-35 disabled:active:scale-100">
+          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[9px] font-bold
+                       flex items-center justify-center shrink-0">WC</span>
+          <span class="text-[11px] text-center leading-snug">Toalett</span>
+        </button>
+        <button @click="nearestPoiFromPoint('holdeplass')" :disabled="!poiCounts.holdeplass"
+                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
+                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
+                       disabled:opacity-35 disabled:active:scale-100">
+          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="#fff">
+              <path d="M6 3 h12 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 v1.5 a1 1 0 0 1 -2 0 V18 H8 v1.5 a1 1 0 0 1 -2 0 V16 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z"/>
+              <rect x="6.5" y="6" width="11" height="5" rx="0.6" fill="#1f5d8a"/>
+              <circle cx="8.5" cy="14" r="1.2" fill="#1f5d8a"/>
+              <circle cx="15.5" cy="14" r="1.2" fill="#1f5d8a"/>
+            </svg>
+          </span>
+          <span class="text-[11px] text-center leading-snug">Buss / tog</span>
+        </button>
+      </div>
+
+      <!-- Plasser annotering — kun for bruker-kart, og ikke mens
+           sporing/måling pågår. -->
+      <template v-if="ctxCanAnnotate">
+        <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
+          Plasser annotering
+        </div>
+        <div class="px-4 pb-4 rutenett">
+          <button v-for="s in ANNOTATION_SYMBOLS" :key="s.code"
+                  @click="onPlaceAnnotationFromContext(s.symbolKey)"
+                  class="px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98]
+                         flex items-center gap-2 bg-ink/5 border-ink/10 text-ink-2">
+            <AnnotationIcon :symbol-key="s.symbolKey"/>
+            <span class="min-w-0 text-left leading-snug">{{ s.label }}</span>
+          </button>
+        </div>
+      </template>
+      <div v-else class="px-4 pt-3 pb-4 text-[10px] text-ink-4 leading-snug">
+        <template v-if="ctxBusy">
+          Avslutt pågående {{ measureMode ? 'måling' : 'sporing' }} for flere valg.
+        </template>
+      </div>
       </div>
 
       <!-- Blått oppdagbarhets-tips: vises kun når arket åpnes via Info-snarveien
@@ -324,8 +582,9 @@ function formatDistance(m) {
           <div class="px-3 pb-2.5 pl-[2.375rem]">
             <p>
               Du kan trykke-og-holde et par sekunder i kartet for å åpne infopanelet
-              du ser her. Vil du finjustere strek eller relieff, drar du håndtaket
-              under snarvei-raden øverst helt ned — eller trykker på knappen «Stil».
+              du ser her. Ett trykk på tomt kart rydder bort knappene, og ett til
+              henter dem tilbake. Vil du finjustere strek eller relieff, drar du
+              håndtaket på snarveiene nederst helt opp — eller trykker på knappen «Stil».
             </p>
             <!-- Kun for inviterte (chat-token i localStorage) — uinviterte skal
                  ikke se at funksjonen finnes, som for FAB-en. -->
@@ -781,233 +1040,6 @@ function formatDistance(m) {
         </div>
       </div>
 
-      <!-- Handlinger. Koordinat-kopiering bor i headeren (ved tallene);
-           eksterne karttjenester (Google/UT.no/Vegkart) bor i hovedmenyen. -->
-      <div class="px-4 pt-4 rutenett">
-        <button @click="onShareMap"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 6 L9 4 L15 6 L21 4 V18 L15 20 L9 18 L3 20 Z"/>
-            <path d="M9 4 V18 M15 6 V20"/>
-          </svg>
-          <span>Del kart</span>
-        </button>
-        <button @click="onShareMapWithContextPlace"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
-            <circle cx="12" cy="10" r="3"/>
-          </svg>
-          <span>Del kart og sted</span>
-        </button>
-        <button v-if="ctxCanNavigate" @click="onNavigateHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-          </svg>
-          <span>Naviger hit</span>
-        </button>
-        <button v-if="ctxCanNavigate" @click="onRoundTripHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 2.1 21 6l-4 3.9"/>
-            <path d="M21 6H9a6 6 0 0 0 0 12h1"/>
-            <circle cx="6.5" cy="18" r="2.5"/>
-          </svg>
-          <span>Gå en runde herfra</span>
-        </button>
-        <button v-if="ctxCanMeasure" @click="onStartMeasureHere"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug
-                       bg-ink/5 border-ink/10 text-ink-2">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 21 9 15 13 19 21 11"/>
-            <path d="M5 19 V21 H7 M19 11 V13 H21"/>
-          </svg>
-          <span>Start måling her</span>
-        </button>
-        <button @click="toggleProximityPanel"
-                :aria-expanded="proximityPanelOpen"
-                class="px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
-                       flex items-center gap-2 text-left leading-snug transition"
-                :class="proximityPanelOpen
-                        ? 'bg-sky-500/25 border-sky-400/60 text-sky-100'
-                        : 'bg-ink/5 border-ink/10 text-ink-2'">
-          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="2.5"/>
-            <path d="M12 5.5 a6.5 6.5 0 0 1 6.5 6.5 M12 2.5 a9.5 9.5 0 0 1 9.5 9.5"/>
-            <path d="M12 18.5 a6.5 6.5 0 0 1 -6.5 -6.5 M12 21.5 a9.5 9.5 0 0 1 -9.5 -9.5"/>
-          </svg>
-          <span>Nærhetsvarsel</span>
-        </button>
-      </div>
-
-      <!-- Nærhetsvarsel-config: avstand, varseltype og trigger-adferd.
-           Krever aktiv GPS — uten den vises en Start GPS-prompt. -->
-      <div v-if="proximityPanelOpen" class="px-4 pt-3">
-        <div class="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
-          <template v-if="userPos.isWatching && ctxTooFarToArm">
-            <div class="flex items-start gap-2">
-              <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-amber-300 mt-0.5" fill="none"
-                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
-                <path d="M12 9 v4 M12 17 h.01"/>
-              </svg>
-              <div class="text-[12px] text-ink leading-snug">
-                Du er {{ formatDistance(ctxDistFromUser) }} unna. Nærhetsvarsel er for
-                <span class="text-ink font-medium">siste etappe</span> og varsler kun mens
-                appen er åpen — aktiver det når du er innen 2 km av målet.
-              </div>
-            </div>
-          </template>
-          <template v-else-if="userPos.isWatching">
-            <div class="text-[11px] uppercase tracking-wide text-sky-100/80 mb-1.5">Varsle når jeg er innen</div>
-            <div class="rutenett rutenett-tre mb-3">
-              <button v-for="d in proximity.DISTANCE_OPTIONS" :key="d"
-                      @click="proximityCfg.distanceM = d"
-                      :aria-pressed="proximityCfg.distanceM === d"
-                      class="px-2 py-2 rounded-lg border text-center text-[13px] active:scale-[0.98] transition"
-                      :class="proximityCfg.distanceM === d
-                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-semibold'
-                              : 'bg-ink/5 border-ink/10 text-ink-3'">
-                {{ d }} m
-              </button>
-            </div>
-
-            <div class="text-[11px] uppercase tracking-wide text-sky-100/80 mb-1.5">Varseltype</div>
-            <div class="rutenett mb-3">
-              <button @click="proximityCfg.sound = !proximityCfg.sound"
-                      :aria-pressed="proximityCfg.sound"
-                      class="px-2 py-2 rounded-lg border text-center text-[12px] active:scale-[0.98] transition flex items-center justify-center gap-1.5"
-                      :class="proximityCfg.sound
-                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-medium'
-                              : 'bg-ink/5 border-ink/10 text-ink-3'">
-                <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M11 5 L6 9 H2 v6 h4 l5 4 Z"/>
-                  <path d="M15.5 8.5 a5 5 0 0 1 0 7 M18.5 6 a9 9 0 0 1 0 12"/>
-                </svg>
-                Lyd
-              </button>
-              <button @click="proximityCfg.vibration = !proximityCfg.vibration"
-                      :aria-pressed="proximityCfg.vibration"
-                      class="px-2 py-2 rounded-lg border text-center text-[12px] active:scale-[0.98] transition flex items-center justify-center gap-1.5"
-                      :class="proximityCfg.vibration
-                              ? 'bg-sky-500/30 border-sky-300/70 text-ink font-medium'
-                              : 'bg-ink/5 border-ink/10 text-ink-3'">
-                <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="8" y="4" width="8" height="16" rx="1.5"/>
-                  <path d="M3 9 v6 M21 9 v6"/>
-                </svg>
-                Vibrering
-              </button>
-            </div>
-
-            <div class="text-[10px] text-sky-100/70 leading-snug mb-3">
-              Virker mens appen er åpen og GPS er på — kan ikke varsle i bakgrunnen. Skjermen
-              holdes automatisk våken sammenhengende mens varselet er aktivt (uavhengig av
-              «Hold skjerm våken»-bryteren). Alarmen ringer til du avbryter den.
-            </div>
-
-            <button @click="armProximityAlert"
-                    class="w-full px-3 py-2.5 rounded-lg bg-sky-500 text-white text-[13px] font-semibold
-                           active:scale-[0.98] transition flex items-center justify-center gap-2">
-              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M18 8 a6 6 0 0 0 -12 0 c0 7 -3 9 -3 9 h18 s-3 -2 -3 -9"/>
-                <path d="M13.7 21 a2 2 0 0 1 -3.4 0"/>
-              </svg>
-              Aktiver varsel
-            </button>
-          </template>
-          <template v-else>
-            <div class="text-[12px] text-ink-2 mb-2 leading-snug">
-              Nærhetsvarsel krever aktiv GPS — start posisjonering for å varsle når du nærmer deg stedet.
-            </div>
-            <button @click="startPositioning"
-                    class="w-full px-3 py-2.5 rounded-lg bg-sky-500 text-white text-[13px] font-semibold
-                           active:scale-[0.98] transition">
-              Start GPS
-            </button>
-          </template>
-        </div>
-      </div>
-
-      <!-- Nærmeste POI relativt til DETTE punktet. Highlighter med rosa
-           puls-ring (samme som søk). Knappen gråes ut når kartet ikke har
-           typen (f.eks. ingen holdeplass i utsnittet). -->
-      <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
-        Nærmeste herfra
-      </div>
-      <div class="px-4 pb-1 rutenett rutenett-tre">
-        <button @click="nearestPoiFromPoint('parkering')" :disabled="!poiCounts.parkering"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
-          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[13px] font-bold
-                       flex items-center justify-center shrink-0">P</span>
-          <span class="text-[11px] text-center leading-snug">Parkering</span>
-        </button>
-        <button @click="nearestPoiFromPoint('toalett')" :disabled="!poiCounts.toalett"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
-          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] text-white text-[9px] font-bold
-                       flex items-center justify-center shrink-0">WC</span>
-          <span class="text-[11px] text-center leading-snug">Toalett</span>
-        </button>
-        <button @click="nearestPoiFromPoint('holdeplass')" :disabled="!poiCounts.holdeplass"
-                class="flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border transition
-                       bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]
-                       disabled:opacity-35 disabled:active:scale-100">
-          <span class="w-7 h-7 rounded-md bg-[#1f5d8a] flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="#fff">
-              <path d="M6 3 h12 a2 2 0 0 1 2 2 v9 a2 2 0 0 1 -2 2 v1.5 a1 1 0 0 1 -2 0 V18 H8 v1.5 a1 1 0 0 1 -2 0 V16 a2 2 0 0 1 -2 -2 V5 a2 2 0 0 1 2 -2 Z"/>
-              <rect x="6.5" y="6" width="11" height="5" rx="0.6" fill="#1f5d8a"/>
-              <circle cx="8.5" cy="14" r="1.2" fill="#1f5d8a"/>
-              <circle cx="15.5" cy="14" r="1.2" fill="#1f5d8a"/>
-            </svg>
-          </span>
-          <span class="text-[11px] text-center leading-snug">Buss / tog</span>
-        </button>
-      </div>
-
-      <!-- Plasser annotering — kun for bruker-kart, og ikke mens
-           sporing/måling pågår. -->
-      <template v-if="ctxCanAnnotate">
-        <div class="px-4 pt-4 pb-1 text-ink-3 text-[10px] uppercase tracking-wide">
-          Plasser annotering
-        </div>
-        <div class="px-4 pb-4 rutenett">
-          <button v-for="s in ANNOTATION_SYMBOLS" :key="s.code"
-                  @click="onPlaceAnnotationFromContext(s.symbolKey)"
-                  class="px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98]
-                         flex items-center gap-2 bg-ink/5 border-ink/10 text-ink-2">
-            <AnnotationIcon :symbol-key="s.symbolKey"/>
-            <span class="min-w-0 text-left leading-snug">{{ s.label }}</span>
-          </button>
-        </div>
-      </template>
-      <div v-else class="px-4 pt-3 pb-4 text-[10px] text-ink-4 leading-snug">
-        <template v-if="ctxBusy">
-          Avslutt pågående {{ measureMode ? 'måling' : 'sporing' }} for flere valg.
-        </template>
-      </div>
       </div><!-- /zoom-blokk -->
       </div><!-- /scrollbar kropp -->
     </div>

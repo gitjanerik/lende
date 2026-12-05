@@ -1,3 +1,23 @@
+## 2026-12-05 — v9.0.0: Kartet først — dokka i bunnen, ren kartflate og ett materiale
+
+Hele kartgrensesnittet er gått gjennom med ett spørsmål: hva står mellom deg og kartet? Snarveiene har flyttet fra toppen til en dokk i bunnen, der tommelen er og der arkene de åpner allerede kommer opp; skuffa virker som før, men åpnes oppover. Ett trykk på tomt kart rydder bort alle knappene og gir kartet hele skjermen, og ett trykk til henter dem tilbake. Det som står igjen på arket er ett materiale i stedet for fire: menyknappen, kartnavnet, søket, kompasset og zoom-søyla er samme lyse skive som følger kartets valør, og linjalen har mistet den svarte boksen og står rett på arket. Posisjons-knappen svarer nå på «hvor er jeg?» — første trykk slår på og sentrerer, neste trykk sentrerer igjen hvis du har panorert bort, og først når merket står midt i bildet slår trykket av — og GPS-merket er større, mettet blått, pulserer tre ganger når du ber om det og får en liten nese i gangretningen når du er i fart. Stedsnavn og høydetall slutter å vokse når man zoomer dypt inn, slik strekene gjorde i forrige versjon, så et navn ikke lenger dekker det det navngir. Stifinner legger hele ruta i den frie flata under rute-panelet når forslagene kommer, og «3D»-merkene som lå oppå start og mål er borte (knappen står i panelet). Måle-arket er lavere og har fått knapper man treffer, kompass-feilen er en beskjed som går bort i stedet for en rød tekst som blir stående, og lende-pilene er tegnet med en lettere strek. Knappene i topprada er 44 px.
+
+---
+## 2026-12-05 — v8.0.35: Strekene slutter å vokse når man zoomer dypt inn
+
+Strekbreddene er satt i bakke-meter, så en sti var like mange meter bred uansett zoom — og ved 50 m på linjalen var den 10 piksler på skjermen. Der stiene ligger tett, spiste strekene nettopp den plassen man zoomet inn for å få. Fra omtrent 400 m synlig bredde på en telefon vokser strekene nå bare med en fjerdedel av zoomen; lenger ute er kartet uendret. Stiplingen følger bredden, og det gjelder alle kart som alt er bygget. Eksport og 3D bruker fortsatt strek-valget ditt uavhengig av zoom, og detaljkartet i infopanelet følger nå samme strek som kartet bak.
+
+---
+## 2026-12-05 — v8.0.34: Detaljkartet i infopanelet tynner navnene
+
+Det lille kartet i infopanelet viste alle navn i utsnittet, uansett om de lå oppå hverandre, og skriften vokste med hvert knip til den dekket bildet. Nå holder teksten samme størrelse på skjermen uansett zoom, og navnene tynnes med samme regel som hovedkartet: de viktigste først, og ingen to oppå hverandre. Flere navn kommer fram etter hvert som man zoomer inn. Dybde- og høydetall viker bare når de faktisk kolliderer med noe — de er det detaljkartet finnes for.
+
+---
+## 2026-12-05 — v8.0.33: Alle valgene i infopanelet samlet øverst
+
+Infopanelet hadde valg to steder: «Spør Lende», UT.no og Google Maps øverst, og resten — del kart, naviger hit, runde, måling, nærhetsvarsel, nærmeste parkering/toalett/holdeplass og annoteringene — helt nederst, under all info. Nå står en knapp «+ N valg» bak de to–tre første, og den folder resten ut rett under raden. Tallet er antallet valg som faktisk kan trykkes der og da. Lista er lukket hver gang panelet åpnes.
+
+---
 ## 2026-11-20 — v8.0.32: Roligere ned- og oppstigning i dykket
 
 Nedstigningen tar dobbelt så lang tid — rundt tre sekunder for de 280 metrene i Tyrifjorden i stedet for halvannet — så man rekker å se dybdetallet stige. Oppstigningen når svømmeturen avsluttes har fått dobbel tid på samme måte. Begge starter rolig, går fortest midtveis og bremser mykt inn.

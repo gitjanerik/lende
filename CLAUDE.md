@@ -51,6 +51,8 @@ npm run build      # Produksjonsbygg
 npm run mcp        # MCP-server (stdio) — kart/rute-verktøy for Claude
 npm run fasit      # Fasit: seks ekte kart mot invarianter (krever nett, ~1 min)
 npm run royk       # Røyktest: monterer MapView i Chromium og trykker på domenene
+                   # (`-- --bare=<regex> --hoppbygg` kjører bare de sjekkene
+                   # navnet matcher — til feilsøking av én sjekk, ikke som gate)
 npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
 npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett)
 npm run navnediff  # Hva forsvant ut av MapView i denne endringen — og hvem overtok
@@ -761,6 +763,128 @@ en X i stedet (`GpsFeilVarsel`); utsnitts-velgeren bruker den lange, fordi bokse
 der står alene på en tom flate. Forskjellen er hvor mye plass flata har, ikke hvor
 viktig feilen er. Ikke slå dem sammen igjen.
 
+## Viktig arkitektur-merknad — kartflata i v9: dokka, ren kartflate, ett materiale
+
+**v9.0.0 er en bestilt gjennomgang av hele kartgrensesnittet** («Alt er lov»),
+og den snur flere avgjørelser som står beskrevet lenger ned i denne fila. Der
+et eldre avsnitt sier noe annet enn dette, er det DETTE som gjelder — de eldre
+står igjen fordi begrunnelsene i dem fortsatt forklarer hvorfor ting ser ut som
+de gjør.
+
+**DOKKA: SNARVEIENE STÅR I BUNNEN, OG SKUFFA ÅPNES OPPOVER.** Raden hang i
+`--ovl-top` under topprada fra v6.6.0. Tre grunner til at den flyttet, og
+ingen av dem er piksler spart:
+1. *Tommelen.* Posisjonen er knappen man rekker etter mens man går, og øverst
+   til venstre er det ene hjørnet en hånd ikke når.
+2. *Årsak og virkning på samme kant.* Hvert ark en snarvei åpner — Måling,
+   Sporing, Valg, punkt-arket — kommer opp fra bunnen. Trykket sto øverst og
+   svaret kom nederst.
+3. *Toppen av kartet er der man leser.* Nord er opp, og det man går MOT ligger
+   oftest der raden lå.
+Alt annet ved skuffa er uendret og står beskrevet under «FUNKSJON og
+INNSTILLING»: gitteret, målingen, de tre nivåene, at åpne går ett nivå og
+lukke går i ett steg, sorteringen i raden. Det som er SPEILET er retningen:
+bula med håndtaket sitter øverst på pilla (`rammeBane` tegner den fortsatt
+under boksen; SVG-en speiles med `scaleY(-1)`), et drag OPP åpner, og «Sorter
+snarveier»/«Stil» står over pilla. Radene står i samme rekkefølge som før —
+pilla vokser opp og rad to kommer til syne UNDER den første, som i et bunn-ark.
+
+Fem ting som er lette å «rydde» bort:
+1. **Dokka står bare når kartet er i ro** (`dokkSynlig` i MapView). Et bunn-ark
+   kommer opp fra samme kant og tar plassen, så dokka er bak `v-if` og
+   monteres på nytt når arket lukkes — alltid sammenlagt. På desktop er Valg et
+   sidepanel og kolliderer ikke. Watchen «et ark som åpnes legger raden
+   sammen» (v7.8.25) står fortsatt, for sidepanelet og tegnforklaringen.
+2. **`@hoyde` og `@bredde` sender aldri 0.** Dokka måler seg ett bilde etter
+   montering; en null der ville sluppet linjalen og kompasset ned og opp igjen
+   hver gang et ark lukkes.
+3. **Linjalen og kompasset hviler OVER dokka** (`restPx` i
+   `useFloatAboveSheets`) — unntatt når det er plass til dem på hver side av
+   den (`dokkLofter`, ≥ 200 px siderom: desktop og nettbrett). `--dokk-fri` er
+   første ledige høyde over begge, og bannerne i `MapStatusOverlays` regner fra
+   den. Legger du noe nytt i bunnen av kartet, regn fra `--dokk-fri`, ikke fra
+   et tall.
+4. **Den åpne dokka er en ramme uten fyll**, så det som står bak skinner
+   gjennom. Linjalen, kompasset og lende-pilene skjules derfor mens den er åpen
+   (`snarveiApen` inn i `bunnSkjult`) — z-indeks alene holder ikke.
+5. **Lende-pilenes frie flate følger chromet** (`kantRamme` → `rammeChrome` i
+   `useMapExtend`): under topprada, over dokka og linjal-raden, og den skalerer
+   med tekststørrelsen. `EDGE_FRAME_CHROME` er bare reserven.
+`--ovl-nav` er nå lik `--ovl-top`: desktop-søyla har slotten alene.
+Knott-hintet («Strek 1,20×») står under topprada og ikke i dokka — strek
+stilles også fra Stil-fana, og da er dokka bak arket.
+
+**REN KARTFLATE: ETT TRYKK PÅ TOMT KART RYDDER BORT ALT KROM.** Topprada,
+dokka, lende-pilene, desktop-søyla og (når arket står mot nord) kompasset glir
+ut; linjalen og GPS-merket står. Ett trykk til henter alt tilbake. Dette er
+svaret på «kartflata blir trang»: ingen plassering av overleggene gir kartet
+hele skjermen, men en gest gjør det. Fire ting må stå:
+1. **Et trykk er ikke slutten på et drag.** En mus-panorering ender også i
+   `click`, så vakta i `lib/rentTapp.js` krever under 8 px og 450 ms fra
+   `pointerdown`.
+2. **Vippen venter 320 ms** (dobbelttrykk-vinduet i `usePinchZoom` er 300) og
+   avlyses av neste `pointerdown`; det ANDRE trykket i et par er aldri «rent».
+   Et dobbelttrykk skal zoome, ikke blinke med krommet.
+3. **Tilstanden lagres ikke**, og alt som trenger krommet henter det tilbake
+   (`watch(dokkSynlig)`). Man skal aldri åpne et kart uten knapper.
+4. **Hamburgeren er teleportert til `body`** og følger ikke toppradas `inert`;
+   den har sin egen `skjult`-prop. `H` på kartflata gjør det samme som trykket,
+   og `Escape` henter krommet tilbake (SC 2.1.1).
+Navne-LOD-en ser ikke en skjult dokke som en hindring: selektoren er
+`[data-dokk]:not([inert]) .snarvei-pille`.
+
+**ETT MATERIALE PÅ ARKET: KART-SKIVA.** Topprada var UI-temaets nesten-svarte
+`bg-overlay`, linjalen en svart boks, raden en lys ramme og kompasset en hvit
+skive — fire flater over samme kart. Hamburgeren, kartnavnet, søket,
+desktop-søyla, hintene og kompasset bruker nå `kartSkive`/`kartBlekk`
+(`kartFlateStil` i MapView), og alle følger ARKETS valør. Hamburgeren følger
+UI-temaet igjen i det menyen åpnes (`kartMork`-propen gjelder bare lukket).
+Knappene i topprada er 44 px (`--ovl-top` er regnet om); navne-pilla er 36 px
+for øyet og 44 for fingeren.
+
+**LINJALEN HAR INGEN BOKS.** Streken og tallet tegnes rett på arket i arkets
+blekk, med en glorie i arkets valør — samme grep som kartets egne navn.
+Gloria er fire forskjøvne `text-shadow` og ikke `-webkit-text-stroke`: en strek
+spiser av bokstaven innenfra, og kreditten er 9 px.
+
+**POSISJONS-KNAPPEN SVARER PÅ «HVOR ER JEG?».** Den var en ren av/på, og
+ingenting flyttet kartet: på et stort ark slo man på GPS og lette så etter en
+14 px prikk. Nå: første trykk slår på og sentrerer (når første fix kommer);
+står merket et annet sted enn midt i bildet, sentrerer neste trykk; står det
+alt i midten (innen `SENTRERT_PX`), slår trykket av. En posisjon UTENFOR arket
+sentreres ikke — der svarer «utenfor kartet»-banneret. **GPS-merket** (`lib/brukerPrikk.js`) er 18 px + 3 px
+hvit ring i en mettet blå, med tre pulsringer på oppfordring (5 s, ikke evig:
+en ring som alltid pulserer slutter man å se, og den holder skjermen opptatt
+hele turen) og en KURS-NESE som leser GPS-kursen og bare tegnes i fart
+(`KURS_MIN_MS`). Kompass-kjegla fra før v5.2.2 er ikke tilbake — den drev når
+man sto stille. Kursen er sann nord og arket kartnord; forskjellen er
+`nordRotasjon`.
+
+**HELE RUTA I BILDET** (`visHeleRuta`). Målet bekreftes med siktet midt i
+skjermen, så starten lå ofte utenfor og resten bak rute-panelet. Når
+forslagene kommer, legges ALLE forslagene i den frie flata under panelet — et
+alternativ nord for start lå ellers bak panelet man velger det fra — og på
+nytt om panelet vokser de første sekundene (høydemeter-radene kommer sent). Kartet zoomes
+bare UT, og ei rute som alt ligger fritt flytter ingenting. **3D-pinnene i
+rutas ender er borte:** de var tredje og fjerde inngang til «Vis turen i 3D» og
+lå oppå nettopp start og mål.
+
+**Hva som ble lagt i MapView og hva som ble trukket ut.** Dokkas synlighet, ren
+kartflate, posisjons-knappen og `visHeleRuta` er glue mellom fire–fem domener
+(ark, modus, GPS, pinch-zoom, Stifinner) og står i MapView, som regelen under
+«Arkitektur-gjeld» sier. Det RENE i dem er trukket ut og enhetstestet:
+`lib/rentTapp.js` (trykk mot drag og dobbelttrykk), `lib/ruteUtsnitt.js`
+(ruteboksen i skjermens akser), `tekstZoomKomp` i `lib/zoomKomp.js` og
+GPS-merket i `lib/brukerPrikk.js`.
+
+**Smått som følger samme tanke:** Måle-arket er 30 dvh og ikke 45 (arbeidet
+skjer PÅ kartet), knappene i det er 44 px, og «Lukk»-knappen inne i arket er
+borte — X-en på måle-brikka gjør det samme. Kompassfeilen («Kompass-tillatelse
+avvist») er en beskjed som går bort etter fem sekunder, ikke en rød tekst som
+blir stående. X-ene i måle- og stifinner-brikka har 44 px trykkflate
+(`.treff-44`), og rute-panelets rader og knapper er 36–44 px høye (de var 24–28).
+Lende-pilenes strek er 3,2 px (var 4,2).
+
 ## Viktig arkitektur-merknad — FUNKSJON og INNSTILLING er to ulike ting
 
 Fram til v6.6.0 sto Måling, Sporing og Annotering som faner i innstillings-
@@ -771,7 +895,8 @@ man måtte gjennom «Innstillinger» for å måle en avstand.
 **Skuffen er nå BARE innstillinger** — Kartlag, Kartstil, Stemning, Format,
 Eksport, Utvikler, i den rekkefølgen (grovest valg først). **Alt man GJØR er en
 snarvei**, katalogisert i `lib/snarveier.js`: Posisjon, Stifinner, Runde, Måling,
-3D, Annotering, Sporing, Info. Legger du til noe nytt, er spørsmålet hvilken av
+3D, Annotering, Sporing, Info. (Fra v9.0.0 står snarveiene i DOKKA i bunnen av
+kartet — se avsnittet over.) Legger du til noe nytt, er spørsmålet hvilken av
 de to det er — ikke hvilken fane som har plass.
 
 **«PREFERANSER» ER FØRSTE FANE FRA v7.8.34, og den er et TREDJE nivå i skillet
@@ -868,11 +993,12 @@ spørsmålet fortsatt om den er en funksjon eller en innstilling — og svaret
 «innstilling» betyr Kartstil-fana. Bare de to man rører MENS man går har en
 snarvei her.
 
-**NED ÅPNER ETT NIVÅ, OPP MINIMERER I ETT STEG** (`draSpenn`, ren og testet i
+**ÅPNE GÅR ETT NIVÅ, LEGGE SAMMEN GÅR I ETT STEG** (`draSpenn`, ren og testet i
 `lib/snarveier.js`). Asymmetrien er bestilt: å åpne er et valg man tar ett hakk
 om gangen og ser resultatet av, å legge sammen er å bli ferdig. Spennet klemmes
-MENS fingeren er nede og ikke bare ved slipp — et langt sveip ned fra sammenlagt
-skal stoppe på nivå 1 og VISE at det stopper der. «Sorter snarveier» toner ut med
+MENS fingeren er nede og ikke bare ved slipp — et langt sveip fra sammenlagt
+skal stoppe på nivå 1 og VISE at det stopper der. (Fra v9.0.0 er «åpne» OPP på
+skjermen: dokka står i bunnen. `draSpenn` vet ikke hvilken vei som er hvilken.) «Sorter snarveier» toner ut med
 det samme draget som toner knottene inn: den handler om raden, knottene om
 kartet.
 
@@ -1145,7 +1271,7 @@ dyttet slideren nedover under draget. En røyk-sjekk spiller av `input` og
 av for hånd, og uten den halvdelen ville en tilbakeføring til `input` gått rett
 gjennom.
 
-**KOMPASSNÅLA BOR NEDE TIL HØYRE, RETT OVER LENDE-KNAPPEN (v7.8.4)**
+**KOMPASSNÅLA BOR NEDE TIL HØYRE (v7.8.4; fra v9.0.0 rett over DOKKA)**
 (`KompassKnapp.vue`). Den har flyttet tre ganger: FAB (til v1.0.77), fast knapp i
 snarvei-raden (til v7.3.0), linjal-boksen nede til venstre (v7.3.2–v7.8.3). Det
 siste stedet var riktig i seg selv, men etterlot venstre kant med TO ting som
@@ -1160,17 +1286,18 @@ knappen, og nåla står alene nederst til høyre.
 Pilla hadde ingen max-høyde: den ble så høy som gitteret og knott-panelet MÅLTE,
 og ved 200 % tekst er den summen høyere enn skjermen — håndtaket, altså den ene
 kontrollen som legger skuffa sammen igjen, havnet under nederste skjermkant.
-Taket regnes av VIEWPORTEN (`100dvh − --ovl-top − 3.5rem × --ui-skala − 2rem`),
-og innholdet ruller inne i pilla. **Håndtaket er siste barn av PILLA og ikke av
-rulleflata** — en `overflow: auto` rundt hele pilla ville bare flyttet problemet
+Taket regnes av VIEWPORTEN (fra v9.0.0: `100dvh − --ovl-top − --dokk-bunn −
+bula − 0.75rem`, altså alt mellom topprada og bunnkanten), og innholdet ruller
+inne i pilla. **Håndtaket er et barn av PILLA og ikke av rulleflata** — en `overflow: auto` rundt hele pilla ville bare flyttet problemet
 inn i en rulleflate man må finne. `min-h-0` på rulleflata er ikke valgfri: en
 flex-boks har `min-height: auto` og nekter å krympe under sitt eget innhold, så
 uten den klipper taket håndtaket bort igjen. Og fordi pilla har `touch-none` for
 dra-gesten, må rulleflata få `touch-action: pan-y` NÅR den faktisk ruller — og et
 pekertrykk inne i den starter da ikke et drag. De to følges ad i `rullbar`; faller
 de fra hverandre, får man enten en rulleflate man ikke kan rulle eller en skuff
-som legger seg sammen hver gang man prøver. **Åpen ligger raden på z-50**, over
-Lende-knappen og kompassnåla (begge z-40).
+som legger seg sammen hver gang man prøver. **Åpen ligger raden på z-50** — og
+fra v9.0.0 skjules linjalen, kompasset og lende-pilene mens den er åpen, fordi
+pilla er en ramme uten fyll.
 
 **Tekststørrelse-knappen gjør nå det samme i alle ark** (`SkuffHeader.vue`).
 Den gjorde det ikke: punkt-arket zoomet etikett og tittel, innstillings-skuffen
@@ -1292,7 +1419,7 @@ FØRST og spør om varianten egentlig er en OPSJON på originalen.**
 
 Kjent gjeld, oppdatert etter hver leveranse som rører den:
 
-- **`MapView.vue` er ~3 670 linjer** og er fortsatt appens største risiko: alt
+- **`MapView.vue` er ~4 370 linjer** (v9.0.0) og er fortsatt appens største risiko: alt
   møtes der, og Claude ser bare utsnitt av den om gangen. Fem domener ble
   trukket ut i v5.8.0 — `use3dEntry.js` (3D-inngangen), `useKartDeling.js`
   (utgående deling), `useDeltTur.js` (innkommende tur-lenke),
@@ -2675,6 +2802,40 @@ tynn, HOISTET innpakning — den brukes 40 steder over deklarasjonen.
 **De fire lagene uten tall fra arket er de som ikke ligger i arket:**
 kulturminner, arkeologiske kulturminner og vannmålestasjoner hentes live, og
 GPS-sporet er brukerens eget. De mates av forelderen gjennom sine egne props.
+
+## Strek-kompensasjon ved dyp zoom (v8.0.35)
+
+Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over
+`STREK_KNEKK_PX_PER_M` (`lib/zoomKomp.js`, ren) ganges en faktor inn i
+`--stroke-scale`, så streken bare følger en fjerdedel av zoomen. Tre ting er
+lette å «rydde» bort: (1) faktoren skrives når zoomen har SATT seg (debounce i
+MapView), aldri per frame — variabelen står på SVG-rota og en skriving
+rasteriserer hele arket. (2) Brukerens egen verdi står i `--strek-bruker`, og
+alt som KLONER arket (eksport, 3D-tekstur) kaller `nullstillZoomKomp` — ellers
+arver fila hvor langt inn man sto zoomet. (3) Detalj-insetet gjør det samme for
+tekst OG strek i sitt eget skjermrom (`useDetailInset.tynn`).
+
+**HOVEDKARTETS TEKST ER KOMPENSERT FRA v9.0.0** (`tekstZoomKomp`). Skriften er
+også mm i bakke-meter: et stedsnavn på 5,8 mm var 88 px ved 4 px per meter og
+dekket det det navnga. Fire ting skiller teksten fra streken:
+1. **Knekket måles i skjerm-px per SKRIFT-mm** (`TEKST_KNEKK_PX_PER_MM` = 3,4),
+   ikke per meter — skriften er alt skalert med arkbredden (`labelScale`,
+   1–3×), så et 8 km-ark når knekket på halve zoomen av et 4 km-ark. Knekket er
+   der skriften er blitt LESBAR, ikke der zoomen er dyp.
+2. **Veksten er 0,15 og ikke 0.** Høydetallene er 8 px i knekket og må få bli
+   større når man zoomer inn mot dem; de store navnene blir likevel aldri mer
+   enn ~1,5× knekk-størrelsen.
+3. **`labelBoxCache` TØMMES når faktoren flytter seg mer enn 3 %**, og
+   navne-LOD-en kjøres på nytt — samme vei som tekst-slideren alltid har gått.
+   Skrives når zoomen har satt seg, sammen med streken.
+4. **Gloria er bakt i mm og følger IKKE `--label-scale`.** Kompensert skrift
+   får den som fast skjermbredde: klassen `navn-komp` på SVG-rota +
+   `--navn-glorie`, med regelen i MapViews globale stilark (ikke i arkets, så
+   eksporten er urørt). Brukerens egen tekstskala står i `--tekst-bruker`, og
+   `nullstillZoomKomp` rydder alle tre for alt som kloner arket.
+**IKKE kompensert:** `dy`/`dx`-forskyvningene mellom stablede etiketter (toppnavn
+og høyde, vann-navn og vann-tall) er mm-attributter og står fast, så paret
+glir litt fra hverandre ved dyp zoom.
 
 ## Zoom-trappet detalj-LOD
 

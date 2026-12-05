@@ -204,7 +204,7 @@ function onClick(h, ev) {
 .edge-tri path {
   fill: none;
   stroke: #14110d;
-  stroke-width: 4.2;
+  stroke-width: 3.2;
   stroke-linecap: round;
   stroke-linejoin: round;
   filter:
@@ -218,7 +218,7 @@ function onClick(h, ev) {
     drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85))
     drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
 }
-.edge-handle.is-on .edge-tri path { stroke-width: 5.2; }
+.edge-handle.is-on .edge-tri path { stroke-width: 4.2; }
 
 .edge-label {
   position: absolute;

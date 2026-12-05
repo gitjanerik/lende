@@ -23,6 +23,8 @@ export function useSymbolRenderers({
   highlightedFeature, proximity,
   measureVertices, measureClosed,
   sti, onSelectRoute, annot, tracker, userPos,
+  // GPS-merkets kurs-nese og puls (v9.0.0) — se lib/brukerPrikk.js.
+  brukerKurs = null, brukerPulsStart = null,
 }) {
   // Pulsering tegnes som SVG-circle i et eget overlay-lag, lik annoteringer.
   // Holder konstant skjerm-størrelse ved å konvertere CSS-px til user-units via
@@ -902,8 +904,11 @@ export function useSymbolRenderers({
     const svg = svgHostRef.value?.querySelector('svg')
     const layer = svg?.querySelector('#user-layer')
     if (!layer) return
+    const start = brukerPulsStart?.()
     tegnBrukerPrikk(layer, {
       x: userPos.svgX, y: userPos.svgY, accuracyM: userPos.accuracyM, pxToUserUnits,
+      kursDeg: brukerKurs?.() ?? null,
+      pulsAlderMs: start != null ? performance.now() - start : null,
     })
   }
 

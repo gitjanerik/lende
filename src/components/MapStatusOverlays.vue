@@ -193,7 +193,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        samtidig hele bredden i stedet for de 268 px `right-20` lot stå igjen. -->
   <Transition name="fredet-toast">
     <div v-if="fredetTruncated && !fredetTruncDismissed && !loading"
-         class="absolute bottom-32 left-0 z-20 px-3 flex justify-center
+         class="absolute bottom-[var(--dokk-fri)] left-0 z-20 px-3 flex justify-center
                 pointer-events-none transition-[right] duration-200"
          :style="bandStyle">
       <div role="status" aria-live="polite" :style="toastMaks"
@@ -228,7 +228,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        tillatelses-dialogen på nytt eller fanger opp at brukeren nå har slått på
        stedstjenester. -->
   <div v-if="!loading && positionError && !positionErrorDismissed"
-       class="absolute bottom-32 left-0 z-20 px-3 flex justify-center
+       class="absolute bottom-[var(--dokk-fri)] left-0 z-20 px-3 flex justify-center
               pointer-events-none transition-[right] duration-200"
        :style="bandStyle">
     <div role="alert" :style="toastMaks"
@@ -261,7 +261,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
     </div>
   </div>
   <div v-else-if="!loading && showOutsideMap"
-       class="absolute bottom-32 left-0 z-20 px-3 flex justify-center
+       class="absolute bottom-[var(--dokk-fri)] left-0 z-20 px-3 flex justify-center
               pointer-events-none transition-[right] duration-200"
        :style="bandStyle">
     <div role="status" aria-live="polite" :style="toastMaks"
@@ -291,7 +291,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
   <!-- Detalj-feil-banner: bakgrunns-byggingen (stier/veier fra Overpass) feilet,
        så kartet viser bare terreng. Lesbart, med «Prøv på nytt»-knapp. -->
   <div v-if="detailsFailed && !loading" role="status" aria-live="polite"
-       class="absolute bottom-32 left-3 right-20 z-20 max-w-[420px]
+       class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
               rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
@@ -322,7 +322,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        før OSM-detaljene ble fylt inn. Ikke-destruktivt — «Fullfør» bygger flisa
        om og erstatter den. Krever nett (knapp gråes ut offline). -->
   <div v-else-if="mapIsPartial && !partialDismissed && !loading" role="status" aria-live="polite"
-       class="absolute bottom-32 left-3 right-20 z-20 max-w-[420px]
+       class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
               rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
@@ -354,7 +354,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        rektangulære bruttokartet. «Fyll hull» bygger KUN de manglende cellene,
        rører aldri eksisterende fliser. Krever nett. -->
   <div v-else-if="mosaicGapCount > 0 && !gapsDismissed && !loading" role="status" aria-live="polite"
-       class="absolute bottom-32 left-3 right-20 z-20 max-w-[420px]
+       class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
               rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
@@ -387,7 +387,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        Dette er et TILBUD med kostnaden skrevet på, aldri noe som skjer av seg
        selv — se findRectangleGaps for hvorfor det skillet er hele forskjellen. -->
   <div v-else-if="firkantAntall > 0 && !firkantDismissed && !loading" role="status" aria-live="polite"
-       class="absolute bottom-32 left-3 right-20 z-20 max-w-[420px]
+       class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
               rounded-lg backdrop-blur bg-overlay/95 border border-ink/15
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
@@ -421,7 +421,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        treffer sjelden bedre enn ±100 m, så den sto der hele tiden). Samme
        right-20 + max-w som de andre bannerne i denne filen: klar av knottene. -->
   <div v-else-if="!loading && showLowAccuracy" role="status" aria-live="polite"
-       class="absolute bottom-32 left-3 right-20 z-20 max-w-[420px] px-3 py-2.5
+       class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px] px-3 py-2.5
               rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
               text-ink text-[12px] shadow-lg flex items-start gap-2">
     <div class="flex-1 min-w-0 leading-snug" :style="{ zoom: uiTextScale }">

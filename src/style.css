@@ -204,7 +204,7 @@ html { background: var(--color-app); }
      Avstandene MELLOM slottene er uendret — de er målt mot snarvei-radens egen
      høyde, ikke mot baren. */
   /* KNAPPERADA VOKSER MED TEKSTSTØRRELSEN (v7.6.0), og hele stabelen under må
-     følge den. Hamburgeren og søket er 2,5rem høye ved 100 % og skalerer med
+     følge den. Hamburgeren og søket er 2,75rem høye ved 100 % og skalerer med
      hovedmenyens 100/125/150/200; polstringen over og under (0,75rem hver vei)
      gjør det ikke. `--ui-skala` settes av kart-visningene på rot-diven sin —
      den er 1 her, så alt utenfor dem står som før.
@@ -216,16 +216,30 @@ html { background: var(--color-app); }
      skalerer, ganger med `--ui-skala` — snarvei-raden gjør det (derfor
      `--ovl-nav`), modus-chipene gjør det ikke. */
   --ui-skala: 1;
-  --ovl-top: calc(2.5rem * var(--ui-skala) + 1.5rem + var(--safe-top));
+  /* Knappene i topprada er 2,75rem (44 px) fra v9.0.0. */
+  --ovl-top: calc(2.75rem * var(--ui-skala) + 1.5rem + var(--safe-top));
   --ovl-rose: calc(var(--ovl-top) + 1rem);    /* kompassrosen */
-  /* Navigasjonssøyla på høyre kant. Den lå på --ovl-rose og havnet da OPPÅ
-     snarvei-raden, som står på --ovl-top og er 56 px høy — på en telefon er
-     raden bred nok til å nå helt ut i kanten. Slotten er derfor snarvei-radens
-     underkant pluss luft, og raden skalerer, så høyden ganges med skalaen. */
-  --ovl-nav: calc(var(--ovl-top) + 3.5rem * var(--ui-skala) + 1rem);
+  /* Navigasjonssøyla på høyre kant (desktop). Snarveiene sto i --ovl-top til
+     v8; fra v9.0.0 er de dokka i bunnen, og søyla har slotten alene. */
+  --ovl-nav: var(--ovl-top);
   --ovl-top-2: calc(var(--ovl-top) + 3.5rem); /* andre stable-slot når måling/sti er aktiv */
   --ovl-top-3: calc(var(--ovl-top) + 8rem);   /* tredje stable-slot */
   --ovl-poi: calc(var(--ovl-top) + 12rem);    /* POI-info-boks */
+  /* BUNNEN (v9.0.0). `--dokk-bunn` er dokkas avstand til skjermkanten;
+     `--dokk-fri` er første ledige høyde OVER dokka og det den bærer med seg
+     (linjal + kompass), og settes av MapView etter dokkas målte høyde. Alt som
+     står i bunnen av kartet regner fra den, så ingenting havner bak dokka. */
+  --dokk-bunn: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+  --dokk-fri: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
+}
+
+/* «Ren kartflate» (v9.0.0): krommet glir ut mot sin egen kant. `inert` på
+   elementet tar pekeren og tab-rekka; dette er bare bevegelsen. */
+.kart-chrome--skjult-opp { opacity: 0; transform: translateY(-0.75rem); }
+.kart-chrome--skjult-ned { opacity: 0; transform: translateY(0.75rem); }
+.kart-chrome--skjult { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .kart-chrome--skjult-opp, .kart-chrome--skjult-ned { transform: none; }
 }
 
 /* Bunn-skuffer (info-paneler som glir opp fra bunnen av viewporten) deler
@@ -344,3 +358,8 @@ textarea:focus::placeholder {
   .stjerne-puls { display: none; }
   .stjerne-ring-fast { opacity: 0.85; }
 }
+
+/* En liten knapp inne i en brikke (X-en i måle- og stifinner-brikka) er 24 px
+   for øyet og 44 for fingeren (v9.0.0). Flata vokser utover uten å flytte noe. */
+.treff-44 { position: relative; }
+.treff-44::after { content: ''; position: absolute; inset: -10px; }
