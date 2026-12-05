@@ -16,6 +16,7 @@
 // Alt går gjennom `runExport`, som holder én busy-tilstand så to samtidige
 // eksporter ikke kan tråkke på hverandre.
 
+import { nullstillZoomKomp } from '../lib/zoomKomp.js'
 import { ref, watch, nextTick } from 'vue'
 import { printDocument, exportSvgFile, exportPngFile, exportPdfFile } from '../lib/printExport.js'
 import { buildThemeCss, themeVarEntries } from '../lib/mapSettingsApply.js'
@@ -82,6 +83,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // imellom, så nettleseren rekker aldri å tegne mellomtilstanden.
     hooks.applyUprightLabels(nordRot)
     const clone = svg.cloneNode(true)
+    nullstillZoomKomp(clone)
     hooks.applyUprightLabels()      // tilbake til brukerens rotasjon
     // Stjernemerke-ringene er en SKJERM-affordanse (pulsen bor i app-CSS, ikke
     // i kartets stilark). En fil, et ark eller 3D-teksturen har ingen animasjon
@@ -250,6 +252,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // rotasjonen skal ikke følge med inn i teksturen.
     hooks.applyUprightLabels(0)
     const clone = svg.cloneNode(true)
+    nullstillZoomKomp(clone)
     hooks.applyUprightLabels()
     // Samme grunn som i eksporten over: ringen er en skjerm-affordanse.
     for (const r of clone.querySelectorAll('.stjerne-ring')) r.remove()

@@ -2676,6 +2676,20 @@ tynn, HOISTET innpakning — den brukes 40 steder over deklarasjonen.
 kulturminner, arkeologiske kulturminner og vannmålestasjoner hentes live, og
 GPS-sporet er brukerens eget. De mates av forelderen gjennom sine egne props.
 
+## Strek-kompensasjon ved dyp zoom (v8.0.35)
+
+Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over
+`STREK_KNEKK_PX_PER_M` (`lib/zoomKomp.js`, ren) ganges en faktor inn i
+`--stroke-scale`, så streken bare følger en fjerdedel av zoomen. Tre ting er
+lette å «rydde» bort: (1) faktoren skrives når zoomen har SATT seg (debounce i
+MapView), aldri per frame — variabelen står på SVG-rota og en skriving
+rasteriserer hele arket. (2) Brukerens egen verdi står i `--strek-bruker`, og
+alt som KLONER arket (eksport, 3D-tekstur) kaller `nullstillZoomKomp` — ellers
+arver fila hvor langt inn man sto zoomet. (3) Detalj-insetet gjør det samme for
+tekst OG strek i sitt eget skjermrom (`useDetailInset.tynn`). **Hovedkartets
+TEKST er ikke kompensert**: `labelBoxCache` er målt i user-units for én
+tekstskala, så det krever at boksene skaleres eller måles om per zoom.
+
 ## Zoom-trappet detalj-LOD
 
 `.zoomed-in`/`.zoom-near`-klasser settes av MapView (`applyZoomTierClasses`);

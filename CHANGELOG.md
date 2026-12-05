@@ -1,3 +1,8 @@
+## 2026-12-05 — v8.0.35: Strekene slutter å vokse når man zoomer dypt inn
+
+Strekbreddene er satt i bakke-meter, så en sti var like mange meter bred uansett zoom — og ved 50 m på linjalen var den 10 piksler på skjermen. Der stiene ligger tett, spiste strekene nettopp den plassen man zoomet inn for å få. Fra omtrent 400 m synlig bredde på en telefon vokser strekene nå bare med en fjerdedel av zoomen; lenger ute er kartet uendret. Stiplingen følger bredden, og det gjelder alle kart som alt er bygget. Eksport og 3D bruker fortsatt strek-valget ditt uavhengig av zoom, og detaljkartet i infopanelet følger nå samme strek som kartet bak.
+
+---
 ## 2026-12-05 — v8.0.34: Detaljkartet i infopanelet tynner navnene
 
 Det lille kartet i infopanelet viste alle navn i utsnittet, uansett om de lå oppå hverandre, og skriften vokste med hvert knip til den dekket bildet. Nå holder teksten samme størrelse på skjermen uansett zoom, og navnene tynnes med samme regel som hovedkartet: de viktigste først, og ingen to oppå hverandre. Flere navn kommer fram etter hvert som man zoomer inn. Dybde- og høydetall viker bare når de faktisk kolliderer med noe — de er det detaljkartet finnes for.

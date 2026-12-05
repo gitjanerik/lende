@@ -78,6 +78,7 @@ import { useKartStil } from '../composables/useKartStil.js'
 import { useNavnLod } from '../composables/useNavnLod.js'
 import { useViewportCull } from '../composables/useViewportCull.js'
 import { useKartKnotter } from '../composables/useKartKnotter.js'
+import { strekZoomKomp } from '../lib/zoomKomp.js'
 import { useMaaling } from '../composables/useMaaling.js'
 import { useNaerhetsvarsel } from '../composables/useNaerhetsvarsel.js'
 import { useKartEksport } from '../composables/useKartEksport.js'
@@ -1164,7 +1165,7 @@ const {
   trailColorSwatches,
   strokePanelSaveDefault, strokePanelReset,
   reliefPanelSaveDefault, reliefPanelReset,
-  applyStrokeScale, applyStrokeOverrides, applyTrailColors,
+  applyStrokeScale, settStrekZoomKomp, applyStrokeOverrides, applyTrailColors,
   applyLabelScale, applyLabelFonts,
 } = useKartKnotter({
   svgHostRef, meta, currentTheme,
@@ -1180,6 +1181,25 @@ const {
     scheduleNameLOD: () => scheduleNameLOD(),
   },
 })
+
+// Strek-kompensasjon ved dyp zoom (lib/zoomKomp.js). Skrives når zoomen har
+// SATT seg, ikke per frame: variabelen står på SVG-rota, og en skriving der
+// rasteriserer hele arket på nytt — under en gest er kartet et composited lag
+// nettopp for å slippe det (samme kontrakt som zoom-trinn-klassene over).
+let strekKompTimer = null
+function oppdaterStrekZoomKomp() {
+  strekKompTimer = null
+  if (isGesturing.value || animating.value) return   // slutten trigger watchen på nytt
+  const m = meta.value, w = wrapperRef.value
+  if (!m?.widthM || !w?.clientWidth) return
+  const fit = Math.min(w.clientWidth / m.widthM, w.clientHeight / m.heightM)
+  settStrekZoomKomp(strekZoomKomp(fit * (scale.value || 1)))
+}
+watch([scale, meta, isGesturing, animating], () => {
+  if (strekKompTimer) clearTimeout(strekKompTimer)
+  strekKompTimer = setTimeout(oppdaterStrekZoomKomp, 140)
+})
+onUnmounted(() => { if (strekKompTimer) clearTimeout(strekKompTimer) })
 
 // Standarder for NYE kart (forsidens søk/GPS-flyt): bredde-slider + format- og
 // ekvidistanse-knapper i «Innstillinger»-fanen. null-bredde = DEFAULT_MAP_WIDTH_KM.

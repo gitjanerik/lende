@@ -172,9 +172,21 @@ export function useKartKnotter({
   }
 
   // ---- applisering: strek, overstyring, sti-farger -----------------
+  // Zoom-kompensasjonen (lib/zoomKomp.js) ganges inn HER, i den ene variabelen
+  // kartets bakte CSS kjenner — så den virker på hvert kart som alt er bygget.
+  // Brukerens egen verdi står ved siden av i --strek-bruker, for alt som kloner
+  // arket og ikke skal arve zoomen (eksport, 3D-tekstur, detalj-inset).
+  let strekZoomFaktor = 1
   function applyStrokeScale() {
     const svg = svgHostRef.value?.querySelector('svg')
-    if (svg) svg.style.setProperty('--stroke-scale', String(strokeScale.value))
+    if (!svg) return
+    svg.style.setProperty('--strek-bruker', String(strokeScale.value))
+    svg.style.setProperty('--stroke-scale', String(Number((strokeScale.value * strekZoomFaktor).toFixed(4))))
+  }
+  function settStrekZoomKomp(k) {
+    if (!(k > 0) || Math.abs(k - strekZoomFaktor) < 0.01) return
+    strekZoomFaktor = k
+    applyStrokeScale()
   }
 
   // Per-element strek-overstyring (Strek-FAB-panelet): injiserer !important-regler
@@ -369,7 +381,7 @@ export function useKartKnotter({
     reliefPanelSaveDefault, reliefPanelReset,
     // gest-betydning
     // applisering (kalles også ved kart-bytte fra useMapLoadPipeline)
-    applyStrokeScale, applyStrokeOverrides, applyTrailColors,
+    applyStrokeScale, settStrekZoomKomp, applyStrokeOverrides, applyTrailColors,
     applyLabelScale, applyLabelFonts,
   }
 }

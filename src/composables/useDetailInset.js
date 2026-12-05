@@ -6,6 +6,7 @@
 // fortsatt i MapView.
 
 import { declutter } from '../lib/labelDeclutter.js'
+import { strekZoomKomp } from '../lib/zoomKomp.js'
 
 // Tekst i insetet holder FAST SKJERMSTØRRELSE (v8.0.34): px per katalog-mm.
 // Katalogens mm er bakke-meter i viewBox-en, så uten dette vokser «Stedsnavn»
@@ -168,6 +169,9 @@ export function useDetailInset({
     // og ikke `display`: et skjult navn må fortsatt kunne MÅLES i neste pass.
     const arkSkala = Math.min(3, Math.max(1, mapW / 4000))
     const brukerSkala = Number(src.style.getPropertyValue('--label-scale')) || 1
+    // Insetet er et eget SVG og arver ikke rotas strek-variabel; uten denne
+    // tegnes det med nøytral skala, altså tykkere enn kartet bak.
+    const brukerStrek = Number(src.style.getPropertyValue('--strek-bruker')) || 1
     const halo = document.createElementNS(ns, 'style')
     halo.textContent = '.isom-map [data-label] { stroke-width: var(--inset-halo, 1px) !important; }'
     svg.appendChild(halo)
@@ -194,6 +198,7 @@ export function useDetailInset({
       // Aldri STØRRE enn arkets egen skrift: helt utzoomet er den alt passe.
       const skala = Math.min(1, PX_PER_MM / (arkSkala * MM_TIL_ENHET * pxPerEnhet)) * brukerSkala
       svg.style.setProperty('--label-scale', skala.toFixed(4))
+      svg.style.setProperty('--stroke-scale', (brukerStrek * strekZoomKomp(pxPerEnhet)).toFixed(4))
       svg.style.setProperty('--inset-halo', `${(HALO_PX / pxPerEnhet).toFixed(3)}px`)
       // Rangering = skriftstørrelse: det katalogen setter størst, er viktigst.
       if (!maaltScore) {
