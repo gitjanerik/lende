@@ -232,6 +232,137 @@ class MinHeap {
   }
 }
 
+/**
+ * Billigste vei gjennom bassenget fra celle `fra`: bare celler dypere enn
+ * `grense`, og grunne celler koster mer, så veien holder seg der det er dypt.
+ * Med `til` stopper søket når målet er nådd.
+ */
+function dypVei(bunn, { cols, rows, transform }, fra, grense, maks, til = -1) {
+  const pw = Math.abs(transform.pixelWidth)
+  const ph = Math.abs(transform.pixelHeight)
+  const n = cols * rows
+  const dist = new Float64Array(n).fill(Infinity)
+  const forrige = new Int32Array(n).fill(-1)
+  const heap = new MinHeap()
+  dist[fra] = 0
+  heap.push(0, fra)
+  while (heap.size) {
+    const [d, i] = heap.pop()
+    if (d > dist[i]) continue
+    if (i === til) break
+    const c = i % cols
+    const r = (i - c) / cols
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue
+        const cc = c + dc
+        const rr = r + dr
+        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue
+        const j = rr * cols + cc
+        if (!bunn.maske[j] || bunn.dybde[j] < grense) continue
+        const steg = Math.hypot(dc * pw, dr * ph) * (1 + 2 * (1 - bunn.dybde[j] / maks))
+        if (d + steg < dist[j]) { dist[j] = d + steg; forrige[j] = i; heap.push(d + steg, j) }
+      }
+    }
+  }
+  return { dist, forrige }
+}
+
+/**
+ * Rundtur i hele bassenget: fra det dypeste punktet ut til bassengets ytterste
+ * dype punkt i hver himmelretning, rundt med klokka og hjem igjen. Veien
+ * mellom punktene går gjennom vannet (aldri over land eller grunner), så den
+ * følger armer og går rundt øyer. Bassenget er det som ligger i 3D-utsnittet —
+ * en innsjø som stikker ut av kartet, får runden i den delen som er med.
+ *
+ * Null når bassenget er for lite til at en runde er noe annet enn en sving på
+ * stedet; da går turen langs renna eller til veggen som før.
+ *
+ * @returns {{punkter:number[][], lengde:number}|null}  lukket, i SVG-meter
+ */
+export function bassengRunde(bunn, grid, start, { andel = 0.15, sektorer = 8, minLengdeM = 1200, maksCeller = 20000 } = {}) {
+  const maks = bunn.dybde[start.r * grid.cols + start.c]
+  if (!bunn.maske[start.r * grid.cols + start.c] || !(maks > 0)) return null
+  // Runden regnes på et grovere gitter: flere fulle søk over et halvt
+  // megapiksel er sekunder på en telefon. Hver grovcelle står i sitt DYPESTE
+  // punkt, så veien går i vann og ikke over en odde cella tilfeldigvis dekker.
+  const f = Math.max(1, Math.ceil(Math.sqrt((grid.cols * grid.rows) / maksCeller)))
+  const cols = Math.ceil(grid.cols / f)
+  const rows = Math.ceil(grid.rows / f)
+  const g = { maske: new Uint8Array(cols * rows), dybde: new Float32Array(cols * rows) }
+  const rep = new Int32Array(cols * rows).fill(-1)
+  for (let r = 0; r < grid.rows; r++) {
+    for (let c = 0; c < grid.cols; c++) {
+      const i = r * grid.cols + c
+      if (!bunn.maske[i]) continue
+      const j = Math.floor(r / f) * cols + Math.floor(c / f)
+      if (rep[j] < 0 || bunn.dybde[i] > g.dybde[j]) { rep[j] = i; g.dybde[j] = bunn.dybde[i]; g.maske[j] = 1 }
+    }
+  }
+  const grov = {
+    cols, rows,
+    transform: { pixelWidth: grid.transform.pixelWidth * f, pixelHeight: grid.transform.pixelHeight * f },
+  }
+  const pw = Math.abs(grov.transform.pixelWidth)
+  const ph = Math.abs(grov.transform.pixelHeight)
+  const sc = Math.floor(start.c / f)
+  const sr = Math.floor(start.r / f)
+  const s0 = sr * cols + sc
+  const grense = andel * maks
+  const { dist } = dypVei(g, grov, s0, grense, maks)
+
+  // Ytterste nåbare celle i hver sektor rundt start.
+  const ytterst = new Array(sektorer).fill(null)
+  let rekkevidde = 0
+  for (let i = 0; i < cols * rows; i++) {
+    if (dist[i] === Infinity || i === s0) continue
+    const c = i % cols
+    const r = (i - c) / cols
+    const dx = (c - sc) * pw
+    const dy = (r - sr) * ph
+    const d = Math.hypot(dx, dy)
+    if (d > rekkevidde) rekkevidde = d
+    const k = Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * sektorer) % sektorer
+    if (!ytterst[k] || d > ytterst[k].d) ytterst[k] = { i, d, c, r }
+  }
+  // En sektor som bare rekker et lite stykke ut er ikke en del av runden, og to
+  // nabosektorer som ender i samme bukt er ett stopp.
+  const stopp = []
+  for (const y of ytterst) {
+    if (!y || y.d < 0.3 * rekkevidde) continue
+    const forrige = stopp.at(-1)
+    if (forrige && Math.hypot((y.c - forrige.c) * pw, (y.r - forrige.r) * ph) < 0.2 * rekkevidde) {
+      if (y.d > forrige.d) stopp[stopp.length - 1] = y
+      continue
+    }
+    stopp.push(y)
+  }
+  if (stopp.length < 2) return null
+
+  const rekke = [s0, ...stopp.map(y => y.i), s0]
+  const celler = [s0]
+  for (let k = 1; k < rekke.length; k++) {
+    const fra = rekke[k - 1]
+    const til = rekke[k]
+    const { forrige } = dypVei(g, grov, fra, grense, maks, til)
+    const bit = []
+    for (let i = til; i >= 0 && i !== fra; i = forrige[i]) bit.push(i)
+    bit.reverse()
+    celler.push(...bit)
+  }
+  const punkter = celler.map((j) => {
+    const i = rep[j]
+    const c = i % grid.cols
+    return [c * grid.transform.pixelWidth, ((i - c) / grid.cols) * grid.transform.pixelHeight]
+  })
+  let lengde = 0
+  for (let k = 1; k < punkter.length; k++) {
+    lengde += Math.hypot(punkter[k][0] - punkter[k - 1][0], punkter[k][1] - punkter[k - 1][1])
+  }
+  if (lengde < minLengdeM) return null
+  return { punkter, lengde }
+}
+
 // En polyline [x,z] med punkt og retning etter buelengde.
 function polyline(P) {
   const cum = [0]
@@ -279,9 +410,13 @@ export function fuglePose({ fra, ring, flateY, land = null, azimut = 0 }) {
   return { pos: [x, y, z], hoyde: -Math.atan2(y - flateY, D), azimut: asimutMot(x, z, ring.x, ring.z) }
 }
 
+/** Hvor lenge svømmeturen står ved største dyp før oppstigningen. */
+export const DYP_STOPP_S = 6
+
 /**
  * Dykketuren: snu, gli langs bunnen — langs renna når `rute` er gitt, ellers
- * mot veggen `mot` — og stig opp til like under flata med blikket opp. Med
+ * mot veggen `mot` — vend, gli samme vei tilbake, stopp ved største dyp og
+ * stig opp til like under flata med blikket opp. Med
  * `ring` fortsetter turen gjennom flata og ender i fugleperspektiv med blikket
  * tilbake på dykke-ringen. Under vann holder kameraet seg en klaring over
  * bunnen, aldri over flata.
@@ -290,7 +425,7 @@ export function fuglePose({ fra, ring, flateY, land = null, azimut = 0 }) {
  *   ring?:{x:number,z:number}, flateY:number, gulv:(x:number,z:number)=>number,
  *   land?:(x:number,z:number)=>number, klaring?:number, redusert?:boolean}} p
  */
-export function dykkeTur({ fra, mot = null, rute = null, ring = null, flateY, gulv, land = null, klaring = 6, redusert = false }) {
+export function dykkeTur({ fra, mot = null, rute = null, lukket = false, ring = null, flateY, gulv, land = null, klaring = 6, redusert = false }) {
   const tak = flateY - 3
   let P
   let Q
@@ -317,23 +452,35 @@ export function dykkeTur({ fra, mot = null, rute = null, ring = null, flateY, gu
   const azSlutt = slutt < 30 ? asimutMot(fra.x, fra.z, Q[0], Q[1]) : azVed(slutt)
   const azStart = slutt < 30 ? azSlutt : azVed(0)
 
+  // Turen går TUR/RETUR: starten er alltid innsjøens dypeste punkt, så den
+  // ender der den begynte, stopper ved største dyp og stiger opp derfra.
+  // En LUKKET rute (rundturen i bassenget) ender der den begynte av seg selv.
+  const kort = slutt < 30
+  const azHjem = kort || lukket ? azSlutt : azStart + Math.PI
   // Oppstigningen har dobbel tid fra v8.0.32, som nedstigningen: dybdetallet
   // skal rekke å synke mens man ser på det.
-  const opp = { pos: [Q[0], tak, Q[1]], hoyde: grad(30), azimut: azSlutt, tid: ring ? 7 : 8, ease: 'inn-ut', fase: 'stig' }
+  const opp = { pos: [fra.x, tak, fra.z], hoyde: grad(30), azimut: azHjem, tid: ring ? 7 : 8, ease: 'inn-ut', fase: 'stig' }
   const ende = []
   if (ring) {
-    const fugl = fuglePose({ fra: { x: Q[0], z: Q[1] }, ring, flateY, land, azimut: azSlutt })
+    // Fugleposen står på den sida turen gikk ut, høyt nok til å ramme inn
+    // ringen — men ikke lenger unna enn at flyturen dit er kort.
+    const ute = lukket ? bane.punkt(slutt * 0.85) : Q
+    const dQ = Math.hypot(ute[0] - fra.x, ute[1] - fra.z)
+    const k = dQ > 0 ? Math.min(1, 500 / dQ) : 0
+    const side = { x: fra.x + (ute[0] - fra.x) * k, z: fra.z + (ute[1] - fra.z) * k }
+    const fugl = fuglePose({ fra: side, ring, flateY, land, azimut: azHjem })
     ende.push(
-      { pos: [Q[0], flateY + 6, Q[1]], hoyde: grad(20), azimut: azSlutt, tid: 1.4, ease: 'inn-ut', fase: 'gjennom' },
+      { pos: [fra.x, flateY + 6, fra.z], hoyde: grad(20), azimut: azHjem, tid: 1.4, ease: 'inn-ut', fase: 'gjennom' },
       { ...fugl, tid: 5, ease: 'inn-ut', fase: 'fugl' },
     )
   }
   if (redusert) return [{ ...(ende.at(-1) ?? opp), tid: 0 }]
 
   const steg = [{ pos: [fra.x, fra.y, fra.z], hoyde: grad(5), azimut: azStart, tid: 1.2, ease: 'inn-ut', fase: 'snu' }]
-  if (slutt < 30) return [...steg, opp, ...ende]
-  const n = Math.max(6, Math.min(rute ? 60 : 30, Math.round(slutt / 80)))
-  const fart = slutt / Math.max(8, Math.min(rute ? 30 : 18, slutt / 120))
+  if (kort) return [...steg, opp, ...ende]
+  // Rundturen er sightseeing og får ta tida si: inntil to minutter i 1×.
+  const n = Math.max(6, Math.min(lukket ? 200 : rute ? 60 : 30, Math.round(slutt / 80)))
+  const fart = slutt / Math.max(8, Math.min(lukket ? 120 : rute ? 30 : 18, slutt / (lukket ? 60 : 120)))
   const yVed = ([x, z]) => Math.min(tak, gulv(x, z) + klaring)
   const ys = []
   for (let i = 1; i <= n; i++) ys.push(yVed(bane.punkt((slutt * i) / n)))
@@ -346,15 +493,31 @@ export function dykkeTur({ fra, mot = null, rute = null, ring = null, flateY, gu
   // Første og siste strekk er kvadratiske over dobbel tid: da møter farten
   // ved skjøten nøyaktig den lineære farten i midten, uten rykk.
   const segTid = slutt / n / Math.max(1, fart)
+  const kantFor = (i) => (i === 0 ? 'inn-kvad' : i === n - 1 ? 'ut-kvad' : 'lineaer')
+  const ut = []
   for (let i = 0; i < n; i++) {
     const s = (slutt * (i + 1)) / n
     const [x, z] = bane.punkt(s)
-    const kant = i === 0 ? 'inn-kvad' : i === n - 1 ? 'ut-kvad' : 'lineaer'
-    steg.push({
+    const kant = kantFor(i)
+    ut.push({
       pos: [x, glatt[i], z], hoyde: grad(8), azimut: rute ? azVed(s) : azSlutt,
       tid: kant === 'lineaer' ? segTid : 2 * segTid, ease: kant, fase: 'glid',
     })
   }
+  steg.push(...ut)
+  // Vendingen i enden, og samme vei hjem med blikket forover.
+  if (!lukket) steg.push({ ...ut[n - 1], azimut: ut[n - 1].azimut + Math.PI, tid: 2.5, ease: 'inn-ut', fase: 'vend' })
+  for (let i = 0; i < n && !lukket; i++) {
+    const til = n - 2 - i
+    const kant = kantFor(i)
+    steg.push({
+      pos: til >= 0 ? ut[til].pos : [fra.x, fra.y, fra.z],
+      hoyde: grad(8), azimut: til >= 0 ? ut[til].azimut + Math.PI : azHjem,
+      tid: kant === 'lineaer' ? segTid : 2 * segTid, ease: kant, fase: 'glid',
+    })
+  }
+  // Stoppet ved største dyp, som et turstopp ved en nål: banen står, kortet vises.
+  steg.push({ pos: [fra.x, fra.y, fra.z], hoyde: grad(5), azimut: azHjem, tid: DYP_STOPP_S, ease: 'lineaer', fase: 'dyp' })
   steg.push(opp, ...ende)
   return steg
 }

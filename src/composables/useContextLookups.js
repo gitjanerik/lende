@@ -16,10 +16,10 @@ import { fetchSpeciesSummary } from '../lib/gbifSpecies.js'
 import { summarizeRedListed } from '../lib/redListNo.js'
 import { groupSpecies } from '../lib/speciesGroups.js'
 import { fetchWikiSummary, titleMatches } from '../lib/wikiSummary.js'
-import { fetchNearestWikiPlace, placeNameMatches } from '../lib/wikiPlace.js'
 import { fetchSnlSummary } from '../lib/snlFetcher.js'
+import { hentStedsInfo, kildeNavn } from '../lib/stedsInfo.js'
 import { fetchVarsel, naaVarsel } from '../lib/vaerFetcher.js'
-import { cacheGet, cacheSet, pointKey, naturtypePointKey, placePointKey, vaerPointKey, TTL } from '../lib/protectedAreaCache.js'
+import { cacheGet, cacheSet, pointKey, naturtypePointKey, vaerPointKey, TTL } from '../lib/protectedAreaCache.js'
 import {
   bearingDeg, bearingToCompass, formatDistanceM,
   findNearestPlace, pointToPolylineDist,
@@ -536,44 +536,8 @@ export function useContextLookups({
     if (!info) return
     placeWikiQuery.value = { status: 'loading' }
     try {
-      const key = placePointKey(info.lat, info.lon)
-      let place = await cacheGet(key)
-      if (!place) {
-        // Nærmeste kartlabel (f.eks. «Glitre», «Bondivannet») som navne-hint, så
-        // navn-søket kan disambiguere store features og bestemt/ubestemt form.
-        place = await fetchNearestWikiPlace(info.lat, info.lon, { hintName: info.place?.name })
-        if (place) {
-          // SNL foretrekkes for TEKSTEN: Wikipedia-geosearch har allerede
-          // identifisert og lokalisert featuren (koordinat-trygt), så her bytter vi
-          // bare inn SNLs ingress/lenke for det bekreftede navnet og BEHOLDER
-          // avstanden fra Wikipedia-ankeret. SNL har ingen koordinater.
-          const snl = await fetchSnlSummary(place.title, { accept: placeNameMatches })
-          if (snl) {
-            place = { ...place, source: 'snl', title: snl.title, extract: snl.extract,
-                      url: snl.url, thumbnail: snl.thumbnail ?? place.thumbnail }
-          }
-          // Den overordnede «første del»-artikkelen (selve stedet ved siden av
-          // stasjonen/toppen): foretrekk SNL-lenken her også. KUN lenke + tittel —
-          // ingen ingress-tekst, siden kortet viser teksten for den mest spesifikke.
-          // Faller tilbake til Wikipedia-lenken fra wikiPlace; droppes hvis den
-          // ender på samme URL som primær-lenken.
-          if (place.secondary) {
-            const snl2 = await fetchSnlSummary(place.secondary.title, { accept: placeNameMatches })
-            const sec = snl2
-              ? { ...place.secondary, source: 'snl', title: snl2.title, url: snl2.url }
-              : place.secondary
-            place = (sec.url && sec.url !== place.url)
-              ? { ...place, secondary: sec }
-              : { ...place, secondary: null }
-          }
-        } else if (info.place?.name) {
-          // Ingen Wikipedia-treff i nærheten, men vi har et stedsnavn → siste utvei:
-          // slå opp navnet i SNL (uten avstand, ingen koordinat-verifisering).
-          const snl = await fetchSnlSummary(info.place.name, { accept: placeNameMatches })
-          if (snl) place = { ...snl, lat: null, lon: null, distanceM: null }
-        }
-        if (place) cacheSet(key, place, TTL.wiki)
-      }
+      // Nærmeste kartlabel («Glitre», «Bondivannet») er navne-hint for oppslaget.
+      const place = await hentStedsInfo(info.lat, info.lon, info.place?.name)
       if (token !== placeWikiToken) return
       placeWikiQuery.value = place ? { status: 'done', place } : { status: 'empty' }
     } catch {
@@ -594,8 +558,7 @@ export function useContextLookups({
 
   // Kilde-etikett for lenke-/status-tekst. Oppslag kan komme fra SNL (foretrukket)
   // eller Wikipedia (fallback). Default Wikipedia for gamle cachede objekter uten kilde.
-  const SOURCE_LABEL = { snl: 'Store norske leksikon', wikipedia: 'Wikipedia' }
-  function sourceLabel(s) { return SOURCE_LABEL[s] ?? 'Wikipedia' }
+  const sourceLabel = kildeNavn
 
   // Verdi-klasse for naturtype-badge: «svært høy»/«høy»/«svært viktig» → sterk
   // grønn, «moderat»/«viktig» → gulgrønn, «lav»/«lokalt» → dempet. Ukjent → nøytral.

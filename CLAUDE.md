@@ -364,6 +364,21 @@ Tempoet (v8.0.29) er en multiplikator på SEKVENSENS klokke (`freeRig.settTempo`
 steg uten hopp, og det huskes for turer som starter av seg selv. Gjelder bare
 svømmeturen; gåturen har sine egne 64/128/256×.
 
+**SVØMMETUREN ENDER DER DEN BEGYNTE (v9.0.4).** Starten er alltid innsjøens
+dypeste punkt, så `dykkeTur` går tur/retur (fase `vend`) og stopper der
+(`dyp`, `DYP_STOPP_S`) før oppstigningen; viseren viser stoppet som et
+turstopp-kort, og X-en kaller `fortsettDykk` (`freeRig.hoppSteg`). Et stort
+basseng får i stedet en RUNDTUR (`bassengRunde`, `lukket: true`): ytterste
+dype punkt i hver sektor rundt start, bundet sammen med veier gjennom vannet.
+Den regnes på et GROVERE gitter (`maksCeller`) der hver celle står i sitt
+dypeste punkt — flere fulle søk over hele gitteret er sekunder på en telefon.
+Bassenget er det som ligger i 3D-utsnittet; runden går ikke utenfor kartet.
+
+**NÅLEKORTET I 3D HAR «OM STEDET» (v9.0.4)**, lukket som standard. Oppslaget
+bor i `lib/stedsInfo.js`, delt med infopanelet (`useContextLookups`). Kortet
+krever at treffet bærer NÅLAS navn (`oppslagGjelder`) — infopanelet svarer
+«hva er nærmest», kortet står under et navn.
+
 **NED- OG OPPSTIGNINGEN ER TREG MED VILJE (v8.0.32):** dobbel tid mot før
 (`dykkSekvens` 'ned', `dykkeTur` 'stig'), inn-ut-kurve. Ellers rekker man ikke
 å se dybdetallet endre seg — 280 m i Tyrifjorden gikk på halvannet sekund.
