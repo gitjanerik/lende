@@ -110,13 +110,18 @@ describe('edgeSafeFrame — den frie flaten mellom chromet', () => {
       maxY: 900 - EDGE_FRAME_CHROME.bottom,
     })
   })
-  it('rammen holder seg unna toppbaren, chip-raden, målestokken og FAB-en', () => {
-    // Regresjonsvakt for hele poenget med v5.25.2: et dokket håndtak skal ikke
-    // kunne havne der en annen kontroll bor. Chip-raden slutter ~157 px ned på
-    // en notch-telefon, FAB-en er 60 px høy over safe-area-bunnen.
+  it('rammen holder seg unna topprada, dokka og raden med linjal og kompass', () => {
+    // Et dokket håndtak skal ikke kunne havne der en annen kontroll bor
+    // (v5.25.2). Fra v9.0.0 er topprada 68 px høy, og bunnen bærer dokka
+    // (~80 px + 12 px luft) med linjal og kompass (48 px) over.
     const f = edgeSafeFrame({ w: 412, h: 915 })
-    expect(f.minY).toBeGreaterThanOrEqual(157)
-    expect(915 - f.maxY).toBeGreaterThanOrEqual(60)
+    expect(f.minY).toBeGreaterThanOrEqual(68)
+    expect(915 - f.maxY).toBeGreaterThanOrEqual(12 + 80 + 8 + 48)
+  })
+  it('tar et eget chrome, så rammen kan følge tekststørrelsen og dokka', () => {
+    const f = edgeSafeFrame({ w: 412, h: 915 }, { top: 128, bottom: 72, side: 16 })
+    expect(f.minY).toBe(128)
+    expect(f.maxY).toBe(915 - 72)
   })
   it('kollapset ramme (lav landskaps-viewport) midtstilles i stedet for å inverteres', () => {
     const f = edgeSafeFrame({ w: 24, h: 200 })

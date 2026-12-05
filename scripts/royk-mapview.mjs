@@ -17,6 +17,7 @@
 //   npm run royk                  # bygger, starter vite preview, tester
 //   npm run royk -- --url=http://localhost:5173/lende   # mot kjørende dev-server
 //   npm run royk -- --bilder=/tmp/royk                  # lagre skjermbilder
+//   npm run royk -- --bare=dokk --hoppbygg              # bare sjekker med «dokk» i navnet
 //
 // Exit 1 ved enhver JS-feil i konsollen eller en feilet sjekk.
 
@@ -59,6 +60,13 @@ const DEL = (() => {
   const n = Number(m[1]); const av = Number(m[2])
   if (av < 1 || n < 1 || n > av) throw new Error(`--del=${v} er utenfor 1/1 … ${av}/${av}`)
   return { n, av }
+})()
+// --bare=<regex>: kjør bare sjekkene navnet matcher. Til FEILSØKING av én
+// sjekk — en sjekk som bare er grønn alene, har ikke bevist at den forrige
+// ryddet opp etter seg.
+const BARE = (() => {
+  const v = flagg('bare')
+  return typeof v === 'string' && v ? new RegExp(v, 'i') : null
 })()
 const PREVIEW_PORT = 4173
 const BASE = EGEN_URL || `http://localhost:${PREVIEW_PORT}/lende`
@@ -767,7 +775,7 @@ const SJEKKER = [
       await apneSnarveiRad(page)   // størst mulig hindring — flere rader
       await zoomInn(page, 8)
       await page.waitForTimeout(600)   // declutteren er debouncet 120 ms
-      const m = await page.evaluate(() => {
+      const maal = () => page.evaluate(() => {
         const pille = document.querySelector('.snarvei-pille')
         if (!pille) return { feil: 'fant ikke snarvei-pilla' }
         const p = pille.getBoundingClientRect()
@@ -812,7 +820,35 @@ const SJEKKER = [
         }
         return { under, synlige, verste, radH: Math.round(p.height) }
       })
+      let m = await maal()
       if (m.feil) throw new Error(m.feil)
+      // DOKKA STÅR I BUNNEN (v9.0.0), og hva som tilfeldigvis ligger under den
+      // etter et zoom mot midten følger arket. Ligger det ikke et navn der, dras
+      // det nærmeste SYNLIGE navnet inn under pilla — samme grep som sjekken
+      // for høydetall under bruker. Uten det er sjekken avhengig av geografien.
+      let dratt = null
+      if (!m.under) {
+        dratt = await page.evaluate(() => {
+          const p = document.querySelector('.snarvei-pille').getBoundingClientRect()
+          const HOPP = new Set(['kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall', 'veinummer'])
+          let best = null
+          for (const el of document.querySelectorAll('svg.isom-map text[data-label]')) {
+            if (el.closest('#ghost-tiles') || el.classList.contains('name-lod-off')) continue
+            if (HOPP.has(el.getAttribute('data-label') ?? '')) continue
+            const r = el.getBoundingClientRect()
+            if (!(r.width > 0) || !(r.height > 0)) continue
+            const dx = (p.left + p.right) / 2 - (r.left + r.right) / 2
+            const dy = (p.top + p.bottom) / 2 - (r.top + r.bottom) / 2
+            const d = Math.hypot(dx, dy)
+            if (!best || d < best.d) best = { dx, dy, d }
+          }
+          return best
+        })
+        if (dratt) {
+          await draKart(page, dratt.dx, dratt.dy)
+          m = await maal()
+        }
+      }
       if (!m.under) {
         throw new Error('fant ingen stedsnavn i radens felt — sjekken målte '
           + 'ingenting, og «null synlige» ville vært en gratis grønn')
@@ -821,6 +857,7 @@ const SJEKKER = [
         throw new Error(`${m.synlige} av ${m.under} stedsnavn står SYNLIG under `
           + `snarvei-raden (f.eks. «${m.verste}») — hindringen nådde ikke declutteren`)
       }
+      if (dratt) await draKart(page, -dratt.dx, -dratt.dy)   // nøytral tilstand
       await lukkSnarveiRad(page)
       return `${m.under} navn i radens felt (${m.radH} px høy), alle skjult`
     },
@@ -1413,24 +1450,28 @@ const SJEKKER = [
     },
   },
   {
-    // ET ARK SOM ÅPNES LEGGER RADEN SAMMEN (v7.8.25). Halve regelen fantes fra
-    // før og bodde i RADEN: et trykk på en snarvei legger den sammen, fordi det
-    // fører bort fra raden. Et long-trykk i kartet går aldri gjennom raden, og
-    // der ble den stående utfoldet oppå PUNKT-arket — begge uleselige, meldt
-    // fra felt. Regelen bor nå i MapView, ETT sted for alle arkene.
+    // ET ARK TAR DOKKAS PLASS (v9.0.0). Dokka står i bunnen av kartet, og hvert
+    // bunn-ark kommer opp fra samme kant. Fram til v9 hang raden i toppen og
+    // ble stående over arket — sammenlagt, fra v7.8.25. Nå er den BORTE mens
+    // arket er åpent, og tilbake sammenlagt når det lukkes.
     //
-    // Kan ikke enhetstestes: prosjektet monterer ingen Vue-komponenter, og både
-    // raden og arket er montering. Måles på DOM-en, ikke på piksler — det er
-    // ikke overlappet som er kontrakten, det er at raden legger seg sammen.
-    navn: 'et ark som åpnes fra kartet legger snarvei-raden sammen',
-    domene: 'MapView (snarveiRadRef) + SnarveiRad.leggSammen',
+    // Tre ting måles, og alle tre er montering (ingen enhetstest ser dem):
+    //   • dokka forsvinner når punkt-arket åpnes — ellers ligger den under
+    //     arkets peek-kant og tar trykk man ikke ser;
+    //   • linjalen og kompasset skjules med et åpent ark, som før;
+    //   • dokka kommer tilbake SAMMENLAGT, selv om den sto utfoldet da arket
+    //     åpnet — en skuff som husker «åpen» over en lukking ville dekket det
+    //     kartet man nettopp ba om å få tilbake.
+    navn: 'et ark som åpnes fra kartet tar dokkas plass, og dokka kommer sammenlagt tilbake',
+    domene: 'MapView (dokkSynlig) + SnarveiRad',
     async kjør(page) {
       const ARK = 'button[aria-label="Kopier koordinater"]'
+      const dokk = () => page.locator('[data-dokk]').count()
       const utfoldet = () => page.locator('.snarvei-handle').getAttribute('aria-expanded')
 
       await lukkDrawer(page)
       await apneSnarveiRad(page)
-      if ((await utfoldet()) !== 'true') throw new Error('fikk ikke dratt raden ut')
+      if ((await utfoldet()) !== 'true') throw new Error('fikk ikke dratt dokka ut')
 
       // Samme vei som et hold i kartet tar (se «hold på en lende-pil»):
       // nettleserens `contextmenu` bobler opp til kart-wrapperen og åpner arket.
@@ -1439,28 +1480,29 @@ const SJEKKER = [
         const r = mål.getBoundingClientRect()
         mål.dispatchEvent(new MouseEvent('contextmenu', {
           bubbles: true, cancelable: true,
-          clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+          clientX: r.left + r.width / 2, clientY: r.top + r.height / 3,
         }))
       })
       await page.waitForTimeout(600)
       if (!(await page.locator(ARK).count())) {
         throw new Error('long-trykket åpnet ikke punkt-arket — sjekken måler ingenting')
       }
-      const etter = await utfoldet()
-      if (etter !== 'false') {
-        throw new Error('raden står fortsatt utfoldet over punkt-arket '
-          + `(aria-expanded=${etter})`)
+      if (await dokk()) throw new Error('dokka står fortsatt i DOM-en bak punkt-arket')
+      if (await page.locator('[data-linjal]').count()) {
+        throw new Error('linjalen står igjen bak et åpent ark')
       }
 
-      // OG ET ARK SOM LUKKES LAR RADEN VÆRE: watchen fyrer på ÅPNINGER, ikke på
-      // tilstand. Uten det ville en lukking dratt raden sammen en gang til —
-      // usynlig her, men det ville gjort regelen til «raden er alltid sammen».
       await page.locator('button[aria-label="Lukk"]').first().click()
-      await page.waitForTimeout(400)
-      if ((await utfoldet()) !== 'false') {
-        throw new Error('raden foldet seg ut igjen da arket ble lukket')
+      await page.waitForTimeout(500)
+      if (!(await dokk())) throw new Error('dokka kom ikke tilbake da arket ble lukket')
+      const etter = await utfoldet()
+      if (etter !== 'false') {
+        throw new Error(`dokka kom tilbake utfoldet (aria-expanded=${etter})`)
       }
-      return 'long-trykk i kartet la raden sammen, lukkingen rørte den ikke'
+      if (!(await page.locator('[data-linjal]').count())) {
+        throw new Error('linjalen kom ikke tilbake med dokka')
+      }
+      return 'punkt-arket tok dokkas plass, og dokka kom sammenlagt tilbake med linjalen'
     },
   },
   {
@@ -2424,7 +2466,7 @@ const SJEKKER = [
     // SNARVEI-KNAPP, altså nøyaktig der det gamle draget ikke tok tak, og
     // krever to ting av samme gest: at skuffa åpner seg, og at knappen man dro
     // fra IKKE ble utløst. Det siste er hele grunnen til at draget har en slop.
-    navn: 'et sveip ned på en snarvei åpner skuffa uten å utløse den',
+    navn: 'et sveip opp på en snarvei åpner skuffa uten å utløse den',
     domene: 'SnarveiRad (gripeflate + slop)',
     async kjør(page) {
       await lukkDrawer(page)
@@ -2453,9 +2495,10 @@ const SJEKKER = [
       const x = boks.x + boks.width / 2
       const y = boks.y + boks.height / 2
 
+      // OPP (v9.0.0): dokka står i bunnen, og skuffa åpnes oppover.
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await page.mouse.move(x, y + 140, { steps: 10 })
+      await page.mouse.move(x, y - 140, { steps: 10 })
       await page.mouse.up()
       await page.waitForTimeout(600)
 
@@ -2486,7 +2529,7 @@ const SJEKKER = [
         throw new Error('draget utløste snarveien det startet på — slop-en avlyser ikke trykket')
       }
       if (etter.apen !== 'true') {
-        throw new Error('et sveip ned på en snarvei åpnet ikke skuffa — '
+        throw new Error('et sveip opp på en snarvei åpnet ikke skuffa — '
           + 'gripeflata er håndtaket alene igjen')
       }
 
@@ -2526,14 +2569,15 @@ const SJEKKER = [
       const start = await hoyde()
       await page.mouse.move(x, y)
       await page.mouse.down()
-      await page.mouse.move(x, y + 30, { steps: 6 })
+      // Opp åpner (v9.0.0): dokka står i bunnen.
+      await page.mouse.move(x, y - 30, { steps: 6 })
       await page.waitForTimeout(120)
       const midt = await hoyde()
       if (!(midt > start)) {
         throw new Error(`skuffa fulgte ikke fingeren (${start} → ${midt} px) — `
           + 'da er draget bare en av/på igjen')
       }
-      await page.mouse.move(x, y + 130, { steps: 8 })
+      await page.mouse.move(x, y - 130, { steps: 8 })
       await page.mouse.up()
       await page.waitForTimeout(500)
       const dokket = await hoyde()
@@ -2551,12 +2595,12 @@ const SJEKKER = [
       const y2 = h2.y + h2.height / 2
       await page.mouse.move(x2, y2)
       await page.mouse.down()
-      await page.mouse.move(x2, y2 - 40, { steps: 5 })
+      await page.mouse.move(x2, y2 + 40, { steps: 5 })
       await page.mouse.up()
       await page.waitForTimeout(500)
       const etterSvakt = await hoyde()
       if (etterSvakt !== start) {
-        throw new Error(`et svakt drag oppover dokket ikke tilbake `
+        throw new Error(`et svakt drag nedover dokket ikke tilbake `
           + `(${dokket} → ${etterSvakt} px, ventet ${start})`)
       }
       await page.setViewportSize(forrigeVindu)
@@ -2585,7 +2629,7 @@ const SJEKKER = [
     // plass under seg så «Sorter snarveier» ikke legger seg oppå den. Det siste
     // er en ekte feil som ble målt: bula henger UTENFOR boksen, og flex-kolonna
     // vet ikke om den.
-    navn: 'dra-håndtaket: luft i punkt-arket, bule i snarvei-ramma',
+    navn: 'dra-håndtaket: luft i punkt-arket, bule øverst i dokk-ramma',
     domene: 'SnarveiRad + ContextMenuSheet',
     async kjør(page) {
       await lukkDrawer(page)
@@ -2602,28 +2646,27 @@ const SJEKKER = [
         const bane = document.querySelector('.snarvei-ramme path')
         const b = snar?.getBoundingClientRect()
         const p = pille?.getBoundingClientRect()
-        // Banens dypeste punkt, lest av SVG-en selv og ikke av `d`-strengen:
-        // `getBBox` tar med streken slik den faktisk tegnes.
-        const bb = bane?.getBBox?.()
-        const svg = bane?.ownerSVGElement?.getBoundingClientRect()
+        // Banens ytterste punkt, lest av SKJERMBOKSEN og ikke av `getBBox`:
+        // SVG-en er speilet med en CSS-transform (v9.0.0, bula sitter øverst på
+        // dokka), og `getBBox` svarer i banens eget, uspeilede rom.
+        const br = bane?.getBoundingClientRect()
         return {
-          // Hvor mye banen buler ned under pillas bunnlinje.
-          dybde: (bb && svg && p) ? Math.round(svg.top + bb.y + bb.height - p.bottom) : null,
+          // Hvor mye banen buler OPP over pillas topplinje.
+          dybde: (br && p) ? Math.round(p.top - br.top) : null,
           strek: bane ? Math.round(parseFloat(getComputedStyle(bane).strokeWidth) * 10) / 10 : null,
           // Avviket mellom håndtakets midtpunkt og pillas.
           avvikMidt: (b && p)
             ? Math.round(Math.abs((b.left + b.right) / 2 - (p.left + p.right) / 2))
             : null,
-          // Ligger håndtaket i bula, altså UNDER pillas bunnlinje?
-          handtakUnder: (b && p) ? Math.round(b.bottom - p.bottom) : null,
-          // Trykkflata, `::after` medregnet — WCAG 2.5.5. Flata har `bottom: 0`
-          // og vokser BARE oppover, så høyden er knappen pluss `top`. Den sto
-          // med `* 2` til v7.8.22 og målte 66 der den ekte flata var 44: det
-          // var ren flaks at den ikke slapp gjennom en for grunn bule, for med
-          // dobbelttellingen kunne en 18 px knapp «bestå» på 36.
+          // Ligger håndtaket i bula, altså OVER pillas topplinje?
+          handtakOver: (b && p) ? Math.round(p.top - b.top) : null,
+          // Trykkflata, `::after` medregnet — WCAG 2.5.5. Flata har `top: 0`
+          // og vokser BARE inn i pilla, så høyden er knappen pluss `bottom`.
+          // Den sto med `* 2` til v7.8.22 og målte 66 der den ekte flata var
+          // 44: med dobbelttellingen kunne en 18 px knapp «bestå» på 36.
           trykkH: snar
             ? Math.round(snar.getBoundingClientRect().height
-                + Math.abs(parseFloat(getComputedStyle(snar, '::after').top || '0')))
+                + Math.abs(parseFloat(getComputedStyle(snar, '::after').bottom || '0')))
             : null,
           // Står det noe oppå bula? «Sorter snarveier» er den ene kandidaten,
           // og den lå der til margen kom på plass.
@@ -2638,7 +2681,7 @@ const SJEKKER = [
       })
       if (m.dybde === null) throw new Error('fant ingen SVG-bane rundt snarvei-raden')
       if (!(m.dybde > 8)) {
-        throw new Error(`banen buler ${m.dybde} px ned under pillas bunnlinje — `
+        throw new Error(`banen buler ${m.dybde} px opp over pillas topplinje — `
           + 'den skal BULE, ikke ligge flatt i kanten')
       }
       if (!(m.strek >= 1.5)) {
@@ -2647,9 +2690,9 @@ const SJEKKER = [
       if (m.avvikMidt > 2) {
         throw new Error(`håndtaket står ${m.avvikMidt} px fra pillas midte`)
       }
-      if (!(m.handtakUnder > 0)) {
-        throw new Error(`håndtaket ligger ${m.handtakUnder} px under bunnlinja — `
-          + 'det skal sitte i bula, ikke over den')
+      if (!(m.handtakOver > 0)) {
+        throw new Error(`håndtaket ligger ${m.handtakOver} px over topplinja — `
+          + 'det skal sitte i bula, ikke inne i pilla')
       }
       if (!(m.trykkH >= 44)) {
         throw new Error(`håndtakets trykkflate er ${m.trykkH} px høy — `
@@ -2663,7 +2706,7 @@ const SJEKKER = [
           + 'UTENFOR pillas boks, og layouten må holde av plassen selv')
       }
 
-      // SÅ ARKET, som legger raden sammen på vei inn. Håndtaket er derfor det
+      // SÅ ARKET, som tar dokkas plass (v9.0.0). Arkets håndtak er derfor det
       // ENESTE i DOM-en nå, og luft-regelen måles på det alene.
       await page.evaluate(() => {
         const el = document.querySelector('svg.isom-map')
@@ -2687,8 +2730,8 @@ const SJEKKER = [
         throw new Error(`punkt-arkets håndtak har ulik luft over og under `
           + `(${punktark.join('/')}) — da er den ikke den samme når arket snus`)
       }
-      await page.locator('[aria-label="Lukk punktinfo"]').first().click().catch(() => {})
-      await page.waitForTimeout(400)
+      await page.locator('button[aria-label="Lukk"]').first().click().catch(() => {})
+      await page.waitForTimeout(500)
       await lukkSnarveiRad(page)
       return `punkt-arket ${punktark[0]} px over og under; banen buler ${m.dybde} px `
         + `med ${m.strek} px strek, trykkflate ${m.trykkH} px, ingen overlapp`
@@ -2925,7 +2968,7 @@ const SJEKKER = [
     //      snarveier» står FRISTILT under raden — ikke inne i radens boks.
     //      Begge er ren geometri: de ser identiske ut i DOM-en om de havner
     //      feil sted, og en enhetstest ser ingen av delene.
-    navn: 'topprada over raden, tannhjulet ute, håndtaket under den',
+    navn: 'topprada øverst, dokka nederst, håndtaket over raden og «Sorter» over det',
     domene: 'MapView (topprada) + SnarveiRad (håndtak)',
     async kjør(page) {
       await lukkDrawer(page)
@@ -2963,11 +3006,19 @@ const SJEKKER = [
           throw new Error(`${id} står på ${y}, altså ikke over snarvei-raden på ${topp.radTopp}`)
         }
       }
+      // DOKKA STÅR I BUNNEN (v9.0.0): raden skal ligge i nederste tredjedel av
+      // kartflata, ikke rett under topprada der den hang til v8.
+      const vinduH = page.viewportSize().height
+      if (topp.radTopp < vinduH * 2 / 3) {
+        throw new Error(`snarvei-raden står på ${topp.radTopp} px av ${vinduH} — `
+          + 'dokka skal stå i bunnen av kartet')
+      }
 
-      // HÅNDTAKET ER BUNNPLASSERT OG MIDTSTILT (v7.4.0). Det sto i samme
-      // flex-rad som funksjonene, formet som en snarvei — nå er det appens
-      // grå drawer-håndtak på sin egen linje under raden. Målt, ikke antatt:
-      // et håndtak som glir tilbake inn i raden ser likt ut i DOM-en.
+      // HÅNDTAKET STÅR OVER RADEN OG ER MIDTSTILT (v7.4.0; speilet i v9.0.0).
+      // Det sto en gang i samme flex-rad som funksjonene, formet som en
+      // snarvei — nå er det appens grå drawer-håndtak på sin egen linje, i
+      // bula øverst på dokka. Målt, ikke antatt: et håndtak som glir tilbake
+      // inn i raden ser likt ut i DOM-en.
       await apneSnarveiRad(page)
       const geo = await page.evaluate(() => {
         const rad = document.querySelector('.snarvei-rad')
@@ -2988,12 +3039,12 @@ const SJEKKER = [
         // Selve streken i håndtaket, ikke trykkflata: det er den man ser.
         const strek = handle.querySelector('span')?.getBoundingClientRect()
         return {
-          handleUnderRaden: h.top >= r.bottom - 1,
+          handleOverRaden: h.bottom <= r.top + 1,
           handleMidt: Math.round(h.left + h.width / 2),
           radMidt: Math.round(r.left + r.width / 2),
           strekBredde: strek ? Math.round(strek.width) : 0,
           strekMidt: strek ? Math.round(strek.left + strek.width / 2) : 0,
-          sorterUnderHandtaket: so.top >= h.bottom - 1,
+          sorterOverHandtaket: so.bottom <= h.top + 1,
           sorterUtenforBoksen: !rad.parentElement.contains(sorter),
           knotterMidt: Math.round(kr.left + kr.width / 2),
           sorterHarIkon: !!sorter.querySelector('svg'),
@@ -3003,8 +3054,8 @@ const SJEKKER = [
         }
       })
       if (geo.mangler) throw new Error(`fant ingen ${geo.mangler}`)
-      if (!geo.handleUnderRaden) {
-        throw new Error('håndtaket står ikke under raden — det er ikke bunnplassert')
+      if (!geo.handleOverRaden) {
+        throw new Error('håndtaket står ikke over raden — bula skal sitte øverst på dokka')
       }
       if (Math.abs(geo.handleMidt - geo.radMidt) > 4) {
         throw new Error(`håndtaket er ${Math.abs(geo.handleMidt - geo.radMidt)} px ` +
@@ -3017,8 +3068,8 @@ const SJEKKER = [
         throw new Error(`håndtaks-streken er ${geo.strekBredde} px bred — ` +
           'det er ikke appens drawer-håndtak lenger')
       }
-      if (!geo.sorterUnderHandtaket) {
-        throw new Error('«Sorter» står ikke under håndtaket')
+      if (!geo.sorterOverHandtaket) {
+        throw new Error('«Sorter» står ikke over håndtaket')
       }
       if (!geo.sorterUtenforBoksen) {
         throw new Error('«Sorter» ligger inne i radens boks — den skal være fristilt')
@@ -3027,7 +3078,7 @@ const SJEKKER = [
         throw new Error('«Sorter» har fått et ikon igjen — knappen er ren tekst')
       }
       if (Math.abs(geo.knotterMidt - geo.radMidt) > 4) {
-        throw new Error('knotte-rada under håndtaket er ikke midtstilt under raden')
+        throw new Error('knotte-rada over håndtaket er ikke midtstilt over raden')
       }
       // NAVNE-BRYTEREN ER BORTE (v7.7.6) — navnene står alltid. Sjekken måler
       // fraværet fordi en bryter er lett å legge tilbake i god tro.
@@ -3047,9 +3098,9 @@ const SJEKKER = [
 
       // NØYTRAL TILSTAND: raden skal ikke stå åpen inn i neste sjekk.
       await lukkSnarveiRad(page)
-      return `topprada over raden (${topp.meny}/${topp.navn}/${topp.sok} `
-        + `< ${topp.radTopp}), tannhjulet ute, håndtak ${geo.strekBredde} px `
-        + 'midtstilt under raden, «Sorter» fristilt under håndtaket '
+      return `topprada øverst (${topp.meny}/${topp.navn}/${topp.sok}), dokka nederst `
+        + `(${topp.radTopp} av ${vinduH}), tannhjulet ute, håndtak ${geo.strekBredde} px `
+        + 'midtstilt over raden, «Sorter» fristilt over håndtaket '
         + 'og borte i sorterings-modus'
     },
   },
@@ -4419,7 +4470,7 @@ const SJEKKER = [
     //
     // EGEN KONTEKST MED `hasTouch` — kompasset gis bare til berøring, så
     // standard-konteksten ville hoppet stille over punkt 4.
-    navn: 'posisjonen er en vanlig snarvei, og nåla står nede til høyre',
+    navn: 'posisjonen er en vanlig snarvei som sentrerer, og nåla står over dokka',
     domene: 'SnarveiRad',
     maksMs: 120_000,
     async kjør(page) {
@@ -4428,7 +4479,10 @@ const SJEKKER = [
         hasTouch: true,
         isMobile: false,
         permissions: ['geolocation'],
-        geolocation: { latitude: 59.8412, longitude: 10.4123 },
+        // INNENFOR arket (v9.0.0): suitens vanlige posisjon ligger nord for
+        // Vardåsen-arket, og en posisjon utenfor kartet sentreres ikke — da
+        // er det «utenfor kartet»-banneret som svarer.
+        geolocation: { latitude: 59.8050, longitude: 10.4000 },
       })
       const p2 = await ctx.newPage()
       try {
@@ -4476,15 +4530,25 @@ const SJEKKER = [
         const kompass = await p2.evaluate(() => {
           const knapp = document.querySelector('button[aria-label^="Vend kartet mot nord"]')
           if (!knapp) return { mangler: true }
-          // Linjal-boksen er den som bærer OSM-kreditten.
-          const kreditt = [...document.querySelectorAll('div')]
-            .find((e) => e.children.length === 0 && /OpenStreetMap/.test(e.textContent || ''))
-          const boks = kreditt?.closest('.rounded-lg')
+          // Linjalen er den som bærer OSM-kreditten. Den har ingen boks fra
+          // v9.0.0 — strek og tall står rett på arket — så den finnes på
+          // `data-linjal`, ikke på en avrundet flate.
+          const kreditt = document.querySelector('[data-osm-kreditt]')
+          const boks = kreditt?.closest('[data-linjal]')
           const svgLinjal = boks?.querySelector('svg')
           const kr = knapp.getBoundingClientRect()
           const br = boks?.getBoundingClientRect()
           const st = getComputedStyle(knapp)
+          const pille = document.querySelector('.snarvei-pille')?.getBoundingClientRect()
+          const handtak = document.querySelector('.snarvei-handle')?.getBoundingClientRect()
           return {
+            // DOKKA STÅR UNDER (v9.0.0): nåla og linjalen hviler over den, bula
+            // medregnet, og ingen av dem ligger bak den.
+            overDokka: (pille && handtak)
+              ? Math.round(Math.min(pille.top, handtak.top) - kr.bottom) : null,
+            linjalOverDokka: (pille && handtak && br)
+              ? Math.round(Math.min(pille.top, handtak.top) - br.bottom) : null,
+            linjalHarFlate: boks ? getComputedStyle(boks).backgroundColor : null,
             iRaden: !!knapp.closest('.snarvei-rad'),
             iBoksen: boks ? boks.contains(knapp) : null,
             harStrek: !!svgLinjal,
@@ -4504,10 +4568,21 @@ const SJEKKER = [
         })
         if (kompass.mangler) throw new Error('fant ingen kompassknapp på en berøringsflate')
         if (kompass.iRaden) throw new Error('kompasset står fortsatt i snarvei-raden')
-        if (kompass.iBoksen === null) throw new Error('fant ingen linjal-boks å måle mot')
-        if (kompass.iBoksen) throw new Error('kompasset ligger inne i linjal-boksen igjen')
+        if (kompass.iBoksen === null) throw new Error('fant ingen linjal å måle mot')
+        if (kompass.iBoksen) throw new Error('kompasset ligger inne i linjalen igjen')
         if (!kompass.nede) throw new Error('kompasset står ikke i nedre halvdel av skjermen')
-        if (!kompass.harStrek) throw new Error('fant ingen målestokk-strek i linjal-boksen')
+        if (!kompass.harStrek) throw new Error('fant ingen målestokk-strek i linjalen')
+        if (!(kompass.overDokka >= 0)) {
+          throw new Error(`kompasset overlapper dokka med ${-kompass.overDokka} px — `
+            + 'det skal hvile OVER den (restPx i useFloatAboveSheets)')
+        }
+        if (!(kompass.linjalOverDokka >= 0)) {
+          throw new Error(`linjalen overlapper dokka med ${-kompass.linjalOverDokka} px`)
+        }
+        if (!/rgba\(0, 0, 0, 0\)|transparent/.test(kompass.linjalHarFlate || '')) {
+          throw new Error(`linjalen har fått en flate igjen (${kompass.linjalHarFlate}) — `
+            + 'streken og tallet skal stå rett på arket')
+        }
         if (!(kompass.tilHoyre >= 0 && kompass.tilHoyre < 40)) {
           throw new Error(`nåla står ${kompass.tilHoyre} px fra høyre skjermkant `
             + '— den skal ligge i det nedre HØYRE hjørnet (v7.8.4)')
@@ -4572,13 +4647,56 @@ const SJEKKER = [
             + '— WCAG 1.4.11 krever 3:1 for grafiske objekter')
         }
 
-        // Nøytral tilstand: posisjonen skrur seg ikke av selv.
+        // KNAPPEN SVARER PÅ «HVOR ER JEG?» (v9.0.0). Første fix sentrerer; har
+        // man panorert bort, sentrerer neste trykk i stedet for å slå av; først
+        // når merket står midt i bildet er trykket «av». Måles på merkets EKTE
+        // skjermposisjon — at `aria-pressed` står er bare halve kontrakten.
+        const avvik = () => p2.evaluate(() => {
+          const prikk = document.querySelector('#user-layer [data-prikk]')
+          const kart = document.querySelector('[role="application"]')
+          if (!prikk || !kart) return null
+          const a = prikk.getBoundingClientRect(), b = kart.getBoundingClientRect()
+          return Math.round(Math.hypot((a.left + a.right) / 2 - (b.left + b.right) / 2,
+            (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2))
+        })
+        await p2.waitForFunction(() => !!document.querySelector('#user-layer [data-prikk]'),
+          null, { timeout: 10_000 })
+        await p2.waitForTimeout(700)
+        const etterPa = await avvik()
+        if (!(etterPa !== null && etterPa <= 24)) {
+          throw new Error(`GPS-merket står ${etterPa} px fra midten etter første fix — `
+            + 'å slå på posisjonen skal sentrere kartet på den')
+        }
+        if (!(await p2.locator('#user-layer .bruker-puls').count())) {
+          throw new Error('ingen puls rundt GPS-merket da posisjonen ble slått på')
+        }
+        await p2.mouse.move(180, 330)
+        await p2.mouse.down()
+        await p2.mouse.move(60, 200, { steps: 6 })
+        await p2.mouse.up()
+        await p2.waitForTimeout(400)
+        const panorert = await avvik()
+        if (!(panorert > 100)) throw new Error(`fikk ikke panorert bort fra merket (${panorert} px)`)
+        await p2.locator('[data-snarvei-id="posisjon"]').click()
+        await p2.waitForTimeout(700)
+        const sentrert = await avvik()
+        if ((await les()).trykt !== 'true') {
+          throw new Error('et trykk med merket ute av midten slo posisjonen AV — det skal sentrere')
+        }
+        if (!(sentrert <= 24)) {
+          throw new Error(`trykket sentrerte ikke: merket står ${sentrert} px fra midten`)
+        }
+        // Nøytral tilstand: med merket i midten er trykket «av».
         await p2.locator('[data-snarvei-id="posisjon"]').click()
         await p2.waitForTimeout(300)
+        if ((await les()).trykt !== 'false') {
+          throw new Error('et trykk med merket i midten slo ikke posisjonen av')
+        }
         return `én linje ved 360 px, nåla ${kompass.bredde} px i høyre hjørne `
-          + `(${kompass.tilHoyre} px fra kanten, linjalen ${kompass.linjalVenstre} px `
-          + `fra venstre), av→på bytter flate (${pa.flate}), `
-          + `ikon ${k ? k.toFixed(1) : '?'}:1`
+          + `${kompass.overDokka} px over dokka (linjalen ${kompass.linjalOverDokka} px over, `
+          + `uten boks), av→på bytter flate (${pa.flate}), ikon ${k ? k.toFixed(1) : '?'}:1; `
+          + `første fix sentrerte (${etterPa} px), panorert ${panorert} px → trykk sentrerte `
+          + `(${sentrert} px) → trykk slo av`
       } finally {
         await ctx.close()
       }
@@ -4780,7 +4898,7 @@ const SJEKKER = [
           if (h) {
             await p2.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
             await p2.mouse.down()
-            await p2.mouse.move(h.x + h.width / 2, h.y + 220, { steps: 12 })
+            await p2.mouse.move(h.x + h.width / 2, h.y - 220, { steps: 12 })
             await p2.mouse.up()
             await p2.waitForTimeout(500)
           }
@@ -7614,14 +7732,15 @@ const SJEKKER = [
             + 'overlay-slottene reserverer da plass til et chrome som er klemt, '
             + 'eller taket i useUiTextScale.js er ikke i bruk')
         }
-        // De to faste knappene er 40 px ved 100 %. Taket gir 50; 200 % ga 80.
+        // De to faste knappene er 44 px ved 100 % (v9.0.0). Taket gir 55; 200 %
+        // ville gitt 88.
         for (const [navn, px] of [['hamburgeren', chrome.hamburger], ['søket', chrome.sok]]) {
           if (px == null) throw new Error(`fant ikke ${navn} i toppraden i liggende`)
-          if (px > 52) {
+          if (px > 57) {
             throw new Error(`${navn} er ${px} px høy i liggende ved 200 % tekst — `
               + 'taket i useUiTextScale.js biter ikke')
           }
-          if (px < 40) {
+          if (px < 44) {
             throw new Error(`${navn} er ${px} px høy — taket skal KLEMME og ikke `
               + 'skru av skaleringen; under 100 % er ingen tilgjengelighets-innstilling')
           }
@@ -8258,6 +8377,282 @@ const SJEKKER = [
     },
   },
   {
+    // REN KARTFLATE (v9.0.0). Ett trykk på tomt kart rydder bort alt krom, ett
+    // til henter det tilbake. Fire ting måles, og ingen av dem finnes i en
+    // enhetstest — det er pekerhendelser, `inert` og montering hele veien:
+    //   • et DRAG er ikke et trykk: en mus-panorering ender også i `click`;
+    //   • et DOBBELTTRYKK zoomer og skal ikke blinke med krommet;
+    //   • hamburgeren er teleportert til <body> og følger IKKE toppradas
+    //     `inert` — den må skjules for seg, ellers står én knapp igjen alene;
+    //   • linjalen står: den er avlesningen man fortsatt trenger.
+    navn: 'ren kartflate: ett trykk rydder krommet, ett til henter det',
+    domene: 'MapView (renFlate) + AppMenuButton (skjult)',
+    async kjør(page) {
+      await lukkDrawer(page)
+      await lukkSnarveiRad(page)
+      const les = () => page.evaluate(() => {
+        const topp = document.querySelector('[data-topprad]')
+        const dokk = document.querySelector('[data-dokk]')
+        const meny = document.querySelector('[data-hovedmeny-knapp]')
+        const kart = document.querySelector('svg.isom-map')
+        return {
+          topp: !!topp?.hasAttribute('inert'),
+          dokk: !!dokk?.hasAttribute('inert'),
+          toppOpasitet: topp ? Number(getComputedStyle(topp).opacity) : null,
+          meny: !!meny?.hasAttribute('inert'),
+          menyOpasitet: meny ? Number(getComputedStyle(meny).opacity) : null,
+          sokInert: !!document.querySelector('[data-sok-knapp]')?.closest('[inert]'),
+          linjal: !!document.querySelector('[data-linjal]'),
+          piler: document.querySelectorAll('.edge-handle').length,
+          hint: !!document.querySelector('[data-ren-hint]'),
+          skala: kart ? kart.getBoundingClientRect().width : 0,
+        }
+      })
+      const boks = await page.locator('[role="application"]').boundingBox()
+      const x = boks.x + boks.width * 0.3
+      const y = boks.y + boks.height * 0.45
+
+      const for_ = await les()
+      if (for_.topp || for_.dokk) throw new Error('krommet er skjult før noe er trykket')
+
+      // 1) DRAG: en panorering skal ikke vippe noe.
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 60, y + 40, { steps: 6 })
+      await page.mouse.up()
+      await page.waitForTimeout(600)
+      if ((await les()).topp) throw new Error('en mus-panorering skjulte krommet — et drag er ikke et trykk')
+
+      // 2) DOBBELTTRYKK: zoomer, vipper ikke.
+      await page.mouse.dblclick(x, y)
+      await page.waitForTimeout(800)
+      const etterDobbel = await les()
+      if (etterDobbel.topp) throw new Error('et dobbelttrykk skjulte krommet — det skal bare zoome')
+      // «Zoomet» er begge veier: står kartet alt zoomet inn fra en tidligere
+      // sjekk, nullstiller dobbelttrykket i stedet for å doble.
+      if (Math.abs(etterDobbel.skala - for_.skala) < for_.skala * 0.2) {
+        throw new Error('dobbelttrykket rørte ikke zoomen — sjekken måler ikke det den tror')
+      }
+
+      // 3) ETT TRYKK: alt krom ut, linjalen står.
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(800)
+      const ren = await les()
+      if (!ren.topp || !ren.dokk) {
+        throw new Error(`ett trykk på tomt kart skjulte ikke krommet (topprad inert=${ren.topp}, dokk inert=${ren.dokk})`)
+      }
+      if (!ren.sokInert) throw new Error('søkeknappen kan fortsatt nås med tastatur bak den skjulte topprada')
+      if (!ren.meny || ren.menyOpasitet > 0.01) {
+        throw new Error(`hamburgeren står igjen alene (inert=${ren.meny}, opasitet=${ren.menyOpasitet}) — `
+          + 'den er teleportert til <body> og må skjules for seg')
+      }
+      if (ren.toppOpasitet > 0.01) throw new Error(`topprada er inert, men synlig (opasitet ${ren.toppOpasitet})`)
+      if (ren.piler) throw new Error(`${ren.piler} lende-pil(er) står igjen på den rene kartflata`)
+      if (!ren.linjal) throw new Error('linjalen forsvant med krommet — den skal stå')
+      if (!ren.hint) throw new Error('ingen beskjed om hvordan man henter knappene tilbake')
+
+      // 4) TASTATUR: Escape på kartflata henter krommet (SC 2.1.1).
+      await page.locator('[role="application"]').focus()
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(500)
+      if ((await les()).topp) throw new Error('Escape på kartflata hentet ikke krommet tilbake')
+      await page.keyboard.press('h')
+      await page.waitForTimeout(500)
+      if (!(await les()).topp) throw new Error('H på kartflata skjulte ikke krommet')
+
+      // 5) ETT TRYKK TIL: tilbake.
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(800)
+      const tilbake = await les()
+      if (tilbake.topp || tilbake.dokk || tilbake.meny) {
+        throw new Error('et nytt trykk hentet ikke krommet tilbake')
+      }
+
+      // NØYTRAL TILSTAND: dobbelttrykket zoomet inn.
+      await page.evaluate(() => document.querySelector('[role="application"]')?.blur())
+      await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+      await ventPåFerdigKart(page)
+      return 'drag og dobbelttrykk vipper ikke; ett trykk skjuler topprad, dokk, hamburger og piler '
+        + '(linjalen står, hint vist); Escape/H og et nytt trykk henter alt tilbake'
+    },
+  },
+  {
+    // NAVNENE SLUTTER Å VOKSE VED DYP ZOOM (v9.0.0, lib/zoomKomp.tekstZoomKomp).
+    // Skriften er mm i bakke-meter, så et stedsnavn ble 80–180 px høyt når man
+    // sto zoomet inn. Regnestykket er enhetstestet; DETTE måler det ingen
+    // enhetstest ser:
+    //   • at faktoren faktisk skrives på SVG-rota når zoomen har satt seg, og
+    //     at brukerens egen verdi blir stående ved siden av (`--tekst-bruker`);
+    //   • at navnet på SKJERMEN holder seg under en plakat-størrelse;
+    //   • at gloria får sin faste skjermbredde (`navn-komp` + `--navn-glorie`) —
+    //     den er bakt i mm og ville ellers vokst alene rundt en skrift som står;
+    //   • at alt nullstilles når man zoomer ut igjen.
+    // Demokartet har ingen stedsnavn, så sjekken seeder sitt eget ark.
+    navn: 'stedsnavn slutter å vokse ved dyp zoom, og kommer tilbake på vei ut',
+    domene: 'lib/zoomKomp (tekst) + useKartKnotter.settTekstZoomKomp',
+    maksMs: 120_000,
+    async kjør(page) {
+      const NAVN = 'Røyknes'
+      return medSeedetKart(page, {
+        id: 'royk-navn', navn: 'Navne-arket',
+        // STILREGELEN FØLGER MED. Det sporede demo-arket er bygd før
+        // `--label-scale` fantes, så skriften i det er et fast mm-tall og svarer
+        // ikke på noe. Regelen under er symbolizerens egen form (`fs()`: mm ×
+        // arkets skriftskala × variabelen) for et stedsnavn av første rang —
+        // det er MEKANISMEN rundt den sjekken måler, ikke katalogen.
+        tillegg: (b, h) => {
+          const arkSkala = Math.min(3, Math.max(1, b / 4000))
+          return `<style>.isom-map text[data-label="stedsnavn"][data-rank="major"]{`
+            + `font-size:calc(${(7.2 * arkSkala).toFixed(3)}mm * var(--label-scale, 1));`
+            + `stroke:#fff;paint-order:stroke;stroke-width:1.2mm}</style>`
+            + `<g data-layer="stedsnavn-major">`
+            + `<text x="${b / 2}" y="${h / 2}" dy="-0.5mm" text-anchor="middle" `
+            + `data-label="stedsnavn" data-rank="major" data-score="90">${NAVN}</text></g>`
+        },
+      }, async () => {
+        const les = () => page.evaluate((navn) => {
+          const svg = document.querySelector('svg.isom-map')
+          const t = [...svg.querySelectorAll('text[data-label="stedsnavn"]')]
+            .find((e) => e.textContent === navn)
+          return {
+            faktor: Number(svg.style.getPropertyValue('--label-scale') || '1'),
+            bruker: svg.style.getPropertyValue('--tekst-bruker'),
+            komp: svg.classList.contains('navn-komp'),
+            glorie: svg.style.getPropertyValue('--navn-glorie'),
+            skriftPx: t ? parseFloat(getComputedStyle(t).fontSize)
+              * (svg.getBoundingClientRect().width / svg.viewBox.baseVal.width) : null,
+            glorieStil: t ? getComputedStyle(t).strokeWidth : null,
+          }
+        }, NAVN)
+        const hvile = await les()
+        if (hvile.skriftPx == null) throw new Error('det seedede stedsnavnet står ikke i kartet')
+        if (hvile.faktor !== 1 || hvile.komp) {
+          throw new Error(`skriften er kompensert i hvile (faktor ${hvile.faktor}) — under knekket skal kartet være urørt`)
+        }
+
+        await pekMidtPaaKartet(page)
+        await zoomInn(page, 34)
+        await page.waitForTimeout(900)
+        const dyp = await les()
+        if (!(dyp.faktor < 0.5)) {
+          throw new Error(`--label-scale står på ${dyp.faktor} helt inne — tekst-kompensasjonen skrives ikke`)
+        }
+        if (dyp.bruker !== '1') {
+          throw new Error(`--tekst-bruker er «${dyp.bruker}» — brukerens egen verdi skal stå ved siden av faktoren`)
+        }
+        if (!(dyp.skriftPx < 48)) {
+          throw new Error(`stedsnavnet er ${Math.round(dyp.skriftPx)} px høyt på skjermen ved dyp zoom — det skal ikke bli en plakat`)
+        }
+        if (!(dyp.skriftPx >= hvile.skriftPx)) {
+          throw new Error(`skriften KRYMPET av å zoome inn (${hvile.skriftPx.toFixed(1)} → ${dyp.skriftPx.toFixed(1)} px)`)
+        }
+        if (!dyp.komp || !dyp.glorie || parseFloat(dyp.glorieStil) !== parseFloat(dyp.glorie)) {
+          throw new Error(`gloria følger ikke med (klasse=${dyp.komp}, --navn-glorie=«${dyp.glorie}», `
+            + `stroke-width=${dyp.glorieStil}) — den er bakt i mm og vokser alene uten regelen`)
+        }
+
+        // HELT UT IGJEN: faktoren tilbake på 1, klassen borte.
+        await page.locator('[role="application"]').focus()
+        for (let i = 0; i < 12; i++) await page.keyboard.press('-')
+        await page.waitForTimeout(900)
+        const ute = await les()
+        if (ute.faktor !== 1 || ute.komp) {
+          throw new Error(`kompensasjonen ble stående etter utzoom (faktor ${ute.faktor}, klasse=${ute.komp})`)
+        }
+        return `${Math.round(hvile.skriftPx * 10) / 10} px i hvile → ${Math.round(dyp.skriftPx)} px helt inne `
+          + `(faktor ${dyp.faktor}, glorie ${dyp.glorie}), nullstilt på vei ut`
+      })
+    },
+  },
+  {
+    // HELE RUTA I BILDET (v9.0.0). Målet bekreftes med siktet midt i skjermen,
+    // så starten lå ofte utenfor og resten bak rute-panelet. Når forslagene
+    // kommer, legges ruta i den FRIE flata. Måles på rutas ekte skjermboks mot
+    // panelets — «ruta er i DOM-en» var sant også da halve lå utenfor.
+    // 3D-pinnene i rutas ender er borte i samme slengen: de lå oppå start og
+    // mål, og «Vis turen i 3D» står alt i panelet.
+    // Demokartet har ikke et stinett, så sjekken seeder et ark med én sti.
+    navn: 'Stifinner legger hele ruta i den frie flata, uten 3D-pinner oppå endene',
+    domene: 'MapView.visHeleRuta + use3dEntry',
+    maksMs: 120_000,
+    async kjør(page) {
+      return medSeedetKart(page, {
+        id: 'royk-rute', navn: 'Rute-arket',
+        tillegg: (b, h) => {
+          const p = (fx, fy) => `${Math.round(b * fx)},${Math.round(h * fy)}`
+          return `<g data-layer="sti" data-iso="505"><path d="M${p(0.2, 0.12)} L${p(0.3, 0.3)} `
+            + `L${p(0.5, 0.45)} L${p(0.6, 0.7)} L${p(0.8, 0.9)}" fill="none" stroke="#000" stroke-width="3"/></g>`
+        },
+      }, async () => {
+        // Start øverst på stien, mål nederst: panorer så hvert punkt står under
+        // siktet (skjermsenter), og bekreft.
+        const tilSenter = (fx, fy) => page.evaluate(([fx, fy]) => {
+          const svg = document.querySelector('svg.isom-map')
+          const vb = svg.viewBox.baseVal
+          const pt = svg.createSVGPoint()
+          pt.x = vb.width * fx; pt.y = vb.height * fy
+          const s = pt.matrixTransform(svg.getScreenCTM())
+          const k = document.querySelector('[role="application"]').getBoundingClientRect()
+          return { dx: (k.left + k.width / 2) - s.x, dy: (k.top + k.height / 2) - s.y }
+        }, [fx, fy])
+        const flytt = async (fx, fy) => {
+          for (let i = 0; i < 16; i++) {
+            const { dx, dy } = await tilSenter(fx, fy)
+            if (Math.hypot(dx, dy) < 6) return
+            await draKart(page, Math.max(-300, Math.min(300, dx)), Math.max(-300, Math.min(300, dy)))
+          }
+          throw new Error(`fikk ikke panorert punktet (${fx}, ${fy}) inn under siktet`)
+        }
+        await pekMidtPaaKartet(page)
+        await zoomInn(page, 6)
+        await page.waitForTimeout(500)
+        await klikkSnarvei(page, 'stifinner')
+        await flytt(0.2, 0.12)
+        await klikkTekst(page, /^Bekreft startpunkt$/)
+        await page.waitForTimeout(400)
+        await flytt(0.8, 0.9)
+        await klikkTekst(page, /^Bekreft mål$/)
+        await page.waitForFunction(() => /\d+ rute/.test(document.querySelector('[data-sti-panel]')?.innerText || ''),
+          null, { timeout: 15_000 })
+        await page.waitForTimeout(900)
+
+        const m = await page.evaluate(() => {
+          const panel = document.querySelector('[data-sti-panel]').getBoundingClientRect()
+          const kart = document.querySelector('[role="application"]').getBoundingClientRect()
+          // Den valgte ruta er den tykkeste streken i rute-laget.
+          const ruter = [...document.querySelectorAll('svg.isom-map #stifinner-layer path')]
+          const bokser = ruter.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0)
+          if (!bokser.length) return { mangler: true }
+          const r = {
+            left: Math.min(...bokser.map((b) => b.left)), right: Math.max(...bokser.map((b) => b.right)),
+            top: Math.min(...bokser.map((b) => b.top)), bottom: Math.max(...bokser.map((b) => b.bottom)),
+          }
+          return {
+            overPanelBunn: Math.round(panel.bottom - r.top),
+            utenforV: Math.round(kart.left - r.left), utenforH: Math.round(r.right - kart.right),
+            utenforBunn: Math.round(r.bottom - kart.bottom),
+            pinner: [...document.querySelectorAll('button')]
+              .filter((b) => b.offsetParent && b.getAttribute('aria-label') === 'Vis turen i 3D'
+                && !b.closest('[data-sti-panel]')).length,
+            iPanelet: !!document.querySelector('[data-sti-panel]')?.innerText.includes('Vis turen i 3D'),
+          }
+        })
+        if (m.mangler) throw new Error('fant ingen rute-strek å måle')
+        if (m.overPanelBunn > 2) {
+          throw new Error(`ruta stikker ${m.overPanelBunn} px opp bak rute-panelet — den skal ligge i den frie flata under`)
+        }
+        if (m.utenforV > 0 || m.utenforH > 0 || m.utenforBunn > 0) {
+          throw new Error(`ruta går utenfor kartflata (venstre ${m.utenforV}, høyre ${m.utenforH}, bunn ${m.utenforBunn} px)`)
+        }
+        if (m.pinner) throw new Error(`${m.pinner} «3D»-pinne(r) ligger på kartet igjen — inngangen er panelets knapp`)
+        if (!m.iPanelet) throw new Error('«Vis turen i 3D» mangler i rute-panelet')
+        await page.locator('[aria-label="Avslutt stifinner"]').first().click()
+        await page.waitForTimeout(400)
+        return `ruta ligger ${-m.overPanelBunn} px under panelet og helt innenfor kartflata; ingen 3D-pinner på kartet`
+      })
+    },
+  },
+  {
     // SYSTEMAKSENTEN (v7.9.9). To ting måles, og begge er usynlige for
     // enhetstesten: at @supports-porten ikke LEKKER der nettleseren ikke kan
     // levere `AccentColor`, og at deklarasjonene bak den faktisk maler det
@@ -8603,9 +8998,9 @@ async function zoomInn(page, tikk) {
   await page.waitForTimeout(1000)
 }
 
-// Panorering med ekte peker-sekvens. Startpunktet ligger i NEDRE del av
-// kartflata: snarvei-raden og bygge-chipene bor øverst, og et drag som starter
-// på et overlegg panorerer ingenting. Stegene er mange nok til at gesten leses
+// Panorering med ekte peker-sekvens. Startpunktet ligger 72 % ned i vinduet:
+// topprada og modus-brikkene bor øverst og dokka helt nederst (v9.0.0), og et
+// drag som starter på et overlegg panorerer ingenting. Stegene er mange nok til at gesten leses
 // som et drag og ikke som et tapp (som ville åpnet punkt-arket).
 async function draKart(page, dx, dy) {
   const vp = page.viewportSize()
@@ -8633,20 +9028,74 @@ async function åpneDrawer(page) {
   await page.waitForTimeout(500)
 }
 
+// ET EGET ARK FOR ÉN SJEKK (v9.0.0). Demokartet har verken stedsnavn eller et
+// stinett, så en sjekk som trenger noe av det legger demo-SVG-en i IndexedDB
+// med et TILLEGG — `tillegg(bredde, høyde)` gir markup som settes inn rett før
+// `</svg>` — åpner arket, kjører `fn`, og rydder alltid opp etter seg.
+async function medSeedetKart(page, { id, navn, tillegg }, fn) {
+  const mål = await evalMedTak(page, async () => {
+    const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+    const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+    return { svg, b: Number(vb?.[1]), h: Number(vb?.[2]) }
+  })
+  if (!(mål.b > 0)) throw new Error('fant ingen viewBox i demo-arket')
+  const svg = mål.svg.replace(/<\/svg>\s*$/, `${tillegg(mål.b, mål.h)}</svg>`)
+  const db = (rydd) => evalMedTak(page, async ([id, navn, svg, rydd]) => {
+    const db = await new Promise((ok, nei) => {
+      const r = indexedDB.open('lende-maps', 3)
+      r.onsuccess = () => ok(r.result)
+      r.onerror = () => nei(r.error)
+    })
+    await new Promise((ok, nei) => {
+      const t = db.transaction(['maps', 'meta'], 'readwrite')
+      if (rydd) {
+        t.objectStore('maps').delete(id)
+        t.objectStore('meta').delete(id)
+      } else {
+        const post = {
+          id, navn, svg, opprettet: Date.now(),
+          bbox: { south: 59.79, north: 59.84, west: 10.37, east: 10.46 },
+          equidistanceM: 20, isAuto: false, partial: false, annotations: [], tracks: [],
+        }
+        t.objectStore('maps').put(post)
+        const { svg: _s, annotations: _a, tracks: _t, ...lett } = post
+        t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length })
+      }
+      t.oncomplete = ok
+      t.onerror = () => (rydd ? ok() : nei(t.error))
+    })
+    db.close()
+  }, [id, navn, svg, rydd])
+  try {
+    await db(false)
+    await page.goto(`${BASE}/kart/${id}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await ventPåFerdigKart(page)
+    await lukkDrawer(page)
+    return await fn()
+  } finally {
+    await db(true).catch(() => {})
+    await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await ventPåFerdigKart(page)
+  }
+}
+
 // HÅNDTAKET DRAS, DET KLIKKES IKKE (v7.5.0). Klikk-toggelen er fjernet: et
 // lite drag og et tapp gjorde helt ulike ting på samme piksel. Helperen gjør
 // derfor et EKTE drag — `handle.click()` ville stått og ventet på en tilstand
 // som aldri kommer. Dra-lengda må være romslig nok til å committe (skuffa
-// dokker retnings-basert på en fjerdedel av gapet), og retningen er speilvendt
-// av et bunn-ark: NED folder ut, OPP legger sammen.
-async function draSnarveiHandle(page, dy) {
+// dokker retnings-basert på en fjerdedel av gapet).
+//
+// `apne` ER I SKUFFAS EGEN RETNING, IKKE SKJERMENS (v9.0.0): positiv åpner,
+// negativ legger sammen. Dokka står i bunnen, så «åpne» er OPP på skjermen —
+// oversettelsen bor her, ett sted, og kallstedene sier hva de VIL.
+async function draSnarveiHandle(page, apne) {
   const h = await page.locator('.snarvei-handle').boundingBox()
   if (!h) throw new Error('fant ikke snarvei-håndtaket')
   const x = h.x + h.width / 2
   const y = h.y + h.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y + dy, { steps: 8 })
+  await page.mouse.move(x, y - apne, { steps: 8 })
   await page.mouse.up()
   await page.waitForTimeout(400)
 }
@@ -8945,13 +9394,18 @@ try {
   // NØYTRAL TILSTAND — og delingen er dermed også den første håndhevingen den
   // regelen har hatt. Ryker en sjekk bare når den kjøres delt, er det sjekken
   // FØR den som ikke ryddet opp; det er en ekte feil, ikke en delings-artefakt.
-  const mine = DEL ? SJEKKER.filter((_, i) => i % DEL.av === DEL.n - 1) : SJEKKER
+  const delt = DEL ? SJEKKER.filter((_, i) => i % DEL.av === DEL.n - 1) : SJEKKER
+  const mine = BARE ? delt.filter((s) => BARE.test(s.navn)) : delt
   if (DEL) console.log(`→ del ${DEL.n}/${DEL.av}: ${mine.length} av ${SJEKKER.length} sjekker`)
+  if (BARE) console.log(`→ --bare=${BARE.source}: ${mine.length} av ${delt.length} sjekker`)
   // EN TOM DEL ER EN GRØNN LØGN. Hver del rapporterer for seg, så en del som
   // velger null sjekker passerer uten et ord — og en feil i regnestykket over
   // ville da tatt bort en tredjedel av dekningen uten at noe ble rødt. Det er
   // nøyaktig den stille klassen hele denne fila finnes for å lukke.
-  if (!mine.length) throw new Error(`del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
+  if (!mine.length) {
+    throw new Error(BARE ? `--bare=${BARE.source} valgte ingen sjekker`
+      : `del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
+  }
   for (const s of mine) {
     // Legger du til en NY `krever: 'ektekart'`-sjekk: sjekk at domenets filer
     // står på MAA_HA_EKTEKART i scripts/trenger-ektekart.mjs. Den lista styrer

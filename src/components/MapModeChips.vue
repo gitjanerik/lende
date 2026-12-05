@@ -102,7 +102,7 @@ function formatElevationDiff(m) {
                 bg-overlay/90 text-ink text-[12px] font-medium shadow-lg backdrop-blur
                 text-center pointer-events-none border border-ink/10
                 transition-[left] duration-200"
-         :style="[mapCenterStyle, maksBredde(85), { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5rem)' }]">
+         :style="[mapCenterStyle, maksBredde(85), { bottom: 'var(--dokk-fri)' }]">
       <span :style="{ zoom: uiTextScale }">{{ autoMapToast }}</span>
     </div>
   </Transition>
@@ -154,7 +154,7 @@ function formatElevationDiff(m) {
         <span :style="{ zoom: uiTextScale }">Spør Lende</span>
       </button>
       <button @click="$emit('clearHighlight')" aria-label="Fjern markering"
-              class="w-5 h-5 -mr-1 rounded-full flex items-center justify-center
+              class="treff-44 w-5 h-5 -mr-1 rounded-full flex items-center justify-center
                      text-ink active:bg-ink/20 shrink-0">
         <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor"
              stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -217,7 +217,7 @@ function formatElevationDiff(m) {
       </button>
     </div>
     <button @click="$emit('stopMeasure')" aria-label="Avslutt måling"
-            class="-mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
+            class="treff-44 -mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
                    text-ink active:scale-90 active:bg-ink/10 shrink-0">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
            stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -229,7 +229,7 @@ function formatElevationDiff(m) {
   <!-- Stifinner-alert (grønn, X-knapp avslutter — samme mønster som måling).
        Snarvei-faser: velg startpunkt → velg mål → ruter funnet. Egen rute-liste
        (tappbar, viser lengde + estimert gangtid). -->
-  <div v-if="sti.active.value && sti.mode.value !== 'following'"
+  <div v-if="sti.active.value && sti.mode.value !== 'following'" data-sti-panel
        class="on-accent absolute top-[var(--ovl-top)] left-3 z-20 rounded-md bg-emerald-600
               text-ink text-[11px] font-medium shadow-lg
               flex items-start gap-1.5 pl-3 pr-1 py-2"
@@ -279,11 +279,12 @@ function formatElevationDiff(m) {
           <div class="flex flex-col gap-1">
             <button v-for="(r, i) in sti.routes.value" :key="i"
                     @click="$emit('selectRoute', i)"
-                    class="flex items-center gap-1.5 text-left rounded px-1.5 py-1 active:scale-[0.98]"
+                    :aria-pressed="i === sti.selectedRouteIdx.value"
+                    class="flex items-center gap-2 text-left rounded-md px-2 min-h-9 active:scale-[0.98]"
                     :class="i === sti.selectedRouteIdx.value ? 'bg-ink/20' : 'bg-ink/5'">
               <span class="w-2.5 h-2.5 rounded-full shrink-0"
                     :style="{ background: ['#dc2626','#7c3aed','#0891b2'][i % 3] }"></span>
-              <span class="text-[11px] tabular-nums">
+              <span class="text-[12.5px] tabular-nums">
                 {{ formatDistance(r.lengthM) }} · {{ sti.estWalkMinutes(r.lengthM, stiRouteClimbs[i]) }} min
               </span>
               <span v-if="r.shortest"
@@ -307,7 +308,7 @@ function formatElevationDiff(m) {
               </button>
             </span>
             <button v-if="sti.canAddVia.value" @click="$emit('beginAddVia')"
-                    class="flex items-center gap-1 bg-ink/15 rounded px-1.5 py-0.5 text-[10px]
+                    class="flex items-center gap-1 bg-ink/15 rounded-md px-2.5 min-h-8 text-[11.5px]
                            font-medium active:scale-95">
               <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor"
                    stroke-width="2.6" stroke-linecap="round">
@@ -328,8 +329,8 @@ function formatElevationDiff(m) {
           <!-- «Bruk rute»: gå til following-modus — ruta beholdes på kartet,
                boksen minimeres til pill og kartet slipper fri igjen. -->
           <button @click="$emit('followRoute')"
-                  class="mt-1.5 w-full flex items-center justify-center gap-1.5 rounded
-                         bg-white text-emerald-700 font-semibold text-[12px] py-1.5 px-3
+                  class="mt-1.5 w-full min-h-11 flex items-center justify-center gap-1.5 rounded-md
+                         bg-white text-emerald-700 font-semibold text-[13px] px-3
                          active:scale-[0.98] shadow">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                  stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -340,19 +341,19 @@ function formatElevationDiff(m) {
           <!-- 3D-visning av valgt rute — samme handling som 3D-pinnen ved
                startpunktet (som ofte er panorert utenfor skjermen). -->
           <button @click="$emit('open3d')"
-                  class="mt-1 w-full flex items-center justify-center gap-1.5 rounded
-                         bg-ink/15 text-white font-medium text-[11px] py-1.5 px-3
+                  class="mt-1 w-full min-h-10 flex items-center justify-center gap-1.5 rounded-md
+                         bg-ink/15 text-white font-medium text-[12px] px-3
                          active:scale-[0.98]">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
               <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
             </svg>
             Vis turen i 3D
           </button>
           <button v-if="chatAktiv" @click="$emit('chat')"
-                  class="mt-1 w-full flex items-center justify-center gap-1.5 rounded
-                         bg-ink/15 text-white font-medium text-[11px] py-1.5 px-3
+                  class="mt-1 w-full min-h-10 flex items-center justify-center gap-1.5 rounded-md
+                         bg-ink/15 text-white font-medium text-[12px] px-3
                          active:scale-[0.98]">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                  stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -364,7 +365,7 @@ function formatElevationDiff(m) {
       </template>
     </div>
     <button @click="$emit('cancelStifinner')" aria-label="Avslutt stifinner"
-            class="-mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
+            class="treff-44 -mt-0.5 -mr-0.5 w-6 h-6 flex items-center justify-center rounded-md
                    text-ink active:scale-90 active:bg-ink/10 shrink-0">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
            stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">

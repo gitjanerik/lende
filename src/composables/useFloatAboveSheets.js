@@ -18,7 +18,8 @@ const val = (v) => (typeof v === 'function' ? v() : unref(v))
  * Én regel for hvor et flytende element nede til høyre står i forhold til
  * bunn-arkene (v4.8.2):
  *
- *   Ingen ark åpne      → fast nederst, med safe-area.
+ *   Ingen ark åpne      → fast nederst, med safe-area — løftet `restPx` over
+ *                         det som alt står i bunnen (dokka, v9.0.0).
  *   Ark minimert (peek) → rett over peek-kanten, UTEN safe-area (arket dekker
  *                         den alt — legger man til begge, flyter knappen høyt).
  *   Ark åpent/maksimert → skjult.
@@ -42,11 +43,14 @@ const val = (v) => (typeof v === 'function' ? v() : unref(v))
  * @param {number} opts.needPx      bredde elementet trenger i kartmargen
  * @param {any}    opts.mapWidthPx  kartflatens bredde (ref/getter/tall)
  * @param {any}    opts.panelMode   true → arkene finnes ikke (sidepanel)
+ * @param {any}    opts.restPx      px som alt er opptatt i bunnen i hvile
  */
 export function useFloatAboveSheets(sheets, opts = {}) {
-  const { basePx = 12, needPx = FAB_NEED_PX, mapWidthPx = null, panelMode = null } = opts
+  const { basePx = 12, needPx = FAB_NEED_PX, mapWidthPx = null, panelMode = null, restPx = null } = opts
 
-  const baseBottom = `calc(env(safe-area-inset-bottom, 0px) + ${basePx}px)`
+  // `restPx`: det som alt står i bunnen når ingen ark er åpne (dokka, v9.0.0).
+  const baseBottom = computed(() =>
+    `calc(env(safe-area-inset-bottom, 0px) + ${basePx + (Number(val(restPx)) || 0)}px)`)
 
   const openSheets = computed(() =>
     (val(sheets) || []).filter((s) => s && s.drawer && !!val(s.open))
@@ -81,9 +85,9 @@ export function useFloatAboveSheets(sheets, opts = {}) {
   )
 
   const bottomStyle = computed(() => {
-    if (clear.value) return baseBottom
+    if (clear.value) return baseBottom.value
     const docked = dockedPx.value
-    if (!docked) return baseBottom
+    if (!docked) return baseBottom.value
     return `${docked + basePx}px`
   })
 

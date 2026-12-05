@@ -8,7 +8,6 @@ defineProps({
   measureClosed: { type: Boolean, default: false },
   measureVertices: { type: Array, default: () => [] },
   startMeasure: { type: Function, required: true },
-  stopMeasure: { type: Function, required: true },
   closeMeasure: { type: Function, required: true },
   undoMeasureVertex: { type: Function, required: true },
   clearMeasure: { type: Function, required: true },
@@ -49,16 +48,11 @@ function formatElevationDiff(m) {
         Mål distanse og areal
       </button>
       <div v-else class="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3 space-y-2">
-        <div class="flex items-baseline justify-between">
-          <div class="text-[11px] text-emerald-100/85 uppercase tracking-wide">
-            Tap på kartet for å plassere punkter
-          </div>
-          <button @click="stopMeasure"
-                  aria-label="Avslutt måling"
-                  class="text-ink-2 active:scale-90 text-[10px] px-1.5 py-0.5 rounded
-                         bg-ink/10 hover:bg-ink/15">
-            Lukk
-          </button>
+        <!-- «Lukk»-knappen sto her til v9.0.0. Den avsluttet målingen, som
+             X-en på måle-brikka øverst i kartet alt gjør — to knapper for det
+             samme i samme bilde, og en tredje (arkets X) som gjør noe annet. -->
+        <div class="text-[11px] text-emerald-100/85 uppercase tracking-wide">
+          Trykk på kartet for å plassere punkter
         </div>
         <div class="text-ink text-[14px] tabular-nums font-medium">
           {{ formatDistance(measureStats.distM) }}
@@ -76,23 +70,25 @@ function formatElevationDiff(m) {
           B {{ formatElevation(measureStats.eleB) }} ·
           differanse {{ formatElevationDiff(measureStats.eleDiffM) }}
         </div>
+        <!-- 44 px høye: «Angre» trykkes om igjen og om igjen, med kartet i den
+             andre hånda. -->
         <div class="flex gap-1.5">
           <button @click="closeMeasure"
                   :disabled="measureVertices.length < 3 || measureClosed"
-                  class="flex-1 px-2 py-1.5 rounded-md text-[11px] border active:scale-[0.98]
+                  class="flex-1 min-h-11 px-2 rounded-lg text-[13px] font-medium border active:scale-[0.98]
                          bg-emerald-500/20 border-emerald-300/40 text-ink
                          disabled:opacity-40 disabled:cursor-not-allowed">
             Lukk polygon
           </button>
           <button @click="undoMeasureVertex"
                   :disabled="!measureVertices.length"
-                  class="flex-1 px-2 py-1.5 rounded-md text-[11px] border active:scale-[0.98]
+                  class="flex-1 min-h-11 px-2 rounded-lg text-[13px] font-medium border active:scale-[0.98]
                          bg-ink/5 border-ink/15 text-ink-2 disabled:opacity-40">
             Angre
           </button>
           <button @click="clearMeasure"
                   :disabled="!measureVertices.length"
-                  class="flex-1 px-2 py-1.5 rounded-md text-[11px] border active:scale-[0.98]
+                  class="flex-1 min-h-11 px-2 rounded-lg text-[13px] font-medium border active:scale-[0.98]
                          bg-ink/5 border-ink/15 text-ink-2 disabled:opacity-40">
             Tøm
           </button>

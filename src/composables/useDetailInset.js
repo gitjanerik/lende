@@ -168,7 +168,8 @@ export function useDetailInset({
     // og samme declutter (lib/labelDeclutter.js). Skjulingen er `visibility`
     // og ikke `display`: et skjult navn må fortsatt kunne MÅLES i neste pass.
     const arkSkala = Math.min(3, Math.max(1, mapW / 4000))
-    const brukerSkala = Number(src.style.getPropertyValue('--label-scale')) || 1
+    const brukerSkala = Number(src.style.getPropertyValue('--tekst-bruker'))
+      || Number(src.style.getPropertyValue('--label-scale')) || 1
     // Insetet er et eget SVG og arver ikke rotas strek-variabel; uten denne
     // tegnes det med nøytral skala, altså tykkere enn kartet bak.
     const brukerStrek = Number(src.style.getPropertyValue('--strek-bruker')) || 1

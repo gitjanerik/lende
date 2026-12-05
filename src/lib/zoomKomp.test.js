@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { strekZoomKomp, nullstillZoomKomp, STREK_KNEKK_PX_PER_M, STREK_VEKST } from './zoomKomp.js'
+import {
+  strekZoomKomp, nullstillZoomKomp, STREK_KNEKK_PX_PER_M, STREK_VEKST,
+  tekstZoomKomp, arkSkriftSkala, TEKST_KNEKK_PX_PER_MM, TEKST_VEKST,
+} from './zoomKomp.js'
 
 describe('strekZoomKomp', () => {
   it('rører ikke kartet under knekket', () => {
@@ -24,11 +27,68 @@ describe('strekZoomKomp', () => {
   })
 })
 
+describe('tekstZoomKomp', () => {
+  const MM = 96 / 25.4
+  // px per bakke-meter der et ark med gitt bredde når knekket
+  const knekk = (bredde) => TEKST_KNEKK_PX_PER_MM / (MM * arkSkriftSkala(bredde))
+
+  it('rører ikke skriften under knekket', () => {
+    for (const b of [2000, 8000, 16000]) {
+      expect(tekstZoomKomp(knekk(b) * 0.5, b)).toBe(1)
+      expect(tekstZoomKomp(knekk(b), b)).toBe(1)
+    }
+    expect(tekstZoomKomp(NaN, 4000)).toBe(1)
+  })
+  it('knekket følger arkets skriftskala: store ark når det tidligere', () => {
+    expect(arkSkriftSkala(2000)).toBe(1)
+    expect(arkSkriftSkala(8000)).toBe(2)
+    expect(arkSkriftSkala(40000)).toBe(3)
+    expect(arkSkriftSkala(undefined)).toBe(1)
+    const p = knekk(4000) * 0.8
+    expect(tekstZoomKomp(p, 4000)).toBe(1)
+    expect(tekstZoomKomp(p, 8000)).toBeLessThan(1)
+  })
+  it('er kontinuerlig i knekket og faller monotont', () => {
+    expect(tekstZoomKomp(knekk(4000) * 1.0001, 4000)).toBeCloseTo(1, 3)
+    let forrige = 1
+    for (let p = knekk(4000) * 1.2; p < 20; p *= 1.3) {
+      const k = tekstZoomKomp(p, 4000)
+      expect(k).toBeLessThan(forrige)
+      forrige = k
+    }
+  })
+  // Selve bestillingen: et stedsnavn (5,8 mm) blir aldri en plakat.
+  it('et stedsnavn holder seg under 40 px helt inn til 10 px per meter', () => {
+    for (const b of [4000, 8000, 16000]) {
+      const p = 10
+      const px = 5.8 * arkSkriftSkala(b) * MM * p * tekstZoomKomp(p, b)
+      expect(px).toBeLessThan(40)
+      // … og er ikke mindre enn i knekket: skriften krymper aldri av å zoome inn.
+      expect(px).toBeGreaterThan(5.8 * TEKST_KNEKK_PX_PER_MM)
+    }
+  })
+  it('skriften på skjermen vokser med VEKST-potensen over knekket', () => {
+    const p0 = knekk(4000)
+    const skjerm = (p) => p * tekstZoomKomp(p, 4000)
+    expect(skjerm(p0 * 4) / skjerm(p0)).toBeCloseTo(Math.pow(4, TEKST_VEKST), 6)
+  })
+})
+
 describe('nullstillZoomKomp', () => {
-  const falsk = (vars) => ({ style: {
-    getPropertyValue: (n) => vars[n] ?? '',
-    setProperty: (n, v) => { vars[n] = v },
-  } })
+  const falsk = (vars, klasser = new Set()) => ({
+    style: {
+      getPropertyValue: (n) => vars[n] ?? '',
+      setProperty: (n, v) => { vars[n] = v },
+    },
+    classList: { remove: (k) => klasser.delete(k) },
+  })
+  it('setter skriften tilbake til brukerens verdi og fjerner glorie-klassen', () => {
+    const vars = { '--tekst-bruker': '1.25', '--label-scale': '0.2' }
+    const klasser = new Set(['isom-map', 'navn-komp'])
+    nullstillZoomKomp(falsk(vars, klasser))
+    expect(vars['--label-scale']).toBe('1.25')
+    expect(klasser.has('navn-komp')).toBe(false)
+  })
   it('setter streken tilbake til brukerens verdi', () => {
     const vars = { '--strek-bruker': '0.31', '--stroke-scale': '0.12' }
     nullstillZoomKomp(falsk(vars))

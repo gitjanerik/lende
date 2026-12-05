@@ -1,64 +1,113 @@
-// GPS-prikken: blå prikk med hvit halo og en nøyaktighetsring rundt.
-// Trukket ut av useSymbolRenderers i v6.5.0 fordi Fritt lende tegner den samme
-// prikken uten å ta med resten av symbol-rendrerne.
+// GPS-merket: blå prikk med hvit ring, nøyaktighetsskive, kurs-nese og puls.
 //
 // Ren DOM-funksjon — tar laget den skal tegne i og en px→brukerenhet-omregner,
 // så den kan testes med linkedom.
+//
+// STØRRELSENE ER SKJERM-PIKSLER (via pxToUserUnits), også strekbreddene:
+// non-scaling-stroke virker ikke når SVG-en CSS-transformeres av pinch-zoom.
+//
+// v9.0.0 — MERKET ER STØRRE OG KAN SI FRA. Det var 14 px og forsvant i et tett
+// stinett, der alt annet også er små streker og prikker. Tre grep:
+//   • Prikken er 18 px med 3 px hvit ring (23 px med konturen), i en mettet blå
+//     ingen annen ting på et turkart har.
+//   • PULSEN er tre ringer som brer seg ut når kallstedet ber om oppmerksomhet
+//     (posisjonen ble slått på, eller man ba om å bli sentrert). Bevegelse er
+//     det eneste øyet finner av seg selv i et tett kart — men den varer i fem
+//     sekunder og ikke evig: en ring som alltid pulserer er en ring man slutter
+//     å se, og den holder skjermen opptatt hele turen.
+//   • KURS-NESA peker dit man GÅR. Den leser GPS-kursen (`coords.heading`), som
+//     bare finnes i fart. Kompass-kjegla fra før v5.2.2 er IKKE tilbake: den
+//     drev hit og dit når man sto stille, som er nettopp når kartet leses.
+//     Kallstedet eier fartsterskelen; uten `kursDeg` tegnes ingen nese.
 
 const NS = 'http://www.w3.org/2000/svg'
 
-// Dynamiske skjerm-størrelser. Dot er fast 14 CSS-px. Accuracy-ringen
-// reflekterer ekte fysisk usikkerhet (i meter) men cappes på ~28 CSS-px radius
-// slik at dårlig GPS (urban / tog / tunnel) ikke språker ringen utover halve
-// skjermen og dømmer kart-innholdet.
-// v8.5.3: stroke-bredder via pxToUserUnits — non-scaling-stroke virker ikke når
-// SVG-en CSS-transformeres av pinch-zoom-wrapperen, så stroke ble fete på høy
-// zoom og det blå fyllet forsvant under den hvite kantlinjen. Nå skaleres
-// bredden eksplisitt på samme måte som radius.
-// Retningskjegla ble fjernet i v5.2.2 — den drev hit og dit når man sto stille,
-// som er nettopp når kartet leses.
-export function tegnBrukerPrikk(layer, { x, y, accuracyM, pxToUserUnits }) {
+export const PRIKK_BLA = '#2563eb'
+/** Tre pulser à 1,6 s. Må stemme med `.bruker-puls` i MapViews stilark. */
+export const PULS_VARIGHET_MS = 4800
+
+function sirkel(doc, x, y, r, attr) {
+  const el = doc.createElementNS(NS, 'circle')
+  el.setAttribute('cx', x)
+  el.setAttribute('cy', y)
+  el.setAttribute('r', r)
+  for (const [k, v] of Object.entries(attr)) el.setAttribute(k, v)
+  return el
+}
+
+/**
+ * @param {Element} layer
+ * @param {object} o
+ * @param {number|null} o.x, o.y           posisjon i brukerenheter (bakke-meter)
+ * @param {number} [o.accuracyM]           GPS-nøyaktighet i meter
+ * @param {(px:number)=>number} o.pxToUserUnits
+ * @param {number|null} [o.kursDeg]        kurs over bakken, grader med klokka fra
+ *                                         KARTETS nord; null = ingen nese
+ * @param {number|null} [o.pulsAlderMs]    ms siden pulsen ble bedt om; null = ingen
+ */
+export function tegnBrukerPrikk(layer, { x, y, accuracyM, pxToUserUnits, kursDeg = null, pulsAlderMs = null }) {
   if (!layer) return
   layer.replaceChildren()
   if (x == null || y == null) return
   const acc = accuracyM ?? 30
 
-  const dotR = pxToUserUnits(7)         // ~14 CSS-px diameter
-  const dotStroke = pxToUserUnits(1.6)  // tynn hvit halo
-  const minRingR = pxToUserUnits(12)    // ringen blir aldri mindre enn dot+halo
-  const maxRingR = pxToUserUnits(28)    // visuelt cap
+  const dotR = pxToUserUnits(9)
+  const dotStroke = pxToUserUnits(3)
+  const ytre = dotR + dotStroke / 2
+  // Skiva blir aldri mindre enn merket selv, og dårlig GPS (by, tog, tunnel)
+  // får ikke sprenge den utover kartet.
+  const minRingR = pxToUserUnits(16)
+  const maxRingR = pxToUserUnits(36)
   const ringR = Math.min(maxRingR, Math.max(minRingR, acc))
-  const ringStroke = pxToUserUnits(0.8)
 
   const doc = layer.ownerDocument
-  const ring = doc.createElementNS(NS, 'circle')
-  ring.setAttribute('cx', x)
-  ring.setAttribute('cy', y)
-  ring.setAttribute('r', ringR)
-  ring.setAttribute('fill', 'rgba(56, 189, 248, 0.10)')
-  ring.setAttribute('stroke', 'rgba(56, 189, 248, 0.40)')
-  ring.setAttribute('stroke-width', ringStroke)
-  layer.appendChild(ring)
+  layer.appendChild(sirkel(doc, x, y, ringR, {
+    fill: 'rgba(37, 99, 235, 0.12)',
+    stroke: 'rgba(37, 99, 235, 0.45)',
+    'stroke-width': pxToUserUnits(1),
+  }))
 
-  // Mørk ytterkontur rundt den hvite ringen (v6.5.48). Den hvite ringen alene
-  // måler 1,05:1 mot ISOM-kartets kremgule bunn — altså ingen kontur i det hele
-  // tatt der prikken oftest står. Konturen ligger UTENFOR den hvite, så prikken
-  // beholder sin lyse ring mot mørk skog og får en mørk mot lys mark.
-  const kontur = doc.createElementNS(NS, 'circle')
-  kontur.setAttribute('cx', x)
-  kontur.setAttribute('cy', y)
-  kontur.setAttribute('r', dotR + dotStroke)
-  kontur.setAttribute('fill', 'none')
-  kontur.setAttribute('stroke', 'rgba(15, 23, 42, 0.55)')
-  kontur.setAttribute('stroke-width', dotStroke * 0.6)
-  layer.appendChild(kontur)
+  if (pulsAlderMs != null && pulsAlderMs < PULS_VARIGHET_MS) {
+    const puls = sirkel(doc, x, y, ytre, {
+      fill: 'none',
+      stroke: PRIKK_BLA,
+      'stroke-width': pxToUserUnits(2.5),
+      class: 'bruker-puls',
+    })
+    // Laget tegnes om for hver fix og hvert zoom-hakk. Negativ forsinkelse lar
+    // animasjonen fortsette der den var, i stedet for å starte på nytt.
+    puls.setAttribute('style', `animation-delay: -${Math.max(0, Math.round(pulsAlderMs))}ms`)
+    layer.appendChild(puls)
+  }
 
-  const dot = doc.createElementNS(NS, 'circle')
-  dot.setAttribute('cx', x)
-  dot.setAttribute('cy', y)
-  dot.setAttribute('r', dotR)
-  dot.setAttribute('fill', '#0ea5e9')
-  dot.setAttribute('stroke', '#fff')
-  dot.setAttribute('stroke-width', dotStroke)
-  layer.appendChild(dot)
+  if (Number.isFinite(kursDeg)) {
+    const spiss = pxToUserUnits(21)
+    const rot = pxToUserUnits(12.5)
+    const halv = pxToUserUnits(6.5)
+    const nese = doc.createElementNS(NS, 'path')
+    nese.setAttribute('d',
+      `M${x},${y - spiss} L${x + halv},${y - rot} L${x - halv},${y - rot} Z`)
+    nese.setAttribute('transform', `rotate(${kursDeg} ${x} ${y})`)
+    nese.setAttribute('fill', PRIKK_BLA)
+    nese.setAttribute('stroke', '#fff')
+    nese.setAttribute('stroke-width', pxToUserUnits(1.5))
+    nese.setAttribute('stroke-linejoin', 'round')
+    nese.setAttribute('data-kurs', '')
+    layer.appendChild(nese)
+  }
+
+  // Mørk kontur UTENFOR den hvite ringen: hvitt alene måler 1,05:1 mot kartets
+  // lyse bunn, altså ingen kant der prikken oftest står.
+  layer.appendChild(sirkel(doc, x, y, ytre + pxToUserUnits(0.5), {
+    fill: 'none',
+    stroke: 'rgba(15, 23, 42, 0.6)',
+    'stroke-width': pxToUserUnits(1),
+  }))
+
+  layer.appendChild(sirkel(doc, x, y, dotR, {
+    fill: PRIKK_BLA,
+    stroke: '#fff',
+    'stroke-width': dotStroke,
+    'data-prikk': '',
+  }))
 }

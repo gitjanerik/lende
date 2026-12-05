@@ -19,6 +19,20 @@ describe('useFloatAboveSheets', () => {
     expect(hidden.value).toBe(false)
   })
 
+  // Dokka (v9.0.0) står i bunnen når ingen ark er åpne: da hviler elementet
+  // OVER den. Et ark på peek har tatt dokkas plass, og da teller bare arket.
+  it('hviler over det som står i bunnen (restPx), og følger det reaktivt', () => {
+    const rest = ref(88)
+    const { bottomStyle } = useFloatAboveSheets([sheet(76, 400, false)], { restPx: rest })
+    expect(bottomStyle.value).toBe('calc(env(safe-area-inset-bottom, 0px) + 100px)')
+    rest.value = 0
+    expect(bottomStyle.value).toBe(BASE)
+  })
+  it('restPx gjelder ikke når et ark står på peek', () => {
+    const { bottomStyle } = useFloatAboveSheets([sheet(76, 76)], { restPx: () => 88 })
+    expect(bottomStyle.value).toBe('88px')
+  })
+
   it('dokker rett over peek-kanten uten safe-area', () => {
     const { bottomStyle, hidden } = useFloatAboveSheets([sheet(76, 76)])
     expect(bottomStyle.value).toBe('88px')

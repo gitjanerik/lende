@@ -582,8 +582,9 @@ function formatDistance(m) {
           <div class="px-3 pb-2.5 pl-[2.375rem]">
             <p>
               Du kan trykke-og-holde et par sekunder i kartet for å åpne infopanelet
-              du ser her. Vil du finjustere strek eller relieff, drar du håndtaket
-              under snarvei-raden øverst helt ned — eller trykker på knappen «Stil».
+              du ser her. Ett trykk på tomt kart rydder bort knappene, og ett til
+              henter dem tilbake. Vil du finjustere strek eller relieff, drar du
+              håndtaket på snarveiene nederst helt opp — eller trykker på knappen «Stil».
             </p>
             <!-- Kun for inviterte (chat-token i localStorage) — uinviterte skal
                  ikke se at funksjonen finnes, som for FAB-en. -->

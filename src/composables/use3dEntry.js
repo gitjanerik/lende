@@ -61,26 +61,16 @@ export function use3dEntry({
   const stiSelectedRoute = computed(() =>
     sti.routes.value[sti.selectedRouteIdx.value] ?? null)
 
-  const tour3dPinVisible = computed(() =>
-    (sti.mode.value === 'showing' || sti.mode.value === 'following') &&
-    !!stiSelectedRoute.value && !!sti.start.value && !!meta.value && !view3dOpen.value)
-
-  // Samme knapp i målenden. Ved rundtur er mål == start, og da ville de to ligget
-  // oppå hverandre — der holder den ene.
-  const tour3dEndPinVisible = computed(() =>
-    tour3dPinVisible.value && !sti.isLoop.value && !!sti.destination.value)
-
-  const tour3dPinElRef = ref(null)
-  const tour3dEndPinElRef = ref(null)
-
+  // 3D-PINNENE I RUTAS ENDER ER BORTE (v9.0.0). De var tredje og fjerde inngang
+  // til samme handling som «Vis turen i 3D» i rute-panelet, og de lå oppå
+  // nettopp start og mål — de to stedene man ser etter i et tett stinett.
   function place3dPin(el, p, visible) {
     if (!el) return
     const wrap = wrapperRef.value?.getBoundingClientRect()
     if (!p || !visible || !wrap) return
     const scr = svgToClient(p.svgX, p.svgY)
     if (!scr) return
-    // Skjul (ikke flytt) når punktet er panorert utenfor kartflaten —
-    // chips-knappen «Vis turen i 3D» dekker det tilfellet.
+    // Skjul (ikke flytt) når punktet er panorert utenfor kartflaten.
     const inside = scr.x >= wrap.left && scr.x <= wrap.right && scr.y >= wrap.top && scr.y <= wrap.bottom
     el.style.visibility = inside ? 'visible' : 'hidden'
     el.style.left = (scr.x - wrap.left) + 'px'
@@ -96,13 +86,11 @@ export function use3dEntry({
   function settInnsjoPinEl(el, i) { innsjoPinElRefs[i] = el }
 
   function positionTour3dPin() {
-    place3dPin(tour3dPinElRef.value, sti.start.value, tour3dPinVisible.value)
-    place3dPin(tour3dEndPinElRef.value, sti.destination.value, tour3dEndPinVisible.value)
     innsjoPinner.value.forEach((p, i) => {
       place3dPin(innsjoPinElRefs[i], { svgX: p.x, svgY: p.y }, true)
     })
   }
-  const harPinner = () => tour3dPinVisible.value || innsjoPinner.value.length > 0
+  const harPinner = () => innsjoPinner.value.length > 0
   let tour3dPinRaf = 0
   function tour3dPinRafLoop() {
     positionTour3dPin()
@@ -112,8 +100,7 @@ export function use3dEntry({
       tour3dPinRaf = 0
     }
   }
-  watch([tour3dPinVisible, tour3dEndPinVisible, () => sti.start.value, () => sti.destination.value,
-    scale, translateX, translateY, rotation], positionTour3dPin)
+  watch([scale, translateX, translateY, rotation], positionTour3dPin)
   // Knappene finnes først etter neste render; posisjonér dem da.
   watch(innsjoPinner, () => requestAnimationFrame(positionTour3dPin))
   watch(animating, (v) => {
@@ -392,7 +379,6 @@ export function use3dEntry({
     // tilstand vieweren og malen leser
     view3dOpen, view3dLoading, view3dComp, view3dData, tour3dError,
     // 3D-pin ved start/mål av en planlagt rute
-    tour3dPinVisible, tour3dEndPinVisible, tour3dPinElRef, tour3dEndPinElRef,
     positionTour3dPin,
     // innsjø-volumet
     innsjoPinner, settInnsjoPinEl,
