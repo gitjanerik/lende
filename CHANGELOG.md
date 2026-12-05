@@ -1,3 +1,9 @@
+## 2026-12-05 — v9.0.9: Dokkas håndtak får egen flate
+
+Håndtaket øverst i snarvei-dokka var fortsatt vanskelig å se, også med den inverterte streken fra v9.0.8. Bula er nå fylt med den samme skiva som snarvei-knappene, og håndtak-streken står i blekk på den — en brikke som leses likt uansett om kartet under er vann, skog eller tette høydekurver. Ramma rundt dokka går tilbake til en fast strek i arkets motsatte valør med glorie (v9.0.7), og kontrast-testen for den er tilbake.
+
+---
+
 ## 2026-12-05 — v9.0.8: Dokkas ramme skifter med kartet under
 
 Ramma og håndtaket i dokka hadde én fast farge per kart-valør. Nå er streken et vindu som viser kartet bak invertert, i gråtoner og med hard kontrast (`backdrop-filter`), med 88 % dekkevne: mørk over lyst vann og åpen mark, lys over mørk skog og tykke kurver. Formen er en CSS-maske av den samme banen som før. `mix-blend-mode: difference` ble prøvd først og målt ubrukelig — dokkas `z-index` isolerer blandingen, og streken ble hvit. En svak mørk glorie ligger under for den ene tonen filteret ikke skiller (mellomgrå). Sett i Chromium på lyst kart; ikke prøvd på telefon.

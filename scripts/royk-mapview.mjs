@@ -2579,7 +2579,7 @@ const SJEKKER = [
       const m = await page.evaluate(() => {
         const snar = document.querySelector('.snarvei-handle')
         const pille = document.querySelector('.snarvei-pille')
-        const bane = document.querySelector('.snarvei-ramme path')
+        const bane = document.querySelector('.snarvei-ramme__strek')
         const b = snar?.getBoundingClientRect()
         const p = pille?.getBoundingClientRect()
         // Banens ytterste punkt, lest av SKJERMBOKSEN og ikke av `getBBox`:

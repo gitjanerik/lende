@@ -395,13 +395,8 @@ let rammeRo = null
 const buleBredde = computed(() => (sorterer.value ? 0 : RAMME.buleBredde))
 const rammeSvgH = computed(() =>
   rammeHoyde(rammeH.value, { bule: buleBredde.value, skala: props.uiTextScale || 1 }))
-const rammeMaske = computed(() => {
-  const w = rammeB.value, h = rammeSvgH.value
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}'>`
-    + `<path d='${rammeD.value}' fill='none' stroke='#000' stroke-width='${RAMME.strek}' stroke-linejoin='round'/></svg>`
-  const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-  return { width: `${w}px`, height: `${h}px`, maskImage: url, WebkitMaskImage: url }
-})
+// Bula fylles med skiva: banen klippes til alt under bunnlinja (før speilingen).
+const buleKlippId = `snarvei-bule-${Math.random().toString(36).slice(2, 8)}`
 const rammeD = computed(() => rammeBane({
   w: rammeB.value, h: rammeH.value,
   bule: buleBredde.value, skala: props.uiTextScale || 1,
@@ -1017,7 +1012,7 @@ function celleTransform(i) {
          kunne markeres. -->
     <div ref="pilleRef"
          class="snarvei-pille pointer-events-auto flex flex-col items-stretch touch-none select-none"
-         :class="sorterer ? 'snarvei-pille--utenbule' : ''"
+         :class="[sorterer ? 'snarvei-pille--utenbule' : '', (kartMork ?? mork) ? 'snarvei-pille--kartmork' : '']"
          @pointerdown="onDraStart"
          :style="{ maxWidth: `calc(100vw - ${KANT_PX}px)`, maxHeight: PILLE_MAKS_H,
                    visibility: maalt ? 'visible' : 'hidden' }">
@@ -1046,11 +1041,14 @@ function celleTransform(i) {
       <svg v-if="rammeD" class="snarvei-ramme" aria-hidden="true" focusable="false"
            :width="rammeB" :height="rammeSvgH"
            :viewBox="`0 0 ${rammeB} ${rammeSvgH}`">
-        <path class="snarvei-ramme__glorie" :d="rammeD" fill="none"
-              :stroke-width="RAMME.strek + 2" stroke-linejoin="round" />
+        <clipPath v-if="buleBredde" :id="buleKlippId">
+          <rect x="0" :y="rammeH - RAMME.strek" :width="rammeB" :height="rammeSvgH" />
+        </clipPath>
+        <path v-if="buleBredde" class="snarvei-ramme__bule" :d="rammeD"
+              :clip-path="`url(#${buleKlippId})`" />
+        <path class="snarvei-ramme__strek" :d="rammeD" fill="none"
+              :stroke-width="RAMME.strek" stroke-linejoin="round" />
       </svg>
-      <div v-if="rammeD" class="snarvei-ramme snarvei-ramme__strek" aria-hidden="true"
-           :style="rammeMaske"></div>
       <!-- SKROLL-BOKSEN (v7.8.4). Taket over står på PILLA, og innholdet ruller
            inne i den — men bare det som TÅLER å rulle. Håndtaket står UTENFOR,
            som siste barn av pilla, nettopp fordi det var det som forsvant: en
@@ -1208,13 +1206,15 @@ function celleTransform(i) {
    så en `overflow: hidden` her ville klippet nettopp den. Rulleboksen inni har
    sin egen, og den er den som skal klippe.
 
-   RAMMA SKIFTER MED DET SOM LIGGER UNDER (v9.0.8): streken er et vindu som
-   viser kartet bak INVERTERT, i gråtoner og med hard kontrast — mørk over
-   lyst vann, lys over mørk skog. `backdrop-filter` og ikke `mix-blend-mode`,
-   og det er målt: blandingen ser bare bakteppet i sin egen stablekontekst, og
-   dokkas `z-index` gjør den til en hvit strek. Formen er en maske av samme
-   bane som SVG-en. Kontrast-leddet har ett blindpunkt (nøyaktig mellomgrå),
-   så en svak mørk glorie ligger under som vanlig strek.
+   RAMMA STÅR I KONTRAST TIL ARKET (v9.0.7): arkets motsatte valør, med en
+   glorie i arkets egen bak. Fargene velges av `--kartmork`-klassen, som følger
+   ARKET og ikke UI-temaet; `kartFlate.test.js` leser dem herfra og måler dem.
+
+   BULA ER FYLT MED SKIVA (v9.0.9), og håndtaket er blekk på den — samme par
+   som cellene. En strek som skulle lese seg selv mot kartet (v9.0.7) eller
+   invertere det (v9.0.8, `backdrop-filter`) var aldri tydelig nok over skog
+   og kurver; en brikke i knappenes materiale er det uansett hva som ligger
+   under. Fyllet er banen klippet til det som ligger utenfor boksen.
 
    SORTERINGS-MODUS HAR INGEN BULE. Der er håndtaket byttet ut med en footer i
    full bredde, og en utbuling rundt ingenting er bare en bulk. `buleBredde`
@@ -1226,7 +1226,8 @@ function celleTransform(i) {
   /* BULA STIKKER OPP UTENFOR BOKSEN, og layouten vet det ikke. Uten denne
      margen legger «Sorter snarveier» / «Stil» seg oppå bula. */
   margin-top: var(--bule-d, 18px);
-  --ramme-glorie: rgba(0, 0, 0, 0.28);
+  --ramme: #1c1917;
+  --ramme-glorie: rgba(255, 255, 255, 0.78);
   /* MÅLENE PÅ BULA SETTES AV `flateStil` PÅ YTTERSTE BOKS, og fallbacken står
      som andre argument i hver `var()` — ikke som en deklarasjon her. En
      `--bunn-h: 9px` på denne regelen ville VUNNET over den arvede verdien
@@ -1249,17 +1250,15 @@ function celleTransform(i) {
   pointer-events: none;
   overflow: visible;
 }
-.snarvei-ramme__glorie { stroke: var(--ramme-glorie); }
-.snarvei-ramme__strek,
-.snarvei-handle__strek::after {
-  -webkit-backdrop-filter: invert(1) grayscale(1) contrast(6);
-  backdrop-filter: invert(1) grayscale(1) contrast(6);
-  opacity: 0.88;
+.snarvei-pille--kartmork {
+  --ramme: #f4f4f5;
+  --ramme-glorie: rgba(0, 0, 0, 0.6);
 }
 .snarvei-ramme__strek {
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
+  stroke: var(--ramme);
+  filter: drop-shadow(0 0 1px var(--ramme-glorie)) drop-shadow(0 0 1px var(--ramme-glorie));
 }
+.snarvei-ramme__bule { fill: var(--color-overlay, #111); }
 
 /* Sorterings-modus har ingen bule, og da er det ingenting å holde av plass til. */
 .snarvei-pille--utenbule { margin-top: 0; }
@@ -1279,6 +1278,8 @@ function celleTransform(i) {
   padding-bottom: calc(var(--bule-d, 18px) * 0.3);
   width: var(--bule-b, 68px);
   height: var(--bule-d, 18px);
+  /* Over ramma: SVG-en står senere i DOM-en og ville malt bulas fyll over streken. */
+  z-index: 1;
 }
 /* TRYKKFLATA ER STØRRE ENN BULA, OG DEN VOKSER BARE INN I PILLA (v7.8.21).
    Bula er 18 px dyp fordi det er så dypt en strek kan bule uten å bli en boks —
@@ -1300,14 +1301,8 @@ function celleTransform(i) {
   width: 42%;
   height: 4px;
   border-radius: 999px;
-  position: relative;
-  box-shadow: 0 0 0 1px var(--ramme-glorie);
-}
-.snarvei-handle__strek::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  background: var(--color-ink);
+  transition: transform 0.15s ease;
 }
 
 /* Snarvei-cella: ikon over etikett, med sin EGEN mørkegrå flate (v7.5.0).
@@ -1561,6 +1556,11 @@ function celleTransform(i) {
 
 /* Håndtaket har ingen egen flate — det er streken som er knappen — men
    trykkflata skal svare, så hover/aktiv tar streken og ikke boksen. */
+.snarvei-handle:hover .snarvei-handle__strek,
+.snarvei-handle:active .snarvei-handle__strek {
+  transform: scaleX(1.12);
+}
+
 /* SIKKERHETSNETT i den umålte tilstanden: der er raden en flex-rad med
    etikettene på, og den skal BRYTE framfor å klippe en knapp ut over
    skjermkanten om målingen skulle glippe et bilde. */
