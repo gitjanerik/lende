@@ -389,9 +389,37 @@ const SJEKKER = [
         throw new Error(`krysshåret sentrerte ikke: ${tilbake.viewBox} mot ${pa.viewBox}`)
       }
 
+      // v8.0.34: insetet viste ALLE navn, i en skrift som vokste med hvert
+      // knip — navn oppå hverandre i 60 px på et tett ark. Zoom inn og mål
+      // det man ser: ingen etikett høyere enn en lesbar linje, og ingen to
+      // synlige oppå hverandre. Demokartet har ingen navn; da måles bare at
+      // passet kjører uten å kaste.
+      await page.mouse.move(midt.x, midt.y)
+      for (let i = 0; i < 10; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(30) }
+      await page.waitForTimeout(300)
+      const navn = await page.evaluate(() => {
+        const svg = document.querySelector('.drawer-shell div[class*="aspect-"] svg')
+        const B = svg.getBoundingClientRect()
+        const r = [...svg.querySelectorAll('text[data-label]:not([data-label="veinummer"])')]
+          .filter((t) => t.style.visibility !== 'hidden' && !t.closest('defs'))
+          .map((t) => t.getBoundingClientRect())
+          .filter((q) => q.width && q.right > B.left && q.left < B.right
+            && q.bottom > B.top && q.top < B.bottom)
+        let oppa = 0
+        for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+          if (r[i].left < r[j].right && r[j].left < r[i].right
+              && r[i].top < r[j].bottom && r[j].top < r[i].bottom) oppa++
+        }
+        return { n: r.length, oppa, hoyest: Math.round(Math.max(0, ...r.map((q) => Math.min(q.height, q.width)))) }
+      })
+      if (navn.hoyest > 40) throw new Error(`en etikett i insetet er ${navn.hoyest} px høy etter zoom`)
+      if (navn.oppa) throw new Error(`${navn.oppa} par av synlige etiketter ligger oppå hverandre i insetet`)
+      await page.locator('[aria-label="Sentrer detaljkartet på punktet"]').first().click()
+
       await page.locator('button[aria-label="Lukk"]').first().click()
       await page.waitForTimeout(400)
-      return `av → arket ruller, på → ${flyttet.viewBox.split(' ')[0]} og krysshåret tilbake`
+      return `av → arket ruller, på → ${flyttet.viewBox.split(' ')[0]} og krysshåret tilbake; `
+        + `${navn.n} etiketter etter zoom, ingen oppå hverandre`
     },
   },
   {

@@ -5,6 +5,19 @@
 // identiske med før flyttingen; watch-en som kaller buildDetailInset ligger
 // fortsatt i MapView.
 
+import { declutter } from '../lib/labelDeclutter.js'
+
+// Tekst i insetet holder FAST SKJERMSTØRRELSE (v8.0.34): px per katalog-mm.
+// Katalogens mm er bakke-meter i viewBox-en, så uten dette vokser «Stedsnavn»
+// (7,2 mm × arkskala ≈ 54 m på et 8 km-ark) til en tredel av bildet ved 150 m
+// synlig bredde. 3 gir 22 px for det største stedsnavnet og 7 px for de minste tallene.
+const PX_PER_MM = 3
+const HALO_PX = 2.2
+const MM_TIL_ENHET = 96 / 25.4
+// Tall-etiketter er det lupa finnes for å vise; de slipper celle-kvoten og
+// møter bare kollisjonstesten.
+const TALL_LABELS = new Set(['dybde-tall', 'kontur-tall', 'vann-tall', 'peak-ele'])
+
 export function useDetailInset({
   detailInsetRef, svgHostRef, contextMenuPoint, detachedDetailLayers,
   rotation, roadRefUprightDeg, meta, DETAIL_INSET_M, insetGesterPa,
@@ -73,10 +86,9 @@ export function useDetailInset({
       el.classList.remove('vp-cull', 'name-lod-off')
     }
 
-    // Vis ALLE navn i inset-en (på land er det rikelig plass ved denne zoomen):
-    // overstyr både 'navn'-toggelen, stedsnavn-lagene og navn-LOD-en som ellers
-    // skjuler overlappende stedsnavn på hovedkartet. Inset-en er en detalj-lupe
-    // — her vil brukeren se alt som finnes.
+    // Alle navne-LAG er på i inset-en, uansett hovedkartets brytere. Hvilke
+    // enkeltnavn som faktisk vises avgjør insetets EGEN tynning (`tynn` under)
+    // — hovedkartets `name-lod-off` gjelder et annet utsnitt og en annen zoom.
     for (const g of svg.querySelectorAll('[data-layer="navn"], [data-layer^="stedsnavn"]')) {
       g.style.display = ''
     }
@@ -147,7 +159,71 @@ export function useDetailInset({
     host.appendChild(svg)
     const mapW = meta.value?.widthM ?? DETAIL_INSET_M
     const mapH = meta.value?.heightM ?? DETAIL_INSET_M
-    insetKontroll = attachInsetPanZoom(svg, p.svgX, p.svgY, mapW, mapH)
+
+    // ── Tekststørrelse + tynning (v8.0.34) ────────────────────────────────
+    // «Vis alt» var regelen til v8.0.33, og på et tett ark ga den et bilde av
+    // navn oppå hverandre i en skrift som vokste med hvert knip. Nå gjør
+    // insetet det hovedkartet gjør, i sitt eget skjermrom: fast skriftstørrelse
+    // og samme declutter (lib/labelDeclutter.js). Skjulingen er `visibility`
+    // og ikke `display`: et skjult navn må fortsatt kunne MÅLES i neste pass.
+    const arkSkala = Math.min(3, Math.max(1, mapW / 4000))
+    const brukerSkala = Number(src.style.getPropertyValue('--label-scale')) || 1
+    const halo = document.createElementNS(ns, 'style')
+    halo.textContent = '.isom-map [data-label] { stroke-width: var(--inset-halo, 1px) !important; }'
+    svg.appendChild(halo)
+    const R = DETAIL_INSET_M / 2 + 150
+    const etiketter = [...svg.querySelectorAll('text[data-label]')].filter((t) => {
+      if (t.closest('defs') || t.dataset.label === 'veinummer') return false
+      const x = Number(t.getAttribute('x')), y = Number(t.getAttribute('y'))
+      // Uten lesbar posisjon (tspan/transform) kan vi ikke forhåndssile.
+      if (!Number.isFinite(x) || !Number.isFinite(y) || t.closest('svg') !== svg) return true
+      return Math.abs(x - p.svgX) < R && Math.abs(y - p.svgY) < R
+    }).map((t, i) => ({ el: t, id: String(i), tall: TALL_LABELS.has(t.dataset.label), score: 0 }))
+    let maaltScore = false
+    let forrige = new Set()
+    let ventende = 0
+    const tynnNaa = (vw, forsok = 0) => {
+      ventende = 0
+      if (!svg.isConnected) return
+      const boks = svg.getBoundingClientRect()
+      if (!boks.width) {   // skuffa er midt i åpne-animasjonen
+        if (forsok < 30) ventende = requestAnimationFrame(() => tynnNaa(vw, forsok + 1))
+        return
+      }
+      const pxPerEnhet = boks.width / vw
+      // Aldri STØRRE enn arkets egen skrift: helt utzoomet er den alt passe.
+      const skala = Math.min(1, PX_PER_MM / (arkSkala * MM_TIL_ENHET * pxPerEnhet)) * brukerSkala
+      svg.style.setProperty('--label-scale', skala.toFixed(4))
+      svg.style.setProperty('--inset-halo', `${(HALO_PX / pxPerEnhet).toFixed(3)}px`)
+      // Rangering = skriftstørrelse: det katalogen setter størst, er viktigst.
+      if (!maaltScore) {
+        for (const e of etiketter) e.score = parseFloat(getComputedStyle(e.el).fontSize) || 0
+        maaltScore = true
+      }
+      const kandidater = []
+      for (const e of etiketter) {
+        const r = e.el.getBoundingClientRect()
+        if (!r.width || r.right < boks.left || r.left > boks.right
+            || r.bottom < boks.top || r.top > boks.bottom) continue
+        kandidater.push({
+          id: e.id, score: e.score, group: e.tall ? 'priority' : 'navn',
+          sx: (r.left + r.right) / 2 - boks.left, sy: (r.top + r.bottom) / 2 - boks.top,
+          halfW: r.width / 2, halfH: r.height / 2,
+        })
+      }
+      const synlige = declutter(kandidater, { cellPx: 120, K: 2, pad: 3, prevShown: forrige })
+      const iBildet = new Set(kandidater.map((k) => k.id))
+      for (const e of etiketter) {
+        e.el.style.visibility = iBildet.has(e.id) && !synlige.has(e.id) ? 'hidden' : ''
+      }
+      forrige = synlige
+    }
+    const tynn = (vw) => {
+      if (ventende) cancelAnimationFrame(ventende)
+      ventende = requestAnimationFrame(() => tynnNaa(vw))
+    }
+
+    insetKontroll = attachInsetPanZoom(svg, p.svgX, p.svgY, mapW, mapH, tynn)
     // Bryteren står utenfor insetet og overlever en rebygging — det ferske
     // SVG-et må derfor få tilstanden med seg, ellers er gestene av rett etter
     // at man maksimerte med bryteren på.
@@ -158,7 +234,7 @@ export function useDetailInset({
   // vindu sentrert på long-press-punktet er roambart; start-visningen er
   // 250×250 m (= 25 % av arealet). Vektor-skarp ved enhver zoom siden vi
   // manipulerer viewBox, ikke en CSS-transform.
-  function attachInsetPanZoom(svg, cx, cy, mapW, mapH) {
+  function attachInsetPanZoom(svg, cx, cy, mapW, mapH, etterUtsnitt) {
     // Gestene er AV til bryteren over insetet slås på (v7.8.5). Med dem på
     // svelger mini-kartet det loddrette draget, altså rullingen i selve arket —
     // og arket er det man leser. `touchAction` følger flagget: 'none' mens vi
@@ -195,6 +271,7 @@ export function useDetailInset({
       vx = Math.max(rxMin, Math.min(rxMax - vw, vx))
       vy = Math.max(ryMin, Math.min(ryMax - vh, vy))
       svg.setAttribute('viewBox', `${vx.toFixed(2)} ${vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`)
+      etterUtsnitt?.(vw)
     }
     clampApply()
 

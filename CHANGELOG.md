@@ -1,3 +1,8 @@
+## 2026-12-05 — v8.0.34: Detaljkartet i infopanelet tynner navnene
+
+Det lille kartet i infopanelet viste alle navn i utsnittet, uansett om de lå oppå hverandre, og skriften vokste med hvert knip til den dekket bildet. Nå holder teksten samme størrelse på skjermen uansett zoom, og navnene tynnes med samme regel som hovedkartet: de viktigste først, og ingen to oppå hverandre. Flere navn kommer fram etter hvert som man zoomer inn. Dybde- og høydetall viker bare når de faktisk kolliderer med noe — de er det detaljkartet finnes for.
+
+---
 ## 2026-12-05 — v8.0.33: Alle valgene i infopanelet samlet øverst
 
 Infopanelet hadde valg to steder: «Spør Lende», UT.no og Google Maps øverst, og resten — del kart, naviger hit, runde, måling, nærhetsvarsel, nærmeste parkering/toalett/holdeplass og annoteringene — helt nederst, under all info. Nå står en knapp «+ N valg» bak de to–tre første, og den folder resten ut rett under raden. Tallet er antallet valg som faktisk kan trykkes der og da. Lista er lukket hver gang panelet åpnes.
