@@ -138,18 +138,6 @@ describe('kartFlate', () => {
     }
   })
 
-  it('gir dokkas ramme-strek minst 4,5:1 mot hver kart-bunn i arkets valør', () => {
-    // Fargene bor i CSS (`.snarvei-pille` i SnarveiRad.vue) og leses derfra.
-    const css = readFileSync(new URL('../components/SnarveiRad.vue', import.meta.url), 'utf8')
-    const lys = /\.snarvei-pille \{[^}]*--ramme: (#[0-9a-f]{6});/.exec(css)?.[1]
-    const mork = /\.snarvei-pille--kartmork \{[^}]*--ramme: (#[0-9a-f]{6});/.exec(css)?.[1]
-    const bunner = bunnerPerValor()
-    for (const [strek, liste] of [[lys, bunner.lys], [mork, bunner.mork]]) {
-      expect(strek).toBeTruthy()
-      for (const bunn of liste) expect(kontrast(strek, bunn), `${strek} på ${bunn}`).toBeGreaterThanOrEqual(4.5)
-    }
-  })
-
   it('holder nivåene i rekkefølge — ink er sterkest, ink3 svakest', () => {
     // Et hierarki som ikke er monotont er ikke et hierarki: uten dette kan to
     // nivåer bytte plass i en fargejustering uten at noe annet sier fra.

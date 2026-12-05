@@ -1,3 +1,9 @@
+## 2026-12-05 — v9.0.8: Dokkas ramme skifter med kartet under
+
+Ramma og håndtaket i dokka hadde én fast farge per kart-valør. Nå er streken et vindu som viser kartet bak invertert, i gråtoner og med hard kontrast (`backdrop-filter`), med 88 % dekkevne: mørk over lyst vann og åpen mark, lys over mørk skog og tykke kurver. Formen er en CSS-maske av den samme banen som før. `mix-blend-mode: difference` ble prøvd først og målt ubrukelig — dokkas `z-index` isolerer blandingen, og streken ble hvit. En svak mørk glorie ligger under for den ene tonen filteret ikke skiller (mellomgrå). Sett i Chromium på lyst kart; ikke prøvd på telefon.
+
+---
+
 ## 2026-12-05 — v9.0.7: Dokkas ramme og håndtak står i kontrast til kartet
 
 Ramma rundt snarveiene og håndtaket i bula var blekk på 30 % og forsvant mot skog, kurver og relieff — håndtaket var vanskelig å finne. De tegnes nå i arkets motsatte valør (mørk strek på lyst kart, lys på mørkt) med en glorie i arkets egen valør bak, samme grep som linjalen. Håndtaket er 4 px og har samme glorie. Alt er ren CSS: to variabler på pilla og en klasse som følger arkets valør; en test leser fargene fra stilarket og måler dem mot hver kart-bunn.

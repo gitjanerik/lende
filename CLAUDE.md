@@ -862,10 +862,10 @@ UI-temaet igjen i det menyen åpnes (`kartMork`-propen gjelder bare lukket).
 Knappene i topprada er 44 px (`--ovl-top` er regnet om); navne-pilla er 36 px
 for øyet og 44 for fingeren.
 
-**DOKKAS RAMME OG HÅNDTAK FØLGER ARKET, IKKE UI-TEMAET (v9.0.7)** 
-(ren CSS: `--ramme`/`--ramme-glorie` på `.snarvei-pille`, byttet av
-`.snarvei-pille--kartmork`): de har ingen flate bak seg, så de tegnes i arkets
-motsatte valør med en glorie i arkets egen. Cellene følger fortsatt UI-temaet.
+**DOKKAS RAMME OG HÅNDTAK SKIFTER MED KARTET UNDER (v9.0.8).** Streken er en
+maskert boks med `backdrop-filter: invert grayscale contrast` — ikke en farge.
+`mix-blend-mode` er MÅLT ubrukelig her: dokkas `z-index` (og SVG-ens
+`transform`) isolerer blandingen. Cellene følger fortsatt UI-temaet.
 
 **LINJALEN HAR INGEN BOKS.** Streken og tallet tegnes rett på arket i arkets
 blekk, med en glorie i arkets valør — samme grep som kartets egne navn.
