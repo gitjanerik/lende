@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { oppslagGjelder, hentNaalInfo, kildeNavn, flettSnl } from './stedsInfo.js'
+import { oppslagGjelder, hentNaalInfo, kildeNavn, flettSnl, kildeKreditt } from './stedsInfo.js'
 
 describe('stedsInfo', () => {
   it('et oppslag gjelder nåla bare når det bærer navnet', () => {
@@ -22,15 +22,19 @@ describe('stedsInfo', () => {
     expect(kildeNavn(undefined)).toBe('Wikipedia')
   })
 
-  it('et SNL-treff uten tekst sletter ikke Wikipedia-ingressen', () => {
-    const wiki = { source: 'wikipedia', title: 'Isi', extract: 'Isi er et naturreservat.', url: 'w' }
-    const tom = flettSnl(wiki, { source: 'snl', title: 'Isi naturreservat', extract: '', url: 's' })
-    expect(tom).toMatchObject({ source: 'wikipedia', extract: 'Isi er et naturreservat.', url: 'w' })
-    expect(tom.ekstra).toEqual({ source: 'snl', title: 'Isi naturreservat', url: 's' })
-    const full = flettSnl(wiki, { source: 'snl', title: 'Isi', extract: 'SNL-tekst.', url: 's' })
-    expect(full).toMatchObject({ source: 'snl', extract: 'SNL-tekst.', url: 's' })
-    expect(full.ekstra).toBeUndefined()
-    expect(flettSnl(null, { source: 'snl', url: 's' })).toEqual({ source: 'snl', url: 's' })
+  it('Wikipedia har forrang, og SNL fyller bare inn der teksten mangler', () => {
+    const wiki = { source: 'wikipedia', title: 'Isi', extract: 'Isi er et naturreservat.', url: 'w', distanceM: 40 }
+    const snl = { source: 'snl', title: 'Isi naturreservat', extract: 'SNL-tekst.', url: 's', lisens: 'CC BY-SA 3.0' }
+    expect(flettSnl(wiki, snl)).toBe(wiki)
+    expect(flettSnl({ ...wiki, extract: '' }, snl)).toMatchObject({ source: 'snl', extract: 'SNL-tekst.', url: 's', distanceM: 40 })
+    expect(flettSnl(null, snl)).toBe(snl)
     expect(flettSnl(wiki, null)).toBe(wiki)
+    expect(flettSnl(null, null)).toBeNull()
+  })
+
+  it('bare gjengitt SNL-tekst krediteres', () => {
+    expect(kildeKreditt({ source: 'snl', extract: 'x', lisens: 'CC BY-SA 3.0' })).toBe('Tekst: Store norske leksikon, CC BY-SA 3.0')
+    expect(kildeKreditt({ source: 'wikipedia', extract: 'x' })).toBe('')
+    expect(kildeKreditt(null)).toBe('')
   })
 })

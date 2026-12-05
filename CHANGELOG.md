@@ -1,3 +1,9 @@
+## 2026-12-05 — v9.0.6: Wikipedia først, og SNL bare med fri lisens
+
+Leksikon-oppslagene i infopanelet og i 3D-kortets «Om stedet» spør nå Wikipedia først. Store norske leksikon brukes bare der Wikipedia ikke har tekst, og bare for artikler med fri lisens (CC BY-SA 3.0): en artikkel med begrenset eller ukjent lisens er ikke lenger et treff i det hele tatt — verken tekst eller lenke. Under gjengitt SNL-tekst står «Tekst: Store norske leksikon, CC BY-SA 3.0» ved siden av lenken til artikkelen; forfatternavn vises ikke. SNL-bildet følger ikke lenger med i dataene, siden bilder har egen lisens og aldri ble vist. Cache-nøklene er byttet, så gamle oppslag hentes på nytt. Feltverdiene (`fri`/`begrenset`) er ikke målt mot SNLs API herfra.
+
+---
+
 ## 2026-12-05 — v9.0.5: «Om stedet» viser tekst også når leksikonet bare gir en lenke
 
 Store norske leksikon lar bare artikler med fri lisens gjengis, og for de andre kom «Om stedet» i 3D-kortet opp med en lenke og ingen tekst. Nå hentes Wikipedia-ingressen i de tilfellene, med lenke til begge kildene; finnes det ingen tekst å vise, sier kortet at artikkelen må leses hos kilden. Samme retting gjelder sted-kortet i infopanelet i kartet, der et leksikon-treff uten tekst før kunne ta bort Wikipedia-ingressen.

@@ -46,7 +46,7 @@ describe('parseSnlSearch', () => {
     article_url: 'https://snl.no/Glitre',
     permalink: 'Glitre',
     first_image_url: 'https://snl.no/img/glitre.jpg',
-    license: 'CC BY-SA 4.0',
+    license: 'fri',
     rank: 100,
     ...over,
   })
@@ -58,13 +58,19 @@ describe('parseSnlSearch', () => {
       title: 'Glitre',
       extract: 'Glitre er en innsjø i Lier kommune.',
       url: 'https://snl.no/Glitre',
-      thumbnail: 'https://snl.no/img/glitre.jpg',
+      lisens: 'CC BY-SA 3.0',
     })
+    expect(r).not.toHaveProperty('thumbnail')
   })
 
-  it('utelater ingress-tekst når lisensen er begrenset (men beholder lenke)', () => {
-    const r = parseSnlSearch([snlItem({ license: 'begrenset' })], 'Glitre', titleMatches)
-    expect(r.extract).toBe('')
+  it('en artikkel uten fri lisens er ikke et treff — verken tekst eller lenke', () => {
+    for (const license of ['begrenset', undefined, null, '', 'ukjent']) {
+      expect(parseSnlSearch([snlItem({ license })], 'Glitre', titleMatches)).toBeNull()
+    }
+  })
+
+  it('hopper forbi en begrenset artikkel til neste frie treff', () => {
+    const r = parseSnlSearch([snlItem({ license: 'begrenset', article_url: 'https://snl.no/a' }), snlItem()], 'Glitre', titleMatches)
     expect(r.url).toBe('https://snl.no/Glitre')
   })
 

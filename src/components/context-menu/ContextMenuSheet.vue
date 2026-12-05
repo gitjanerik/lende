@@ -7,6 +7,7 @@ import AnnotationIcon from '../AnnotationIcon.vue'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
 import VaerIkon from '../VaerIkon.vue'
 import { formatDistanceM, bearingToCompass } from '../../lib/mapContext.js'
+import { kildeKreditt } from '../../lib/stedsInfo.js'
 import { hasAiToken } from '../../lib/lendeAi.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 
@@ -846,10 +847,13 @@ function formatDistance(m) {
             </div>
           </div>
 
-          <!-- Leksikon-ingress (SNL foretrukket, Wikipedia fallback) -->
+          <!-- Leksikon-ingress (Wikipedia først, SNL med fri lisens som reserve) -->
           <div v-if="verneQuery.wiki && verneQuery.wiki !== 'loading' && verneQuery.wiki.extract"
                class="text-[12px] text-emerald-50/80 leading-snug border-t border-emerald-400/15 pt-2">
             {{ verneQuery.wiki.extract }}
+            <span v-if="kildeKreditt(verneQuery.wiki)" data-kreditt class="block pt-1 text-[10px] text-emerald-100/60">
+              {{ kildeKreditt(verneQuery.wiki) }}
+            </span>
           </div>
 
           <!-- Lenker -->
@@ -873,7 +877,7 @@ function formatDistance(m) {
       </div>
 
       <!-- Nærmeste sted med leksikon-artikkel (Wikipedia-geosearch finner og
-           lokaliserer; SNL foretrukket for tekst) — uavhengig av verneområde.
+           lokaliserer; SNL bare der Wikipedia mangler tekst) — uavhengig av verneområde.
            Fakta om innsjø/fjelltopp/grend/elv/stedsnavn. -->
       <div v-if="placeWikiCard" class="px-4 pt-3">
         <div class="rounded-xl border border-sky-400/25 bg-sky-500/8 p-3 space-y-2">
@@ -894,15 +898,14 @@ function formatDistance(m) {
           </div>
           <div v-if="placeWikiCard.extract" class="text-[12px] text-sky-100/80 leading-snug">
             {{ placeWikiCard.extract }}
+            <span v-if="kildeKreditt(placeWikiCard)" data-kreditt class="block pt-1 text-[10px] text-sky-100/60">
+              {{ kildeKreditt(placeWikiCard) }}
+            </span>
           </div>
           <div v-if="placeWikiCard.url" class="pt-0.5 flex flex-wrap items-center gap-2">
             <a :href="placeWikiCard.url" :target="eksternTarget" rel="noopener"
                class="inline-block px-2.5 py-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-100 text-[11px]">
               {{ sourceLabel(placeWikiCard.source) }} ↗
-            </a>
-            <a v-if="placeWikiCard.ekstra?.url" :href="placeWikiCard.ekstra.url" :target="eksternTarget" rel="noopener"
-               class="inline-block px-2.5 py-1.5 rounded-lg border border-sky-400/30 bg-sky-500/10 text-sky-100 text-[11px]">
-              {{ sourceLabel(placeWikiCard.ekstra.source) }} ↗
             </a>
             <!-- Sekundær: lenke til den overordnede «første del»-artikkelen
                  (selve stedet) når den har et eget oppslag. Ofte vil man lese
