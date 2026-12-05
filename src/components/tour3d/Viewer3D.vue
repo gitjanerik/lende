@@ -150,7 +150,14 @@ const phase = ref('loading')      // loading | ready | no-dem | no-webgl | error
 // ved, så et valg aldri blir overskrevet av koreografien.
 const pickedFeature = ref(null)
 const stopFeature = ref(null)
-const activeFeature = computed(() => pickedFeature.value ?? stopFeature.value)
+// Svømmeturens stopp ved største dyp vises som et turstopp-kort.
+const dypStopp = computed(() => (dykk.value?.tilstand === 'tur' && dykk.value.fase === 'dyp'
+  ? {
+    name: innsjoInfo.value?.navn ?? 'Innsjøen', type: 'dyp',
+    dybdeTekst: innsjoInfo.value?.maksTekst ? `${innsjoInfo.value.maksTekst} m` : null,
+  }
+  : null))
+const activeFeature = computed(() => pickedFeature.value ?? stopFeature.value ?? dypStopp.value)
 const walking = ref(false)
 const fixedTour = ref(false)
 const playing = ref(false)
@@ -1307,7 +1314,15 @@ function onCardSkip() {
     engine?.angreFeature()
     return
   }
+  if (dypStopp.value) { engine?.fortsettDykk(); return }
   engine?.skipFeature()
+}
+
+// Leksikon-teksten er åpnet: et stopp turen ellers ville forlatt, venter.
+function onCardLes() {
+  if (pickedFeature.value) return
+  if (dypStopp.value) engine?.pauseDykketur(true)
+  else if (stopFeature.value && playing.value) pause()
 }
 
 function setTimeScale(x) {
@@ -1512,7 +1527,7 @@ function branchLabel(opt, i) {
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 20l6-8 4 5 3-4 5 7"/><path d="M14 4l3 3-3 3"/><path d="M5 7h12"/>
           </svg>
-          {{ dykk.tur === 'renne' ? 'Svøm langs renna' : 'Svøm til berget' }}
+          {{ dykk.tur === 'runde' ? 'Rundtur i bassenget' : dykk.tur === 'renne' ? 'Svøm langs renna' : 'Svøm til berget' }}
         </button>
       </div>
 
@@ -1888,7 +1903,7 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'ready' && activeFeature"
            class="absolute left-0 right-0 z-10 flex justify-center px-4 pointer-events-none"
            :class="isLandscape ? 'top-16' : 'top-20'">
-        <Tour3dFeatureCard :feature="activeFeature" @skip="onCardSkip"/>
+        <Tour3dFeatureCard :feature="activeFeature" :meta="meta" @skip="onCardSkip" @les="onCardLes"/>
       </div>
 
       <!-- Bunn: kryssvalg, framdrift og turkontroller -->

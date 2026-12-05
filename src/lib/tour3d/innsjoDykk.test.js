@@ -3,7 +3,7 @@ import { makeCoords } from './coords.js'
 import {
   dybdeGrad, undervannsMorke, undervannsFarge, undervannsDis, dypestePunkt,
   iInnsjoen, utenInnsjoNaler, undervannsGulv, dykkSekvens, oppSekvens, ekteDybde,
-  MORKE_TAK, bunnRelieff, bratteVegg, dykkeTur, asimutMot, dypRenne, fuglePose,
+  MORKE_TAK, bunnRelieff, bratteVegg, dykkeTur, DYP_STOPP_S, bassengRunde, asimutMot, dypRenne, fuglePose,
   dybdeVed, svommingIgjen,
 } from './innsjoDykk.js'
 
@@ -165,24 +165,31 @@ describe('dykkeTur', () => {
     fra: { x: 0, y: -400, z: 0 }, mot: { x: 1000, z: 0 }, flateY: 0,
     gulv: (x) => -400 + x * 0.35,
   }
-  it('snur mot veggen, glir langs bunnen og stiger til like under flata', () => {
+  it('glir mot veggen og tilbake, stopper ved største dyp og stiger derfra', () => {
     const s = dykkeTur(p)
     expect(s[0].fase).toBe('snu')
-    expect(s.at(-1).fase).toBe('stig')
+    expect(s.map(t => t.fase).filter((f, i, a) => f !== a[i - 1]))
+      .toEqual(['snu', 'glid', 'vend', 'glid', 'dyp', 'stig'])
     expect(s.at(-1).pos[1]).toBe(-3)
+    expect(s.at(-1).pos[0]).toBeCloseTo(0)
     expect(s.at(-1).hoyde).toBeGreaterThan(0)
-    for (const t of s) {
-      expect(t.azimut).toBeCloseTo(Math.PI / 2)
+    const dyp = s.find(t => t.fase === 'dyp')
+    expect(dyp.pos).toEqual([0, -400, 0])
+    expect(dyp.tid).toBe(DYP_STOPP_S)
+    const vend = s.findIndex(t => t.fase === 'vend')
+    s.forEach((t, i) => {
+      expect(Math.sin(t.azimut)).toBeCloseTo(i < vend ? 1 : -1)
       expect(t.pos[1]).toBeLessThanOrEqual(-3)
       expect(t.pos[1]).toBeGreaterThanOrEqual(p.gulv(t.pos[0]) - 1e-9 - (t.fase === 'snu' ? 1 : 0))
       expect(t.pos[0]).toBeLessThan(1000)
-    }
+    })
     const total = s.reduce((sum, t) => sum + t.tid, 0)
-    expect(total).toBeGreaterThan(8)
-    expect(total).toBeLessThan(30)
+    expect(total).toBeGreaterThan(16)
+    expect(total).toBeLessThan(60)
   })
   it('har sammenhengende fart i skjøtene mellom glidestrekkene', () => {
-    const glid = dykkeTur(p).filter(t => t.fase === 'glid')
+    const alle = dykkeTur(p)
+    const glid = alle.slice(0, alle.findIndex(t => t.fase === 'vend')).filter(t => t.fase === 'glid')
     expect(glid[0].ease).toBe('inn-kvad')
     expect(glid.at(-1).ease).toBe('ut-kvad')
     expect(glid[0].tid).toBeCloseTo(2 * glid[1].tid)
@@ -234,12 +241,13 @@ describe('dykkeTur med renne og fugleperspektiv', () => {
   it('glir langs renna, stiger opp og ser tilbake på ringen ovenfra', () => {
     const s = dykkeTur(p)
     expect(s.map(t => t.fase).filter((f, i, a) => f !== a[i - 1]))
-      .toEqual(['snu', 'glid', 'stig', 'gjennom', 'fugl'])
+      .toEqual(['snu', 'glid', 'vend', 'glid', 'dyp', 'stig', 'gjennom', 'fugl'])
     const glid = s.filter(t => t.fase === 'glid')
-    expect(glid.at(-1).pos[0]).toBeCloseTo(1500)
+    expect(s.find(t => t.fase === 'vend').pos[0]).toBeCloseTo(1500)
+    expect(glid.at(-1).pos).toEqual([0, -400, 0])
     expect(glid.some(t => t.pos[2] > 100)).toBe(true)
     const stig = s.find(t => t.fase === 'stig')
-    expect(stig.pos[0]).toBeCloseTo(1500)
+    expect(stig.pos[0]).toBeCloseTo(0)
     const fugl = s.at(-1)
     expect(fugl.pos[1]).toBeGreaterThan(p.flateY + 100)
     expect(fugl.hoyde).toBeLessThan(0)
@@ -286,5 +294,61 @@ describe('svommingIgjen', () => {
     expect(svommingIgjen(steg, 0, 0, 0)).toBeCloseTo(400)
     expect(svommingIgjen(steg, 1, 40, 0)).toBeCloseTo(360)
     expect(svommingIgjen(steg, 3, 100, 300)).toBe(0)
+  })
+})
+
+describe('bassengRunde', () => {
+  // 40 × 40 celler à 50 m: et rundt basseng med en øy nord for midten.
+  const g = { cols: 40, rows: 40, transform: { pixelWidth: 50, pixelHeight: 50 } }
+  const maske = new Uint8Array(1600)
+  const dybde = new Float32Array(1600)
+  for (let r = 0; r < 40; r++) for (let c = 0; c < 40; c++) {
+    const d = Math.hypot(c - 20, r - 20)
+    const oy = Math.hypot(c - 20, r - 12) < 2.5
+    if (d < 17 && !oy) { maske[r * 40 + c] = 1; dybde[r * 40 + c] = Math.max(20, 100 - d * 4) }
+  }
+  const bunn = { maske, dybde }
+  const start = { c: 20, r: 20 }
+
+  it('går ut fra det dypeste punktet, rundt bassenget og hjem, bare i vann', () => {
+    const r = bassengRunde(bunn, g, start)
+    expect(r).not.toBeNull()
+    expect(r.punkter[0]).toEqual([1000, 1000])
+    expect(r.punkter.at(-1)).toEqual([1000, 1000])
+    for (const [x, y] of r.punkter) expect(maske[(y / 50) * 40 + x / 50]).toBe(1)
+    // Runden når ut i alle fire himmelretninger.
+    const xs = r.punkter.map(p => p[0])
+    const ys = r.punkter.map(p => p[1])
+    expect(Math.min(...xs)).toBeLessThan(500)
+    expect(Math.max(...xs)).toBeGreaterThan(1500)
+    expect(Math.min(...ys)).toBeLessThan(500)
+    expect(Math.max(...ys)).toBeGreaterThan(1500)
+    expect(r.lengde).toBeGreaterThan(3000)
+  })
+
+  it('tåler et grovere regnegitter og holder seg fortsatt i vann', () => {
+    const r = bassengRunde(bunn, g, start, { maksCeller: 200 })
+    expect(r).not.toBeNull()
+    for (const [x, y] of r.punkter) expect(maske[(y / 50) * 40 + x / 50]).toBe(1)
+  })
+
+  it('gir null for en liten dam', () => {
+    const liten = { maske: new Uint8Array(1600), dybde: new Float32Array(1600) }
+    for (let r = 18; r <= 22; r++) for (let c = 18; c <= 22; c++) {
+      liten.maske[r * 40 + c] = 1
+      liten.dybde[r * 40 + c] = 10
+    }
+    expect(bassengRunde(liten, g, start)).toBeNull()
+  })
+
+  it('dykkeTur med lukket rute ender ved største dyp uten vending', () => {
+    const rute = [[500, 0], [500, 500], [0, 500], [0, 0]]
+    const s = dykkeTur({ fra: { x: 0, y: -400, z: 0 }, flateY: 0, gulv: () => -400, rute, lukket: true, ring: { x: 0, z: 0 } })
+    expect(s.map(t => t.fase).filter((f, i, a) => f !== a[i - 1]))
+      .toEqual(['snu', 'glid', 'dyp', 'stig', 'gjennom', 'fugl'])
+    const glid = s.filter(t => t.fase === 'glid')
+    expect(glid.at(-1).pos[0]).toBeCloseTo(0)
+    expect(glid.at(-1).pos[2]).toBeCloseTo(0)
+    expect(s.find(t => t.fase === 'stig').pos[0]).toBe(0)
   })
 })

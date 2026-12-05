@@ -52,7 +52,7 @@ import { byggInnsjoBunn, autoDybdeFaktor, senketDem } from './innsjoBunn.js'
 import { buildInnsjoVolum, tonBunn } from './innsjoVolum.js'
 import {
   dypestePunkt, utenInnsjoNaler, undervannsGulv, dykkSekvens, oppSekvens, ekteDybde,
-  undervannsFarge, undervannsDis, undervannsMorke, bratteVegg, dykkeTur, dypRenne,
+  undervannsFarge, undervannsDis, undervannsMorke, bratteVegg, dykkeTur, dypRenne, bassengRunde,
   dybdeVed, svommingIgjen,
 } from './innsjoDykk.js'
 
@@ -472,8 +472,24 @@ export async function create3dScene(container, {
     return renne
   }
 
+  // Et stort basseng får en rundtur i hele vannmassen i stedet.
+  let runde  // undefined = ikke regnet ennå, null = ingen
+  function finnRunde() {
+    if (runde !== undefined) return runde
+    runde = null
+    try {
+      const { grov, bunn, dykk } = innsjoPlan
+      const r = bassengRunde(bunn, grov, dykk)
+      if (r) runde = r.punkter.map(([x, y]) => { const [wx, , wz] = coords.toWorld(x, y, 0); return [wx, wz] })
+    } catch (e) {
+      console.warn('[3D] Fant ingen rundtur i bassenget:', e)
+    }
+    return runde
+  }
+
   function turMaal() {
     if (!innsjoPlan) return null
+    if (finnRunde()) return 'runde'
     if (finnRenne()) return 'renne'
     return finnVegg() ? 'vegg' : null
   }
@@ -492,7 +508,8 @@ export async function create3dScene(container, {
     freeRig.spillSekvens(dykkeTur({
       fra: { x: p.x, y: p.y, z: p.z },
       mot,
-      rute: maal === 'renne' ? renne : null,
+      rute: maal === 'runde' ? runde.slice(1) : maal === 'renne' ? renne : null,
+      lukket: maal === 'runde',
       ring: { x: m.x, z: m.z },
       flateY: m.flateY,
       gulv: (wx, wz) => undervannsGulv(innsjoPlan.terrengDem, coords, wx, wz, m.flateY),
@@ -1203,6 +1220,13 @@ export async function create3dScene(container, {
     dykkOpp(opts) { dykkOpp(opts) },
     /** Fra bunnen: gli til den bratteste veggen og stig langs berget. */
     dykketur(opts) { return startDykketur(opts) },
+    /** Forlat stoppet ved største dyp uten å vente det ut. */
+    fortsettDykk() {
+      if (dykkTilstand !== 'tur' || freeRig.sekvensFase !== 'dyp') return
+      freeRig.settPause(false)
+      freeRig.hoppSteg()
+      sendDykk(true)
+    },
     /** Sett dykketuren på pause eller i gang igjen. */
     pauseDykketur(paa) {
       if (dykkTilstand !== 'tur') return

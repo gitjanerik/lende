@@ -1022,6 +1022,10 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     settTempo(x) {
       if (sekvens && x > 0) sekvens.tempo = x
     },
+    /** Gjør steget som spilles ferdig nå — et stopp man ikke vil vente ut. */
+    hoppSteg() {
+      if (sekvens) sekvens.t = 1
+    },
     /** Stegene og steget som spilles nå, eller null. */
     get sekvensStatus() { return sekvens ? { steg: sekvens.steg, i: sekvens.i } : null },
     /** Stopp banen der kameraet står, som om den var ferdig. */

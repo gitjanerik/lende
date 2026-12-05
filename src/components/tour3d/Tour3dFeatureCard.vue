@@ -4,11 +4,18 @@
 // allerede ligger i tidslinjen.
 import { ref, watch, computed } from 'vue'
 import { fmtKm } from '../../lib/tour3d/tourFormat.js'
+import { svgToWgs84 } from '../../lib/utm.js'
+import { hentNaalInfo, kildeNavn } from '../../lib/stedsInfo.js'
+import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 
 const props = defineProps({
   feature: { type: Object, default: null },
+  // 3D-utsnittets meta: nålas x/y er i DETTE rommet, så posisjonen regnes herfra.
+  meta: { type: Object, default: null },
 })
-const emit = defineEmits(['skip'])
+// `les`: leksikon-teksten ble åpnet — turen bør vente mens man leser.
+const emit = defineEmits(['skip', 'les'])
+const { eksternTarget } = useEksterneLenker()
 
 const TYPE_LABELS = {
   topp: 'Fjelltopp', vann: 'Vann', sted: 'Sted', hytte: 'Hytte', kirke: 'Kirke',
@@ -16,11 +23,12 @@ const TYPE_LABELS = {
   vannstasjon: 'Vannmålestasjon', 'område': 'Område',
   // Turens egne punkter — trykkbare nåler i 3D, ikke severdigheter.
   veipunkt: 'Turens punkt', parkering: 'Utfartsparkering', rast: 'Rasteplass',
+  dyp: 'Største dyp',
 }
 const TYPE_ICONS = {
   topp: '⛰️', vann: '💧', sted: '📍', hytte: '🏠', kirke: '⛪',
   naturreservat: '🌿', kulturminne: '🏛️', vannstasjon: '💦', 'område': '🗺️',
-  veipunkt: '🚩', parkering: '🅿️', rast: '🧺',
+  veipunkt: '🚩', parkering: '🅿️', rast: '🧺', dyp: '🤿',
 }
 
 const nveLatest = ref(null)
@@ -40,10 +48,33 @@ watch(() => props.feature, async (f) => {
   }
 }, { immediate: true })
 
+// Leksikon-oppslaget (SNL/Wikipedia) for nålas eget navn. Hentes når kortet
+// vises, så «Om stedet» bare står der det faktisk finnes noe å åpne.
+const info = ref(null)
+const infoApen = ref(false)
+let infoToken = 0
+watch(() => props.feature, async (f) => {
+  const token = ++infoToken
+  info.value = null
+  infoApen.value = false
+  if (!f?.name || !props.meta || !Number.isFinite(f.x) || !Number.isFinite(f.y)) return
+  try {
+    const { lat, lon } = svgToWgs84(f.x, f.y, props.meta)
+    const funn = await hentNaalInfo({ name: f.name, type: f.type, lat, lon })
+    if (token === infoToken) info.value = funn?.extract || funn?.url ? funn : null
+  } catch { /* uten nett: ingen «Om stedet» */ }
+}, { immediate: true })
+
+function vippInfo() {
+  infoApen.value = !infoApen.value
+  if (infoApen.value) emit('les')
+}
+
 const subtitle = computed(() => {
   const f = props.feature
   if (!f) return ''
   const parts = [TYPE_LABELS[f.type] ?? f.type]
+  if (f.dybdeTekst) parts.push(f.dybdeTekst)
   if (Number.isFinite(f.ele)) parts.push(`${Math.round(f.ele)} moh`)
   if (Number.isFinite(f.alongM)) parts.push(`${fmtKm(f.alongM)} ute i turen`)
   return parts.join(' · ')
@@ -99,6 +130,35 @@ function fmtObs(o, unit, digits = 1) {
             <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
           </svg>
         </button>
+      </div>
+
+      <!-- Leksikon-teksten: lukket til man ber om den. Kortet ligger over
+           kartet man ser på, og de fleste trykk på en nål er for å se, ikke lese. -->
+      <div v-if="info" class="mt-2 border-t border-white/12 pt-1.5" data-naal-info>
+        <button type="button" @click="vippInfo" :aria-expanded="infoApen"
+                class="w-full min-h-9 flex items-center justify-between gap-2 text-left
+                       text-[0.75rem] font-medium text-white/90">
+          <span>Om stedet</span>
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 transition-transform"
+               :class="infoApen ? 'rotate-180' : ''" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+        <div v-if="infoApen"
+             class="max-h-[34vh] overflow-y-auto overscroll-contain touch-pan-y space-y-2 pb-1">
+          <p v-if="info.extract" class="text-[0.75rem] text-white/85 leading-snug">{{ info.extract }}</p>
+          <div v-if="info.url" class="flex flex-wrap gap-2">
+            <a :href="info.url" :target="eksternTarget" rel="noopener"
+               class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/25 bg-white/10 text-[0.6875rem]">
+              {{ kildeNavn(info.source) }} ↗
+            </a>
+            <a v-if="info.secondary?.url" :href="info.secondary.url" :target="eksternTarget" rel="noopener"
+               class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/15 bg-white/5 text-white/85 text-[0.6875rem]">
+              {{ info.secondary.title }} ({{ kildeNavn(info.secondary.source) }}) ↗
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   </transition>
