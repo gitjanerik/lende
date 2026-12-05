@@ -11,6 +11,22 @@ const KILDE_NAVN = { snl: 'Store norske leksikon', wikipedia: 'Wikipedia' }
 export function kildeNavn(s) { return KILDE_NAVN[s] ?? 'Wikipedia' }
 
 /**
+ * SNL inn i et Wikipedia-treff. SNL gir bare fra seg TEKSTEN for artikler med
+ * fri lisens (de fleste er «begrenset»), og da er `extract` tom. Et tomt
+ * SNL-treff skal ikke slette Wikipedia-ingressen: teksten og hovedlenka blir
+ * Wikipedias, og SNL står som en ekstra lenke.
+ */
+export function flettSnl(wiki, snl) {
+  if (!snl) return wiki
+  if (!wiki) return snl
+  if (snl.extract || !wiki.extract) {
+    return { ...wiki, source: 'snl', title: snl.title, extract: snl.extract || wiki.extract || '',
+             url: snl.url, thumbnail: snl.thumbnail ?? wiki.thumbnail }
+  }
+  return { ...wiki, source: wiki.source ?? 'wikipedia', ekstra: { source: 'snl', title: snl.title, url: snl.url } }
+}
+
+/**
  * Nærmeste oppslag for et punkt, med kartets navn som hint. Cachet på ~100 m.
  * @returns {Promise<object|null>} { source, title, extract, url, thumbnail, distanceM, secondary? }
  */
@@ -22,11 +38,7 @@ export async function hentStedsInfo(lat, lon, hintName = null) {
   if (place) {
     // Wikipedia-geosearch har lokalisert featuren; SNL bytter bare inn tekst og
     // lenke for det bekreftede navnet. SNL har ingen koordinater.
-    const snl = await fetchSnlSummary(place.title, { accept: placeNameMatches })
-    if (snl) {
-      place = { ...place, source: 'snl', title: snl.title, extract: snl.extract,
-                url: snl.url, thumbnail: snl.thumbnail ?? place.thumbnail }
-    }
+    place = flettSnl(place, await fetchSnlSummary(place.title, { accept: placeNameMatches }))
     // Den overordnede «første del»-artikkelen: bare lenke og tittel, og droppes
     // om den ender på samme URL som primær-lenken.
     if (place.secondary) {
@@ -67,10 +79,12 @@ export function oppslagGjelder(navn, place) {
 export async function hentNaalInfo({ name, type, lat, lon }) {
   if (!name || UTEN_OPPSLAG.has(type)) return null
   if (type === 'naturreservat') {
-    const key = `wiki2:${name}|`
+    const key = `naalwiki1:${name}`
     let wiki = await cacheGet(key)
     if (!wiki) {
-      wiki = await fetchSnlSummary(name, { accept: titleMatches }) ?? await fetchWikiSummary(name)
+      const snl = await fetchSnlSummary(name, { accept: titleMatches })
+      // Wikipedia spørres også når SNL bare ga en lenke uten tekst.
+      wiki = snl?.extract ? snl : flettSnl(await fetchWikiSummary(name), snl)
       if (wiki) cacheSet(key, wiki, TTL.wiki)
     }
     return wiki ?? null
