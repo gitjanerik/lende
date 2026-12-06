@@ -1478,22 +1478,7 @@ function branchLabel(opt, i) {
              :style="{ zoom: uiTextScale }">
             Dra for å se deg rundt
           </p>
-          <div class="grid gap-1.5 w-full" style="grid-template-columns: repeat(2, minmax(0, 1fr));"
-               data-dykketur-info>
-            <div class="rounded-lg bg-black/72 backdrop-blur px-2 py-1.5 text-center min-w-0">
-              <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 truncate">Dybde</div>
-              <div class="text-xs font-semibold text-white tabular-nums whitespace-nowrap">
-                {{ dykk.bunnDybde != null ? `${Math.round(dykk.bunnDybde)} m` : '–' }}
-              </div>
-            </div>
-            <div class="rounded-lg bg-black/72 backdrop-blur px-2 py-1.5 text-center min-w-0">
-              <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 truncate">Igjen</div>
-              <div class="text-xs font-semibold text-white tabular-nums whitespace-nowrap">
-                {{ dykk.igjen >= 1 ? meterTekst(dykk.igjen) : '–' }}
-              </div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-dykketur-pause
                     @click="engine?.pauseDykketur(!dykk.pauset)"
                     :aria-label="dykk.pauset ? 'Fortsett svømmeturen' : 'Pause svømmeturen'"
@@ -1506,6 +1491,25 @@ function branchLabel(opt, i) {
                 <rect x="6" y="5" width="4" height="14" rx="1"/>
                 <rect x="14" y="5" width="4" height="14" rx="1"/></svg>
             </button>
+            <!-- Smalt: egen linje over kontrollene (order -1, full bredde). Fra
+                 32rem står boksene i bunnlinja ved play/pause, i fast bredde
+                 som rommer «25 770 m» — tallet skal ikke dytte tempoet. -->
+            <div class="grid gap-1.5 w-full -order-1 min-[32rem]:order-none min-[32rem]:w-auto
+                        grid-cols-2 min-[32rem]:grid-cols-[repeat(2,5.25rem)]"
+                 data-dykketur-info>
+              <div class="rounded-lg bg-black/72 backdrop-blur px-2 py-1.5 text-center min-w-0">
+                <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 truncate">Dybde</div>
+                <div class="text-xs font-semibold text-white tabular-nums whitespace-nowrap">
+                  {{ dykk.bunnDybde != null ? `${Math.round(dykk.bunnDybde)} m` : '–' }}
+                </div>
+              </div>
+              <div class="rounded-lg bg-black/72 backdrop-blur px-2 py-1.5 text-center min-w-0">
+                <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 truncate">Igjen</div>
+                <div class="text-xs font-semibold text-white tabular-nums whitespace-nowrap">
+                  {{ dykk.igjen >= 1 ? meterTekst(dykk.igjen) : '–' }}
+                </div>
+              </div>
+            </div>
             <div class="ml-auto flex items-center gap-1 rounded-full bg-black/72 backdrop-blur p-1"
                  role="radiogroup" aria-label="Tempo" data-dykketur-tempo>
               <button v-for="x in DYKK_TEMPO" :key="x" type="button"

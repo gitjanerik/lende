@@ -1,3 +1,9 @@
+## 2026-12-06 — v9.0.11: Dybde og Igjen i bunnlinja under svømmeturen
+
+Under svømmeturen står «Dybde» og «Igjen» nå i bunnlinja, til høyre for play/pause, så snart skjermen er minst 32rem bred — altså på enhver telefon i liggende format. Boksene har fast, smal bredde som rommer en femsifret turlengde («25 770 m»), så tallet aldri dytter tempovelgeren. På smale skjermer står de som før på egen linje over kontrollene.
+
+---
+
 ## 2026-12-06 — v9.0.10: Kompasset nede igjen, dokka uten ramme
 
 Kompassnåla er tilbake nede til høyre, på linje med målestokken, og skjules igjen når snarvei-dokka åpnes eller et ark slås opp — slik den virket før v9.0.2. Dokka har ikke lenger ramme, bule eller margen rundt knappene: håndtaket er en strek med glorie rett over snarveiene, og knappene står helt ut. Innsjøenes «Dybde»-knapper skjules når de havner under dokka, topprada, hamburgeren, målestokken eller kompasset; de er de eneste knappene som ligger på kartet, og krommet er halvgjennomsiktig. Hamburgeren legger seg under et ark som er dratt opp i full høyde, i stedet for å stå oppå det.
