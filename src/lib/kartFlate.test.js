@@ -138,7 +138,7 @@ describe('kartFlate', () => {
     }
   })
 
-  it('gir dokkas ramme-strek minst 4,5:1 mot hver kart-bunn i arkets valør', () => {
+  it('gir dokkas håndtak-strek minst 4,5:1 mot hver kart-bunn i arkets valør', () => {
     // Fargene bor i CSS (`.snarvei-pille` i SnarveiRad.vue) og leses derfra.
     const css = readFileSync(new URL('../components/SnarveiRad.vue', import.meta.url), 'utf8')
     const lys = /\.snarvei-pille \{[^}]*--ramme: (#[0-9a-f]{6});/.exec(css)?.[1]

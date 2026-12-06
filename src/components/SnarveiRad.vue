@@ -233,7 +233,8 @@ import {
 import { pickSnapTarget } from '../composables/useDraggableDrawer.js'
 import { useLiggende } from '../composables/useLiggende.js'
 import { kartSkiveLett, kartSkiveOpak, kartBlekk } from '../lib/kartFlate.js'
-import { rammeBane, rammeHoyde, RAMME } from '../lib/snarveiRamme.js'
+// Håndtakets plass over første rad, i piksler ved 100 % tekst.
+const HANDTAK = { bredde: 68, dybde: 18 }
 
 const props = defineProps({
   // [{ id, label, aria }] i brukerens rekkefølge.
@@ -312,22 +313,12 @@ const flateStil = computed(() => {
     // Til tekst som står PÅ blekket («Ferdig»), altså motsatt vei: en
     // halvgjennomsiktig tekstfarge slipper flata under gjennom bokstavene.
     '--kart-skive-opak': kartSkiveOpak(props.mork),
-    // BULA OG BUNN-STRIPA SKALERER MED TEKSTEN, som cellene gjør (v7.8.19) —
-    // men gjennom MÅLENE og ikke gjennom `zoom`. Cellene bærer `zoom` hver for
-    // seg; lot bula gjøre det samme, ville streken blitt dobbelt så tykk ved
-    // 200 % og møtt en enkel strek der banen fortsetter. Streken er den samme i
-    // alle skalaer; det er bare formen som vokser. Tallene her MÅ være de samme
-    // som `RAMME` i lib/snarveiRamme.js — banen og trykkflata skal ligge oppå
-    // hverandre, og en test holder dem sammen.
-    // Stripa mellom bula og første rad. Ni piksler er nok til at raden ikke
-    // ligger klemt mot streken.
-    '--bunn-h': `${9 * (props.uiTextScale || 1)}px`,
-    '--bule-d': `${RAMME.buleDybde * (props.uiTextScale || 1)}px`,
-    '--bule-b': `${RAMME.buleBredde * (props.uiTextScale || 1)}px`,
-    // TRYKKFLATA ER 44 PX UANSETT HVOR GRUNN BULA ER (v7.8.22). Dette tallet
-    // er hvor langt flata må vokse INN i pilla for å nå 44, regnet av de to
-    // som bestemmer det. Endrer bula seg, følger trykkflata etter av seg selv.
-    '--trykk-inn': `${Math.max(0, SNARVEI_MIN_H - RAMME.buleDybde) * (props.uiTextScale || 1)}px`,
+    // HÅNDTAKETS PLASS SKALERER MED TEKSTEN gjennom målene, ikke gjennom
+    // `zoom`, så streken beholder tykkelsen.
+    '--handtak-d': `${HANDTAK.dybde * (props.uiTextScale || 1)}px`,
+    '--handtak-b': `${HANDTAK.bredde * (props.uiTextScale || 1)}px`,
+    // TRYKKFLATA ER 44 PX (v7.8.22): så langt må den vokse inn i pilla.
+    '--trykk-inn': `${Math.max(0, SNARVEI_MIN_H - HANDTAK.dybde) * (props.uiTextScale || 1)}px`,
     '--color-ink': b.ink,
     '--color-ink-2': b.ink2,
     '--color-ink-3': b.ink3,
@@ -349,7 +340,7 @@ const KANT_PX = 24
 // tallet er uendret, for kompasset er like høyt som den var. `dvh` og ikke `vh`: på mobil-Safari er `vh`
 // den STØRSTE viewporten, altså den uten adresselinje, og et tak regnet av den
 // er ikke et tak på skjermen man faktisk har.
-const PILLE_MAKS_H = 'calc(100dvh - var(--ovl-top, 4rem) - var(--dokk-bunn, 0.75rem) - var(--bule-d, 18px) - 0.75rem)'
+const PILLE_MAKS_H = 'calc(100dvh - var(--ovl-top, 4rem) - var(--dokk-bunn, 0.75rem) - var(--handtak-d, 18px) - 0.75rem)'
 // Fjærkurven skuffa dokker med. Samme tall og samme kurve som
 // useDraggableDrawer bruker på hvert bunn-ark — «magneten» skal kjennes lik.
 const DOKK_MS = 220
@@ -382,25 +373,11 @@ function sjekkRull() {
   const el = skrollRef.value
   rullbar.value = !!el && el.scrollHeight - el.clientHeight > 1
 }
-// RAMMA ER ÉN SVG-BANE (v7.8.21). Se lib/snarveiRamme.js for hvorfor den ikke
-// kan være en `border`. Her måles bare boksen banen skal legge seg rundt:
-// `viewBox` settes til de samme pikslene, så én brukerenhet ER én piksel og
-// ingenting strekkes. Høyden endrer seg hvert bilde under et drag, så
-// observeren står på PILLA og ikke på gitteret — det er pillas ytterkant banen
-// følger, og en måling av gitteret ville mistet knott-panelet.
+// Pillas bredde, til MapView (`@bredde`): står det plass til linjalen og
+// kompasset på hver side av dokka?
 const pilleRef = ref(null)
-const rammeB = ref(0)
-const rammeH = ref(0)
-let rammeRo = null
-const buleBredde = computed(() => (sorterer.value ? 0 : RAMME.buleBredde))
-const rammeSvgH = computed(() =>
-  rammeHoyde(rammeH.value, { bule: buleBredde.value, skala: props.uiTextScale || 1 }))
-// Bula fylles med skiva: banen klippes til alt under bunnlinja (før speilingen).
-const buleKlippId = `snarvei-bule-${Math.random().toString(36).slice(2, 8)}`
-const rammeD = computed(() => rammeBane({
-  w: rammeB.value, h: rammeH.value,
-  bule: buleBredde.value, skala: props.uiTextScale || 1,
-}))
+const pilleB = ref(0)
+let pilleRo = null
 
 const { erLiggende } = useLiggende()
 // Per-celle-klemmen i liggende. 1 i alle andre tilfeller — cellene bærer da
@@ -555,18 +532,14 @@ async function maal() {
 let ro = null
 onMounted(() => {
   void maal()
-  rammeRo = new ResizeObserver(([e]) => {
-    const r = e.contentRect
-    rammeB.value = Math.round(r.width + (e.target.offsetWidth - r.width))
-    rammeH.value = e.target.offsetHeight
-  })
-  if (pilleRef.value) rammeRo.observe(pilleRef.value)
+  pilleRo = new ResizeObserver(([e]) => { pilleB.value = e.target.offsetWidth })
+  if (pilleRef.value) pilleRo.observe(pilleRef.value)
   ro = new ResizeObserver(() => { void maal() })
   ro.observe(document.documentElement)
   // Fonten avgjør etikettbredden, og den er ikke nødvendigvis lastet ennå.
   document.fonts?.ready?.then(() => { void maal() }).catch(() => {})
 })
-onBeforeUnmount(() => { ro?.disconnect(); rammeRo?.disconnect(); losne?.() })
+onBeforeUnmount(() => { ro?.disconnect(); pilleRo?.disconnect(); losne?.() })
 
 // Taket biter først når skuffa er dratt ut, så spørsmålet «ruller dette?» må
 // stilles på nytt for hver høyde draget passerer.
@@ -575,12 +548,12 @@ watch(apen, v => emit('apen', v))
 const hvileHoyde = computed(() => {
   if (!maalt.value || !hLukket.value) return 0
   const z = props.uiTextScale || 1
-  return Math.round(hLukket.value + (9 + RAMME.buleDybde) * z + RAMME.strek)
+  return Math.round(hLukket.value + HANDTAK.dybde * z)
 })
 // Aldri 0: dokka monteres på nytt hver gang et ark lukkes, og en null i det
 // ene bildet målingen tar ville sluppet linjalen og kompasset ned og opp igjen.
 watch(hvileHoyde, v => { if (v > 0) emit('hoyde', v) }, { immediate: true })
-watch(rammeB, v => { if (v > 0) emit('bredde', v) }, { immediate: true })
+watch(pilleB, v => { if (v > 0) emit('bredde', v) }, { immediate: true })
 // SETTET, IKKE REKKEFØLGEN (v7.7.0). Målingen leter etter den BREDESTE cella,
 // og den er den samme uansett hvilken rekkefølge de står i — mens en ommåling
 // koster en skjult passering der raden står `visibility: hidden`. Den passeringen
@@ -996,10 +969,9 @@ function celleTransform(i) {
          håndtaket, så et sveip opp hvor som helst i boksen åpner skuffa.
          `touch-none` er ikke valgfritt: uten den ruller/panorerer nettleseren
          på første piksel og `pointermove` slutter å komme. -->
-    <!-- PILLA ER EN RAMME, IKKE EN FLATE (v7.8.19). Se `.snarvei-pille`.
-         `overflow-hidden` er BORTE herfra og flyttet til rulleboksen: med en
-         bule som stikker ut over rammen ville pilla klippet nettopp det som
-         skal stikke ut.
+    <!-- PILLA HAR VERKEN FLATE ELLER RAMME (v9.0.10). Se `.snarvei-pille`.
+         `overflow-hidden` står på rulleboksen og ikke her: håndtaket står
+         over pilla og ville blitt klippet bort.
 
          `select-none` ER IKKE PYNT, OG DEN KOSTET EN FEILSØKING. Uten den kan
          et pekertrykk i pilla starte nettleserens EGEN dra-og-slipp
@@ -1012,11 +984,11 @@ function celleTransform(i) {
          kunne markeres. -->
     <div ref="pilleRef"
          class="snarvei-pille pointer-events-auto flex flex-col items-stretch touch-none select-none"
-         :class="[sorterer ? 'snarvei-pille--utenbule' : '', (kartMork ?? mork) ? 'snarvei-pille--kartmork' : '']"
+         :class="[sorterer ? 'snarvei-pille--utenhandtak' : '', (kartMork ?? mork) ? 'snarvei-pille--kartmork' : '']"
          @pointerdown="onDraStart"
          :style="{ maxWidth: `calc(100vw - ${KANT_PX}px)`, maxHeight: PILLE_MAKS_H,
                    visibility: maalt ? 'visible' : 'hidden' }">
-      <!-- HÅNDTAKET ligger i bula ØVERST på dokka (v9.0.0) og står først i
+      <!-- HÅNDTAKET står ØVERST på dokka (v9.0.0) og står først i
            pilla, så det er første tab-stopp. Et klikk gjør ingenting; pil opp
            åpner ett nivå, pil ned legger sammen (SC 2.1.1). -->
       <button v-if="!sorterer" type="button" data-snarvei-handle
@@ -1031,24 +1003,6 @@ function celleTransform(i) {
               :style="{ opacity: drar ? 0.6 : 1 }"></span>
       </button>
 
-      <!-- RAMMA. Ligger UNDER innholdet (`z-0` mot cellenes egen stabling) og
-           tar ingen trykk. `overflow: visible` er ikke nok alene — SVG-en er
-           høy nok til å romme bula, og den stikker derfor ut av pilla oppover
-           (banen er speilet i CSS, se `.snarvei-ramme`).
-           `non-scaling-stroke` trengs IKKE her, siden viewBox er 1:1 med
-           pikslene; den ville bare skjult en dag der noen satte på en skalering
-           uten å oppdage det. -->
-      <svg v-if="rammeD" class="snarvei-ramme" aria-hidden="true" focusable="false"
-           :width="rammeB" :height="rammeSvgH"
-           :viewBox="`0 0 ${rammeB} ${rammeSvgH}`">
-        <clipPath v-if="buleBredde" :id="buleKlippId">
-          <rect x="0" :y="rammeH - RAMME.strek" :width="rammeB" :height="rammeSvgH" />
-        </clipPath>
-        <path v-if="buleBredde" class="snarvei-ramme__bule" :d="rammeD"
-              :clip-path="`url(#${buleKlippId})`" />
-        <path class="snarvei-ramme__strek" :d="rammeD" fill="none"
-              :stroke-width="RAMME.strek" stroke-linejoin="round" />
-      </svg>
       <!-- SKROLL-BOKSEN (v7.8.4). Taket over står på PILLA, og innholdet ruller
            inne i den — men bare det som TÅLER å rulle. Håndtaket står UTENFOR,
            som siste barn av pilla, nettopp fordi det var det som forsvant: en
@@ -1061,12 +1015,15 @@ function celleTransform(i) {
       <div ref="skrollRef" data-snarvei-skroll
            class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"
            :style="{ touchAction: rullbar ? 'pan-y' : 'none' }">
-      <!-- GITTERET. Sammenlagt viser det første rad; høyden følger draget, og
+      <!-- GITTERET. Polstringen er 2 px (v9.0.10, var 6): ingen ramme å holde
+           avstand til, men gitteret klipper, og fokusringen og sorteringens
+           stiplede kant må ha plass innenfor.
+           Sammenlagt viser det første rad; høyden følger draget, og
            `overflow: hidden` lar de neste radene ligge og vente rett utenfor
            kanten. Før målingen er det en flex-rad med etikettene på, så
            cellene står i sin naturlige bredde — se punkt 3 i filhodet. -->
       <div ref="gitterRef" data-snarvei-gitter
-           class="snarvei-rad relative p-1.5 gap-1"
+           class="snarvei-rad relative p-0.5 gap-1"
            :class="maalt ? 'grid overflow-hidden' : 'flex flex-wrap justify-center'"
            :style="gitterStil">
         <!-- SPØKELSET: der cella lå da draget startet. Absolutt plassert, så
@@ -1189,106 +1146,53 @@ function celleTransform(i) {
 
 <style scoped>
 /* ─────────────────────────────────────────────────────────────────────────
-   PILLA ER EN RAMME, IKKE EN FLATE (v7.8.19), OG RAMMA ER ÉN SVG-BANE (v7.8.21).
+   PILLA HAR VERKEN FLATE ELLER RAMME (v9.0.10).
 
-   Fram til v7.8.18 var raden en fylt boks: først UI-temaets nesten-svarte
-   overlay, så kompassnålas skive. Begge dekket kartet der de lå, og raden er
-   det STØRSTE overlegget i turkartet — den ligger midt i toppen av arket, der
-   man leser. Nå bærer bare CELLENE en flate, og ramma holder dem sammen.
+   Fram til v7.8.18 var raden en fylt boks; fra v7.8.19 en ramme tegnet som ÉN
+   SVG-bane med en bule rundt håndtaket, og fra v9.0.9 var bula fylt med skiva.
+   Eieren ba om å ta bort både ramma, bula og margen rundt cellene: det er
+   CELLENE som bærer flata, og en strek rundt dem var en kant til over kartet.
+   Igjen står cellene tett i gitteret og håndtaket over dem.
 
-   HVORFOR BANEN IKKE ER EN `border`: se lib/snarveiRamme.js. Kort sagt kan en
-   `border` ikke gå UT av rektangelet, så bula måtte settes sammen av tre
-   elementer med to skjøter — og i hver skjøt gikk en rett strek rett inn i en
-   annen. Banen svinger ut i en konkav bue i stedet, og det er den som gjør at
-   bula leses som en utbuling AV kanten framfor en knapp hengt under den.
-
-   PILLA MÅ DERFOR IKKE KLIPPE. SVG-en er høyere enn pilla — bula henger under —
-   så en `overflow: hidden` her ville klippet nettopp den. Rulleboksen inni har
-   sin egen, og den er den som skal klippe.
-
-   RAMMA STÅR I KONTRAST TIL ARKET (v9.0.7): arkets motsatte valør, med en
-   glorie i arkets egen bak. Fargene velges av `--kartmork`-klassen, som følger
-   ARKET og ikke UI-temaet; `kartFlate.test.js` leser dem herfra og måler dem.
-
-   BULA ER FYLT MED SKIVA (v9.0.9), og håndtaket er blekk på den — samme par
-   som cellene. En strek som skulle lese seg selv mot kartet (v9.0.7) eller
-   invertere det (v9.0.8, `backdrop-filter`) var aldri tydelig nok over skog
-   og kurver; en brikke i knappenes materiale er det uansett hva som ligger
-   under. Fyllet er banen klippet til det som ligger utenfor boksen.
-
-   SORTERINGS-MODUS HAR INGEN BULE. Der er håndtaket byttet ut med en footer i
-   full bredde, og en utbuling rundt ingenting er bare en bulk. `buleBredde`
-   settes til 0, og banen blir et rent avrundet rektangel. */
+   HÅNDTAKET ER EN STREK UTEN FLATE, med glorie i arkets valør — samme grep som
+   linjalen og kartets egne navn. `--ramme` er streken, `--ramme-glorie` er
+   gloria, og begge velges av `--kartmork`-klassen, som følger ARKET.
+   `kartFlate.test.js` leser `--ramme` herfra og måler den mot kartbunnene. */
 .snarvei-pille {
   position: relative;
-  /* Stripa mellom bula og første rad. Banen tegner streken; dette er luft. */
-  padding-top: var(--bunn-h, 9px);
-  /* BULA STIKKER OPP UTENFOR BOKSEN, og layouten vet det ikke. Uten denne
-     margen legger «Sorter snarveier» / «Stil» seg oppå bula. */
-  margin-top: var(--bule-d, 18px);
+  /* Håndtaket står OVER boksen (`bottom: 100%`), og layouten vet det ikke.
+     Uten denne margen legger «Sorter snarveier» / «Stil» seg oppå det. */
+  margin-top: var(--handtak-d, 18px);
   --ramme: #1c1917;
-  --ramme-glorie: rgba(255, 255, 255, 0.78);
-  /* MÅLENE PÅ BULA SETTES AV `flateStil` PÅ YTTERSTE BOKS, og fallbacken står
-     som andre argument i hver `var()` — ikke som en deklarasjon her. En
-     `--bunn-h: 9px` på denne regelen ville VUNNET over den arvede verdien
-     (en egen deklarasjon slår arv), og stripa ville stått på 9 px uansett
-     tekststørrelse. Den feilen ser ut som «skaleringen virker ikke» og har
-     ingenting med skaleringen å gjøre. */
-  /* Ingen `backdrop-blur` og ingen `shadow`: begge er måter å skille en FLATE
-     fra bunnen på, og det er nettopp flata som er borte. En skygge under en
-     ramme uten fyll leses som en dobbel strek. */
-}
-
-/* Banen ligger under innholdet og tar ingen trykk. `rammeBane` tegner bula
-   UNDER boksen; dokka står i bunnen av skjermen og skal ha den over seg, så
-   banen forankres i bunnen og speiles. */
-.snarvei-ramme {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  transform: scaleY(-1);
-  pointer-events: none;
-  overflow: visible;
+  --ramme-glorie: rgba(255, 255, 255, 0.85);
+  /* Målene settes av `flateStil` på ytterste boks, og fallbacken står i hver
+     `var()` — en deklarasjon her ville vunnet over den arvede verdien. */
 }
 .snarvei-pille--kartmork {
   --ramme: #f4f4f5;
-  --ramme-glorie: rgba(0, 0, 0, 0.6);
+  --ramme-glorie: rgba(0, 0, 0, 0.7);
 }
-.snarvei-ramme__strek {
-  stroke: var(--ramme);
-  filter: drop-shadow(0 0 1px var(--ramme-glorie)) drop-shadow(0 0 1px var(--ramme-glorie));
-}
-.snarvei-ramme__bule { fill: var(--color-overlay, #111); }
 
-/* Sorterings-modus har ingen bule, og da er det ingenting å holde av plass til. */
-.snarvei-pille--utenbule { margin-top: 0; }
+/* Sorterings-modus har footeren i stedet for håndtaket. */
+.snarvei-pille--utenhandtak { margin-top: 0; }
 
-/* HÅNDTAKET SITTER I BULA OG TEGNER INGENTING AV DEN (v7.8.21). Banen har
-   overtatt kanten; dette er trykkflata og streken inni. `bottom: 100%` er pillas
-   topplinje, altså nøyaktig der banen buler ut (v9.0.0). Draget kan uansett
-   startes hvor som helst i pilla (v7.6.0); dette er knappen man SIKTER på. */
+/* HÅNDTAKET. `bottom: 100%` er pillas topplinje. Draget kan startes hvor som
+   helst i pilla (v7.6.0); dette er knappen man SIKTER på. */
 .snarvei-handle {
   position: absolute;
   bottom: 100%;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding-bottom: calc(var(--bule-d, 18px) * 0.3);
-  width: var(--bule-b, 68px);
-  height: var(--bule-d, 18px);
-  /* Over ramma: SVG-en står senere i DOM-en og ville malt bulas fyll over streken. */
-  z-index: 1;
+  width: var(--handtak-b, 68px);
+  height: var(--handtak-d, 18px);
 }
-/* TRYKKFLATA ER STØRRE ENN BULA, OG DEN VOKSER BARE INN I PILLA (v7.8.21).
-   Bula er 18 px dyp fordi det er så dypt en strek kan bule uten å bli en boks —
-   men 18 px er langt under WCAG 2.5.5, og knappen er eneste tastatur-inngang
-   til skuffa. `::after` gir den 44 px, og veksten leses av `--trykk-inn`: en
-   ren smaks-endring på bulas form skal ikke kunne krympe et UU-mål (v7.8.22).
-   RETNINGEN ER IKKE VALGFRI: bula stikker alt ut av pilla, og hver piksel til
-   UTOVER er en piksel inn i noen andres flate (linjalen, kompasset, en
-   lende-pil). Innover er det bare pillas egen stripe over første rad. */
+/* TRYKKFLATA ER STØRRE ENN HÅNDTAKET, OG DEN VOKSER BARE INN I PILLA
+   (v7.8.21). 18 px er under WCAG 2.5.5, og knappen er eneste tastatur-inngang
+   til skuffa; `::after` gir den 44 px. Utover ville den tatt trykk fra
+   linjalen, kompasset eller en lende-pil. */
 .snarvei-handle::after {
   content: '';
   position: absolute;
@@ -1298,10 +1202,11 @@ function celleTransform(i) {
   right: -10px;
 }
 .snarvei-handle__strek {
-  width: 42%;
-  height: 4px;
+  width: 70%;
+  height: 5px;
   border-radius: 999px;
-  background: var(--color-ink);
+  background: var(--ramme);
+  box-shadow: 0 0 0 1.5px var(--ramme-glorie), 0 1px 3px var(--ramme-glorie);
   transition: transform 0.15s ease;
 }
 

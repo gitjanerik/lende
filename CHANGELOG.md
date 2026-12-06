@@ -1,3 +1,9 @@
+## 2026-12-06 — v9.0.10: Kompasset nede igjen, dokka uten ramme
+
+Kompassnåla er tilbake nede til høyre, på linje med målestokken, og skjules igjen når snarvei-dokka åpnes eller et ark slås opp — slik den virket før v9.0.2. Dokka har ikke lenger ramme, bule eller margen rundt knappene: håndtaket er en strek med glorie rett over snarveiene, og knappene står helt ut. Innsjøenes «Dybde»-knapper skjules når de havner under dokka, topprada, hamburgeren, målestokken eller kompasset; de er de eneste knappene som ligger på kartet, og krommet er halvgjennomsiktig. Hamburgeren legger seg under et ark som er dratt opp i full høyde, i stedet for å stå oppå det.
+
+---
+
 ## 2026-12-05 — v9.0.9: Dokkas håndtak får egen flate
 
 Håndtaket øverst i snarvei-dokka var fortsatt vanskelig å se, også med den inverterte streken fra v9.0.8. Bula er nå fylt med den samme skiva som snarvei-knappene, og håndtak-streken står i blekk på den — en brikke som leses likt uansett om kartet under er vann, skog eller tette høydekurver. Ramma rundt dokka går tilbake til en fast strek i arkets motsatte valør med glorie (v9.0.7), og kontrast-testen for den er tilbake.
