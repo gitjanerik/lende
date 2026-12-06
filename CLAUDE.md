@@ -803,8 +803,7 @@ ingen av dem er piksler spart:
 Alt annet ved skuffa er uendret og står beskrevet under «FUNKSJON og
 INNSTILLING»: gitteret, målingen, de tre nivåene, at åpne går ett nivå og
 lukke går i ett steg, sorteringen i raden. Det som er SPEILET er retningen:
-bula med håndtaket sitter øverst på pilla (`rammeBane` tegner den fortsatt
-under boksen; SVG-en speiles med `scaleY(-1)`), et drag OPP åpner, og «Sorter
+håndtaket sitter øverst på pilla, et drag OPP åpner, og «Sorter
 snarveier»/«Stil» står over pilla. Radene står i samme rekkefølge som før —
 pilla vokser opp og rad to kommer til syne UNDER den første, som i et bunn-ark.
 
@@ -862,14 +861,23 @@ UI-temaet igjen i det menyen åpnes (`kartMork`-propen gjelder bare lukket).
 Knappene i topprada er 44 px (`--ovl-top` er regnet om); navne-pilla er 36 px
 for øyet og 44 for fingeren.
 
-**DOKKAS HÅNDTAK ER EN BRIKKE I KNAPPENES MATERIALE (v9.0.9).** Bula er fylt
-med skiva (`--color-overlay`) og håndtak-streken er blekk på den, så den leses
-likt over vann, skog og kurver. Ramma rundt er fast strek i arkets motsatte
-valør med glorie (`--ramme`, byttet av `.snarvei-pille--kartmork`, målt i
-`kartFlate.test.js`). To ting er prøvd og forkastet: en strek som bare står mot
-kartet (v9.0.7) og en `backdrop-filter`-invertert strek (v9.0.8) — ingen av dem
-var tydelige nok. `mix-blend-mode` virker ikke her: dokkas `z-index` isolerer
-blandingen.
+**DOKKA HAR VERKEN RAMME, BULE ELLER MARG (v9.0.10).** Cellene bærer flata;
+håndtaket er en strek uten bakgrunn med glorie (`--ramme`/`--ramme-glorie`,
+byttet av `.snarvei-pille--kartmork`, målt i `kartFlate.test.js`) rett over
+dem, og gitteret har 2 px polstring — nok til fokusringen og sorteringens
+stiplede kant, som gitteret ellers klipper. Prøvd og forkastet før det: en
+SVG-ramme med bule (v7.8.21–v9.0.9), en strek bare mot kartet (v9.0.7), en
+`backdrop-filter`-invertert strek (v9.0.8) og en bule fylt med skiva (v9.0.9).
+`mix-blend-mode` virker ikke her: dokkas `z-index` isolerer blandingen.
+
+**INNSJØ-KNAPPENE SKJULES UNDER KROMMET (v9.0.10)** (`hindringSelektorer` på
+`use3dEntry`): dokka, topprada, hamburgeren, linjalen og kompasset. De er de
+eneste HTML-knappene som ligger PÅ kartet, krommet er halvgjennomsiktig, og
+uten det skinte «Dybde» gjennom snarveiene og tok trykket. Navnene i SVG-en
+har sin egen hindring i navne-LOD-en; lende-pilene sin i `rammeChrome`.
+
+**HAMBURGEREN VIKER FOR ET ARK I FULL HØYDE (v9.0.10)** (`arkDekkerTopp`).
+Den er teleportert til `body` på z-205 og sto ellers oppå arkene.
 
 **LINJALEN HAR INGEN BOKS.** Streken og tallet tegnes rett på arket i arkets
 blekk, med en glorie i arkets valør — samme grep som kartets egne navn.
@@ -1301,7 +1309,7 @@ av for hånd, og uten den halvdelen ville en tilbakeføring til `input` gått re
 gjennom.
 
 **KOMPASSNÅLA BOR NEDE TIL HØYRE (v7.8.4; fra v9.0.0 rett over DOKKA; FRA
-v9.0.2 I TOPPRADA — se «v9.0.2» nederst)** (`KompassKnapp.vue`). Den har flyttet tre ganger: FAB (til v1.0.77), fast knapp i
+v9.0.2–v9.0.9 I TOPPRADA, og fra v9.0.10 nede til høyre igjen)** (`KompassKnapp.vue`). Den har flyttet tre ganger: FAB (til v1.0.77), fast knapp i
 snarvei-raden (til v7.3.0), linjal-boksen nede til venstre (v7.3.2–v7.8.3). Det
 siste stedet var riktig i seg selv, men etterlot venstre kant med TO ting som
 vokser med tekststørrelsen — nåla og linjalens meterangivelse — mens høyre kant
@@ -2853,11 +2861,11 @@ opp, ikke noe man leser mens man går, og pilla lå over den delen av kartet man
 oftest ser mot. Søkefeltet har ikke lupe-ikon: knappen man nettopp trykket på
 ER lupa, og feltet flukter med navnet over.
 
-**KOMPASSNÅLA STÅR I TOPPRADA, TIL VENSTRE FOR SØKET** — en vanlig flyt-boks
-(`KompassKnapp` har ikke lenger `bottom`/`rightStyle`), så bunnen av kartet har
-bare linjalen. **Ren kartflate skjuler DELENE i topprada, ikke rada:** nåla blir
-stående når arket ikke står mot nord, for da er den det eneste som sier hvor
-nord er.
+**KOMPASSNÅLA STO I TOPPRADA I v9.0.2–v9.0.9, og er TILBAKE NEDE TIL HØYRE
+(v9.0.10)**, på linje med linjalen (`bottom`/`rightStyle` fra `bunnFloat`) og
+skjult med `bunnSkjult` — altså når dokka er åpen eller et ark er slått opp.
+Ren kartflate lar den stå når arket ikke står mot nord, for da er den det
+eneste som sier hvor nord er.
 
 **KROMMET FØLGER UI-TEMAET, IKKE ARKETS VALØR** (`uiMork` i MapView →
 `kartFlateStil`, hamburgeren, nåla, dokka). Knappene er appens. To ting må stå:

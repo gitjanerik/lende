@@ -37,7 +37,14 @@ import {
  *   svgToClient: (x:number, y:number) => {x:number,y:number}|null,
  *   ensureDem: () => Promise<void>,
  *   mosaicBounds: () => {minX:number,minY:number,maxX:number,maxY:number}|null,
+ *   hindringSelektorer?: string[],
+ *   hindringNokkel?: () => unknown,
  * }} deps
+ *   hindringSelektorer  krom som ligger OVER kartet (dokka, topprada, linjal,
+ *     kompass). En innsjø-knapp som havner under en av dem skjules: krommet er
+ *     halvgjennomsiktig, og knappen ville skint gjennom og tatt trykket.
+ *   hindringNokkel  endres når krommet flytter seg uten at kartet gjør det
+ *     (dokka åpnes, ren kartflate), så knappene sjekkes på nytt.
  *   mosaicBounds  yttergrensa til arket (aktiv flis ∪ spøkelsesfliser). Sendes
  *     som funksjon fordi useMapExtend, som eier den, opprettes lenger ned i
  *     MapView — TDZ-regelen i CLAUDE.md.
@@ -51,6 +58,8 @@ export function use3dEntry({
   // fliser utenfor utsnittet demontert — uten braketten ville de stille falt ut
   // av både terreng-teksturen og stinettet. Default = identitet.
   medAlleFliserAsync = (fn) => fn(),
+  hindringSelektorer = [],
+  hindringNokkel = null,
 }) {
   const view3dOpen = ref(false)
   const view3dLoading = ref(false)
@@ -72,9 +81,19 @@ export function use3dEntry({
     if (!scr) return
     // Skjul (ikke flytt) når punktet er panorert utenfor kartflaten.
     const inside = scr.x >= wrap.left && scr.x <= wrap.right && scr.y >= wrap.top && scr.y <= wrap.bottom
-    el.style.visibility = inside ? 'visible' : 'hidden'
     el.style.left = (scr.x - wrap.left) + 'px'
     el.style.top = (scr.y - wrap.top) + 'px'
+    el.style.visibility = inside && !underKrom(el.getBoundingClientRect()) ? 'visible' : 'hidden'
+  }
+
+  function underKrom(r) {
+    if (!hindringSelektorer.length) return false
+    for (const h of document.querySelectorAll(hindringSelektorer.join(','))) {
+      const b = h.getBoundingClientRect()
+      if (!b.width || !b.height) continue
+      if (r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top) return true
+    }
+    return false
   }
 
   // Innsjø-volumet: én knapp i hver innsjø med bakte dybdekurver, i alle
@@ -101,6 +120,10 @@ export function use3dEntry({
     }
   }
   watch([scale, translateX, translateY, rotation], positionTour3dPin)
+  // Krommet flytter seg over et kart som står stille; vent til det har lagt seg.
+  if (hindringNokkel) {
+    watch(hindringNokkel, () => setTimeout(() => requestAnimationFrame(positionTour3dPin), 240))
+  }
   // Knappene finnes først etter neste render; posisjonér dem da.
   watch(innsjoPinner, () => requestAnimationFrame(positionTour3dPin))
   watch(animating, (v) => {

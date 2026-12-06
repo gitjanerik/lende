@@ -41,7 +41,7 @@
 // `npm run navnediff`. Verken enhetstestene eller byggetestene fanger en
 // monteringsfeil i denne fila — det har kostet fem feilsøkte runder å lære.
 // ─────────────────────────────────────────────────────────────────────────────
-import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick, unref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { usePinchZoom } from '../composables/usePinchZoom.js'
 import { dekningsSkala } from '../lib/viewFit.js'
@@ -678,6 +678,10 @@ const panelOffsetPx = computed(() =>
 // highlight-chip): sentrer i den SYNLIGE kart-flaten, ikke hele viewporten,
 // så de ikke drifter til venstre når side-panelet er åpent/endrer bredde.
 // Brukes sammen med `-translate-x-1/2` (sentrerer elementet om denne left-en).
+// Høyre-offset for kompassnåla: rett til venstre for panelet på desktop.
+const floatRightStyle = computed(() => ({
+  right: (panelOffsetPx.value > 0 ? panelOffsetPx.value + 12 : 12) + 'px',
+}))
 const mapCenterStyle = computed(() => ({
   left: panelOffsetPx.value > 0 ? `calc(50% - ${panelOffsetPx.value / 2}px)` : '50%',
 }))
@@ -2086,25 +2090,40 @@ const dokkFri = computed(() => {
   }
   return `calc(${bunnFloat.bottomStyle.value} + ${3.5 * (overleggSkala.value || 1)}rem)`
 })
+const bunnArk = () => [
+  { open: showControls, drawer },
+  { open: contextMenuOpen, drawer: contextDrawer },
+  { open: kulturminneOpen, drawer: kulturminneDrawer },
+  { open: hydroOpen, drawer: hydroDrawer },
+  { open: maalingOpen, drawer: maalingDrawer },
+  { open: sporingOpen, drawer: sporingDrawer },
+  { open: annoteringOpen, drawer: annoteringDrawer },
+]
 const bunnFloat = useFloatAboveSheets(
-  () => [
-    { open: showControls, drawer },
-    { open: contextMenuOpen, drawer: contextDrawer },
-    { open: kulturminneOpen, drawer: kulturminneDrawer },
-    { open: hydroOpen, drawer: hydroDrawer },
-    { open: maalingOpen, drawer: maalingDrawer },
-    { open: sporingOpen, drawer: sporingDrawer },
-    { open: annoteringOpen, drawer: annoteringDrawer },
-  ],
+  bunnArk,
   {
     mapWidthPx: () => wrapperSize.value.w,
     // På desktop er Innstillinger et sidepanel, ikke et ark: FAB-en beholder
-    // bunnen.
+    // bunnen, og nåla skyves til venstre for panelet (floatRightStyle).
     panelMode: () => isDesktop.value && showControls.value,
-    // Linjalen hviler OVER dokka, ikke bak den.
+    // Linjalen og kompasset hviler OVER dokka, ikke bak den.
     restPx: () => (dokkLofter.value ? dokkHoyde.value + 8 : 0),
   }
 )
+// ET ARK I FULL HØYDE LEGGER SEG OVER HAMBURGEREN (v9.0.10). Knappen er
+// teleportert til `body` på z-205 for å stå over hovedmenyens skuff, og havnet
+// dermed også OPPÅ bunn-arkene når de ble dratt helt opp. Den skjules når et
+// ark når opp i topprada — det er det samme som at arket ligger over den.
+const arkDekkerTopp = computed(() => {
+  const h = wrapperSize.value.h
+  if (!h || bunnFloat.roomy.value) return false
+  const topp = 64 * (overleggSkala.value || 1)
+  return bunnArk().some((a) => {
+    // På desktop er Valg et sidepanel og ikke et ark.
+    if (a.drawer === drawer && isDesktop.value) return false
+    return unref(a.open) && (unref(a.drawer.visibleHeightPx) || 0) > h - topp
+  })
+})
 // Søke-overlayet er også z-40 og ville stacket med FAB-en; høydeprofil-modalen
 // har eget scrim over den. Begge fjerner den helt — og linjalen med, fra
 // v7.7.6: treff-lista dekker den venstre kanten, og en avlesning under et
@@ -2932,6 +2951,15 @@ const {
   // union som pan-grensa bruker, så «det du kan panorere til» og «det du får i
   // 3D» er samme kart.
   mosaicBounds: () => extendZonesBounds(),
+  // Innsjø-knappene skjules under krommet (v9.0.10) — samme hindring som
+  // navne-LOD-en har for dokka, pluss topprada, linjalen og kompasset.
+  hindringSelektorer: [
+    '[data-dokk]:not([inert]) .snarvei-pille', '[data-dokk]:not([inert]) .snarvei-handle',
+    '[data-topprad] button:not([inert])', '[data-hovedmeny-knapp]:not([inert])',
+    '[data-linjal]', '[data-kompass-knapp]',
+  ],
+  hindringNokkel: () => [snarveiApen.value, dokkSynlig.value, renFlate.value,
+    dokkHoyde.value, bunnSkjult.value],
 })
 
 
@@ -3309,28 +3337,18 @@ onUnmounted(() => {
          KARTNAVNET STÅR IKKE HER LENGER (v9.0.2). Det bor øverst i
          søkepanelet, med rediger-knappen ved siden av: navnet er noe man slår
          opp, ikke noe man leser mens man går, og pilla lå midt over den delen
-         av kartet man oftest ser MOT. Plassen den ga fra seg er kompassnålas —
-         til venstre for søket — så bunnen av kartet har bare linjalen igjen.
-
-         «REN KARTFLATE» SKJULER DELENE, IKKE RADA. Nåla skal bli stående når
-         arket IKKE står mot nord: den er da det eneste som sier hvor nord er. -->
+         av kartet man oftest ser MOT. Kompassnåla sto i plassen det ga fra seg
+         (v9.0.2–v9.0.9), men er tilbake nede til høyre på linje med linjalen. -->
     <div data-topprad
          class="absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 pb-3
                 pointer-events-none transition-[right] duration-200"
          :style="{ right: panelOffsetPx + 'px',
                    paddingTop: 'max(env(safe-area-inset-top, 0px), 0.75rem)' }">
       <div class="shrink-0 flex items-center gap-2 pointer-events-auto">
-        <AppMenuButton variant="float" :kart-mork="uiMork" :skjult="renFlate" />
+        <AppMenuButton variant="float" :kart-mork="uiMork" :skjult="renFlate || arkDekkerTopp" />
       </div>
 
       <div class="shrink-0 flex items-center gap-2 pointer-events-auto">
-        <KompassKnapp
-          :visible="hasTouch && !loading && !(renFlate && rotationSliderDeg === 0)"
-          :azimut="rotationSliderDeg"
-          :mork="uiMork"
-          :ui-text-scale="overleggSkala"
-          :zoom-ut="kompassZoomUt"
-          @nord="onResetAndRefreshGps($event)" />
         <button @click="openSearch" aria-label="Søk i kart" data-sok-knapp
                 :style="[{ zoom: overleggSkala }, kartFlateStil]"
                 class="rounded-full w-11 h-11 flex items-center justify-center
@@ -3706,6 +3724,21 @@ onUnmounted(() => {
       :scale-bar="scaleBar"
       :mork="isDark"
       :ui-text-scale="overleggSkala" />
+
+    <!-- KOMPASSNÅLA DELER BUNNLINJE MED LINJALEN (v9.0.10), nede til høyre:
+         samme `bunnFloat`, samme `bunnSkjult` — den hviler over dokka og er
+         borte mens dokka er åpen eller et ark er slått opp. Ren kartflate
+         lar den stå når arket ikke står mot nord: da er den det eneste som
+         sier hvor nord er. -->
+    <KompassKnapp
+      :visible="hasTouch && !loading && !bunnSkjult && !(renFlate && rotationSliderDeg === 0)"
+      :azimut="rotationSliderDeg"
+      :mork="uiMork"
+      :ui-text-scale="overleggSkala"
+      :bottom="bunnFloat.bottomStyle.value"
+      :right-style="floatRightStyle"
+      :zoom-ut="kompassZoomUt"
+      @nord="onResetAndRefreshGps($event)" />
 
     <!-- Kontrollpanel (drawer). Desktop (≥768px): høyrestilt fullhøyde side-
          panel (som illustrasjons-sporet). Mobil: dragbart bunn-ark. -->
