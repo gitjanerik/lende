@@ -310,7 +310,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               <span class="am-cta-meta" :class="{ 'is-svar': gpsLeter }">{{
                 gpsLeter ? 'Finner posisjonen din …' : nyttKartMeta }}</span>
             </span>
-            <svg class="am-cta-pluss" viewBox="0 0 24 24" width="22" height="22" fill="none"
+            <!-- Mens GPS-en leter blir plusset en spinner: trykket er tatt imot. -->
+            <span v-if="gpsLeter" class="am-cta-spinner" aria-hidden="true"></span>
+            <svg v-else class="am-cta-pluss" viewBox="0 0 24 24" width="22" height="22" fill="none"
                  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
               <path d="M12 5.5v13M5.5 12h13" />
             </svg>
@@ -636,8 +638,47 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--am-on-accent);
   text-align: left;
 }
-.am-cta:active { transform: scale(0.985); }
-.am-cta[aria-busy="true"] { opacity: 0.8; }
+/* Trykket må SES: knappen synker, mørkner og får en innfelt skygge. Ved slipp
+   glir den tilbake, så også et kort trykk gir et synlig blink. */
+.am-cta {
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+}
+.am-cta:active {
+  transform: scale(0.96) translateY(1px);
+  filter: brightness(0.82) saturate(1.1);
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition-duration: 40ms;
+}
+.am-cta:focus-visible { outline: 3px solid var(--am-text); outline-offset: 3px; }
+/* Leter: flata holdes nede og et lysbånd går over den — tydelig «jobber»
+   uten å dimme teksten, som `opacity` gjorde. */
+.am-cta[aria-busy="true"] {
+  filter: brightness(0.9);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: am-cta-leter 1.3s linear infinite;
+}
+.am-cta[aria-busy="true"] .am-cta-icon { animation: am-cta-puls 1s ease-in-out infinite; }
+@keyframes am-cta-leter { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+@keyframes am-cta-puls { 50% { transform: scale(1.18); } }
+.am-cta-spinner {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 1px;
+  border-radius: 50%;
+  border: 2.4px solid currentColor;
+  border-right-color: transparent;
+  animation: am-cta-snurr 0.8s linear infinite;
+}
+@keyframes am-cta-snurr { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .am-cta, .am-cta:active { transition: none; transform: none; }
+  .am-cta[aria-busy="true"], .am-cta[aria-busy="true"] .am-cta-icon { animation: none; }
+  .am-cta-spinner { animation-duration: 2.4s; }
+}
 .am-cta-icon { display: grid; place-items: center; flex: 0 0 auto; }
 .am-cta-tekst { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .am-cta-tittel { font-size: 1.12em; font-weight: 700; letter-spacing: -0.005em; }
