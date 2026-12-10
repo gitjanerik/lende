@@ -605,7 +605,12 @@ export async function buildMapFromCenter({
       kyst: false, laveCeller: demSignal.lave, minM: demSignal.minM,
       celler: demSignal.celler, demKilde: demSignal.kilde, saltvann: null,
     }
-    if (!demSignal.lave) return false
+    // Syntetisk probe = WCS feilet, og da kan DEM-halvdelen ikke svare. Vi
+    // lar saltvanns-halvdelen avgjøre alene: det finnes ingen falsk DEM-sjø
+    // å verne mot (mapBuilder dropper syntetisk DEM), sjøen tegnes fra
+    // kystlinja, og kyst-oppgraderingen blir et nytt WCS-forsøk.
+    const syntetisk = demSignal.kilde?.startsWith('synthetic') ?? false
+    if (!demSignal.lave && !syntetisk) return false
     const salt = await saltvannPromise
     kystStatus.saltvann = salt
     kystStatus.saltvannKilde = saltvannKilde

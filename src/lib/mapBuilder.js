@@ -25,6 +25,7 @@ import {
 import { buildContours, detectCliffs, detectSummits } from './dem.js'
 import { downsampleDem } from './demSampling.js'
 import { buildSeaFromDem, buildSeaShallowBands } from './seaFromDem.js'
+import { sjoFraKystlinje } from './kystlinjeSjo.js'
 import { depthBandClass } from './sjokartFetcher.js'
 import {
   unionRingsToSea,
@@ -1269,6 +1270,20 @@ export function buildSvg(elements, bbox, options = {}) {
         demSeaBands = shallow.bands
       }
     }
+  }
+
+  // Uten brukbart DEM (WCS feilet → syntetisk) finnes ingen DEM-havflate, og
+  // fjorden ville blitt tegnet som land. Kystlinja i OSM er reserven — se
+  // kystlinjeSjo.js. Med ekte DEM kjøres dette aldri, så arket er uendret.
+  let sjoFraKyst = false
+  if (!usableDem && coastal !== false) {
+    const kystlinjer = []
+    for (const el of elements) {
+      if (el.type !== 'way' || el.tags?.natural !== 'coastline' || !(el.geometry?.length >= 2)) continue
+      kystlinjer.push(el.geometry.map(g => { const p = project(g.lat, g.lon); return [p.x, p.y] }))
+    }
+    const sjo = kystlinjer.length ? sjoFraKystlinje(kystlinjer, widthM, heightM) : null
+    if (sjo?.length) { demSeaPolygons = sjo; sjoFraKyst = true }
   }
 
   // ── Vektor-vann er autoritativt — trekk ferskvann fra DEM-sjøen ───────
@@ -2733,7 +2748,8 @@ export function buildSvg(elements, bbox, options = {}) {
     // Sjøkart-WFS faller stille tilbake til estimatet.
     depthSource: (soundings.length > 0 || dybdekonturer.length > 0)
       ? 'sjokart'
-      : (demSeaPolygons.length > 0 ? 'dem-estimat' : 'ingen'),
+      : (demSeaPolygons.length > 0 && !sjoFraKyst ? 'dem-estimat' : 'ingen'),
+    sjoKilde: sjoFraKyst ? 'kystlinje' : (demSeaPolygons.length > 0 ? 'dem' : null),
     coastal,                       // kyst vs innland (se options). MapView leser denne.
     kystStatus,                    // de to halvdelene bak `coastal` (Utvikler-fanen)
     sjokartStatus,                 // ok/tom/timeout/feil/innlands + evt. WFS-feil (Utvikler-fanen)
