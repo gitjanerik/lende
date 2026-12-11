@@ -153,3 +153,13 @@ describe('rasterUnion — store klynger', () => {
     expect(rasterUnion([])).toEqual([])
   })
 })
+
+describe('classifyBuildings — tider', () => {
+  it('fyller ut hvor tida gikk når kalleren ber om det', () => {
+    const tider = {}
+    const b = Array.from({ length: 6 }, (_, i) => ({ ring: rect(i * 12, 0, i * 12 + 8, 8) }))
+    classifyBuildings(b, { minClusterSize: 5, tider })
+    expect(tider).toMatchObject({ antall: 6, smaaKlynger: 1, rasterKlynger: 0, storsteKlynge: 6 })
+    expect(tider.klynging).toBeGreaterThanOrEqual(0)
+  })
+})

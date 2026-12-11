@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.16: Finere måling av bygningsmassen og sjø-fasen
+
+Første logg etter v9.0.15 (Sandvika, 8 km) viste at Turrutebasen-budsjettet virket — 25,7 s ble 17,4 s — men at bygningsmassen fortsatt tok 4,7 s, og at 3,9 s lå umålt mellom DEM- og sjø-fasen. Denne utgaven endrer ingenting i kartet; den deler de to opp i perf-linja. `classifyBuildings` rapporterer `bygg.antall`, `bygg.klynging`, `bygg.smaa` (polygon-clipping, med `bygg.smaaKlynger`), `bygg.raster` (med `bygg.rasterKlynger`) og `bygg.storsteKlynge`, og sjø-fasen får `demSjo`, `grunnBand`, `ferskvannMotSjo` og `sjoUnion`. Neste logg fra en telefon sier dermed hvilken av dem som må fikses, i stedet for at vi gjetter en gang til.
+
+---
+
 ## 2026-12-11 — v9.0.15: Ferdig kart kommer raskere i tettbygd strøk
 
 Målt på et 8 km-kart over Sandvika: det ferdige kartet brukte 25,7 s, og to ting sto for det meste. Bygningsmassen (ISOM 522) slo sammen alle rektanglene i en klynge i ETT `polygon-clipping`-kall, og tida vokser overlineært — 10 000 bygg i én klynge er 2 s, 30 000 er 16 s på en rask maskin. Klynger over 300 bygg rasteriseres nå til 2 m-ruter og omrisset spores med d3-contour (`rasterUnion` i `buildingMass.js`): 25–160 ganger raskere, areal innen 0,1 %, og usynlig etter 3 m-forenklingen som alt står der. Kaster `polygon-clipping` på en liten klynge, går den også til rasteret i stedet for at byggene blir stående enkeltvis. Turrutebasen svarte etter 8–25 s i fem av sju bygg og brukte derfor opp hele restbudsjettet på 5 s uten å rekke fram; den og skiløypene har nå sitt eget budsjett på 1 s (`TURRUTE_BUDSJETT_MS`). Prisen er at merkede ruter fra Turrutebasen mangler når tjenesten er treg — Utvikler-fana sier da «svarte ikke innen restbudsjettet». Perf-linja viser nå alle tidene fra `buildSvg`, med løpende fasemerker (`@klassifisert`, `@dem`, `@sjo`, `@kropp`, `@navnOgSymboler`, `@ferdig`), så de åtte sekundene som ikke var målt kan finnes i neste logg.
