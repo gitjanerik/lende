@@ -371,31 +371,53 @@ export function detectSummits(dem, { windowM = 250, minProminenceM = 15, maxCoun
   const cellSize = Math.abs(transform.pixelWidth) || 10
   const win = Math.max(2, Math.round(windowM / cellSize))
   const cand = []
+  // Vinduets maks og min regnes separabelt (rad, så kolonne) med glidende kø:
+  // O(celler) uansett vindu. Det gamle dobbeltløpet over vinduet brøt bare av
+  // når en nabo var HØYERE, så en flat havflate leste hele vinduet per celle —
+  // 28,8 s på én kystflis.
+  const n = cols * rows
+  const gyldig = (v) => v !== noData && Number.isFinite(v)
+  const glid = (inn, ut, lengde, antall, steg, hopp, storst) => {
+    const ko = new Int32Array(lengde)
+    for (let l = 0; l < antall; l++) {
+      const base = l * hopp
+      let hode = 0, hale = 0
+      for (let i = 0; i < lengde; i++) {
+        const v = inn[base + i * steg]
+        while (hale > hode && (storst ? inn[base + ko[hale - 1] * steg] <= v : inn[base + ko[hale - 1] * steg] >= v)) hale--
+        ko[hale++] = i
+        const m = i - win
+        if (m < 0) continue
+        if (ko[hode] < m - win) hode++
+        if (m >= win) ut[base + m * steg] = inn[base + ko[hode] * steg]
+      }
+    }
+  }
+  const vindu = (storst) => {
+    const tom = storst ? -Infinity : Infinity
+    const kilde = new Float32Array(n)
+    for (let i = 0; i < n; i++) kilde[i] = gyldig(data[i]) ? data[i] : tom
+    const rad = new Float32Array(n).fill(tom)
+    glid(kilde, rad, cols, rows, 1, cols, storst)
+    const ut = new Float32Array(n).fill(tom)
+    glid(rad, ut, rows, cols, cols, 1, storst)
+    return ut
+  }
   // Hopp over en `win`-bred kant-margin: en celle der vinduet stikker utenfor
   // griddet kan ikke bekreftes som maks (terrenget kan stige videre forbi
   // kartkanten — nettopp «på vei opp»-feilen). Krev fullt vindu i bounds.
-  for (let y = win; y < rows - win; y++) {
-    for (let x = win; x < cols - win; x++) {
-      const c = data[y * cols + x]
-      if (c === noData || !Number.isFinite(c)) continue
-      let isMax = true
-      let minNb = Infinity
-      for (let dy = -win; dy <= win && isMax; dy++) {
-        const yy = y + dy
-        for (let dx = -win; dx <= win; dx++) {
-          const xx = x + dx
-          if (dx === 0 && dy === 0) continue
-          const v = data[yy * cols + xx]
-          if (v === noData || !Number.isFinite(v)) continue
-          if (v > c) { isMax = false; break }
-          if (v < minNb) minNb = v
-        }
+  if (rows > 2 * win && cols > 2 * win) {
+    const maks = vindu(true), min = vindu(false)
+    for (let y = win; y < rows - win; y++) {
+      for (let x = win; x < cols - win; x++) {
+        const i = y * cols + x
+        const c = data[i]
+        if (!gyldig(c) || maks[i] > c) continue
+        // Platå/rygg-vakt: en ekte topp faller merkbart av mot vindus-kanten.
+        if ((c - min[i]) < minProminenceM) continue
+        const [wx, wy] = gridToWorld([x, y], transform)
+        cand.push({ x: wx, y: wy, gx: x, gy: y, ele: c })
       }
-      if (!isMax) continue
-      // Platå/rygg-vakt: en ekte topp faller merkbart av mot vindus-kanten.
-      if (!Number.isFinite(minNb) || (c - minNb) < minProminenceM) continue
-      const [wx, wy] = gridToWorld([x, y], transform)
-      cand.push({ x: wx, y: wy, gx: x, gy: y, ele: c })
     }
   }
   // Høyeste først, så grådig romlig dedup: like-høye nabo-maksima (platå-topp,

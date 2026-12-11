@@ -141,6 +141,20 @@ describe('detectSummits', () => {
     expect(near).toBeTruthy()
   })
 
+  it('en flat havflate koster ikke et helt vindu per celle', () => {
+    const cols = 820, rows = 820
+    const data = new Float32Array(cols * rows)
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      data[y * cols + x] = 180 * Math.exp(-((x - 600) ** 2 + (y - 300) ** 2) / (2 * 30 * 30))
+    }
+    const dem = { data, cols, rows, noData: -9999, transform: { originX: 0, originY: 0, pixelWidth: 10, pixelHeight: -10 } }
+    const t0 = performance.now()
+    const summits = detectSummits(dem, { windowM: 250, minProminenceM: 15, maxCount: 60 })
+    expect(performance.now() - t0).toBeLessThan(600)
+    expect(summits).toHaveLength(1)
+    expect(summits[0]).toMatchObject({ gx: 600, gy: 300, ele: 180 })
+  })
+
   it('kollapser doble maksima i samme kolle til ett punkt', () => {
     const cols = 40, rows = 40, res = 10
     const dem = rampWithBump(cols, rows, res, { cx: 20, cy: 20, r: 8, h: 100 })
