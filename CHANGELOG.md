@@ -1,6 +1,6 @@
-## 2026-12-11 — v9.0.29: sidezoom fra et panel nullstilles når panelet lukkes
+## 2026-12-11 — v9.0.29: sidezoom nullstilles når panelet lukkes, og «Tips til bruk» i Om appen
 
-Nettleserens knipe-zoom er tillatt i appen (WCAG 1.4.4), og i et panel — Lende-chatten, et ark — er den nyttig. Men zoomen ble stående når panelet lukket seg eller en peker i chatten sendte en til kartet, og kartflata tar selv alle gester (`touch-none`): man sto i et forstørret utsnitt uten kompassnål og uten noen måte å knipe seg ut på. Sidezoomen settes nå tilbake når chatten lukkes, når et ark over kartet lukkes, og som sikkerhetsnett ved første berøring av kartflata. Nettleseren har ikke noe API for dette; `lib/sideZoom.js` endrer `initial-scale` i viewport-taggen et øyeblikk (målt i Chromium: `maximum-scale` alene gjør ingenting) og setter innholdet tilbake, så man kan zoome inn igjen i neste panel.
+Nettleserens knipe-zoom er tillatt i appen (WCAG 1.4.4), og i et panel — Lende-chatten, et ark — er den nyttig. Men zoomen ble stående når panelet lukket seg eller en peker i chatten sendte en til kartet, og kartflata tar selv alle gester (`touch-none`): man sto i et forstørret utsnitt uten kompassnål og uten noen måte å knipe seg ut på. Sidezoomen settes nå tilbake når chatten lukkes, når et ark over kartet lukkes, og som sikkerhetsnett ved første berøring av kartflata. Nettleseren har ikke noe API for dette; `lib/sideZoom.js` endrer `initial-scale` i viewport-taggen et øyeblikk (målt i Chromium: `maximum-scale` alene gjør ingenting) og setter innholdet tilbake, så man kan zoome inn igjen i neste panel. «Om appen» har fått en ny seksjon øverst, «Tips til bruk»: åtte korte punkter om trykk og hold på kartet, kompassnåla og innstillingene man kan gjøre selv.
 
 ---
 

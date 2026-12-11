@@ -198,6 +198,35 @@ function tilPersonvern() {
       </button>
     </section>
 
+    <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
+      <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">Tips til bruk</h3>
+        <svg viewBox="0 0 24 24" class="om-pil w-4 h-4 shrink-0 text-ink-4" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <ul class="px-4 pb-4 pl-8 space-y-2 list-disc text-[13px] leading-relaxed text-ink-2">
+        <li><strong class="text-ink">Ett trykk på kartet</strong> skjuler alle
+          knapper, så kartet får hele skjermen. Ett trykk til henter dem tilbake.</li>
+        <li><strong class="text-ink">Hold fingeren på kartet</strong> for å velge
+          et punkt. Da får du høyde, koordinater og valg som stedsmerke, måling
+          og rute derfra.</li>
+        <li><strong class="text-ink">Dobbelttrykk</strong> zoomer inn. Med to
+          fingre zoomer og roterer du kartet.</li>
+        <li><strong class="text-ink">Kompassnåla</strong> viser hvor nord er.
+          Et trykk vender kartet mot nord uten å endre zoomen.</li>
+        <li><strong class="text-ink">Hold på kompassnåla</strong> for å vende mot
+          nord og samtidig zoome ut til hele kartet. Under Valg → Preferanser kan
+          du bytte om, så trykket zoomer ut og holdet bare roterer.</li>
+        <li><strong class="text-ink">Snarveiene i bunnen</strong> kan dras
+          oppover for å vise flere, og én gang til for strek og relieff.
+          Rekkefølgen bestemmer du selv med «Sorter snarveier».</li>
+        <li><strong class="text-ink">Tekststørrelsen</strong> stiller du i
+          hovedmenyen, eller med A-knappen øverst i et panel.</li>
+        <li><strong class="text-ink">Zoomer du inn i et panel</strong> med to
+          fingre, går forstørringen tilbake av seg selv når panelet lukkes.</li>
+      </ul>
+    </details>
+
     <!-- Symbolikk: hva ikonet betyr. -->
     <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
       <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
