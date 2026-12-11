@@ -192,22 +192,17 @@ describe('findGridGaps', () => {
 
   it('finner en manglende senter-celle i et 3×3', () => {
     const ghosts = []
-    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) {
-      if (c === 0 && r === 0) continue          // aktiv flis
-      if (c === 0 && r === -1) continue          // hull-cellen droppes
+    for (let r = 0; r <= 2; r++) for (let c = 0; c <= 2; c++) {
+      if ((c === 0 && r === 0) || (c === 1 && r === 1)) continue
       ghosts.push(cell(c, r))
     }
     const gaps = findGridGaps(active, ghosts)
     expect(gaps).toHaveLength(1)
-    expect(gaps[0]).toMatchObject({ col: 0, row: -1, x: 0, y: -H })
+    expect(gaps[0]).toMatchObject({ col: 1, row: 1, x: W, y: H })
   })
 
-  it('finner flere innelukkede hull i en rad', () => {
-    // rad col 0..3 på row 0: aktiv (0,0) + (2,0) + (3,0); (1,0) mangler og er
-    // omsluttet (vest (0,0) + øst (2,0)). Kun (1,0) er et hull.
-    const gaps = findGridGaps(active, [cell(2, 0), cell(3, 0)])
-    const keys = gaps.map(g => `${g.col},${g.row}`).sort()
-    expect(keys).toEqual(['1,0'])
+  it('en manglende celle i en enkelt rad er en kant, ikke et hull', () => {
+    expect(findGridGaps(active, [cell(2, 0), cell(3, 0)])).toEqual([])
   })
 
   it('rapporterer IKKE fantom-hull for en diagonal mosaikk', () => {
@@ -224,13 +219,10 @@ describe('findGridGaps', () => {
     expect(gaps).toEqual([])
   })
 
-  it('fanger et kant-hakk omsluttet horisontalt (avbrutt rad-utvidelse)', () => {
-    // nesten-komplett 2×3: topp-raden bygd unntatt midt-cellen (1,-1), som er
-    // omsluttet vest (0,-1) + øst (2,-1). Se 3×3-testen — samme mønster.
+  it('et hakk i ytterkanten med fliser på tre sider er ikke et hull', () => {
+    // Ark bygd bit for bit: (1,-1) har fliser vest, øst og sør, men ingen i nord.
     const ghosts = [cell(1, 0), cell(2, 0), cell(0, -1), cell(2, -1)]
-    const gaps = findGridGaps(active, ghosts)
-    const keys = gaps.map(g => `${g.col},${g.row}`).sort()
-    expect(keys).toEqual(['1,-1'])
+    expect(findGridGaps(active, ghosts)).toEqual([])
   })
 
   it('ignorerer rektangler som ikke ligger på gitteret', () => {
