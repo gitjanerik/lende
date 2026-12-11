@@ -2966,6 +2966,12 @@ svarer synkront, ellers et løfte. Etter ventinga MÅ kalleren sjekke at svaret
 fortsatt gjelder (DEM, tema, stil, `relieffGen` på naboflisa) — den som byttet
 har kalt på nytt og eier DOM-en. Mjukt relieff står på hovedtråden.
 
+**Sidezoom nullstilles over kartet (v9.0.29, `lib/sideZoom.js`).** Nettleserens
+knipe-zoom er lov i paneler, men kartflata er `touch-none` og kan ikke knipes ut
+igjen. MapView nullstiller når chatten eller et ark lukkes, og ved berøring av
+kartflata. Grepet er å ENDRE `initial-scale` et øyeblikk; `maximum-scale` alene
+er målt virkningsløst i Chromium.
+
 **Utvidelses-fliser uten kart ryddes (v9.0.24, `foreldreloseFliser`).** En flis
 har ingen peker til kartet sitt; tilhørigheten er gitteret. Slettes kartet,
 ble flisene liggende, og et nytt kart fra samme søketreff (samme senter, samme

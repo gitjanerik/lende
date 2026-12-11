@@ -144,6 +144,7 @@ import { formatDenom } from '../lib/mapColophon.js'
 import { kartSkive, kartBlekk } from '../lib/kartFlate.js'
 import { useUiTheme } from '../composables/useUiTheme.js'
 import { lagTappVakt, DOBBEL_VENT_MS } from '../lib/rentTapp.js'
+import { nullstillSideZoom } from '../lib/sideZoom.js'
 import { ruteUtsnitt } from '../lib/ruteUtsnitt.js'
 import { sampleProfile } from '../lib/elevationProfile.js'
 import { fetchDEM } from '../lib/demFetcher.js'
@@ -1607,7 +1608,7 @@ watch(scale, () => { if (proximity.active.value) renderProximityTarget() })
 // Lende-chat-konteksten settes lenger ned (etter stiSelectedClimb) — watcheren
 // trenger klatretallene, og en referanse hit oppe ga TDZ-krasj ved mount
 // (v4.2.5-regresjonen: svart skjerm + tilbake til forsiden).
-const { setChatContext, openChat } = useLendeChat()
+const { setChatContext, openChat, chatOpen } = useLendeChat()
 onUnmounted(() => setChatContext(null))
 
 function maybeHighlightFromQuery() {
@@ -2608,10 +2609,13 @@ function settRenFlate(pa) {
 // fra at den ikke lenger er åpen — uten nullstillingen her blir linjalen
 // stående skjult etter et ark som åpnet over en utfoldet dokk.
 watch(dokkSynlig, (synlig) => {
-  if (synlig) return
+  if (synlig) { nullstillSideZoom(); return }
   settRenFlate(false)
   snarveiApen.value = false
 })
+// Sidezoom (nettleserens knipe-zoom) fra et panel blir stående når panelet
+// lukkes, og kartflata er `touch-none` — man kan ikke knipe seg ut igjen der.
+watch(chatOpen, (apen) => { if (!apen) nullstillSideZoom() })
 // Dokka kom eller gikk → navnene under den skal vike eller komme tilbake.
 // ResizeObserveren i useNavnLod ser at pilla endrer STØRRELSE, ikke at den
 // forsvinner.
@@ -3546,6 +3550,7 @@ onUnmounted(() => {
          enkelt indre div. Lar finger-pivot styre rotasjons-/zoom-senter
          (v8.9.2). -->
     <div ref="wrapperRef" class="absolute inset-0 touch-none select-none transition-[right] duration-200"
+         @pointerdown.capture="nullstillSideZoom()"
          :class="annot.isAnnotateMode.value ? 'cursor-crosshair' : ''"
          :style="{ right: panelOffsetPx + 'px' }"
          tabindex="0" role="application"

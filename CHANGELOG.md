@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.29: sidezoom fra et panel nullstilles når panelet lukkes
+
+Nettleserens knipe-zoom er tillatt i appen (WCAG 1.4.4), og i et panel — Lende-chatten, et ark — er den nyttig. Men zoomen ble stående når panelet lukket seg eller en peker i chatten sendte en til kartet, og kartflata tar selv alle gester (`touch-none`): man sto i et forstørret utsnitt uten kompassnål og uten noen måte å knipe seg ut på. Sidezoomen settes nå tilbake når chatten lukkes, når et ark over kartet lukkes, og som sikkerhetsnett ved første berøring av kartflata. Nettleseren har ikke noe API for dette; `lib/sideZoom.js` endrer `initial-scale` i viewport-taggen et øyeblikk (målt i Chromium: `maximum-scale` alene gjør ingenting) og setter innholdet tilbake, så man kan zoome inn igjen i neste panel.
+
+---
+
 ## 2026-12-11 — v9.0.28: skarpt relieff regnes i en worker
 
 Båndene i skarpt relieff er d3-contour over hele DEM-et, og de sto på hovedtråden: målt på telefon til 1,0–1,4 s etter første bilde hver gang et 8 km-kart åpnes, og 0,5–2,1 s per naboflis — fem–seks sekunder med låst kart for fem naboer. Regnestykket går nå i en egen, langlivet worker (`lib/relieffBandKlient.js`), delt av aktiv flis og naboflisene. Bare lysheten sendes over, én byte per rute, og bufferet transfereres. Svaret forkastes om DEM-et, temaet eller relieff-stilen er byttet mens workeren regnet, og naboflisene tas fortsatt én om gangen. Uten Worker, eller om den faller fra, regnes båndene på tråden som før. Målt i Chromium med et syntetisk 820 × 820-relieff: båndene er identiske med de synkrone, og lengste stopp på hovedtråden var 12 ms mot 131 ms. Mjukt relieff er urørt.
