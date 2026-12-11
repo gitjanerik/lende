@@ -1207,11 +1207,14 @@ export function buildSvg(elements, bbox, options = {}) {
     // 50/100 m var for slappe — eneboligfelt med store tomter ble
     // aldri klyngetegnet, og SVG-en blåste opp i tettbygde områder.
     // Min klyngestørrelse holdes på 5 så enslige tun ikke slukes.
+    const byggTider = {}
     const { urbanMass, scattered } = _time('buildingMass', () => classifyBuildings(buildingsXY, {
       neighborRadiusM: 15,
       minClusterSize: 5,
       bufferM: 6,
+      tider: byggTider,
     }))
+    for (const k in byggTider) timings[`bygg.${k}`] = +byggTider[k].toFixed(1)
     if (urbanMass.length > 0) {
       // Unionen av akse-justerte bbox-rektangler gir en trappelinje med hjørne
       // for hver kant-krysning — 126 151 punkter og 1 646 KB (31,9 % av SVG-en)
@@ -1261,16 +1264,16 @@ export function buildSvg(elements, bbox, options = {}) {
     if (!skipDemSea) {
       // voidMask (fra Terrarium-fyllet) lar sjø-deteksjonen skille «void fylt
       // med grov global landhøyde» fra ekte målt land — kritisk i smale sund.
-      const seaResult = buildSeaFromDem(usableDem, {
+      const seaResult = _time('demSjo', () => buildSeaFromDem(usableDem, {
         thresholdM: 0.5, minAreaM2: 2000, simplifyM: 2, requireBoundaryTouch: true,
         voidMask: usableDem.voidMask ?? null,
-      })
+      }))
       demSeaPolygons = seaResult.polygons
       if (demSeaPolygons.length) {
-        const shallow = buildSeaShallowBands(usableDem, {
+        const shallow = _time('grunnBand', () => buildSeaShallowBands(usableDem, {
           thresholdM: 0.5, bandDistancesM: [50, 200], simplifyM: 2,
           voidMask: usableDem.voidMask ?? null,
-        })
+        }))
         demSeaBands = shallow.bands
       }
     }
@@ -1343,10 +1346,12 @@ export function buildSvg(elements, bbox, options = {}) {
         } catch { return false }
       }
       try {
-        demSeaPolygons = demSeaPolygons.filter(p => !mostlyFreshwater(p))
-        demSeaBands = demSeaBands
-          .map(b => ({ ...b, polygons: b.polygons.filter(p => !mostlyFreshwater(p)) }))
-          .filter(b => b.polygons.length)
+        _time('ferskvannMotSjo', () => {
+          demSeaPolygons = demSeaPolygons.filter(p => !mostlyFreshwater(p))
+          demSeaBands = demSeaBands
+            .map(b => ({ ...b, polygons: b.polygons.filter(p => !mostlyFreshwater(p)) }))
+            .filter(b => b.polygons.length)
+        })
       } catch (e) {
         console.warn(`[DEM-sjø] ferskvanns-vurdering feilet (${e?.message ?? e}) — beholder rå DEM-sjø`)
       }
@@ -1368,7 +1373,7 @@ export function buildSvg(elements, bbox, options = {}) {
   let authoritativeSea = []
   let authoritativeSeaSource = null   // 'dem' | 'n50' | null
   if (demSeaPolygons.length) {
-    authoritativeSea = unionPolygonsToSea(demSeaPolygons)
+    authoritativeSea = _time('sjoUnion', () => unionPolygonsToSea(demSeaPolygons))
     if (authoritativeSea.length) authoritativeSeaSource = 'dem'
   } else {
     const n50SeaRings = []

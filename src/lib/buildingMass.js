@@ -123,7 +123,10 @@ export function classifyBuildings(buildings, opts = {}) {
     neighborRadiusM = 15,
     minClusterSize = 3,
     bufferM = 6,
+    tider = null,
   } = opts
+  const naa = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+  const t0 = naa()
 
   if (buildings.length === 0) return { urbanMass: [], scattered: [] }
 
@@ -150,6 +153,7 @@ export function classifyBuildings(buildings, opts = {}) {
     }
   }
 
+  const t1 = naa()
   // 3) Gruppe-medlemskap pr root
   const groups = new Map()
   for (let i = 0; i < buildings.length; i++) {
@@ -161,6 +165,7 @@ export function classifyBuildings(buildings, opts = {}) {
   // 4 + 5) For hver gruppe, klassifiser tett vs spredt
   const urbanMass = []
   const scattered = []
+  let smaaMs = 0, rasterMs = 0, smaaKlynger = 0, rasterKlynger = 0, storsteKlynge = 0
   for (const indices of groups.values()) {
     if (indices.length >= minClusterSize) {
       const bokser = () => indices.map(i => {
@@ -168,12 +173,21 @@ export function classifyBuildings(buildings, opts = {}) {
         return { minX: b.minX - bufferM, minY: b.minY - bufferM, maxX: b.maxX + bufferM, maxY: b.maxY + bufferM }
       })
       let merged = null
+      const tk = naa()
+      if (indices.length > storsteKlynge) storsteKlynge = indices.length
       if (indices.length < RASTER_FRA_BYGG) {
         try {
           merged = polygonClipping.union(...indices.map(i => bufferedBboxRect(buildings[i].ring, bufferM)))
         } catch { merged = null }
+        smaaMs += naa() - tk
+        smaaKlynger++
       }
-      merged ??= rasterUnion(bokser())
+      if (!merged) {
+        const tr = naa()
+        merged = rasterUnion(bokser())
+        rasterMs += naa() - tr
+        rasterKlynger++
+      }
       if (merged.length) for (const poly of merged) urbanMass.push(poly)
       else for (const i of indices) scattered.push(buildings[i])
     } else {
@@ -181,6 +195,11 @@ export function classifyBuildings(buildings, opts = {}) {
     }
   }
 
+  if (tider) {
+    Object.assign(tider, {
+      antall: buildings.length, klynging: t1 - t0, smaa: smaaMs, smaaKlynger, raster: rasterMs, rasterKlynger, storsteKlynge,
+    })
+  }
   return { urbanMass, scattered }
 }
 
