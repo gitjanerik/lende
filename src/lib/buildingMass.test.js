@@ -194,3 +194,37 @@ describe('classifyBuildings — tider', () => {
     expect(tider.klynging).toBeGreaterThanOrEqual(0)
   })
 })
+
+describe('rektangelUnion — hullenes eier (v9.0.27)', () => {
+  const ramme = (x0, y0, x1, y1, t) => [
+    { minX: x0, minY: y0, maxX: x1, maxY: y0 + t }, { minX: x0, minY: y1 - t, maxX: x1, maxY: y1 },
+    { minX: x0, minY: y0, maxX: x0 + t, maxY: y1 }, { minX: x1 - t, minY: y0, maxX: x1, maxY: y1 },
+  ]
+
+  it('en ramme inne i hullet til en annen får sitt eget hull', () => {
+    const r = rektangelUnion([...ramme(0, 0, 100, 100, 10), ...ramme(30, 30, 70, 70, 10)])
+    expect(r).toHaveLength(2)
+    for (const poly of r) expect(poly).toHaveLength(2)
+    const ytterst = r.find(p => p[0].some(([x]) => x === 0))
+    expect(Math.min(...ytterst[1].map(([x]) => x))).toBe(10)
+    const innerst = r.find(p => p !== ytterst)
+    expect(Math.min(...innerst[1].map(([x]) => x))).toBe(40)
+  })
+
+  it('to hull i samme flate, det ene vest for det andre', () => {
+    const r = rektangelUnion([
+      ...ramme(0, 0, 100, 50, 10), { minX: 45, minY: 0, maxX: 55, maxY: 50 },
+    ])
+    expect(r).toHaveLength(1)
+    expect(r[0]).toHaveLength(3)
+  })
+
+  it('et hull med hakk i vestkanten havner hos riktig flate', () => {
+    const r = rektangelUnion([
+      ...ramme(0, 0, 100, 100, 10), { minX: 10, minY: 40, maxX: 50, maxY: 60 },
+      ...ramme(200, 0, 300, 100, 10),
+    ])
+    expect(r).toHaveLength(2)
+    for (const poly of r) expect(poly).toHaveLength(2)
+  })
+})

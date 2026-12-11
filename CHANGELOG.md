@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.27: bymassens hull finner eieren sin i gitteret
+
+`bygg.eksakt` brukte 4,4 s på en flis ved Sandvika med en klynge på 11 364 bygg. Målt fase for fase gikk opptil 80 % av tida i `rektangelUnion` til å finne hvilken ytterring hvert hull hører til: punkt-i-ring for hvert hull mot hver ytterring, og ringene i en stor klynge har titusener av punkter. Eieren leses nå av gitteret unionen alt er regnet på: sporingen noterer hvilken ring som eier vestkanten av hver celle, og fra hullets vestligste kant går vi vestover til første tomme celle. Ringen der er eieren, eller et hull lenger vest som alt har fått sin. Resultatet er byte-identisk med før på 21 syntetiske klynger (50–11 364 bygg), og regnestykket er 1,5–5 ganger raskere på de store. Punkt-i-ring står igjen som reserve.
+
+---
+
 ## 2026-12-11 — v9.0.26: perf-linja sier hvilke kilder som ikke kom med
 
 En flis ved Sandvika viste `turrute 10928` i perf-linja, og det leses som at Turrutebasen holdt kartet i elleve sekunder. Det gjorde den ikke: tallet er kildens egen svartid, og merket skrives også når svaret kom etter budsjettet på 1 s og ble forkastet. Linja får nå et tillegg, `ikke brukt: Turrutebasen, Sjøkart`, med kildene som traff restbudsjettet eller feilet, så tida og utfallet står side om side. Ingen endring i hvordan kartet bygges.

@@ -128,6 +128,12 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
   const hoyre = HX.map((hx, d) => HY[d] * W + hx)
   const sett = new Uint8Array(fylt.length)
   const ytre = [], hull = []
+  // Hullenes eier leses av gitteret, ikke med punkt-i-ring mot hver ytterring
+  // (det var 80 % av tida for en klynge på 11 000 bygg). `vestkant` sier hvilken
+  // ring som eier vestkanten av en fylt celle; fra cella rett vest for hullets
+  // vestligste kant går vi vestover til første tomme celle. Ringen der er enten
+  // eieren eller et hull som ligger lenger vest, og som da alt har fått sin.
+  const ringer = [], vestkant = new Map()
   // Hver ring har en underkant, og en underkant ligger alltid på minY til en
   // boks — så startpunktene letes bare der, ikke over hele gitteret.
   for (const b of bokser) {
@@ -135,10 +141,13 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
     for (let ci = indeks(xs, b.minX); ci < i1; ci++) {
       const start = (cj + 1) * W + ci + 1
       if (!fylt[start] || (sett[start] & 1) || fylt[start - W]) continue
-      const ring = []
-      let p = start, d = 0, forrige = -1
+      const ring = [], id = ringer.length
+      let p = start, d = 0, forrige = -1, vestKol = Infinity, vestCelle = -1
       do {
-        sett[p + venstre[d]] |= 1 << d
+        const celle = p + venstre[d]
+        sett[celle] |= 1 << d
+        if (d === 3) vestkant.set(celle, id)
+        else if (d === 1 && p % W < vestKol) { vestKol = p % W; vestCelle = celle }
         if (d !== forrige) ring.push([xs[p % W - 1], ys[(p / W | 0) - 1]])
         forrige = d
         p += steg[d]
@@ -148,15 +157,28 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
       } while (p !== start || d !== 0)
       ring.push([ring[0][0], ring[0][1]])
       const areal = signertAreal(ring)
-      if (areal > 0) ytre.push({ ring, areal, hull: [] })
-      else hull.push({ ring, x: (xs[ci] + xs[ci + 1]) / 2, y: (ys[cj] + ys[cj + 1]) / 2 })
+      if (areal > 0) {
+        const y = { ring, areal, hull: [] }
+        ytre.push(y)
+        ringer.push({ eier: y })
+      } else {
+        const hl = { ring, vestKol, vestCelle, eier: null, x: (xs[ci] + xs[ci + 1]) / 2, y: (ys[cj] + ys[cj + 1]) / 2 }
+        hull.push(hl)
+        ringer.push(hl)
+      }
     }
   }
+  hull.sort((a, b) => a.vestKol - b.vestKol)
   for (const hl of hull) {
-    let eier = null
-    for (const y of ytre) {
-      if ((!eier || y.areal < eier.areal) && punktIRing(hl.x, hl.y, y.ring)) eier = y
+    let c = hl.vestCelle
+    while (c >= 0 && fylt[c - 1]) c--
+    let eier = ringer[vestkant.get(c)]?.eier ?? null
+    if (!eier) {
+      for (const y of ytre) {
+        if ((!eier || y.areal < eier.areal) && punktIRing(hl.x, hl.y, y.ring)) eier = y
+      }
     }
+    hl.eier = eier
     if (eier) eier.hull.push(hl.ring)
   }
   return ytre.map(y => [y.ring, ...y.hull])
