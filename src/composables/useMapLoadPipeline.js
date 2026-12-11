@@ -57,6 +57,7 @@ export function metaFromSvgMeta(m) {
     innsjoDybder: m.innsjoDybder ?? null,  // antall innsjøer med maksdyp-etikett (detalj-lag)
     innsjoVolum: m.innsjoVolum ?? null,    // innsjøer med dybdekurver → 3D-knapp i Padling
     depthSource: m.depthSource ?? null, // 'sjokart' | 'dem-estimat' | 'ingen' | null (eldre kart)
+    sjoKilde: m.sjoKilde ?? null,       // 'dem' | 'kystlinje' (DEM manglet) | null
     contoursSkipped: m.contoursSkipped ?? null,
     coastal: m.coastal ?? null,        // true=kyst, false=innland, null=ukjent (eldre kart)
     // De to halvdelene bak `coastal` (v7.9.3): DEM-havflate og OSM-saltvann.

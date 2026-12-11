@@ -1,3 +1,9 @@
+## 2026-12-10 — v9.0.13: Sjøen tegnes også når høydedata mangler
+
+Drammensfjorden ble tegnet som land på et ferskt kart. Årsaken var at høydedata-hentingen fra Kartverket feilet («DEM: synthetic»), og sjøen ble utelukkende avledet av høydemodellens havflate — uten ekte DEM sa kyst-gaten «innland», så verken sjø eller sjøkart ble hentet. Nå finnes en reserve: mangler brukbart DEM, bygges sjøflata fra OSM-kystlinja (`lib/kystlinjeSjo.js`), med øyer som hull, og kyst-gaten lar havmasken avgjøre alene når proben er syntetisk. Det gir også Sjøkart-dybder og et nytt forsøk på høydedata i finere oppløsning. Kart med ekte høydedata er uendret.
+
+---
+
 ## 2026-12-10 — v9.0.12: Tydelig trykk på «Nytt turkart»
 
 «Nytt turkart» i hovedmenyen viser nå tydelig at den er trykket: knappen synker, mørkner og får en innfelt skygge mens fingeren er nede. Mens posisjonen hentes holdes flata nede, et lysbånd glir over den, posisjonsikonet pulserer og plusstegnet blir en spinner — teksten dimmes ikke lenger. Tastaturfokus har fått en synlig ring, og redusert bevegelse slår av animasjonene.

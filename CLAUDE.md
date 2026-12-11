@@ -262,6 +262,16 @@ DEM-sjø (`seaFromDem.js`, primær, CORS-trygg) → Sjøkart Dybdeareal (307) �
 N50/NVE-innsjø → N50-elveflater → OSM-vann. `marineTopology.js` bygger ÉN
 autoritativ sjø-geometri; ISOM 307 klippes mot den.
 
+**UTEN BRUKBART DEM KOMMER SJØEN FRA OSM-KYSTLINJA (v9.0.13,
+`lib/kystlinjeSjo.js`).** Feiler WCS, er DEM-et syntetisk og har ingen havflate
+— Drammensfjorden ble tegnet som land. `mapBuilder` bygger da sjøflata av
+`natural=coastline` (land til venstre → lukk med klokka langs kartkanten) og
+legger den i `demSeaPolygons`; `meta.sjoKilde` sier `'kystlinje'`. Kyst-gaten i
+`createMapFlow` lar saltvanns-halvdelen avgjøre alene når PROBEN er syntetisk —
+det finnes da ingen falsk DEM-sjø å verne mot. Med ekte DEM kjøres ingenting av
+dette. En løs kystlinje-ende inne i kartet gir null: ingen sjø er bedre enn en
+halv.
+
 **Sammenslåingen bor i `lib/vannMerge.js` — ÉN fil, delt av appen
 (`createMapFlow`) og headless (`mcp/headless.js`, som MCP-serveren og fasiten
 bygger gjennom).** Regelen er at en kilde er autoritativ for DET DEN LEVERER og
