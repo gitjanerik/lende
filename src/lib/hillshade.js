@@ -139,12 +139,23 @@ export function shadeToToneRGBA(shade, mode) {
   return out
 }
 
+export const RELIEFF_BITMAP_M = 15
+
+export function relieffBitmapStorrelse(shade, cellM = RELIEFF_BITMAP_M) {
+  const f = Math.min(1, (shade.widthM / shade.cols) / cellM)
+  if (!(f > 0) || f === 1) return { cols: shade.cols, rows: shade.rows }
+  return { cols: Math.max(1, Math.round(shade.cols * f)), rows: Math.max(1, Math.round(shade.rows * f)) }
+}
+
 /**
- * Render hillshade RGBA til en data-URL (PNG). Brukes for å embedde resultatet
- * som SVG <image href="data:image/png;base64,..."/>.
+ * Render hillshade RGBA til en data-URL for SVG <image>.
  *
  * `mode` ('multiply'/'screen') bakes inn i alfa (se shadeToToneRGBA) så
  * <image> kan tegnes med normal kompositt.
+ *
+ * WebP i 15 m per piksel (v9.0.23): relieffet ligger i ALFA, og lerretets
+ * WebP koder alfa tapsfritt — kvalitetstallet gjør ingen forskjell. En
+ * nettleser som ikke koder WebP svarer med PNG av seg selv.
  */
 export function hillshadeToDataURL(shade, { mode = 'multiply' } = {}) {
   const canvas = document.createElement('canvas')
@@ -153,5 +164,13 @@ export function hillshadeToDataURL(shade, { mode = 'multiply' } = {}) {
   const ctx = canvas.getContext('2d')
   const imgData = new ImageData(shadeToToneRGBA(shade, mode), shade.cols, shade.rows)
   ctx.putImageData(imgData, 0, 0)
-  return canvas.toDataURL('image/png')
+  const { cols, rows } = relieffBitmapStorrelse(shade)
+  if (cols === shade.cols && rows === shade.rows) return canvas.toDataURL('image/webp', 0.8)
+  const liten = document.createElement('canvas')
+  liten.width = cols
+  liten.height = rows
+  const lctx = liten.getContext('2d')
+  lctx.imageSmoothingQuality = 'high'
+  lctx.drawImage(canvas, 0, 0, cols, rows)
+  return liten.toDataURL('image/webp', 0.8)
 }

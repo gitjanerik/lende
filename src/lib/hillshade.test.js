@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeHillshade, shadeToToneRGBA } from './hillshade.js'
+import { computeHillshade, shadeToToneRGBA, relieffBitmapStorrelse } from './hillshade.js'
 
 // v9.3.39: relieffet blendes nå via bakt alfa (normal kompositt) i stedet for
 // mix-blend-mode. shadeToToneRGBA må være PIKSELIDENTISK med de gamle blend-
@@ -112,5 +112,19 @@ describe('computeHillshade — kantrader', () => {
     const mid = at((sh.rows / 2) | 0)
     expect(Math.abs(at(0) - mid)).toBeLessThanOrEqual(1)
     expect(Math.abs(at(sh.rows - 1) - mid)).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('relieffBitmapStorrelse — bitmapen i 15 m per piksel', () => {
+  it('skalerer et 10 m-rutenett ned til 15 m', () => {
+    expect(relieffBitmapStorrelse({ cols: 820, rows: 600, widthM: 8200 })).toEqual({ cols: 547, rows: 400 })
+  })
+
+  it('skalerer aldri opp et grovere rutenett', () => {
+    expect(relieffBitmapStorrelse({ cols: 400, rows: 400, widthM: 16000 })).toEqual({ cols: 400, rows: 400 })
+  })
+
+  it('lar rutenettet stå når bredden mangler', () => {
+    expect(relieffBitmapStorrelse({ cols: 300, rows: 200 })).toEqual({ cols: 300, rows: 200 })
   })
 })
