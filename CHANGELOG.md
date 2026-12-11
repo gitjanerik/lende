@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.26: perf-linja sier hvilke kilder som ikke kom med
+
+En flis ved Sandvika viste `turrute 10928` i perf-linja, og det leses som at Turrutebasen holdt kartet i elleve sekunder. Det gjorde den ikke: tallet er kildens egen svartid, og merket skrives også når svaret kom etter budsjettet på 1 s og ble forkastet. Linja får nå et tillegg, `ikke brukt: Turrutebasen, Sjøkart`, med kildene som traff restbudsjettet eller feilet, så tida og utfallet står side om side. Ingen endring i hvordan kartet bygges.
+
+---
+
 ## 2026-12-11 — v9.0.25: tidsmerker i slutten av buildSvg
 
 Perf-linja fra en kystflis ved Sandvika viste 4,9 s mellom `@navnOgSymboler` og `@ferdig` i `buildSvg`, i en del av byggeren uten egne merker — de andre flisene brukte 0,15–0,7 s der. Sju nye fasemerker deler opp strekket: `@lagSvg` (lagene skrives ut), `@etiketter`, `@dybde` (dybdepunkt og dybdekurver), `@linjeNavn` (elvenavn, veinummer, sjønavn), `@stedsnavn`, `@body` og `@css`. Ingen endring i kartet; merkene kommer av seg selv i `[perf] kart`-linja.

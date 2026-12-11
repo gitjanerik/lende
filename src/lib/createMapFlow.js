@@ -849,10 +849,16 @@ export async function buildMapFromCenter({
     // holdt hele kartet: kulturminner kunne bruke 12 s × 3 forsøk × 20 sider.
     // Alle fire degraderer allerede trygt til tomt, og statusen skrives så
     // Utvikler-fanen viser HVORFOR laget mangler.
+    // Tidene i perf-linja er kildens EGEN tid, også når svaret kom etter
+    // budsjettet og ble forkastet — lista sier hvilke som ikke kom med.
+    const ikkeBrukt = []
     const budsjett = (p, fallback, label, settStatus, ms = SEKUNDAER_BUDSJETT_MS) => withHardTimeout(
       p.then(v => v, () => fallback), ms, fallback, label,
     ).then(v => {
-      if (v === fallback) settStatus?.()
+      if (v === fallback) {
+        ikkeBrukt.push(label.replace(' (restbudsjett)', ''))
+        settStatus?.()
+      }
       return v
     })
     const [sjokart, kulturminner, turruteRoutes, n50StiLinjer, n50Areal, n50Rivers, skiloyper] = await Promise.all([
@@ -985,6 +991,7 @@ export async function buildMapFromCenter({
       `tetthet ${marks.tetthet ?? '-'} | ` +
       `overpass ${marks.overpass ?? '-'} | n50 ${marks.n50 ?? '-'} | nve ${marks.nve ?? '-'} | dem ${marks.dem ?? '-'} | ` +
       `sjøkart ${marks['sjøkart'] ?? '-'} | turrute ${marks.turrute ?? '-'} | n50sti ${marks.n50sti ?? '-'} | n50areal ${marks.n50areal ?? '-'} | buildSvg ${marks.buildSvg ?? '-'}${inner ? ` (${inner})` : ''}` +
+      `${ikkeBrukt.length ? ` | ikke brukt: ${ikkeBrukt.join(', ')}` : ''}` +
       `${terrainFirst ? ' [terreng-først]' : ''} [ms]`
     )
     return { svg, counts, dem, source, pakketDem, hoyestePunkt, utenOsm }
