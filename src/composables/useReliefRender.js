@@ -5,7 +5,7 @@
 // Watchene som trigger applyHillshade ligger fortsatt i MapView.
 import { isomCatalog } from '../lib/symbolizer.js'
 import { computeHillshade, hillshadeToDataURL } from '../lib/hillshade.js'
-import { byggRelieffBaand } from '../lib/relieffBandKlient.js'
+import { byggRelieffBaand, relieffJobbInfo } from '../lib/relieffBandKlient.js'
 
 export function useReliefRender({
   svgHostRef, meta, storedDem, ensureDem, currentTheme,
@@ -147,7 +147,11 @@ export function useReliefRender({
     return p
   }
 
+  let sisteInfo = null
+  const sisteRelieffInfo = () => sisteInfo
+
   async function applyHillshade() {
+    sisteInfo = null
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg || !meta.value) return
     // v9.1.13: knaus er nå malt inn i relieffet. Rydd vekk et evt. gammelt
@@ -172,6 +176,7 @@ export function useReliefRender({
     let bands = hentBaand(mode)
     if (typeof bands?.then === 'function') {
       try { bands = await bands } catch { bands = null }
+      sisteInfo = relieffJobbInfo(bands)
       // Mens workeren regnet kan stilen, temaet eller arket ha byttet — den som
       // byttet har kalt applyHillshade selv, og det kallet eier DOM-en.
       const naa = svgHostRef.value?.querySelector('svg')
@@ -184,5 +189,5 @@ export function useReliefRender({
   // Relieff-stil-watchen i MapView nullstiller bånd-cachen ved bytte.
   function invalidateReliefBands() { cachedBandsKey = null }
 
-  return { applyHillshade, reliefBlendMode, invalidateReliefBands }
+  return { applyHillshade, reliefBlendMode, invalidateReliefBands, sisteRelieffInfo }
 }

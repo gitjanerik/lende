@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { byggRelieffBaand, graaKanal } from './relieffBandKlient.js'
+import { relieffJobbInfo, byggRelieffBaand, graaKanal } from './relieffBandKlient.js'
 import { buildReliefBands } from './reliefBands.js'
+import { relieffLoggHale } from './perfLog.js'
 
 function shade(cols, rows) {
   const rgba = new Uint8ClampedArray(cols * rows * 4)
@@ -25,5 +26,13 @@ describe('relieffBandKlient (v9.0.28)', () => {
 
   it('uten Worker regnes båndene på tråden og gir samme svar', async () => {
     expect(await byggRelieffBaand(sh, opts)).toEqual(buildReliefBands(sh, opts))
+  })
+
+  it('svaret bærer hvor det ble regnet, til perf-loggen', async () => {
+    const bands = await byggRelieffBaand(sh, opts)
+    expect(relieffJobbInfo(bands)).toMatchObject({ sted: 'hovedtråd' })
+    expect(relieffLoggHale(relieffJobbInfo(bands), 50)).toMatch(/^ \(hovedtråd \d+ ms\)$/)
+    expect(relieffLoggHale({ sted: 'worker', ms: 900 }, 960)).toBe(' (worker 900 ms, hovedtråd 60 ms)')
+    expect(relieffLoggHale(null, 10)).toBe('')
   })
 })

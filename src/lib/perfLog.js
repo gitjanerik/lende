@@ -31,3 +31,11 @@ export function getPerfLog() {
 export function clearPerfLog() {
   try { localStorage.removeItem(KEY) } catch { /* noop */ }
 }
+
+// Hale til relieff-linjene: hvor båndene ble regnet, og hvor mye av tida
+// hovedtråden selv sto for. Tom når båndene kom fra cache eller er raster.
+export function relieffLoggHale(info, totalMs) {
+  if (!info) return ''
+  if (info.sted !== 'worker') return ` (hovedtråd ${info.ms} ms)`
+  return ` (worker ${info.ms} ms, hovedtråd ${Math.max(0, Math.round(totalMs - info.ms))} ms)`
+}

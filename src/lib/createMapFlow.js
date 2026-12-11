@@ -936,8 +936,9 @@ export async function buildMapFromCenter({
     sourceParts.push('DEM-sjø (NHM_DTM_25832)')
     const source = sourceParts.join(' + ')
 
-    if (!utenOsm) coastal = await coastalPromise
+    if (!utenOsm) coastal = await timeAsync('kystvent', Promise.resolve(coastalPromise))
     throwIfAborted()
+    marks['førBygg'] = Math.round(_now() - _t0)
     onProgress(`Bygger SVG fra ${elements.length} elementer …`)
     // buildSvg i Web Worker så det tunge passet ikke fryser UI-en. signal
     // avbryter (terminerer workeren) ved prefetch-bom.
@@ -985,12 +986,12 @@ export async function buildMapFromCenter({
     const ti = timings ?? {}
     const inner = Object.keys(ti).map(k => `${k} ${Math.round(ti[k])}`).join(', ')
     logPerf(
-      `[perf] kart ${(effHalfKm * 2).toFixed(1)}km total ${Math.round(_now() - _t0)}ms | ` +
+      `[perf] v${APP_VERSION} kart ${(effHalfKm * 2).toFixed(1)}km total ${Math.round(_now() - _t0)}ms | ` +
       // tetthet er den ENE ventetiden vi la til (sonderingen blokkerer, fordi
       // bredden må være avgjort før DEM-extenten snappes) — den skal være målbar.
       `tetthet ${marks.tetthet ?? '-'} | ` +
       `overpass ${marks.overpass ?? '-'} | n50 ${marks.n50 ?? '-'} | nve ${marks.nve ?? '-'} | dem ${marks.dem ?? '-'} | ` +
-      `sjøkart ${marks['sjøkart'] ?? '-'} | turrute ${marks.turrute ?? '-'} | n50sti ${marks.n50sti ?? '-'} | n50areal ${marks.n50areal ?? '-'} | buildSvg ${marks.buildSvg ?? '-'}${inner ? ` (${inner})` : ''}` +
+      `sjøkart ${marks['sjøkart'] ?? '-'} | turrute ${marks.turrute ?? '-'} | n50sti ${marks.n50sti ?? '-'} | n50areal ${marks.n50areal ?? '-'} | førBygg ${marks['førBygg'] ?? '-'} (kystvent ${marks.kystvent ?? '-'}) | buildSvg ${marks.buildSvg ?? '-'}${inner ? ` (${inner})` : ''}` +
       `${ikkeBrukt.length ? ` | ikke brukt: ${ikkeBrukt.join(', ')}` : ''}` +
       `${terrainFirst ? ' [terreng-først]' : ''} [ms]`
     )

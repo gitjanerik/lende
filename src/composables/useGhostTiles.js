@@ -23,11 +23,11 @@ import { listMaps as listStoredMaps, loadMap as loadStoredMap, deleteMap as dele
 import { isomCatalog, buildIsomDefs, buildIsomCss } from '../lib/symbolizer.js'
 import { unpackDem } from '../lib/demSampling.js'
 import { computeHillshade, hillshadeToDataURL } from '../lib/hillshade.js'
-import { byggRelieffBaand } from '../lib/relieffBandKlient.js'
+import { byggRelieffBaand, relieffJobbInfo } from '../lib/relieffBandKlient.js'
 import { tileOffset, tilesAreGridCompatible } from '../lib/tileCache.js'
 import { velgFestede, utvidRekt, manglendeNoder, fjernesteNode } from '../lib/ghostFeste.js'
 import { viewRectSvg, expandRect, needsRecull } from '../lib/viewportCull.js'
-import { logPerf } from '../lib/perfLog.js'
+import { logPerf, relieffLoggHale } from '../lib/perfLog.js'
 import { lesNavnIFlis } from '../lib/kartNavn.js'
 
 // Datamengden én flis koster. Meta-oppføringene fra listMaps() bærer `sizeBytes`
@@ -353,13 +353,13 @@ export function useGhostTiles({
       // Et retone eller en ny mosaikk mens workeren regnet eier flisa nå.
       return bands.then(b => {
         if (ghostNoder.get(id) !== node || node.relieffGen !== gen) return
-        tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands: b })
+        tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands: b, info: relieffJobbInfo(b) })
       })
     }
     tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands })
   }
 
-  function tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands }) {
+  function tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands, info = null }) {
     const gsvg = node.el
     let bandCount = 0
     const ns = 'http://www.w3.org/2000/svg'
@@ -420,7 +420,8 @@ export function useGhostTiles({
     } else {
       gsvg.classList.remove('gh-relieff-vent')
     }
-    logPerf(`[mosaikk] relieff ${id}: ${Math.round(performance.now() - t0)} ms, ${bandCount} bånd`)
+    const totalMs = Math.round(performance.now() - t0)
+    logPerf(`[mosaikk] relieff ${id}: ${totalMs} ms, ${bandCount} bånd${relieffLoggHale(info, totalMs)}`)
     if (typeof onNaboFlisKlar === 'function') {
       onNaboFlisKlar(id, { medRelieff: bandCount > 0 })
     }

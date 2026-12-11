@@ -8,6 +8,18 @@ let worker = null
 let utenWorker = typeof Worker === 'undefined'
 let nesteId = 0
 const venter = new Map()
+const jobbInfo = new WeakMap()
+const naa = () => performance.now()
+
+// Hvor båndene ble regnet og hvor lenge det tok — til perf-loggen.
+export function relieffJobbInfo(bands) {
+  return (bands && jobbInfo.get(bands)) || null
+}
+
+function merk(bands, sted, t0) {
+  if (bands && typeof bands === 'object') jobbInfo.set(bands, { sted, ms: Math.round(naa() - t0) })
+  return bands
+}
 
 // Bare lysheten sendes over: én byte per rute i stedet for fire, og bufferet
 // transfereres.
@@ -21,7 +33,8 @@ export function graaKanal(shade) {
 
 function synkront(shade, opts) {
   return new Promise((resolve, reject) => {
-    try { resolve(buildReliefBands(shade, opts)) } catch (e) { reject(e) }
+    const t0 = naa()
+    try { resolve(merk(buildReliefBands(shade, opts), 'hovedtråd', t0)) } catch (e) { reject(e) }
   })
 }
 
@@ -48,7 +61,7 @@ function hentWorker() {
     const v = venter.get(id)
     if (!v) return
     venter.delete(id)
-    if (ok) v.resolve(bands)
+    if (ok) v.resolve(merk(bands, 'worker', v.t0))
     else synkront(v.shade, v.opts).then(v.resolve, v.reject)
   }
   worker.onerror = fallTilbake
@@ -66,7 +79,7 @@ export function byggRelieffBaand(shade, opts) {
   if (!w) return synkront(shade, opts)
   return new Promise((resolve, reject) => {
     const id = ++nesteId
-    venter.set(id, { resolve, reject, shade, opts })
+    venter.set(id, { resolve, reject, shade, opts, t0: naa() })
     try {
       const gra = graaKanal(shade)
       w.postMessage({ id, shade: { gra, cols: shade.cols, rows: shade.rows }, opts }, [gra.buffer])

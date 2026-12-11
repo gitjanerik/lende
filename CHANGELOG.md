@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.30: perf-loggen sier hvor relieffet ble regnet og hva som ventet før byggingen
+
+Ren måling, ingen endring i oppførsel. Relieff-linjene (`[perf] relieff …` og `[mosaikk] relieff …`) får en hale som sier om båndene ble regnet i workeren eller på hovedtråden, og hvor mange millisekunder hovedtråden selv sto for — tallet foran er fortsatt tida til relieffet var på plass, og det alene kunne ikke vise om v9.0.28 virket. Kart-linja bærer app-versjonen først, så en logg kan leses uten å gjette hvilken utgave som skrev den, og to nye merker: `førBygg` (tid fra start til `buildSvg` begynte) og `kystvent` (ventinga på kyst-signalet rett før). Totalen måles ved slutten av `buildSvg`, så gapet mellom hentingene og totalen ligger FØR byggingen, ikke etter.
+
+---
+
 ## 2026-12-11 — v9.0.29: sidezoom nullstilles når panelet lukkes, og «Tips til bruk» i Om appen
 
 Nettleserens knipe-zoom er tillatt i appen (WCAG 1.4.4), og i et panel — Lende-chatten, et ark — er den nyttig. Men zoomen ble stående når panelet lukket seg eller en peker i chatten sendte en til kartet, og kartflata tar selv alle gester (`touch-none`): man sto i et forstørret utsnitt uten kompassnål og uten noen måte å knipe seg ut på. Sidezoomen settes nå tilbake når chatten lukkes, når et ark over kartet lukkes, og som sikkerhetsnett ved første berøring av kartflata. Nettleseren har ikke noe API for dette; `lib/sideZoom.js` endrer `initial-scale` i viewport-taggen et øyeblikk (målt i Chromium: `maximum-scale` alene gjør ingenting) og setter innholdet tilbake, så man kan zoome inn igjen i neste panel. «Om appen» har fått en ny seksjon øverst, «Tips til bruk»: åtte korte punkter om trykk og hold på kartet, kompassnåla og innstillingene man kan gjøre selv.

@@ -44,7 +44,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, unref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { etterMaling } from '../lib/etterMaling.js'
-import { logPerf } from '../lib/perfLog.js'
+import { logPerf, relieffLoggHale } from '../lib/perfLog.js'
 import { usePinchZoom } from '../composables/usePinchZoom.js'
 import { dekningsSkala } from '../lib/viewFit.js'
 import { zoomBroek, zoomFraBroek } from '../lib/navKontroller.js'
@@ -1714,7 +1714,7 @@ const {
 })
 
 // Relieff-rendering — flyttet til useReliefRender; watchene blir her.
-const { applyHillshade, reliefBlendMode, invalidateReliefBands } = useReliefRender({
+const { applyHillshade, reliefBlendMode, invalidateReliefBands, sisteRelieffInfo } = useReliefRender({
   svgHostRef, meta, storedDem, ensureDem, currentTheme,
   reliefEnabled: reliefActive, reliefMode, reliefOpacity, RELIEF_BANDS,
 })
@@ -1755,7 +1755,7 @@ function relieffEtterMaling() {
       const t0 = performance.now()
       Promise.resolve(applyHillshade()).then(() => {
         const ms = performance.now() - t0
-        if (ms >= 20) logPerf(`[perf] relieff ${Math.round(ms)}ms etter første bilde`)
+        if (ms >= 20) logPerf(`[perf] relieff ${Math.round(ms)}ms etter første bilde${relieffLoggHale(sisteRelieffInfo(), ms)}`)
       }, () => {})
     })
   })
