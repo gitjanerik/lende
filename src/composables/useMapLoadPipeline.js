@@ -286,21 +286,30 @@ export function useMapLoadPipeline(deps) {
       setupHostSvg(root, { staged: isFreshBuild || silent })
       const tDom = _now()                  // adoptNode-innsetting + detalj-detach
       loading.value = false
+      const steg = {}
+      let tSteg = tDom
+      const merk = (navn) => { const n = _now(); steg[navn] = (steg[navn] ?? 0) + n - tSteg; tSteg = n }
       await nextTick()
+      merk('tick')
       applyLayerVisibility()
       applyDepthLayer()              // dybde-toggle (default av) — kun synlig om Sjøkart-dybde finnes
+      merk('lag')
       applyTheme()
+      merk('tema')
       applyStrokeScale()
       applyStrokeOverrides()         // per-element strek (Strek-FAB-panelet)
       applyTrailColors()             // sti-farger for dette kartet (Strek-FAB-panelet)
+      merk('strek')
       applyLabelScale()
       applyLabelFonts()
+      merk('tekst')
       userPos.recompute()
       // Auto-start GPS når init-prefs ber om det (kommer fra on-the-fly-
       // snarveien i MapHomeView, der bruker ikke har annen vei til å slå
       // GPS på). Trygt å kalle flere ganger — start() er idempotent.
       if (pendingAutoStartGps) userPos.start()
       await annot.load(stored)
+      merk('merkerLes')
       renderAnnotations()
       // Stjernemerkene bor i kart-recorden, så de leses her sammen med
       // annoteringene. `merkAlle` treffer bare markørene som ALT står i SVG-en
@@ -308,23 +317,31 @@ export function useMapLoadPipeline(deps) {
       // selv når de er ferdige — se merkStjerneminner i useHeritageLayers.
       stjerne.load(stored)
       stjerne.merkAlle()
+      merk('merker')
       await tracker.load(stored)
+      merk('sporLes')
       renderTracks()
       // Gjenoppta GPS-opptak etter et auto-kart-bytte. userPos.start() er allerede
       // kalt over (pendingAutoStartGps) og setter isWatching synkront, så
       // startRecording() lykkes. Sporet fortsetter som et nytt segment på denne flisa.
       if (pendingResumeRecording && userPos.isWatching) tracker.startRecording()
+      merk('spor')
       applyUprightLabels()
+      merk('opprett')
       renderMeasure()
       restoreProximityAlert()
       renderProximityTarget()
+      merk('maal')
       // Hill-shading (med innbakt knaus-relieff) er default ON — fire-and-forget.
       // Lazy DEM-load skjer internt hvis nødvendig (Vardåsen).
-      applyHillshade()
+      const tRelieff = _now()
+      Promise.resolve(applyHillshade()).then(() => { steg.relieff = _now() - tRelieff }, () => {})
+      merk('relieffStart')
       // Flerspråklige navn → vis kun norsk (eller fullt, etter innstilling).
       // Må kjøre FØR søkeindeksen bygges: applyNameLanguage stempler det fulle
       // navnet i data-name-full, som useMapSearch indekserer (alle språk søkbare).
       applyNameLanguage()
+      merk('navnesprak')
       // Overlever til det utsatte passet, som fullfører og logger linjen.
       // hent = IDB/nett, parse = DOMParser, dom = adoptNode-innsetting,
       // pass = apply-passene (inkl. annotering/spor-IDB-les).
@@ -334,6 +351,7 @@ export function useMapLoadPipeline(deps) {
         parse: Math.round(tParse - tHent),
         dom: Math.round(tDom - tDomStart),
         pass: Math.round(_now() - tDom),
+        steg,
         widthKm: (m.widthM ?? 0) / 1000,
         svgBytes: text.length,
         silent,
@@ -490,6 +508,14 @@ export function useMapLoadPipeline(deps) {
   // ?hl=-highlight). Dobbel-rAF garanterer at første frame av kartet er malt før
   // getBBox-stormene tvinger layout. Generasjonstelleren dropper passet hvis en
   // nyere loadMap (silent finalize-swap, flis-bytte) har byttet ut SVG-en.
+  // Stegene i `pass` som tok tid. `…Les` og `tick` er ventinger, og en venting
+  // slipper nettleseren til: tida der kan være maling av arket, ikke lesingen.
+  // `relieff` løper etter at `pass` er lest av og er ikke en del av summen.
+  function stegTekst(steg) {
+    const deler = Object.entries(steg ?? {}).filter(([, ms]) => ms >= 20).map(([k, ms]) => `${k} ${Math.round(ms)}`)
+    return deler.length ? `: ${deler.join(', ')}` : ''
+  }
+
   function scheduleDeferredMapPasses(gen) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (gen !== loadGeneration || !isAlive()) return
@@ -524,7 +550,7 @@ export function useMapLoadPipeline(deps) {
         renderPerf = null
         logPerf(
           `[perf] åpne ${p.widthKm.toFixed(1)}km paint ${Math.round(tPaint - p.t0)}ms ` +
-          `(hent ${p.hent} | parse ${p.parse} | dom ${p.dom} | pass ${p.pass}) ` +
+          `(hent ${p.hent} | parse ${p.parse} | dom ${p.dom} | pass ${p.pass}${stegTekst(p.steg)}) ` +
           `indeks ${Math.round(_now() - tPaint)}ms | ` +
           `${svg.getElementsByTagName('*').length} noder, ${(p.svgBytes / 1048576).toFixed(1)} MB` +
           `${p.silent ? ' [finalize]' : ''} [ms]`
