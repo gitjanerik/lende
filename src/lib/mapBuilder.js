@@ -888,6 +888,9 @@ export function buildSvg(elements, bbox, options = {}) {
     timings[label] = +(_now() - t0).toFixed(1)
     return r
   }
+  // Løpende tid siden start ved hvert merke — finner fasene `_time` ikke dekker.
+  const _start = _now()
+  const _merke = (label) => { timings[`@${label}`] = +(_now() - _start).toFixed(1) }
 
   // Et syntetisk DEM er oppdiktet terreng — konturer fra det ville vært et kart
   // som ser ekte ut og er usant. Dropp DEM-et helt, så ingen DEM-avledet kode
@@ -1169,6 +1172,7 @@ export function buildSvg(elements, bbox, options = {}) {
   }
 
   // ── Vann-polygoner med samme navn slås sammen ────────────────────────
+  _merke('klassifisert')
   // OSM deler ofte store innsjøer i flere polygoner (f.eks. Setten med
   // Hestesund som strait på midten — mappet som to separate ways). Hvis
   // de har samme `name`-tag, slår vi dem sammen til én polygon med
@@ -1272,6 +1276,7 @@ export function buildSvg(elements, bbox, options = {}) {
     }
   }
 
+  _merke('dem')
   // Uten brukbart DEM (WCS feilet → syntetisk) finnes ingen DEM-havflate, og
   // fjorden ville blitt tegnet som land. Kystlinja i OSM er reserven — se
   // kystlinjeSjo.js. Med ekte DEM kjøres dette aldri, så arket er uendret.
@@ -1389,6 +1394,7 @@ export function buildSvg(elements, bbox, options = {}) {
   const hasAuthoritativeSea = authoritativeSea.length > 0
 
 
+  _merke('sjo')
   // Bygg ISOM-id-mapene (patterns + symbols) som kroppen trenger. Selve
   // defs- og CSS-strengene bygges LAZY etter at kroppen er satt sammen, så vi
   // kun emitterer det som faktisk brukes (se nær return). widthM → label-skala.
@@ -1958,6 +1964,7 @@ export function buildSvg(elements, bbox, options = {}) {
   }
 
   // ── Vann skjuler terreng-detalj via PAINTER'S ORDER, ikke en <mask> ──
+  _merke('kropp')
   // Tidligere ble konturer/stupkanter/vegetasjon malt OPPÅ vann og så
   // skjult av en svart <mask id="land-mask"> = to representasjoner av vann (blå
   // fyll + svart maske) som måtte stemme overens. Enhver kilde masken bommet på,
@@ -2782,6 +2789,7 @@ export function buildSvg(elements, bbox, options = {}) {
     appVersion: APP_VERSION,
   }
 
+  _merke('navnOgSymboler')
   // ViewBox = meter (1 SVG-enhet = 1 m)
   const viewBox = `0 0 ${fmt(widthM)} ${fmt(heightM)}`
 
@@ -3403,6 +3411,7 @@ ${body}</svg>
   const utAvledet = usableDem
     ? { contourIntervalM, contours: demFeatures.contours, cliffs: demFeatures.cliffs, summits: demSummits }
     : null
+  _merke('ferdig')
   return { svg, counts, meta, timings, demDerived: utAvledet }
 }
 

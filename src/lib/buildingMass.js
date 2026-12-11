@@ -12,6 +12,7 @@
 
 import polygonClipping from 'polygon-clipping'
 import RBush from 'rbush'
+import { contours } from 'd3-contour'
 import { simplifyDP } from './pathUtils.js'
 
 function bboxOf(ring) {
@@ -63,6 +64,44 @@ function bufferedBboxRect(ring, bufferM) {
     [b.minX - bufferM, b.maxY + bufferM],
     [b.minX - bufferM, b.minY - bufferM],
   ]]
+}
+
+// polygon-clipping feier ÉN linje over alle rektanglene i kallet, og tida
+// vokser overlineært: 10 000 bygg i én klynge er 2 s, 30 000 er 16 s (og den
+// kan kaste «Infinite loop …»). Store klynger rasteriseres derfor til 2 m-ruter
+// og omrisset spores med d3-contour — 25–160× raskere, areal innen 0,1 %.
+// Rektanglene er akse-justerte, så rasteret flytter en kant høyst én rute, og
+// bymassen forenkles uansett med 3 m DP etterpå.
+export const RASTER_FRA_BYGG = 300
+export const RASTER_CELLE_M = 2
+
+export function rasterUnion(bokser, celleM = RASTER_CELLE_M) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const b of bokser) {
+    if (b.minX < x0) x0 = b.minX
+    if (b.minY < y0) y0 = b.minY
+    if (b.maxX > x1) x1 = b.maxX
+    if (b.maxY > y1) y1 = b.maxY
+  }
+  if (!(x1 > x0) || !(y1 > y0)) return []
+  x0 -= 2 * celleM
+  y0 -= 2 * celleM
+  const w = Math.ceil((x1 - x0) / celleM) + 3
+  const h = Math.ceil((y1 - y0) / celleM) + 3
+  const v = new Uint8Array(w * h)
+  for (const b of bokser) {
+    const i0 = Math.ceil((b.minX - x0) / celleM - 0.5)
+    const i1 = Math.floor((b.maxX - x0) / celleM - 0.5)
+    const j0 = Math.ceil((b.minY - y0) / celleM - 0.5)
+    const j1 = Math.floor((b.maxY - y0) / celleM - 0.5)
+    for (let j = j0; j <= j1; j++) v.fill(1, j * w + i0, j * w + i1 + 1)
+  }
+  const mp = contours().size([w, h]).thresholds([0.5])(v)[0].coordinates
+  for (const poly of mp) for (const ring of poly) for (const q of ring) {
+    q[0] = x0 + q[0] * celleM
+    q[1] = y0 + q[1] * celleM
+  }
+  return mp
 }
 
 /**
@@ -124,16 +163,19 @@ export function classifyBuildings(buildings, opts = {}) {
   const scattered = []
   for (const indices of groups.values()) {
     if (indices.length >= minClusterSize) {
-      // Tett klynge: union av buffer'ede bbox-rektangler
-      const polysToUnion = indices.map(i => bufferedBboxRect(buildings[i].ring, bufferM))
-      try {
-        const merged = polygonClipping.union(...polysToUnion)
-        // merged er MultiPolygon = Array<Polygon> der Polygon = [outer, hole1, ...]
-        for (const poly of merged) urbanMass.push(poly)
-      } catch (e) {
-        // Hvis union feiler (f.eks. self-intersecting input), fall tilbake
-        for (const i of indices) scattered.push(buildings[i])
+      const bokser = () => indices.map(i => {
+        const b = bboxOf(buildings[i].ring)
+        return { minX: b.minX - bufferM, minY: b.minY - bufferM, maxX: b.maxX + bufferM, maxY: b.maxY + bufferM }
+      })
+      let merged = null
+      if (indices.length < RASTER_FRA_BYGG) {
+        try {
+          merged = polygonClipping.union(...indices.map(i => bufferedBboxRect(buildings[i].ring, bufferM)))
+        } catch { merged = null }
       }
+      merged ??= rasterUnion(bokser())
+      if (merged.length) for (const poly of merged) urbanMass.push(poly)
+      else for (const i of indices) scattered.push(buildings[i])
     } else {
       for (const i of indices) scattered.push(buildings[i])
     }

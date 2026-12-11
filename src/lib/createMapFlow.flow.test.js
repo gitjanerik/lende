@@ -67,7 +67,7 @@ vi.mock('./mapBuilder.js', async (importOriginal) => {
   }
 })
 
-import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry } from './createMapFlow.js'
+import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry, TURRUTE_BUDSJETT_MS } from './createMapFlow.js'
 import { fetchNveLakePolygons } from './nveLakeFetcher.js'
 import { probeDensityCached } from './densityProbe.js'
 import { syntheticDEM } from './dem.js'
@@ -248,5 +248,20 @@ describe('tetthets-sonderingen holder ikke det første bildet', () => {
     const full = await res.finalize
     expect(full.halfKm).toBe(res.entry.halfKm)
     expect(full.utmBbox.maxE - full.utmBbox.minE).toBeLessThan(6000)
+  }, 30_000)
+})
+
+describe('Turrutebasen holder ikke kartet', () => {
+  it('en Turrutebase som aldri svarer koster høyst sitt eget korte budsjett', async () => {
+    const { fetchTurruteRoutes } = await import('./turrutebasenFetcher.js')
+    fetchTurruteRoutes.mockImplementation(() => new Promise(() => {}))
+    try {
+      const t0 = performance.now()
+      const res = await buildMapFromCenter({ center: CENTER, halfKm: 1, aspect: 1, equidistanceM: 20, navn: 'Testkart' })
+      expect(res.entry.svg).toBeTruthy()
+      expect(performance.now() - t0).toBeLessThan(TURRUTE_BUDSJETT_MS + 2500)
+    } finally {
+      fetchTurruteRoutes.mockImplementation(async () => [])
+    }
   }, 30_000)
 })
