@@ -10,7 +10,6 @@
 //     flere multipolygoner som dekker tette urbane områder
 //  5. Spredte bygninger forblir som individuelle features
 
-import polygonClipping from 'polygon-clipping'
 import RBush from 'rbush'
 import { contours } from 'd3-contour'
 import { simplifyDP } from './pathUtils.js'
@@ -52,28 +51,108 @@ class UnionFind {
   }
 }
 
-/**
- * Lager en bbox-rektangel utvidet med bufferM (for union).
- */
-function bufferedBboxRect(ring, bufferM) {
-  const b = bboxOf(ring)
-  return [[
-    [b.minX - bufferM, b.minY - bufferM],
-    [b.maxX + bufferM, b.minY - bufferM],
-    [b.maxX + bufferM, b.maxY + bufferM],
-    [b.minX - bufferM, b.maxY + bufferM],
-    [b.minX - bufferM, b.minY - bufferM],
-  ]]
+// Unionen av akse-justerte rektangler regnes EKSAKT på et komprimert gitter:
+// hver unike x og y er en gitterlinje, cellene fylles, og omrisset spores med
+// fylt celle til venstre. Der to fylte celler bare møtes i et hjørne svinger
+// sporet til venstre, så de blir hver sin ring. polygon-clipping brukte 5 ms
+// per klynge på en telefon (2,6 s over 521 klynger i Sandvika) og vokser
+// overlineært. Over EKSAKT_MAKS_CELLER tar rasteret over (2 m-ruter).
+export const EKSAKT_MAKS_CELLER = 16e6
+export const RASTER_CELLE_M = 2
+
+function unike(verdier) {
+  const a = Float64Array.from(verdier).sort()
+  let n = 0
+  for (let i = 0; i < a.length; i++) if (i === 0 || a[i] !== a[n - 1]) a[n++] = a[i]
+  return a.subarray(0, n)
 }
 
-// polygon-clipping feier ÉN linje over alle rektanglene i kallet, og tida
-// vokser overlineært: 10 000 bygg i én klynge er 2 s, 30 000 er 16 s (og den
-// kan kaste «Infinite loop …»). Store klynger rasteriseres derfor til 2 m-ruter
-// og omrisset spores med d3-contour — 25–160× raskere, areal innen 0,1 %.
-// Rektanglene er akse-justerte, så rasteret flytter en kant høyst én rute, og
-// bymassen forenkles uansett med 3 m DP etterpå.
-export const RASTER_FRA_BYGG = 300
-export const RASTER_CELLE_M = 2
+function indeks(a, v) {
+  let lo = 0, hi = a.length - 1
+  while (lo < hi) {
+    const m = (lo + hi) >> 1
+    if (a[m] < v) lo = m + 1
+    else hi = m
+  }
+  return lo
+}
+
+function signertAreal(ring) {
+  let a = 0
+  for (let i = 0, n = ring.length - 1; i < n; i++) a += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1]
+  return a / 2
+}
+
+function punktIRing(x, y, ring) {
+  let inne = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inne = !inne
+  }
+  return inne
+}
+
+const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1]
+const VX = [0, -1, -1, 0], VY = [0, 0, -1, -1]
+const HX = [0, 0, -1, -1], HY = [-1, 0, 0, -1]
+
+/**
+ * Eksakt union av akse-justerte bokser. Returnerer null når gitteret blir for
+ * stort (kalleren faller da til rasterUnion).
+ */
+export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
+  if (!bokser.length) return []
+  const xs = unike(bokser.flatMap(b => [b.minX, b.maxX]))
+  const ys = unike(bokser.flatMap(b => [b.minY, b.maxY]))
+  const w = xs.length - 1, h = ys.length - 1
+  if (w < 1 || h < 1) return []
+  if (w * h > maksCeller) return null
+  // Én tom celle rundt hele gitteret, så sporingen slipper grensesjekker.
+  const W = w + 2
+  const fylt = new Uint8Array(W * (h + 2))
+  for (const b of bokser) {
+    const i0 = indeks(xs, b.minX) + 1, i1 = indeks(xs, b.maxX) + 1
+    const j0 = indeks(ys, b.minY) + 1, j1 = indeks(ys, b.maxY) + 1
+    for (let j = j0; j < j1; j++) fylt.fill(1, j * W + i0, j * W + i1)
+  }
+  const steg = DX.map((dx, d) => DY[d] * W + dx)
+  const venstre = VX.map((vx, d) => VY[d] * W + vx)
+  const hoyre = HX.map((hx, d) => HY[d] * W + hx)
+  const sett = new Uint8Array(fylt.length)
+  const ytre = [], hull = []
+  // Hver ring har en underkant, og en underkant ligger alltid på minY til en
+  // boks — så startpunktene letes bare der, ikke over hele gitteret.
+  for (const b of bokser) {
+    const cj = indeks(ys, b.minY), i1 = indeks(xs, b.maxX)
+    for (let ci = indeks(xs, b.minX); ci < i1; ci++) {
+      const start = (cj + 1) * W + ci + 1
+      if (!fylt[start] || (sett[start] & 1) || fylt[start - W]) continue
+      const ring = []
+      let p = start, d = 0, forrige = -1
+      do {
+        sett[p + venstre[d]] |= 1 << d
+        if (d !== forrige) ring.push([xs[p % W - 1], ys[(p / W | 0) - 1]])
+        forrige = d
+        p += steg[d]
+        const v = (d + 1) & 3
+        if (fylt[p + venstre[v]] && !fylt[p + hoyre[v]]) d = v
+        else if (!(fylt[p + venstre[d]] && !fylt[p + hoyre[d]])) d = (d + 3) & 3
+      } while (p !== start || d !== 0)
+      ring.push([ring[0][0], ring[0][1]])
+      const areal = signertAreal(ring)
+      if (areal > 0) ytre.push({ ring, areal, hull: [] })
+      else hull.push({ ring, x: (xs[ci] + xs[ci + 1]) / 2, y: (ys[cj] + ys[cj + 1]) / 2 })
+    }
+  }
+  for (const hl of hull) {
+    let eier = null
+    for (const y of ytre) {
+      if ((!eier || y.areal < eier.areal) && punktIRing(hl.x, hl.y, y.ring)) eier = y
+    }
+    if (eier) eier.hull.push(hl.ring)
+  }
+  return ytre.map(y => [y.ring, ...y.hull])
+}
 
 export function rasterUnion(bokser, celleM = RASTER_CELLE_M) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
@@ -165,26 +244,23 @@ export function classifyBuildings(buildings, opts = {}) {
   // 4 + 5) For hver gruppe, klassifiser tett vs spredt
   const urbanMass = []
   const scattered = []
-  let smaaMs = 0, rasterMs = 0, smaaKlynger = 0, rasterKlynger = 0, storsteKlynge = 0
+  let eksaktMs = 0, rasterMs = 0, eksaktKlynger = 0, rasterKlynger = 0, storsteKlynge = 0
   for (const indices of groups.values()) {
     if (indices.length >= minClusterSize) {
       const bokser = () => indices.map(i => {
         const b = bboxOf(buildings[i].ring)
         return { minX: b.minX - bufferM, minY: b.minY - bufferM, maxX: b.maxX + bufferM, maxY: b.maxY + bufferM }
       })
-      let merged = null
       const tk = naa()
       if (indices.length > storsteKlynge) storsteKlynge = indices.length
-      if (indices.length < RASTER_FRA_BYGG) {
-        try {
-          merged = polygonClipping.union(...indices.map(i => bufferedBboxRect(buildings[i].ring, bufferM)))
-        } catch { merged = null }
-        smaaMs += naa() - tk
-        smaaKlynger++
-      }
-      if (!merged) {
+      const bx = bokser()
+      let merged = rektangelUnion(bx)
+      if (merged) {
+        eksaktMs += naa() - tk
+        eksaktKlynger++
+      } else {
         const tr = naa()
-        merged = rasterUnion(bokser())
+        merged = rasterUnion(bx)
         rasterMs += naa() - tr
         rasterKlynger++
       }
@@ -197,7 +273,7 @@ export function classifyBuildings(buildings, opts = {}) {
 
   if (tider) {
     Object.assign(tider, {
-      antall: buildings.length, klynging: t1 - t0, smaa: smaaMs, smaaKlynger, raster: rasterMs, rasterKlynger, storsteKlynge,
+      antall: buildings.length, klynging: t1 - t0, eksakt: eksaktMs, eksaktKlynger, raster: rasterMs, rasterKlynger, storsteKlynge,
     })
   }
   return { urbanMass, scattered }
@@ -215,7 +291,7 @@ export function ringArea(ring) {
 }
 
 // Bymassen bygges som union av AKSE-JUSTERTE, buffer'ede bygnings-bbox-er
-// (bufferedBboxRect). Unionen av tusenvis av rektangler gir en trappelinje med
+// . Unionen av tusenvis av rektangler gir en trappelinje med
 // et hjørne for hver rektangel-kant som krysser en annen — målt i Oslo sentrum:
 // 6 233 ringer og 126 151 punkter i ÉN path, 1 646 KB = 31,9 % av hele SVG-en.
 // Vardåsen: 909 KB = 33,5 %. Trinnene er 1–15 m, altså 0,1–1,5 mm ved 1:10 000

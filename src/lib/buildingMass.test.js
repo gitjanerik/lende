@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   classifyBuildings, multiPolyToPath, simplifyUrbanMass, ringArea,
-  URBAN_MASS_SIMPLIFY_M, URBAN_MASS_MIN_AREA_M2, rasterUnion, RASTER_FRA_BYGG,
+  URBAN_MASS_SIMPLIFY_M, URBAN_MASS_MIN_AREA_M2, rasterUnion, rektangelUnion,
 } from './buildingMass.js'
 import polygonClipping from 'polygon-clipping'
 
@@ -141,7 +141,6 @@ describe('rasterUnion — store klynger', () => {
 
   it('en klynge over terskelen bygges uten det overlineære union-kallet', () => {
     const b = bygg(12000, 16)
-    expect(b.length).toBeGreaterThan(RASTER_FRA_BYGG)
     const t0 = performance.now()
     const { urbanMass, scattered } = classifyBuildings(b, { neighborRadiusM: 15, minClusterSize: 5 })
     expect(performance.now() - t0).toBeLessThan(1500)
@@ -154,12 +153,58 @@ describe('rasterUnion — store klynger', () => {
   })
 })
 
+describe('rektangelUnion — eksakt union på komprimert gitter', () => {
+  const flate = mp => mp.reduce((A, poly) => A + poly.reduce((a, r, i) => a + (i ? -1 : 1) * ringArea(r), 0), 0)
+  let s = 11
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  const bokser = (n, tetthet) => {
+    const W = Math.sqrt(n) * tetthet
+    return Array.from({ length: n }, () => {
+      const x = Math.round(rnd() * W), y = Math.round(rnd() * W)
+      return { minX: x, minY: y, maxX: x + 12 + Math.round(rnd() * 24), maxY: y + 12 + Math.round(rnd() * 24) }
+    })
+  }
+  const fasit = bx => polygonClipping.union(...bx.map(k => [rect(k.minX, k.minY, k.maxX, k.maxY)]))
+
+  it('gir samme areal, antall flater og antall hull som polygon-clipping', () => {
+    for (const [n, tetthet] of [[40, 14], [200, 22], [600, 30], [900, 18]]) {
+      const bx = bokser(n, tetthet)
+      const f = fasit(bx), r = rektangelUnion(bx)
+      expect(Math.abs(flate(r) - flate(f))).toBeLessThan(1e-6 * flate(f))
+      expect(r.length).toBe(f.length)
+      expect(r.reduce((a, p) => a + p.length, 0)).toBe(f.reduce((a, p) => a + p.length, 0))
+    }
+  })
+
+  it('en ring med hull blir én flate med ett hull, og ringene er lukket', () => {
+    const r = rektangelUnion([
+      { minX: 0, minY: 0, maxX: 30, maxY: 10 }, { minX: 0, minY: 20, maxX: 30, maxY: 30 },
+      { minX: 0, minY: 0, maxX: 10, maxY: 30 }, { minX: 20, minY: 0, maxX: 30, maxY: 30 },
+    ])
+    expect(r.length).toBe(1)
+    expect(r[0].length).toBe(2)
+    expect(flate(r)).toBe(800)
+    for (const ring of r[0]) expect(ring[0]).toEqual(ring[ring.length - 1])
+  })
+
+  it('to bokser som bare møtes i et hjørne blir to flater', () => {
+    const r = rektangelUnion([{ minX: 0, minY: 0, maxX: 10, maxY: 10 }, { minX: 10, minY: 10, maxX: 20, maxY: 20 }])
+    expect(r.length).toBe(2)
+    expect(r.every(p => p[0].length === 5)).toBe(true)
+  })
+
+  it('svarer null når gitteret blir for stort, og tomt på tomt', () => {
+    expect(rektangelUnion(bokser(50, 14), 100)).toBeNull()
+    expect(rektangelUnion([])).toEqual([])
+  })
+})
+
 describe('classifyBuildings — tider', () => {
   it('fyller ut hvor tida gikk når kalleren ber om det', () => {
     const tider = {}
     const b = Array.from({ length: 6 }, (_, i) => ({ ring: rect(i * 12, 0, i * 12 + 8, 8) }))
     classifyBuildings(b, { minClusterSize: 5, tider })
-    expect(tider).toMatchObject({ antall: 6, smaaKlynger: 1, rasterKlynger: 0, storsteKlynge: 6 })
+    expect(tider).toMatchObject({ antall: 6, eksaktKlynger: 1, rasterKlynger: 0, storsteKlynge: 6 })
     expect(tider.klynging).toBeGreaterThanOrEqual(0)
   })
 })
