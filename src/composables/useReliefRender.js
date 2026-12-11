@@ -5,7 +5,7 @@
 // Watchene som trigger applyHillshade ligger fortsatt i MapView.
 import { isomCatalog } from '../lib/symbolizer.js'
 import { computeHillshade, hillshadeToDataURL } from '../lib/hillshade.js'
-import { buildReliefBands } from '../lib/reliefBands.js'
+import { byggRelieffBaand } from '../lib/relieffBandKlient.js'
 
 export function useReliefRender({
   svgHostRef, meta, storedDem, ensureDem, currentTheme,
@@ -94,22 +94,12 @@ export function useReliefRender({
   // geometrien bygges kun ved DEM-/tema-bytte (cachedBandsKey); knott-justering
   // endrer bare gruppe-opacityen — billig. Selve filstørrelses-vinningen: ~KB
   // vektor i stedet for multi-MB base64-PNG.
-  function applyReliefVector(svg, mode) {
+  function applyReliefVector(svg, mode, bands) {
     const ns = 'http://www.w3.org/2000/svg'
     let g = svg.querySelector('#hillshade-layer')
     if (g && g.tagName.toLowerCase() !== 'g') { g.remove(); g = null }
     const key = `${mode}|${RELIEF_BANDS}`
     if (!g || cachedBandsKey !== key) {
-      let bands = bandsCache.get(key)
-      if (!bands) {
-        bands = buildReliefBands(cachedShade, {
-          bands: RELIEF_BANDS,
-          blend: mode,
-          widthM: meta.value.widthM,
-          heightM: meta.value.heightM,
-        })
-        bandsCache.set(key, bands)
-      }
       if (!g) {
         g = document.createElementNS(ns, 'g')
         g.setAttribute('id', 'hillshade-layer')
@@ -133,6 +123,30 @@ export function useReliefRender({
     g.setAttribute('opacity', String(reliefOpacity.value))
   }
 
+  // Båndene regnes i en worker (v9.0.28). Flere kall for samme nøkkel deler ett
+  // løfte, og svaret forkastes om DEM-et er byttet i mellomtida.
+  const bandsVenter = new Map()
+  function hentBaand(mode) {
+    const key = `${mode}|${RELIEF_BANDS}`
+    const hit = bandsCache.get(key)
+    if (hit) return hit
+    let p = bandsVenter.get(key)
+    if (!p) {
+      const shade = cachedShade
+      p = byggRelieffBaand(shade, {
+        bands: RELIEF_BANDS,
+        blend: mode,
+        widthM: meta.value.widthM,
+        heightM: meta.value.heightM,
+      }).then(bands => {
+        if (cachedShade === shade) bandsCache.set(key, bands)
+        return cachedShade === shade ? bands : null
+      }).finally(() => { if (bandsVenter.get(key) === p) bandsVenter.delete(key) })
+      bandsVenter.set(key, p)
+    }
+    return p
+  }
+
   async function applyHillshade() {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg || !meta.value) return
@@ -151,10 +165,20 @@ export function useReliefRender({
       cachedHillshadeUrl = null   // tving re-toning
       cachedBandsKey = null       // tving re-banding
       bandsCache.clear()          // båndene hører til DEM-et de ble bygget av
+      bandsVenter.clear()
     }
     const mode = reliefBlendMode()
-    if (reliefMode.value === 'vektor') applyReliefVector(svg, mode)
-    else applyReliefRaster(svg, mode)
+    if (reliefMode.value !== 'vektor') { applyReliefRaster(svg, mode); return }
+    let bands = hentBaand(mode)
+    if (typeof bands?.then === 'function') {
+      try { bands = await bands } catch { bands = null }
+      // Mens workeren regnet kan stilen, temaet eller arket ha byttet — den som
+      // byttet har kalt applyHillshade selv, og det kallet eier DOM-en.
+      const naa = svgHostRef.value?.querySelector('svg')
+      if (!bands || naa !== svg || reliefMode.value !== 'vektor' || reliefBlendMode() !== mode) return
+      if (!(reliefEnabled.value && reliefOpacity.value > 0)) return
+    }
+    applyReliefVector(svg, mode, bands)
   }
 
   // Relieff-stil-watchen i MapView nullstiller bånd-cachen ved bytte.

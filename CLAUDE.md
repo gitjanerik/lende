@@ -2960,6 +2960,12 @@ slår rutene sammen til omtrent forenklings-toleransen (`widthM / 400`) før
 d3-contour. Målt på telefon var båndene 3–4,5 s per 8 km-flis mot 0,2 s for
 mjukt; `grovM` overstyrer.
 
+**Skarpt relieff regnes i en worker (v9.0.28, `lib/relieffBandKlient.js`).**
+Én langlivet worker deles av `useReliefRender` og `useGhostTiles`; cache-treff
+svarer synkront, ellers et løfte. Etter ventinga MÅ kalleren sjekke at svaret
+fortsatt gjelder (DEM, tema, stil, `relieffGen` på naboflisa) — den som byttet
+har kalt på nytt og eier DOM-en. Mjukt relieff står på hovedtråden.
+
 **Utvidelses-fliser uten kart ryddes (v9.0.24, `foreldreloseFliser`).** En flis
 har ingen peker til kartet sitt; tilhørigheten er gitteret. Slettes kartet,
 ble flisene liggende, og et nytt kart fra samme søketreff (samme senter, samme

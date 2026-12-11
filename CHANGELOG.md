@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.28: skarpt relieff regnes i en worker
+
+Båndene i skarpt relieff er d3-contour over hele DEM-et, og de sto på hovedtråden: målt på telefon til 1,0–1,4 s etter første bilde hver gang et 8 km-kart åpnes, og 0,5–2,1 s per naboflis — fem–seks sekunder med låst kart for fem naboer. Regnestykket går nå i en egen, langlivet worker (`lib/relieffBandKlient.js`), delt av aktiv flis og naboflisene. Bare lysheten sendes over, én byte per rute, og bufferet transfereres. Svaret forkastes om DEM-et, temaet eller relieff-stilen er byttet mens workeren regnet, og naboflisene tas fortsatt én om gangen. Uten Worker, eller om den faller fra, regnes båndene på tråden som før. Målt i Chromium med et syntetisk 820 × 820-relieff: båndene er identiske med de synkrone, og lengste stopp på hovedtråden var 12 ms mot 131 ms. Mjukt relieff er urørt.
+
+---
+
 ## 2026-12-11 — v9.0.27: bymassens hull finner eieren sin i gitteret
 
 `bygg.eksakt` brukte 4,4 s på en flis ved Sandvika med en klynge på 11 364 bygg. Målt fase for fase gikk opptil 80 % av tida i `rektangelUnion` til å finne hvilken ytterring hvert hull hører til: punkt-i-ring for hvert hull mot hver ytterring, og ringene i en stor klynge har titusener av punkter. Eieren leses nå av gitteret unionen alt er regnet på: sporingen noterer hvilken ring som eier vestkanten av hver celle, og fra hullets vestligste kant går vi vestover til første tomme celle. Ringen der er eieren, eller et hull lenger vest som alt har fått sin. Resultatet er byte-identisk med før på 21 syntetiske klynger (50–11 364 bygg), og regnestykket er 1,5–5 ganger raskere på de store. Punkt-i-ring står igjen som reserve.

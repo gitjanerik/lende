@@ -52,12 +52,14 @@ function ringsToPath(multiPolygon, sx, sy, cols, rows, widthM, heightM, tolM, sm
 }
 
 /**
- * @param {{rgba: Uint8ClampedArray|number[], cols: number, rows: number}} shade  fra computeHillshade
+ * @param {{rgba?: Uint8ClampedArray|number[], gra?: Uint8Array, cols: number, rows: number}} shade  fra computeHillshade
  * @param {{bands?: number, blend?: 'multiply'|'screen', widthM: number, heightM: number, simplifyM?: number, grovM?: number, smooth?: boolean}} opts
  * @returns {Array<{d: string, fill: string, fillOpacity: number}>}  bånd, mørkest først (tegnerekkefølge)
  */
 export function buildReliefBands(shade, opts) {
-  const { rgba } = shade
+  // `gra` er lysheten alene (én byte per rute) — det workeren får tilsendt.
+  const kilde = shade.gra ?? shade.rgba
+  const steg = shade.gra ? 1 : 4
   const {
     bands = 5,
     blend = 'multiply',
@@ -80,8 +82,8 @@ export function buildReliefBands(shade, opts) {
     for (let c = 0; c < cols; c++) {
       let sum = 0
       for (let dr = 0; dr < f; dr++) {
-        const o = ((r * f + dr) * shade.cols + c * f) * 4
-        for (let dc = 0; dc < f; dc++) sum += rgba[o + dc * 4]
+        const o = ((r * f + dr) * shade.cols + c * f) * steg
+        for (let dc = 0; dc < f; dc++) sum += kilde[o + dc * steg]
       }
       values[r * cols + c] = sum / (f * f * 255)
     }

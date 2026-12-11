@@ -23,7 +23,7 @@ import { listMaps as listStoredMaps, loadMap as loadStoredMap, deleteMap as dele
 import { isomCatalog, buildIsomDefs, buildIsomCss } from '../lib/symbolizer.js'
 import { unpackDem } from '../lib/demSampling.js'
 import { computeHillshade, hillshadeToDataURL } from '../lib/hillshade.js'
-import { buildReliefBands } from '../lib/reliefBands.js'
+import { byggRelieffBaand } from '../lib/relieffBandKlient.js'
 import { tileOffset, tilesAreGridCompatible } from '../lib/tileCache.js'
 import { velgFestede, utvidRekt, manglendeNoder, fjernesteNode } from '../lib/ghostFeste.js'
 import { viewRectSvg, expandRect, needsRecull } from '../lib/viewportCull.js'
@@ -306,23 +306,28 @@ export function useGhostTiles({
     return r
   }
 
-  // Vektor-relieff-bånd for en spøkelses-flis. Cachet på id:blend:bands
-  // (d3-contour pr flis er ikke gratis). Returnerer null/[] ved manglende DEM.
+  // Vektor-relieff-bånd for en spøkelses-flis, regnet i en worker (v9.0.28).
+  // Cachet på id:blend:bands; et treff returneres direkte, ellers et løfte.
+  // Gir null ved manglende DEM.
+  const ghostBandsVenter = new Map()
   function ghostReliefBands(stored, blend) {
     const key = `${stored.id ?? stored.navn}:${blend}:${RELIEF_BANDS}`
     const hit = ghostBandsCache.get(key)
     if (hit !== undefined) return hit
-    let bands = null
-    try {
-      const sh = ghostShade(stored)
-      if (sh) {
-        bands = buildReliefBands(sh, {
-          bands: RELIEF_BANDS, blend, widthM: sh.widthM, heightM: sh.heightM,
-        })
-      }
-    } catch { bands = null }
-    ghostBandsCache.set(key, bands)
-    return bands
+    let p = ghostBandsVenter.get(key)
+    if (p) return p
+    let sh = null
+    try { sh = ghostShade(stored) } catch { sh = null }
+    if (!sh) { ghostBandsCache.set(key, null); return null }
+    p = byggRelieffBaand(sh, {
+      bands: RELIEF_BANDS, blend, widthM: sh.widthM, heightM: sh.heightM,
+    }).catch(() => null).then(bands => {
+      ghostBandsCache.set(key, bands)
+      ghostBandsVenter.delete(key)
+      return bands
+    })
+    ghostBandsVenter.set(key, p)
+    return p
   }
 
   // Påfør relieffet på ÉN flis. `fade` = true bare for fliser som nettopp ble
@@ -337,9 +342,25 @@ export function useGhostTiles({
   function paaforGhostRelieff(id, { fade = false } = {}) {
     const node = ghostNoder.get(id)
     if (!node || node.relieffPaa) return
-    const gsvg = node.el
     node.relieffPaa = true
+    const gen = node.relieffGen = (node.relieffGen ?? 0) + 1
     const t0 = performance.now()
+    const paa = node.stored?.dem && reliefEnabled.value && reliefOpacity.value > 0
+    const mjuk = reliefMode?.value === 'mjuk'
+    const blend = paa ? reliefBlendMode() : null
+    const bands = paa && !mjuk ? ghostReliefBands(node.stored, blend) : null
+    if (typeof bands?.then === 'function') {
+      // Et retone eller en ny mosaikk mens workeren regnet eier flisa nå.
+      return bands.then(b => {
+        if (ghostNoder.get(id) !== node || node.relieffGen !== gen) return
+        tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands: b })
+      })
+    }
+    tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands })
+  }
+
+  function tegnGhostRelieff(id, node, { fade, t0, paa, mjuk, blend, bands }) {
+    const gsvg = node.el
     let bandCount = 0
     const ns = 'http://www.w3.org/2000/svg'
     const settInn = (el) => {
@@ -348,9 +369,8 @@ export function useGhostTiles({
       if (vann) gsvg.insertBefore(el, vann)
       else gsvg.appendChild(el)
     }
-    const paa = node.stored?.dem && reliefEnabled.value && reliefOpacity.value > 0
-    if (paa && reliefMode?.value === 'mjuk') {
-      const r = ghostReliefRaster(node.stored, reliefBlendMode())
+    if (paa && mjuk) {
+      const r = ghostReliefRaster(node.stored, blend)
       if (r) {
         bandCount = 1
         const img = gsvg.ownerDocument.createElementNS(ns, 'image')
@@ -366,7 +386,6 @@ export function useGhostTiles({
         settInn(img)
       }
     } else if (paa) {
-      const bands = ghostReliefBands(node.stored, reliefBlendMode())
       if (bands && bands.length) {
         bandCount = bands.length
         const doc = gsvg.ownerDocument
@@ -420,6 +439,7 @@ export function useGhostTiles({
     for (const node of ghostNoder.values()) {
       for (const g of node.el.querySelectorAll('[data-ghost-relief]')) g.remove()
       node.relieffPaa = false
+      node.relieffGen = (node.relieffGen ?? 0) + 1
     }
     planleggRelieffPass({ fade: false })
   }
@@ -442,9 +462,13 @@ export function useGhostTiles({
       if (token !== ghostRenderToken || !isAlive()) { relieffKo = []; relieffKjorer = false; return }
       if (isGesturing && isGesturing.value) { idle(steg); return }
       const id = relieffKo.shift()
-      if (id && ghostNoder.has(id)) paaforGhostRelieff(id, { fade })
-      if (relieffKo.length) idle(steg)
-      else relieffKjorer = false
+      const neste = () => {
+        if (relieffKo.length) idle(steg)
+        else relieffKjorer = false
+      }
+      const venter = id && ghostNoder.has(id) ? paaforGhostRelieff(id, { fade }) : null
+      if (venter) venter.then(neste, neste)
+      else neste()
     }
     idle(steg)
   }
