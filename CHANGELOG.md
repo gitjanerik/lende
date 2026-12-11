@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.19: Måling av hva «pass» bruker tida på når kartet åpnes
+
+Etter v9.0.15–18 er bygget av Sandvika nede i 7–8 s, og den største ventinga som står igjen er tida fra arket er satt inn til første bilde: `pass` i `[perf] åpne`-linja er 3,1–5,4 s på det ferdige kartet, mot 0,1–0,2 s på et annet kart med nesten like mange noder. `pass` dekker femten steg og tre ventinger, og loggen sa ikke hvilket som tok tida. Denne utgaven endrer ingenting i kartet; den deler `pass` opp. Hvert steg som tar 20 ms eller mer skrives etter tallet: `tick`, `lag`, `tema`, `strek`, `tekst`, `merkerLes`, `merker`, `sporLes`, `spor`, `opprett`, `maal`, `relieffStart` og `navnesprak`. `tick`, `merkerLes` og `sporLes` er ventinger, og en venting slipper nettleseren til — tid der kan være maling av arket og ikke selve lesingen. `relieff` er relieffets egen tid fra start til det står i arket; den løper etter at `pass` er lest av og er ikke med i summen.
+
+---
+
 ## 2026-12-11 — v9.0.18: Topp-søket leser ikke lenger hele vinduet per celle
 
 Etter v9.0.17 var topp-søket (`summits`) 1,7–1,9 s av Sandvika-bygget, og én kantflis ved kysten brukte 28,8 s av 54,6 s bare der. `detectSummits` gikk gjennom et vindu på 51 × 51 celler for hver celle og brøt bare av når en nabo var HØYERE — så en flat havflate, der alle naboer er like, leste alle 2 601 cellene hver gang. Vinduets maks og min regnes nå separabelt (rad, så kolonne) med en glidende kø, altså i tid som følger antall celler og ikke vindusstørrelsen. Reglene er de samme: en celle er en topp når ingen i vinduet er høyere og fallet mot vinduets laveste er minst 15 m. Sammenlignet med den gamle koden på syntetisk terreng (med og uten hav og hull i dataene) er toppene identiske, og et 8 km-rutenett går fra 420–1 160 ms til 36–55 ms på en rask maskin. Tallene fra telefonen kommer med neste logg.
