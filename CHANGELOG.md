@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.31: Turrutebasen kan bakes til fliser (steg 1 av 2)
+
+Turrutebasen ble spurt direkte ved hvert kart-bygg, er målt til 8–25 s og rakk aldri fram innen budsjettet — men holdt kartet ett sekund hver gang. Dette er første steg mot å bake den som N50-stiene: `scripts/bygg-turruter.mjs` henter fotruter og skiløyper for hele fastlandet rute for rute fra samme WFS, deler et utsnitt i fire når svaret når taket (eller oppgir flere treff enn det leverte), og skriver fliser til `public/data/turruter/` i et eget format (`lib/turrutePakke.js`) som bærer merking, båtstrekk, lys, rutenavn og ansvarlig. Workflowen `bygg-turruter.yml` kjører den månedlig og for hånd, med `mal` for å måle uten å skrive. Appen leser ikke flisene ennå; det kommer i steg 2, når baken er kjørt og størrelsen målt.
+
+---
+
 ## 2026-12-11 — v9.0.30: perf-loggen sier hvor relieffet ble regnet og hva som ventet før byggingen
 
 Ren måling, ingen endring i oppførsel. Relieff-linjene (`[perf] relieff …` og `[mosaikk] relieff …`) får en hale som sier om båndene ble regnet i workeren eller på hovedtråden, og hvor mange millisekunder hovedtråden selv sto for — tallet foran er fortsatt tida til relieffet var på plass, og det alene kunne ikke vise om v9.0.28 virket. Kart-linja bærer app-versjonen først, så en logg kan leses uten å gjette hvilken utgave som skrev den, og to nye merker: `førBygg` (tid fra start til `buildSvg` begynte) og `kystvent` (ventinga på kyst-signalet rett før). Totalen måles ved slutten av `buildSvg`, så gapet mellom hentingene og totalen ligger FØR byggingen, ikke etter.

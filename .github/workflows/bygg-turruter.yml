@@ -1,0 +1,72 @@
+name: Bygg turruter
+
+# Baker Turrutebasen (fotruter og skiløyper) til statiske fliser i
+# public/data/turruter/ og committer dem til master.
+#
+# Månedlig, den 1., etter OSM-baken. Commit bare ved reell endring: flisene
+# caches hos brukerne på manifestet, og en tom bake skal ikke koste en ny
+# nedlasting. Feiler en kjøring, står forrige bake.
+
+on:
+  schedule:
+    - cron: '47 3 1 * *'
+  workflow_dispatch:
+    inputs:
+      mal:
+        description: 'Bare mål størrelsen — skriv og commit ingenting. Kjør denne FØRST.'
+        required: false
+        default: false
+        type: boolean
+      bbox:
+        description: 'sør,vest,nord,øst for et utsnitt (committes ikke). Tomt = hele landet.'
+        required: false
+        default: ''
+      toleranse:
+        description: 'Forenkling i meter (standard 3).'
+        required: false
+        default: '3'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: turruter
+  cancel-in-progress: false
+
+jobs:
+  bygg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Bak flisene
+        run: |
+          ARGS="--toleranse ${{ inputs.toleranse || '3' }}"
+          if [ "${{ inputs.mal }}" = "true" ]; then ARGS="$ARGS --mal"; fi
+          if [ -n "${{ inputs.bbox }}" ]; then ARGS="$ARGS --bbox ${{ inputs.bbox }}"; fi
+          node scripts/bygg-turruter.mjs $ARGS
+
+      - name: Commit hvis endret
+        if: ${{ !inputs.mal && inputs.bbox == '' }}
+        run: |
+          set -e
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data/turruter
+          if git diff --staged --quiet; then
+            echo "Ingen endring i public/data/turruter"
+          else
+            du -sh public/data/turruter
+            git -c commit.gpgsign=false commit \
+              --author="Deploy <deploy@lende>" \
+              -m "Turruter (auto-generert fra Kartverkets Turrutebasen)"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi

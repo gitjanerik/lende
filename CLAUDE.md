@@ -2972,6 +2972,11 @@ igjen. MapView nullstiller når chatten eller et ark lukkes, og ved berøring av
 kartflata. Grepet er å ENDRE `initial-scale` et øyeblikk; `maximum-scale` alene
 er målt virkningsløst i Chromium.
 
+**Turrutebasen bakes (v9.0.31, steg 1 av 2).** `scripts/bygg-turruter.mjs` →
+`public/data/turruter/` (`lib/turrutePakke.js`), månedlig i `bygg-turruter.yml`.
+WFS-en har et tak per svar, så et utsnitt som når det deles i fire. Appen leser
+ikke flisene før steg 2 — til da gjelder `TURRUTE_BUDSJETT_MS`.
+
 **Utvidelses-fliser uten kart ryddes (v9.0.24, `foreldreloseFliser`).** En flis
 har ingen peker til kartet sitt; tilhørigheten er gitteret. Slettes kartet,
 ble flisene liggende, og et nytt kart fra samme søketreff (samme senter, samme

@@ -84,7 +84,7 @@ export function fliserForBbox(bbox) {
 function zigzag(n) { return (n << 1) ^ (n >> 31) }
 function unzigzag(n) { return (n >>> 1) ^ -(n & 1) }
 
-class Skriver {
+export class Skriver {
   constructor() { this.buf = new Uint8Array(1024); this.n = 0 }
   _plass(k) {
     if (this.n + k <= this.buf.length) return
@@ -103,7 +103,7 @@ class Skriver {
   ferdig() { return this.buf.subarray(0, this.n) }
 }
 
-class Leser {
+export class Leser {
   constructor(buf) { this.buf = buf; this.n = 0 }
   u8() { return this.buf[this.n++] }
   varint() {
