@@ -221,8 +221,9 @@ skiløypene likeså. Målt til 8–25 s i fem av sju bygg: den rakk aldri fram i
 5 s, men holdt kartet i alle fem. **Bymassen (522) regnes EKSAKT på et
 komprimert gitter fra v9.0.17** (`rektangelUnion` i `buildingMass.js`):
 rektanglene er akse-justerte, så `polygon-clipping` trengs ikke — den var 5 ms
-per klynge på en telefon og 16 s for 30 000 rektangler i ett kall. Rasteret
-(`rasterUnion`, 2 m) er bare reserven over `EKSAKT_MAKS_CELLER`. **Ferskvann mot
+per klynge på en telefon og 16 s for 30 000 rektangler i ett kall. Over
+`EKSAKT_MAKS_CELLER` festes kantene til et jevnt gitter først (v9.0.21);
+d3-contour-rasteret er fjernet — 12 s for én klynge på 11 364 bygg. **Ferskvann mot
 DEM-sjø har en forhåndssjekk på boks-areal** (`mostlyFreshwater` i `mapBuilder`):
 uten den klippes hele fjorden mot hver innsjø, 5,8 s i Sandvika. `timings` fra `buildSvg` har løpende
 fasemerker (`@…`) i perf-linja.
@@ -2953,6 +2954,16 @@ DEM-et) er ~3 s på et 8 km-ark, og de kjørte i ventinga før første bilde
 (`tick` i `[perf] åpne`). To runder av `etterMaling`, så indeks-passene og
 navnene kommer først. Tema-bytte og knottene kaller `applyHillshade` direkte.
 Arbeidet står fortsatt på hovedtråden — en worker er neste steg, ikke gjort.
+
+**Skarpt relieff regnes på et grovere rutenett (v9.0.21).** `buildReliefBands`
+slår rutene sammen til omtrent forenklings-toleransen (`widthM / 400`) før
+d3-contour. Målt på telefon var båndene 3–4,5 s per 8 km-flis mot 0,2 s for
+mjukt; `grovM` overstyrer.
+
+**Et HULL i arket har fliser på alle fire sider (v9.0.21, `findGridGaps`).**
+Kravet var én akse, og et kant-hakk i et ark bygd bit for bit ble meldt som
+«hull etter en avbrutt utvidelse» ved hver åpning. Avbrutte utvidelser fanges
+av bokføringen (`ventendeFliser`).
 
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 

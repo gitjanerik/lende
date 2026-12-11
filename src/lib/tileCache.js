@@ -124,23 +124,17 @@ export function tilesAreGridCompatible(active, ghost, { tolM = 1 } = {}) {
 }
 
 /**
- * Finn HULL i en flis-mosaikk: manglende rutenett-celler som er OMSLUTTET av
- * bygde fliser — dvs. celler med en flis på begge sider langs minst én akse
- * (nabo i vest OG øst, eller nord OG sør). Slike celler er ekte hull, typisk
- * etter en avbrutt utvidelse (reload/app-lukking midt i flisleggingen), og de
- * vises som et krem-farget «hakk» midt inne i kartet.
+ * Finn HULL i en flis-mosaikk: manglende rutenett-celler med en bygd flis på
+ * alle fire sider. Slike celler er ekte hull midt inne i kartet — typisk etter
+ * en flis som ble slettet, eller et ark som ble ødelagt før bokføringen
+ * (ventendeFliser) fantes.
  *
- * Hvorfor ikke bare «alle tomme celler i mosaikkens omsluttende rektangel»
- * (tidligere logikk): fri panorering med auto-promotering + cache-kapping gjør
- * mosaikken ikke-rektangulær (diagonale/L-formede sett). Bounding-box-fyllet
- * rapporterte da FANTOM-hull for celler brukeren aldri bygde — f.eks. gir tre
- * fliser på en diagonal (0,0)+(1,-1)+(2,-2) seks «hull» i et 3×3-rektangel selv
- * om ingenting er avbrutt. «Fyll hullene» dukket da opp under normal scrolling
- * og bygde utsnitt brukeren ikke ba om. Straddle-kravet (flis på hver side langs
- * en akse) rapporterer aldri slike perimeter-/diagonal-celler, kun genuint
- * innelukkede hull. Kompromiss: et rent HJØRNE-hakk (kun to nabofliser i L) langs
- * ytterkanten regnes ikke som hull — det er en kant, ikke et hull midt i kartet,
- * og presisjon (ingen falske hull) veier tyngre enn å fange hvert kant-hakk.
+ * Hvorfor ikke «alle tomme celler i mosaikkens omsluttende rektangel»: et ark
+ * bygd bit for bit er ikke rektangulært, og bounding-box-fyllet meldte da
+ * fantom-hull for celler brukeren aldri bygde. Hvorfor ikke «flis på begge
+ * sider langs én akse» (regelen til v9.0.20): et hakk i ytterkanten med fliser
+ * nord og sør er en KANT, og det ble meldt som en avbrutt utvidelse hver gang
+ * kartet ble åpnet. Presisjon (ingen falske hull) veier tyngst.
  *
  * Alle rektangler er i den aktive flisas meter-rom (aktiv flis = origo 0,0), og
  * deler samme W×H (kun gitter-kompatible spøkelser tegnes, se buildGhostSvg).
@@ -179,11 +173,14 @@ export function findGridGaps(activeRect, ghostRects, { tolFrac = 0.25 } = {}) {
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
       if (has(col, row)) continue
-      // Innelukket = flis på begge sider langs minst én akse (vest+øst ELLER
-      // nord+sør). Ellers er cellen en perimeter-/diagonal-celle, ikke et hull.
+      // Innelukket = flis på ALLE fire sider (v9.0.21). Kravet var én akse, og
+      // da ble et hakk i ytterkanten av et ark bygd bit for bit meldt som «hull
+      // etter en avbrutt utvidelse» ved hver åpning. Avbrutte utvidelser fanges
+      // av bokføringen (ventendeFliser); kant-hakk hører til «Gjør arket
+      // firkantet».
       const spannedH = has(col - 1, row) && has(col + 1, row)
       const spannedV = has(col, row - 1) && has(col, row + 1)
-      if (spannedH || spannedV) gaps.push({ col, row, x: col * W, y: row * H })
+      if (spannedH && spannedV) gaps.push({ col, row, x: col * W, y: row * H })
     }
   }
   return gaps

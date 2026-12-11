@@ -11,7 +11,6 @@
 //  5. Spredte bygninger forblir som individuelle features
 
 import RBush from 'rbush'
-import { contours } from 'd3-contour'
 import { simplifyDP } from './pathUtils.js'
 
 function bboxOf(ring) {
@@ -56,9 +55,9 @@ class UnionFind {
 // fylt celle til venstre. Der to fylte celler bare møtes i et hjørne svinger
 // sporet til venstre, så de blir hver sin ring. polygon-clipping brukte 5 ms
 // per klynge på en telefon (2,6 s over 521 klynger i Sandvika) og vokser
-// overlineært. Over EKSAKT_MAKS_CELLER tar rasteret over (2 m-ruter).
+// overlineært. Over EKSAKT_MAKS_CELLER festes kantene til et jevnt gitter først
+// (d3-contour-rasteret som sto her var 12 s for én klynge på 11 364 bygg).
 export const EKSAKT_MAKS_CELLER = 16e6
-export const RASTER_CELLE_M = 2
 
 function unike(verdier) {
   const a = Float64Array.from(verdier).sort()
@@ -97,8 +96,8 @@ const VX = [0, -1, -1, 0], VY = [0, 0, -1, -1]
 const HX = [0, 0, -1, -1], HY = [-1, 0, 0, -1]
 
 /**
- * Eksakt union av akse-justerte bokser. Returnerer null når gitteret blir for
- * stort (kalleren faller da til rasterUnion).
+ * Union av akse-justerte bokser: eksakt opp til `maksCeller` gitterceller,
+ * ellers med kantene festet til et jevnt gitter.
  */
 export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
   if (!bokser.length) return []
@@ -106,7 +105,16 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
   const ys = unike(bokser.flatMap(b => [b.minY, b.maxY]))
   const w = xs.length - 1, h = ys.length - 1
   if (w < 1 || h < 1) return []
-  if (w * h > maksCeller) return null
+  if (w * h > maksCeller) {
+    // For mange unike koordinater: fest kantene til et jevnt gitter som akkurat
+    // får plass, og regn unionen der. Kantene flytter seg høyst et halvt steg.
+    const flate = (xs[w] - xs[0]) * (ys[h] - ys[0])
+    const steg = Math.max(0.5, Math.ceil(Math.sqrt(flate / maksCeller) * 2.2) / 2)
+    const fest = (v) => Math.round(v / steg) * steg
+    return rektangelUnion(bokser.map(b => ({
+      minX: fest(b.minX), minY: fest(b.minY), maxX: fest(b.maxX), maxY: fest(b.maxY),
+    })), Infinity)
+  }
   // Én tom celle rundt hele gitteret, så sporingen slipper grensesjekker.
   const W = w + 2
   const fylt = new Uint8Array(W * (h + 2))
@@ -152,35 +160,6 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
     if (eier) eier.hull.push(hl.ring)
   }
   return ytre.map(y => [y.ring, ...y.hull])
-}
-
-export function rasterUnion(bokser, celleM = RASTER_CELLE_M) {
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
-  for (const b of bokser) {
-    if (b.minX < x0) x0 = b.minX
-    if (b.minY < y0) y0 = b.minY
-    if (b.maxX > x1) x1 = b.maxX
-    if (b.maxY > y1) y1 = b.maxY
-  }
-  if (!(x1 > x0) || !(y1 > y0)) return []
-  x0 -= 2 * celleM
-  y0 -= 2 * celleM
-  const w = Math.ceil((x1 - x0) / celleM) + 3
-  const h = Math.ceil((y1 - y0) / celleM) + 3
-  const v = new Uint8Array(w * h)
-  for (const b of bokser) {
-    const i0 = Math.ceil((b.minX - x0) / celleM - 0.5)
-    const i1 = Math.floor((b.maxX - x0) / celleM - 0.5)
-    const j0 = Math.ceil((b.minY - y0) / celleM - 0.5)
-    const j1 = Math.floor((b.maxY - y0) / celleM - 0.5)
-    for (let j = j0; j <= j1; j++) v.fill(1, j * w + i0, j * w + i1 + 1)
-  }
-  const mp = contours().size([w, h]).thresholds([0.5])(v)[0].coordinates
-  for (const poly of mp) for (const ring of poly) for (const q of ring) {
-    q[0] = x0 + q[0] * celleM
-    q[1] = y0 + q[1] * celleM
-  }
-  return mp
 }
 
 /**
@@ -244,7 +223,7 @@ export function classifyBuildings(buildings, opts = {}) {
   // 4 + 5) For hver gruppe, klassifiser tett vs spredt
   const urbanMass = []
   const scattered = []
-  let eksaktMs = 0, rasterMs = 0, eksaktKlynger = 0, rasterKlynger = 0, storsteKlynge = 0
+  let eksaktMs = 0, eksaktKlynger = 0, storsteKlynge = 0
   for (const indices of groups.values()) {
     if (indices.length >= minClusterSize) {
       const bokser = () => indices.map(i => {
@@ -254,16 +233,9 @@ export function classifyBuildings(buildings, opts = {}) {
       const tk = naa()
       if (indices.length > storsteKlynge) storsteKlynge = indices.length
       const bx = bokser()
-      let merged = rektangelUnion(bx)
-      if (merged) {
-        eksaktMs += naa() - tk
-        eksaktKlynger++
-      } else {
-        const tr = naa()
-        merged = rasterUnion(bx)
-        rasterMs += naa() - tr
-        rasterKlynger++
-      }
+      const merged = rektangelUnion(bx)
+      eksaktMs += naa() - tk
+      eksaktKlynger++
       if (merged.length) for (const poly of merged) urbanMass.push(poly)
       else for (const i of indices) scattered.push(buildings[i])
     } else {
@@ -273,7 +245,7 @@ export function classifyBuildings(buildings, opts = {}) {
 
   if (tider) {
     Object.assign(tider, {
-      antall: buildings.length, klynging: t1 - t0, eksakt: eksaktMs, eksaktKlynger, raster: rasterMs, rasterKlynger, storsteKlynge,
+      antall: buildings.length, klynging: t1 - t0, eksakt: eksaktMs, eksaktKlynger, storsteKlynge,
     })
   }
   return { urbanMass, scattered }

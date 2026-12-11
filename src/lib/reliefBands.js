@@ -53,26 +53,42 @@ function ringsToPath(multiPolygon, sx, sy, cols, rows, widthM, heightM, tolM, sm
 
 /**
  * @param {{rgba: Uint8ClampedArray|number[], cols: number, rows: number}} shade  fra computeHillshade
- * @param {{bands?: number, blend?: 'multiply'|'screen', widthM: number, heightM: number, simplifyM?: number, smooth?: boolean}} opts
+ * @param {{bands?: number, blend?: 'multiply'|'screen', widthM: number, heightM: number, simplifyM?: number, grovM?: number, smooth?: boolean}} opts
  * @returns {Array<{d: string, fill: string, fillOpacity: number}>}  bånd, mørkest først (tegnerekkefølge)
  */
 export function buildReliefBands(shade, opts) {
-  const { rgba, cols, rows } = shade
+  const { rgba } = shade
   const {
     bands = 5,
     blend = 'multiply',
     widthM,
     heightM,
     simplifyM,
+    grovM,
     smooth = true,
   } = opts ?? {}
 
-  const values = new Array(cols * rows)
-  for (let i = 0; i < cols * rows; i++) values[i] = rgba[i * 4] / 255
+  const tolM = simplifyM ?? Math.max(2, widthM / 400)
+  // Båndene forenkles uansett til `tolM`, så rutene slås sammen til omtrent den
+  // størrelsen FØR konturene spores. På fullt rutenett var d3-contour og
+  // ring-behandlingen 3–4,5 s per 8 km-flis på en telefon, og mesteparten gikk
+  // til tusenvis av småringer som forenklingen kastet eller ikke kunne vise.
+  const f = Math.max(1, Math.min(Math.floor((grovM ?? tolM) / (widthM / shade.cols)), Math.floor(Math.min(shade.cols, shade.rows) / 8)))
+  const cols = Math.floor(shade.cols / f), rows = Math.floor(shade.rows / f)
+  const values = new Float32Array(cols * rows)
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      let sum = 0
+      for (let dr = 0; dr < f; dr++) {
+        const o = ((r * f + dr) * shade.cols + c * f) * 4
+        for (let dc = 0; dc < f; dc++) sum += rgba[o + dc * 4]
+      }
+      values[r * cols + c] = sum / (f * f * 255)
+    }
+  }
 
   const sx = widthM / cols
   const sy = heightM / rows
-  const tolM = simplifyM ?? Math.max(2, widthM / 400)
   const white = blend === 'screen'
 
   // Terskler t_k = k/bands for k = 0..bands-1. levels[k] = region (s ≥ k/bands).
