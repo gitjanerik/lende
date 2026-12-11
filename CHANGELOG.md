@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.23: Mjukt relieff som WebP i 15 m
+
+Bitmapen bak mjukt relieff var en PNG i DEM-ets fulle 10 m-oppløsning, rundt 900 KB base64 for et 8 km-ark og like mye for hver naboflis. Den kodes nå som WebP i 15 m per piksel (`relieffBitmapStorrelse` i `hillshade.js`), målt til omtrent en firedel av størrelsen på et syntetisk ark. Relieffet ligger i alfakanalen, som lerretets WebP koder tapsfritt, så gråtonene er de samme — det er bare oppløsningen som er senket. JPEG XL ble undersøkt og lagt bort: Chromium viser formatet, men `canvas.toDataURL` kan ikke lage det. En nettleser uten WebP-koding faller tilbake til PNG av seg selv.
+
+---
+
 ## 2026-12-11 — v9.0.22: «Ujevn kant»-tilbudet husker at du har sagt nei
 
 Etter v9.0.21 var hull-varselet borte på Sandvika-arket, men det svarte banneret «Arket har ujevn kant … Gjør arket firkantet · +1 flis» tok plassen, og det kom tilbake ved hver åpning. Avvisningen levde bare i komponenten, og ble dessuten nullstilt hver gang antallet ble regnet på nytt. Et ark bygd bit for bit har ujevn kant med vilje, så krysset huskes nå i `localStorage` per SETT av manglende ruter (`firkantNokkel` fra `useMapExtend`, uavhengig av hvilken flis som er aktiv). Endrer arket form — en ny flis, en slettet flis — er det et nytt tilbud. De 20 siste avvisningene beholdes.

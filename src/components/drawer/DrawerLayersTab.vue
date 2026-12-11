@@ -220,7 +220,7 @@ const noeUkjent = computed(() =>
     </div>
     <div class="text-[10px] text-ink-4 leading-snug mt-2">
       Reliefskygge er DEM-derivert hill-shading rendret som grayscale-
-      PNG inne i SVG-en med <code>mix-blend-mode: multiply</code>.
+      bitmap inne i SVG-en med <code>mix-blend-mode: multiply</code>.
     </div>
   </div>
 </template>

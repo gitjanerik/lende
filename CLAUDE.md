@@ -2960,6 +2960,11 @@ slår rutene sammen til omtrent forenklings-toleransen (`widthM / 400`) før
 d3-contour. Målt på telefon var båndene 3–4,5 s per 8 km-flis mot 0,2 s for
 mjukt; `grovM` overstyrer.
 
+**Mjukt relieff er WebP i 15 m per piksel (v9.0.23, `relieffBitmapStorrelse`).**
+Relieffet ligger i ALFA, som lerretets WebP koder tapsfritt — kvalitetstallet
+gjør ingen forskjell, så størrelsen styres av oppløsningen. JPEG XL er målt og
+lagt bort: Chromium viser det, men `canvas.toDataURL` kan ikke lage det.
+
 **Et HULL i arket har fliser på alle fire sider (v9.0.21, `findGridGaps`).**
 Kravet var én akse, og et kant-hakk i et ark bygd bit for bit ble meldt som
 «hull etter en avbrutt utvidelse» ved hver åpning. Avbrutte utvidelser fanges
