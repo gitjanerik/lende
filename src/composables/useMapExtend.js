@@ -1204,8 +1204,13 @@ export function useMapExtend({
     return ut
   }
 
+  // Hvilke ruter som mangler, uavhengig av hvilken flis som er aktiv. Banneret
+  // husker en avvisning på denne, så det ikke kommer tilbake ved hver åpning.
+  const firkantNokkel = ref('')
   function refreshFirkant() {
-    firkantAntall.value = firkantCeller().length
+    const celler = firkantCeller()
+    firkantAntall.value = celler.length
+    firkantNokkel.value = celler.map(c => cellenokkel(c.utmBbox)).sort().join('|')
   }
 
   function gjorArketFirkantet() {
@@ -1223,6 +1228,6 @@ export function useMapExtend({
     autoMapBuildOpts, promoteTile, extendMap, armAutoMap,
     extendZonesBounds, arkRutenett, teardownMapExtend,
     refreshMosaicGaps, repairMosaicGaps,
-    firkantAntall, gjorArketFirkantet,
+    firkantAntall, firkantNokkel, gjorArketFirkantet,
   }
 }
