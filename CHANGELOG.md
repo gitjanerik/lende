@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.25: tidsmerker i slutten av buildSvg
+
+Perf-linja fra en kystflis ved Sandvika viste 4,9 s mellom `@navnOgSymboler` og `@ferdig` i `buildSvg`, i en del av byggeren uten egne merker — de andre flisene brukte 0,15–0,7 s der. Sju nye fasemerker deler opp strekket: `@lagSvg` (lagene skrives ut), `@etiketter`, `@dybde` (dybdepunkt og dybdekurver), `@linjeNavn` (elvenavn, veinummer, sjønavn), `@stedsnavn`, `@body` og `@css`. Ingen endring i kartet; merkene kommer av seg selv i `[perf] kart`-linja.
+
+---
+
 ## 2026-12-11 — v9.0.24: Gamle utvidelser følger ikke med et nytt kart, og A-knapp i 3D
 
 Et nytt 8 × 8 km-kart over Sandvika åpnet som et ark på 32 × 32 km med et hakk i kanten. Utvidelses-flisene fra tidligere Sandvika-kart ble liggende i lagringen etter at kartene var slettet — de vises ikke i «Mine kart» — og et søketreff gir samme senter hver gang, så det nye kartet havnet på samme gitter og fikk hele det gamle arket tegnet rundt seg. Fliser som ikke lenger hører til noe kart (`foreldreloseFliser` i `tileCache.js`) slettes nå når et kart slettes og før et nytt bygges. Har du fortsatt det gamle kartet, hører flisene til det og blir stående. I tillegg har nålekortet og Info-panelet i 3D fått A-knappen for tekststørrelse, som i de andre panelene.

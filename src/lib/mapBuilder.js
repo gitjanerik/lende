@@ -2915,6 +2915,7 @@ export function buildSvg(elements, bbox, options = {}) {
     roadOtherCodes.map(c => layerSvg(c)).join('')
   const upperLayers  = renderCodes(UPPER_CODES)
   const placeholderLayers = renderCodes(PLACEHOLDER_CODES)
+  _merke('lagSvg')
   // ── Global navn-deduplisering ────────────────────────────────────────
   // Hvert unikt navn rendres som tekst-label kun ÉN gang på hele kartet.
   // OSM splitter lange elver/veier i mange ways, og vi gjentar elve-/bekke-
@@ -2932,6 +2933,7 @@ export function buildSvg(elements, bbox, options = {}) {
   const claimLabelName = makeLabelNameClaimer()
 
   const labelLayer = labelSvg()
+  _merke('etiketter')
 
   const contourBucketPaths = (buckets) =>
     [...buckets.values()].map(b => `<path d="${b.ds.join(' ')}"${bboxAttr(b.bbox, fmt)} />`).join('')
@@ -3080,6 +3082,7 @@ export function buildSvg(elements, bbox, options = {}) {
     ? `  <g data-layer="dybdekurve" data-detail="1" style="display:none">\n${dybdekonturRows.join('\n')}\n  </g>\n`
     : ''
   const detailLayerSvg = dybdekonturLayerSvg + soundingLayerSvg + innsjoDybdeLayerSvg
+  _merke('dybde')
 
   // ── Stedsnavn for elver og bekker (304/305) ─────────────────────────
   // Gjenta navnet ~hver 2 km langs polylinjen så det er synlig uansett
@@ -3268,6 +3271,7 @@ export function buildSvg(elements, bbox, options = {}) {
       `    <text x="${fmt(l.x)}" y="${fmt(l.y)}" text-anchor="middle" data-label="vann-navn">${xmlEscape(l.name)}</text>`
     )
   const seaNamesLayer = `  <g data-layer="sjo-navn">${seaNameRows.length ? `\n${seaNameRows.join('\n')}\n  ` : ''}</g>\n`
+  _merke('linjeNavn')
 
   // v8.10.9: Områdenavn — hytter med navn (offset til høyre for symbolet)
   // og navngitte arealer (myr, heath, grassland, locality-polygoner osv).
@@ -3298,6 +3302,7 @@ export function buildSvg(elements, bbox, options = {}) {
   // claime navnene sine først — overlayet supplerer med navn som ikke
   // allerede vises på kartet.
   const stedsnavnLayer = stedsnavnSvg()
+  _merke('stedsnavn')
 
   // ISOM 522 — tett bebyggelse. Y-flippet siden urbanMass-ringene er i
   // SVG-koordinatsystem (project() returnerer y-flippet). Plasseres mellom
@@ -3338,6 +3343,7 @@ export function buildSvg(elements, bbox, options = {}) {
 
   const usedCodes = new Set()
   for (const m of body.matchAll(/data-iso="([^"]+)"/g)) usedCodes.add(m[1])
+  _merke('body')
 
   // Har vi DEKNING for arealdekket her? Turkart HEVDER skog gjennom
   // bakgrunnsfargen der vi ikke vet bedre (se temaets $comment i
@@ -3402,6 +3408,7 @@ export function buildSvg(elements, bbox, options = {}) {
   const isomDefs =
     [...patternDefs].filter(([name]) => refSrc.includes(`#iso-pat-${name})`)).map(([, d]) => d).join('') +
     [...symbolDefs].filter(([name]) => body.includes(`#iso-sym-${name}"`)).map(([, d]) => d).join('')
+  _merke('css')
 
   // NB: --bg settes IKKE inline på <svg>-roten. En inline custom property her
   // ville shadowe en arvet --bg fra en forelder, så MapViews tema-bytte (som
