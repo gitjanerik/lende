@@ -11,7 +11,7 @@ import { importerKartPakke } from '../lib/kartImport.js'
 import { PAKKE_FILENDELSE, lesefeilPaaNorsk } from '../lib/kartPakke.js'
 import { delEllerLastNedFil, pakkKartTilFil } from '../lib/kartFilDeling.js'
 import { APP_VERSION } from '../version.js'
-import { arkExtentFor } from '../lib/tileCache.js'
+import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
 import { stjerneAntall } from '../lib/stjerneminner.js'
 
@@ -212,6 +212,7 @@ async function onLastNed(m) {
 async function onDelete(id, navn) {
   if (!confirm(`Slett kart "${navn}"?`)) return
   await deleteMap(id)
+  await ryddForeldreloseFliser()
   // Ikke la app-start (router.js) peke på et slettet kart.
   try {
     if (localStorage.getItem('lende-last-map') === id) localStorage.removeItem('lende-last-map')
@@ -364,6 +365,7 @@ async function byggKartFra(sted) {
   buildingProgress.value = 'Henter kartdata …'
   byggAvbryter = new AbortController()
   try {
+    await ryddForeldreloseFliser()
     const stamp = new Date().toLocaleDateString('no-NO', { day: '2-digit', month: 'short' })
     const { id } = await buildMapFromCenter({
       center: { lat: sted.lat, lon: sted.lon, name: sted.navn },
