@@ -79,6 +79,8 @@ function registrerEntry(id, entry) { ferskEntry = { id, entry } }
 // Se assembleAndBuildFull for hvorfor det er så romslig som det er.
 const SEKUNDAER_BUDSJETT_MS = 5000
 const TETTHET_MIN_BREDDE_KM = 4
+// Hvor lenge en spekulativ sondering får holde det første bildet, målt fra start.
+export const TETTHET_FRIST_MS = 1500
 
 const EMPTY_SJOKART = {
   dybdeareal: [], dybdekontur: [], grunne: [], lanterne: [], dybdepunkt: [],
@@ -249,7 +251,7 @@ export async function buildMapFromCenter({
   equidistanceM,
   navn,
   onProgress = () => {},
-  signal,
+  signal: ytreSignal,
   terrainFirst = false,
   // Kant-utvidelsen (v7.9.38): uten terreng-først, men med N50-arket. Kommer
   // ikke OSM innen fristen, lagres N50-arket som flisa og løftet returneres som
@@ -280,6 +282,16 @@ export async function buildMapFromCenter({
   // MapView — kant-utvidelsen står allerede der. Rein prefetch: feiler den,
   // laster router-en chunken som før.
   if (terrainFirst) import('../views/MapView.vue').catch(() => {})
+
+  // Kallerens egne opsjoner, til omstarten når en sen tetthets-sondering kapper
+  // bredden (se «spekulativ» under).
+  const kallOpsjoner = arguments[0]
+  // Hentingene får sin EGEN avbryter: en omstart må kunne stoppe dem uten at
+  // kallerens signal ser avbrutt ut.
+  const indreStopp = new AbortController()
+  if (ytreSignal?.aborted) indreStopp.abort()
+  else ytreSignal?.addEventListener('abort', () => indreStopp.abort(), { once: true })
+  const signal = indreStopp.signal
 
   const throwIfAborted = () => {
     if (signal?.aborted) throw new DOMException('Avbrutt', 'AbortError')
@@ -317,40 +329,53 @@ export async function buildMapFromCenter({
   // koster én av IP-ens to Overpass-plasser rett før hovedspørringen — og ga 429
   // på hovedspørringen hver gang i nov. 2026 (v7.9.32).
   const tetthetVerdt = halfKm * 2 > TETTHET_MIN_BREDDE_KM
-  if (!explicitUtmBbox && !ignorerTetthet && tetthetVerdt) {
+  const brukTetthet = (probe) => {
+    // probe === null (nett nede, sondering feilet) ⇒ oppfør deg akkurat som før
+    // tetthets-reglene fantes: full detalj, uendret bredde.
+    const b = tetthetsBeslutning(probe, { breddeKm: halfKm * 2, aspect: mapAspect })
+    if (!b) return null
+    detaljNivaa = b.detaljNivaa
+    tetthet = {
+      indeks: Math.round(b.indeks),
+      klasse: b.klasse,
+      maksBreddeKm: b.maksBreddeKm,
+      fraBreddeKm: halfKm * 2,
+      tilBreddeKm: halfKm * 2,
+    }
+    return b
+  }
+  const maaKlampes = (b) => !!(b && klampBredde && b.breddeJustert && b.breddeKm > 0)
+  // SPEKULATIV sondering (v9.0.14): sonderingen er en Overpass-spørring med 8 s
+  // tak, og fram til nå ventet ALT på den — DEM, flisene og previewen. I
+  // terreng-først-flytene fyres den nå parallelt med hentingene, som antar at
+  // bredden står. Beslutningen tas når probe-DEM-et er inne (se
+  // `avgjorTetthet`): må bredden likevel kappes, startes bygget på nytt med
+  // svaret i hånda. Kommer svaret etter det, justerer det bare detaljnivået.
+  const spekulativ = terrainFirst && !explicitUtmBbox && !ignorerTetthet &&
+                     tetthetVerdt && forhaandsProbe === undefined
+  let tetthetP = null
+  if (spekulativ) {
+    tetthetP = timeAsync('tetthet', probeDensityCached(bbox, { signal, timeoutMs: 8000 })).catch(() => null)
+  } else if (!explicitUtmBbox && !ignorerTetthet && tetthetVerdt) {
     onProgress('Måler datamengden i området …')
-    // 8 s tak, ikke standard-12: dette er den ene ventetiden vi LEGGER TIL foran
-    // byggingen (bredden må være avgjort før DEM-extenten snappes). Timer den
-    // ut, bygges kartet som før — bare 8 s senere, og det skal ikke være 12.
-    // Pickeren har allerede sondert for slider-taket og sender resultatet inn,
-    // så der koster dette ingenting. Cachen (30 d per ~1 km-celle) gjør at
-    // gjentatte bygg i samme område er gratis.
+    // 8 s tak, ikke standard-12. Pickeren har allerede sondert for slider-taket
+    // og sender resultatet inn, så der koster dette ingenting. Cachen (30 d per
+    // ~1 km-celle) gjør at gjentatte bygg i samme område er gratis.
     const probe = forhaandsProbe !== undefined
       ? forhaandsProbe
       : await timeAsync('tetthet', probeDensityCached(bbox, { signal, timeoutMs: 8000 }))
     throwIfAborted()
-    // probe === null (nett nede, sondering feilet) ⇒ oppfør deg akkurat som før
-    // tetthets-reglene fantes: full detalj, uendret bredde.
-    const b = tetthetsBeslutning(probe, { breddeKm: halfKm * 2, aspect: mapAspect })
-    if (b) {
-      detaljNivaa = b.detaljNivaa
-      tetthet = {
-        indeks: Math.round(b.indeks),
-        klasse: b.klasse,
-        maksBreddeKm: b.maksBreddeKm,
-        fraBreddeKm: halfKm * 2,
-        tilBreddeKm: klampBredde ? b.breddeKm : halfKm * 2,
-      }
-      if (klampBredde && b.breddeJustert && b.breddeKm > 0) {
-        effHalfKm = b.breddeKm / 2
-        bbox = bboxFromCenter(center.lat, center.lon, effHalfKm, mapAspect)
-        console.log(
-          `[tetthet] ${b.klasse} (indeks ${Math.round(b.indeks)}) — ` +
-          `detalj «${detaljNivaa}», bredde ${halfKm * 2} → ${b.breddeKm} km`,
-        )
-      } else if (detaljNivaa !== 'full') {
-        console.log(`[tetthet] ${b.klasse} (indeks ${Math.round(b.indeks)}) — detalj «${detaljNivaa}»`)
-      }
+    const b = brukTetthet(probe)
+    if (maaKlampes(b)) {
+      tetthet.tilBreddeKm = b.breddeKm
+      effHalfKm = b.breddeKm / 2
+      bbox = bboxFromCenter(center.lat, center.lon, effHalfKm, mapAspect)
+      console.log(
+        `[tetthet] ${b.klasse} (indeks ${Math.round(b.indeks)}) — ` +
+        `detalj «${detaljNivaa}», bredde ${halfKm * 2} → ${b.breddeKm} km`,
+      )
+    } else if (b && detaljNivaa !== 'full') {
+      console.log(`[tetthet] ${b.klasse} (indeks ${Math.round(b.indeks)}) — detalj «${detaljNivaa}»`)
     }
   }
 
@@ -962,6 +987,33 @@ export async function buildMapFromCenter({
     return { svg, counts, dem, source, pakketDem, hoyestePunkt, utenOsm }
   }
 
+  // Beslutningspunktet for den spekulative sonderingen: probe-DEM-et er inne,
+  // og ingenting er tegnet eller lagret ennå. Sonderingen får en kort frist
+  // (målt fra start) — et svar fra cache er der alt, et tregt Overpass skal
+  // ikke holde previewen.
+  if (spekulativ) {
+    await probeDemPromise.catch(() => null)
+    throwIfAborted()
+    const UAVKLART = Symbol('uavklart')
+    const rest = Math.max(0, TETTHET_FRIST_MS - (_now() - _t0))
+    const svar = await Promise.race([tetthetP, new Promise(r => setTimeout(() => r(UAVKLART), rest))])
+    throwIfAborted()
+    if (svar === UAVKLART) {
+      tetthetP.then(sen => {
+        const b = brukTetthet(sen)
+        if (maaKlampes(b)) console.log(`[tetthet] sent svar — bredden står (${halfKm * 2} km), detalj «${detaljNivaa}»`)
+      })
+    } else if (maaKlampes(brukTetthet(svar))) {
+      indreStopp.abort()
+      byggOkt.avslutt()
+      for (const p of [overpassP, osmStatusP, n50P, nveLakesP, turruteP, skiloypeP, n50StiP, n50VegP,
+        n50ArealP, n50VannP, kulturminneP, saltvannPromise, coastalPromise, demPromise, sjokartPromise]) {
+        p.catch(() => {})
+      }
+      return buildMapFromCenter({ ...kallOpsjoner, probe: svar })
+    }
+  }
+
   // Terreng-først: vent KUN på DEM, bygg konturer + DEM-sjø straks og lagre, og
   // fyll inn OSM/full bygging i bakgrunnen (mapFinalizers → MapView re-render).
   // Gir bruker terreng å «lese» mens Overpass (flaskehalsen) fortsatt lastes.
@@ -996,6 +1048,7 @@ export async function buildMapFromCenter({
         )
         await saveMap(entry)
         registrerEntry(id, entry)
+        logPerf(`[perf] terreng-preview etter ${Math.round(_now() - _t0)}ms | tetthet ${marks.tetthet ?? 'venter'} | terreng ${marks.terreng ?? '-'} [ms]`)
         onProgress('Terreng klart — fyller inn stier og detaljer …')
         const byggOgLagreFull = async () => {
           const full = await assembleAndBuildFull()

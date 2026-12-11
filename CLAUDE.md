@@ -207,6 +207,15 @@ tjeneste HENGER, og det var nøyaktig der én treg tredjepart holdt hele kartet
 kilde, er spørsmålet hvilken av de to den er — avgjør den om kartet er LESBART,
 eller fyller den inn?
 
+**TETTHETS-SONDERINGEN ER SPEKULATIV I TERRENG-FØRST (v9.0.14).** Den er en
+Overpass-spørring med 8 s tak og holdt hele bygget. Nå fyres den ved t = 0
+sammen med hentingene, som antar at bredden står. Beslutningen tas når
+probe-DEM-et er inne, med frist `TETTHET_FRIST_MS` (1,5 s fra start): må
+bredden kappes, avbrytes hentingene (`indreStopp`, ikke kallerens signal) og
+`buildMapFromCenter` kaller seg selv med `probe` satt. Et svar ETTER fristen
+endrer bare `detaljNivaa` — bredden kan ikke kappes når previewen er lagret.
+Uten terreng-først, og med `probe` fra pickeren, blokkerer den som før.
+
 **Terreng-først-previewen bygges fra PROBE-DEM-et, ikke kjerne-DEM-et.** Kjernen
 venter på kyst-signalet og så på en ny WCS-henting i 5/10 m, altså to rundturer
 til før «terrenget straks» kan tegnes på et kystkart. Fullbygget bruker det
