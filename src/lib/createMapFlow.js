@@ -78,6 +78,9 @@ function registrerEntry(id, entry) { ferskEntry = { id, entry } }
 // Restbudsjett for sekundærkildene, målt fra at OSM + DEM + vann er inne.
 // Se assembleAndBuildFull for hvorfor det er så romslig som det er.
 const SEKUNDAER_BUDSJETT_MS = 5000
+// Turrutebasen er målt til 8–25 s i fem av sju bygg (des. 2026): den rakk
+// aldri fram innen 5 s, men holdt kartet i alle fem.
+export const TURRUTE_BUDSJETT_MS = 1000
 const TETTHET_MIN_BREDDE_KM = 4
 // Hvor lenge en spekulativ sondering får holde det første bildet, målt fra start.
 export const TETTHET_FRIST_MS = 1500
@@ -846,8 +849,8 @@ export async function buildMapFromCenter({
     // holdt hele kartet: kulturminner kunne bruke 12 s × 3 forsøk × 20 sider.
     // Alle fire degraderer allerede trygt til tomt, og statusen skrives så
     // Utvikler-fanen viser HVORFOR laget mangler.
-    const budsjett = (p, fallback, label, settStatus) => withHardTimeout(
-      p.then(v => v, () => fallback), SEKUNDAER_BUDSJETT_MS, fallback, label,
+    const budsjett = (p, fallback, label, settStatus, ms = SEKUNDAER_BUDSJETT_MS) => withHardTimeout(
+      p.then(v => v, () => fallback), ms, fallback, label,
     ).then(v => {
       if (v === fallback) settStatus?.()
       return v
@@ -856,14 +859,15 @@ export async function buildMapFromCenter({
       budsjett(sjokartPromise, { ...EMPTY_SJOKART, timedOut: true }, 'Sjøkart (restbudsjett)'),
       budsjett(kulturminneP, [], 'Kulturminner (restbudsjett)'),
       budsjett(turruteP, [], 'Turrutebasen (restbudsjett)',
-        () => { turruteStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
+        () => { turruteStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } },
+        TURRUTE_BUDSJETT_MS),
       budsjett(n50StiP, [], 'N50-sti (restbudsjett)',
         () => { n50StiStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
       budsjett(n50ArealP, [], 'N50-areal (restbudsjett)',
         () => { n50ArealStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
       budsjett(n50VannP, [], 'N50-vann (restbudsjett)',
         () => { n50VannStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
-      budsjett(skiloypeP, [], 'Turrutebasen-ski (restbudsjett)'),
+      budsjett(skiloypeP, [], 'Turrutebasen-ski (restbudsjett)', undefined, TURRUTE_BUDSJETT_MS),
     ])
     const sjokartElements = sjokartToElements(sjokart)
     // Merkede fotruter, tynnet mot OSM-ferdselslinjene: ~72 % av Turrutebasen
@@ -973,8 +977,7 @@ export async function buildMapFromCenter({
     if (utenOsm) previewDem = dem
 
     const ti = timings ?? {}
-    const inner = ['contours', 'cliffs', 'buildingMass']
-      .filter(k => ti[k] != null).map(k => `${k} ${ti[k]}ms`).join(', ')
+    const inner = Object.keys(ti).map(k => `${k} ${Math.round(ti[k])}`).join(', ')
     logPerf(
       `[perf] kart ${(effHalfKm * 2).toFixed(1)}km total ${Math.round(_now() - _t0)}ms | ` +
       // tetthet er den ENE ventetiden vi la til (sonderingen blokkerer, fordi

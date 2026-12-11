@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   classifyBuildings, multiPolyToPath, simplifyUrbanMass, ringArea,
-  URBAN_MASS_SIMPLIFY_M, URBAN_MASS_MIN_AREA_M2,
+  URBAN_MASS_SIMPLIFY_M, URBAN_MASS_MIN_AREA_M2, rasterUnion, RASTER_FRA_BYGG,
 } from './buildingMass.js'
+import polygonClipping from 'polygon-clipping'
 
 // Lukket ring (første punkt == siste), slik polygon-clipping leverer dem.
 const rect = (x0, y0, x1, y1) => [
@@ -115,5 +116,40 @@ describe('classifyBuildings — uendret kontrakt', () => {
 
   it('er tom for tom input', () => {
     expect(classifyBuildings([])).toEqual({ urbanMass: [], scattered: [] })
+  })
+})
+
+describe('rasterUnion — store klynger', () => {
+  const flate = mp => mp.reduce((A, poly) => A + poly.reduce((a, r, i) => a + (i ? -1 : 1) * ringArea(r), 0), 0)
+  let s = 7
+  const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32
+  const bygg = (n, tetthet) => {
+    const W = Math.sqrt(n) * tetthet
+    return Array.from({ length: n }, () => {
+      const x = rnd() * W, y = rnd() * W
+      return { ring: rect(x, y, x + 6 + rnd() * 18, y + 6 + rnd() * 18) }
+    })
+  }
+
+  it('gir samme areal som polygon-clipping innen 1 %', () => {
+    const b = bygg(1500, 16)
+    const bokser = b.map(({ ring }) => ({ minX: ring[0][0] - 6, minY: ring[0][1] - 6, maxX: ring[2][0] + 6, maxY: ring[2][1] + 6 }))
+    const fasit = polygonClipping.union(...bokser.map(k => [rect(k.minX, k.minY, k.maxX, k.maxY)]))
+    const r = flate(rasterUnion(bokser))
+    expect(Math.abs(r - flate(fasit)) / flate(fasit)).toBeLessThan(0.01)
+  })
+
+  it('en klynge over terskelen bygges uten det overlineære union-kallet', () => {
+    const b = bygg(12000, 16)
+    expect(b.length).toBeGreaterThan(RASTER_FRA_BYGG)
+    const t0 = performance.now()
+    const { urbanMass, scattered } = classifyBuildings(b, { neighborRadiusM: 15, minClusterSize: 5 })
+    expect(performance.now() - t0).toBeLessThan(1500)
+    expect(urbanMass.length).toBeGreaterThan(0)
+    expect(scattered.length).toBeLessThan(b.length / 10)
+  })
+
+  it('tomt eller utartet innhold gir ingen flate', () => {
+    expect(rasterUnion([])).toEqual([])
   })
 })

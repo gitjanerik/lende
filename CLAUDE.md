@@ -216,6 +216,13 @@ bredden kappes, avbrytes hentingene (`indreStopp`, ikke kallerens signal) og
 endrer bare `detaljNivaa` — bredden kan ikke kappes når previewen er lagret.
 Uten terreng-først, og med `probe` fra pickeren, blokkerer den som før.
 
+**TURRUTEBASEN HAR SITT EGET BUDSJETT PÅ 1 s (v9.0.15, `TURRUTE_BUDSJETT_MS`)**,
+skiløypene likeså. Målt til 8–25 s i fem av sju bygg: den rakk aldri fram innen
+5 s, men holdt kartet i alle fem. **Bymassen (522) rasteriseres for klynger over
+300 bygg** (`rasterUnion` i `buildingMass.js`): ett `polygon-clipping`-kall over
+30 000 rektangler er 16 s og kan kaste. `timings` fra `buildSvg` har løpende
+fasemerker (`@…`) i perf-linja.
+
 **Terreng-først-previewen bygges fra PROBE-DEM-et, ikke kjerne-DEM-et.** Kjernen
 venter på kyst-signalet og så på en ny WCS-henting i 5/10 m, altså to rundturer
 til før «terrenget straks» kan tegnes på et kystkart. Fullbygget bruker det
