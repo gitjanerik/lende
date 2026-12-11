@@ -218,9 +218,13 @@ Uten terreng-først, og med `probe` fra pickeren, blokkerer den som før.
 
 **TURRUTEBASEN HAR SITT EGET BUDSJETT PÅ 1 s (v9.0.15, `TURRUTE_BUDSJETT_MS`)**,
 skiløypene likeså. Målt til 8–25 s i fem av sju bygg: den rakk aldri fram innen
-5 s, men holdt kartet i alle fem. **Bymassen (522) rasteriseres for klynger over
-300 bygg** (`rasterUnion` i `buildingMass.js`): ett `polygon-clipping`-kall over
-30 000 rektangler er 16 s og kan kaste. `timings` fra `buildSvg` har løpende
+5 s, men holdt kartet i alle fem. **Bymassen (522) regnes EKSAKT på et
+komprimert gitter fra v9.0.17** (`rektangelUnion` i `buildingMass.js`):
+rektanglene er akse-justerte, så `polygon-clipping` trengs ikke — den var 5 ms
+per klynge på en telefon og 16 s for 30 000 rektangler i ett kall. Rasteret
+(`rasterUnion`, 2 m) er bare reserven over `EKSAKT_MAKS_CELLER`. **Ferskvann mot
+DEM-sjø har en forhåndssjekk på boks-areal** (`mostlyFreshwater` i `mapBuilder`):
+uten den klippes hele fjorden mot hver innsjø, 5,8 s i Sandvika. `timings` fra `buildSvg` har løpende
 fasemerker (`@…`) i perf-linja.
 
 **Terreng-først-previewen bygges fra PROBE-DEM-et, ikke kjerne-DEM-et.** Kjernen

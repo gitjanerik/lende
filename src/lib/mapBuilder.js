@@ -1337,11 +1337,27 @@ export function buildSvg(elements, bbox, options = {}) {
         return Math.abs(a) / 2
       }
       const mpAreaM2 = (mp) => mp.reduce((s, poly) => s + ringAreaM2(poly[0]), 0)
+      const boks = (ring) => {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+        for (const [x, y] of ring) {
+          if (x < x0) x0 = x
+          if (x > x1) x1 = x
+          if (y < y0) y0 = y
+          if (y > y1) y1 = y
+        }
+        return [x0, y0, x1, y1]
+      }
+      const ferskvann = freshwaterMP.map(poly => ({ poly, b: boks(poly[0]), areal: ringAreaM2(poly[0]) }))
       const mostlyFreshwater = (poly) => {
         const area = ringAreaM2(poly[0])
         if (area <= 0) return true
+        // Overlappende ferskvanns-bokser er et tak på snittet: er det under
+        // halve sjøflata, kan svaret ikke bli ja. Klippingen var 5,8 s i Sandvika.
+        const b = boks(poly[0])
+        const naer = ferskvann.filter(f => f.b[0] < b[2] && f.b[2] > b[0] && f.b[1] < b[3] && f.b[3] > b[1])
+        if (naer.reduce((s, f) => s + f.areal, 0) <= area * 0.5) return false
         try {
-          const inter = polygonClipping.intersection([poly], freshwaterMP)
+          const inter = polygonClipping.intersection([poly], naer.map(f => f.poly))
           return mpAreaM2(inter) / area > 0.5
         } catch { return false }
       }
