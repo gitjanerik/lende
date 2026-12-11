@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.14: Første bilde venter ikke på tetthets-sonderingen
+
+Et nytt standardkart (over 4 km) begynte med en liten Overpass-spørring som måler datamengden i området, og ingenting annet startet før den hadde svart eller gått ut på tid etter 8 sekunder — verken høydedata, N50-flisene eller OSM-flisene. I terreng-først-flytene («Nytt turkart», søk, pin, «Bygg om») går sonderingen nå parallelt med hentingene. Beslutningen tas når høydedataene er inne: har sonderingen svart innen 1,5 s fra start og bredden må kappes, startes bygget på nytt med svaret i hånda; kommer svaret senere, justerer det bare detaljnivået og bredden står. Utvikler-fanens perf-logg har fått en egen linje for når terreng-previewen var klar. Pickeren og kant-utvidelsen er uendret.
+
+---
+
 ## 2026-12-10 — v9.0.13: Sjøen tegnes også når høydedata mangler
 
 Drammensfjorden ble tegnet som land på et ferskt kart. Årsaken var at høydedata-hentingen fra Kartverket feilet («DEM: synthetic»), og sjøen ble utelukkende avledet av høydemodellens havflate — uten ekte DEM sa kyst-gaten «innland», så verken sjø eller sjøkart ble hentet. Nå finnes en reserve: mangler brukbart DEM, bygges sjøflata fra OSM-kystlinja (`lib/kystlinjeSjo.js`), med øyer som hull, og kyst-gaten lar havmasken avgjøre alene når proben er syntetisk. Det gir også Sjøkart-dybder og et nytt forsøk på høydedata i finere oppløsning. Kart med ekte høydedata er uendret.

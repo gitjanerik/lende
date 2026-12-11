@@ -57,6 +57,7 @@ vi.mock('./protectedAreaCache.js', () => ({
   kulturminneBboxKey: vi.fn(() => 'k'),
 }))
 vi.mock('./perfLog.js', () => ({ logPerf: vi.fn() }))
+vi.mock('./densityProbe.js', () => ({ probeDensityCached: vi.fn(async () => null) }))
 vi.mock('./mapBuilder.js', async (importOriginal) => {
   const real = await importOriginal()
   return {
@@ -68,6 +69,7 @@ vi.mock('./mapBuilder.js', async (importOriginal) => {
 
 import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry } from './createMapFlow.js'
 import { fetchNveLakePolygons } from './nveLakeFetcher.js'
+import { probeDensityCached } from './densityProbe.js'
 import { syntheticDEM } from './dem.js'
 
 let savedEntries = []
@@ -218,5 +220,33 @@ describe('entry-registeret', () => {
     expect(consumeMapEntry('et-annet-kart')).toBeNull()
     expect(consumeMapEntry(id)).toBe(entry)
     expect(consumeMapEntry(id)).toBeNull()
+  }, 30_000)
+})
+
+// v9.0.14: sonderingen er en Overpass-spørring med 8 s tak, og holdt hele
+// bygget. I terreng-først går den nå parallelt med hentingene.
+describe('tetthets-sonderingen holder ikke det første bildet', () => {
+  const baseOpts = {
+    center: CENTER, halfKm: 3, aspect: 1, equidistanceM: 20, navn: 'Testkart', terrainFirst: true,
+  }
+  const TETT = { arealKm2: 36, counts: { bygning: 900000, kulturminne: 0, vei: 900000, parkering: 0, sted: 0, holdeplass: 0 } }
+
+  it('en sondering som aldri svarer stopper ikke previewen, og bredden står', async () => {
+    probeDensityCached.mockImplementationOnce(() => new Promise(() => {}))
+    const res = await buildMapFromCenter(baseOpts)
+    expect(probeDensityCached).toHaveBeenCalled()
+    expect(res.entry.partial).toBe(true)
+    expect(res.entry.halfKm).toBe(3)
+    const full = await res.finalize
+    expect(full.halfKm).toBe(3)
+  }, 30_000)
+
+  it('et raskt svar som krever smalere kart starter bygget på nytt med den bredden', async () => {
+    probeDensityCached.mockImplementationOnce(async () => TETT)
+    const res = await buildMapFromCenter(baseOpts)
+    expect(res.entry.halfKm).toBeLessThan(3)
+    const full = await res.finalize
+    expect(full.halfKm).toBe(res.entry.halfKm)
+    expect(full.utmBbox.maxE - full.utmBbox.minE).toBeLessThan(6000)
   }, 30_000)
 })
