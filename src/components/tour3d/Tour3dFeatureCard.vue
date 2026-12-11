@@ -7,6 +7,10 @@ import { fmtKm } from '../../lib/tour3d/tourFormat.js'
 import { svgToWgs84 } from '../../lib/utm.js'
 import { hentNaalInfo, kildeNavn, kildeKreditt } from '../../lib/stedsInfo.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
+import { useUiTextScale } from '../../composables/useUiTextScale.js'
+import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
+
+const { uiTextScale } = useUiTextScale()
 
 const props = defineProps({
   feature: { type: Object, default: null },
@@ -96,7 +100,7 @@ function fmtObs(o, unit, digits = 1) {
                 border border-white/10 shadow-xl pointer-events-auto">
       <div class="flex items-start gap-2.5">
         <div class="text-2xl leading-none mt-0.5">{{ TYPE_ICONS[feature.type] ?? '📍' }}</div>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1" :style="{ zoom: uiTextScale }">
           <div class="font-semibold text-sm leading-tight truncate">{{ feature.name }}</div>
           <div class="text-[0.6875rem] text-white/78">{{ subtitle }}</div>
 
@@ -121,6 +125,7 @@ function fmtObs(o, unit, digits = 1) {
              trykk på en nål — der er «videre» meningsløst, og X-en sier det
              den gjør. Handlingen er uendret: et trykket kort lukkes, et
              turstopp hoppes over. -->
+        <TekstStorrelseKnapp tema="natt" class="mt-0.5" />
         <button @click="emit('skip')"
                 aria-label="Lukk"
                 class="shrink-0 w-8 h-8 rounded-full bg-white/15 flex items-center justify-center
@@ -134,7 +139,8 @@ function fmtObs(o, unit, digits = 1) {
 
       <!-- Leksikon-teksten: lukket til man ber om den. Kortet ligger over
            kartet man ser på, og de fleste trykk på en nål er for å se, ikke lese. -->
-      <div v-if="info" class="mt-2 border-t border-white/12 pt-1.5" data-naal-info>
+      <div v-if="info" class="mt-2 border-t border-white/12 pt-1.5" data-naal-info
+           :style="{ zoom: uiTextScale }">
         <button type="button" @click="vippInfo" :aria-expanded="infoApen"
                 class="w-full min-h-9 flex items-center justify-between gap-2 text-left
                        text-[0.75rem] font-medium text-white/90">
@@ -146,7 +152,8 @@ function fmtObs(o, unit, digits = 1) {
           </svg>
         </button>
         <div v-if="infoApen"
-             class="max-h-[34vh] overflow-y-auto overscroll-contain touch-pan-y space-y-2 pb-1">
+             class="overflow-y-auto overscroll-contain touch-pan-y space-y-2 pb-1"
+             :style="{ maxHeight: `${34 / (uiTextScale || 1)}vh` }">
           <p v-if="info.extract" class="text-[0.75rem] text-white/85 leading-snug">{{ info.extract }}</p>
           <p v-if="kildeKreditt(info)" data-kreditt class="text-[0.625rem] text-white/60">{{ kildeKreditt(info) }}</p>
           <div v-if="info.url" class="flex flex-wrap gap-2">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tileDistance, selectTilesToEvict, tileOffset, rectOverlapFraction, tilesAreGridCompatible, findGridGaps, plassIArket, flisTakForAreal, arkCelleAntall, MIN_ARK_FLISER, MAKS_ARK_FLISER } from './tileCache.js'
+import { tileDistance, selectTilesToEvict, tileOffset, rectOverlapFraction, tilesAreGridCompatible, findGridGaps, plassIArket, flisTakForAreal, arkCelleAntall, foreldreloseFliser, MIN_ARK_FLISER, MAKS_ARK_FLISER } from './tileCache.js'
 
 const at = (id, lat, lon) => ({ id, center: { lat, lon } })
 
@@ -320,5 +320,33 @@ describe('arkCelleAntall (v8.0.6)', () => {
     const seks = [r(1, 0), r(0, 1), r(1, 1), r(0, 2), r(1, 2)]
     expect(arkCelleAntall([...seks, r(0, 0, 'dobbel')])).toBe(6)
     expect(arkCelleAntall([...seks, r(1, 1, 'dobbel')])).toBe(6)
+  })
+})
+
+describe('foreldreloseFliser (v9.0.24)', () => {
+  const b = (minE, minN, w = 8000) => ({ minE, minN, maxE: minE + w, maxN: minN + w })
+  const flis = (id, minE, minN, w) => ({ id, isAuto: true, utmBbox: b(minE, minN, w) })
+  const kart = (id, minE, minN, w) => ({ id, utmBbox: b(minE, minN, w) })
+
+  it('fliser uten noe kart på gitteret er foreldreløse', () => {
+    expect(foreldreloseFliser([flis('a', 0, 0), flis('b', 8000, 0)])).toEqual(['a', 'b'])
+  })
+
+  it('fliser på gitteret til et kart beholdes', () => {
+    const alle = [kart('k', 0, 0), flis('a', 8000, 0), flis('b', -16000, 24000)]
+    expect(foreldreloseFliser(alle)).toEqual([])
+  })
+
+  it('fliser på et annet gitter eller i en annen størrelse ryddes', () => {
+    const alle = [kart('k', 0, 0), flis('skjev', 8500, 0), flis('liten', 8000, 0, 4000), flis('ok', 0, 8000)]
+    expect(foreldreloseFliser(alle)).toEqual(['skjev', 'liten'])
+  })
+
+  it('et kart uten utmBbox stopper all rydding', () => {
+    expect(foreldreloseFliser([{ id: 'gammelt' }, flis('a', 0, 0)])).toEqual([])
+  })
+
+  it('en flis uten utmBbox røres ikke', () => {
+    expect(foreldreloseFliser([{ id: 'x', isAuto: true }])).toEqual([])
   })
 })

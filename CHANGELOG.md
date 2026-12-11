@@ -1,3 +1,9 @@
+## 2026-12-11 — v9.0.24: Gamle utvidelser følger ikke med et nytt kart, og A-knapp i 3D
+
+Et nytt 8 × 8 km-kart over Sandvika åpnet som et ark på 32 × 32 km med et hakk i kanten. Utvidelses-flisene fra tidligere Sandvika-kart ble liggende i lagringen etter at kartene var slettet — de vises ikke i «Mine kart» — og et søketreff gir samme senter hver gang, så det nye kartet havnet på samme gitter og fikk hele det gamle arket tegnet rundt seg. Fliser som ikke lenger hører til noe kart (`foreldreloseFliser` i `tileCache.js`) slettes nå når et kart slettes og før et nytt bygges. Har du fortsatt det gamle kartet, hører flisene til det og blir stående. I tillegg har nålekortet og Info-panelet i 3D fått A-knappen for tekststørrelse, som i de andre panelene.
+
+---
+
 ## 2026-12-11 — v9.0.23: Mjukt relieff som WebP i 15 m
 
 Bitmapen bak mjukt relieff var en PNG i DEM-ets fulle 10 m-oppløsning, rundt 900 KB base64 for et 8 km-ark og like mye for hver naboflis. Den kodes nå som WebP i 15 m per piksel (`relieffBitmapStorrelse` i `hillshade.js`), målt til omtrent en firedel av størrelsen på et syntetisk ark. Relieffet ligger i alfakanalen, som lerretets WebP koder tapsfritt, så gråtonene er de samme — det er bare oppløsningen som er senket. JPEG XL ble undersøkt og lagt bort: Chromium viser formatet, men `canvas.toDataURL` kan ikke lage det. En nettleser uten WebP-koding faller tilbake til PNG av seg selv.

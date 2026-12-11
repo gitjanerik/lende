@@ -6,6 +6,7 @@
 //
 // Verten eier ramme og scroll; her ligger innholdet. «Lag turkart» navigerer til
 // det nye kartet, og verten rives ned av rute-endringen.
+import { ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { ref, computed, onMounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useNominatim } from '../composables/useNominatim.js'
@@ -365,6 +366,7 @@ async function generateMap() {
   buildProgress.value = `Henter kartdata for ${sizeKm.value} × ${sizeKm.value} km …`
 
   try {
+    await ryddForeldreloseFliser()
     const navn = customName.value.trim() || center.value.name || 'Uten navn'
     const { id } = await buildMapFromCenter({
       center: center.value,

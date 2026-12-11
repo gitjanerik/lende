@@ -2960,6 +2960,13 @@ slår rutene sammen til omtrent forenklings-toleransen (`widthM / 400`) før
 d3-contour. Målt på telefon var båndene 3–4,5 s per 8 km-flis mot 0,2 s for
 mjukt; `grovM` overstyrer.
 
+**Utvidelses-fliser uten kart ryddes (v9.0.24, `foreldreloseFliser`).** En flis
+har ingen peker til kartet sitt; tilhørigheten er gitteret. Slettes kartet,
+ble flisene liggende, og et nytt kart fra samme søketreff (samme senter, samme
+gitter) fikk det gamle arket rundt seg. Ryddingen kjøres etter sletting og før
+et nytt bygg i «Mine kart» og utsnitts-velgeren — aldri mens et kart på
+gitteret finnes.
+
 **Mjukt relieff er WebP i 15 m per piksel (v9.0.23, `relieffBitmapStorrelse`).**
 Relieffet ligger i ALFA, som lerretets WebP koder tapsfritt — kvalitetstallet
 gjør ingen forskjell, så størrelsen styres av oppløsningen. JPEG XL er målt og

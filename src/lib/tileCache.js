@@ -74,6 +74,54 @@ export async function countAutoTiles() {
   return all.filter(m => m.isAuto).length
 }
 
+/**
+ * Utvidelses-fliser som ikke lenger hører til noe kart brukeren har.
+ *
+ * En flis bærer ingen peker til kartet den ble bygd fra; tilhørigheten er
+ * gitteret. Slettes kartet, blir flisene liggende — usynlige i «Mine kart» —
+ * og et nytt kart på samme sted (samme søketreff gir samme senter og dermed
+ * samme gitter) fikk hele det gamle arket tegnet rundt seg (v9.0.24).
+ *
+ * Mangler ett eneste brukerkart `utmBbox`, returneres ingenting: da kan vi ikke
+ * vite hvem flisene hører til.
+ */
+export function foreldreloseFliser(alle, { radiusTiles = 64 } = {}) {
+  const boks = (m) => {
+    const b = m?.utmBbox
+    if (!b || b.minE == null || b.maxE == null) return null
+    const widthM = b.maxE - b.minE, heightM = b.maxN - b.minN
+    return widthM > 0 && heightM > 0 ? { minE: b.minE, minN: b.minN, widthM, heightM } : null
+  }
+  const kart = []
+  for (const m of alle ?? []) {
+    if (m.isAuto) continue
+    const b = boks(m)
+    if (!b) return []
+    kart.push(b)
+  }
+  const ut = []
+  for (const t of alle ?? []) {
+    if (!t.isAuto) continue
+    const f = boks(t)
+    if (!f) continue
+    const eid = kart.some(k => tilesAreGridCompatible(k, f)
+      && Math.abs(f.minE - k.minE) <= radiusTiles * k.widthM
+      && Math.abs(f.minN - k.minN) <= radiusTiles * k.heightM)
+    if (!eid) ut.push(t.id)
+  }
+  return ut
+}
+
+export async function ryddForeldreloseFliser() {
+  let slettet = 0
+  try {
+    for (const id of foreldreloseFliser(await listMaps())) {
+      try { await deleteMap(id); slettet++ } catch { /* best effort */ }
+    }
+  } catch { /* best effort */ }
+  return slettet
+}
+
 // ── Mosaikk-geometri (steg 2) ──────────────────────────────────────────────
 // Fliser deler UTM-rutenett (bbox snappes til res-grid i createMapFlow), så en
 // nabo-flis kan plasseres i den aktive flisas SVG-meter-rom via et rent offset.

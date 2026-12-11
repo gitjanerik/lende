@@ -26,6 +26,7 @@
 // Målene kommer som CSS-lengder fra kallstedet, som `Tour3dHimmelKort` — det er
 // DER `zoom` settes, og `vw`/`vh` skaleres ikke ned av den (se v6.3.12).
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
 
 const props = defineProps({
   // 'utforsk' = fritt kamera over kartet. 'tur' = kameraet følger en tur, og
@@ -112,7 +113,10 @@ const gester = computed(() => {
                 touch-pan-y rounded-md bg-black/75 backdrop-blur text-white/90
                 text-[0.6875rem] shadow-lg px-3 py-2"
          :style="{ maxWidth: props.maksBredde, maxHeight: props.maksHoyde }">
-      <div class="text-[0.5625rem] uppercase tracking-wide text-white/72">Slik beveger du deg</div>
+      <div class="flex items-center justify-between gap-3">
+        <div class="text-[0.5625rem] uppercase tracking-wide text-white/72">Slik beveger du deg</div>
+        <TekstStorrelseKnapp tema="natt" class="-my-1 -mr-1" />
+      </div>
       <ul class="mt-1 flex flex-col gap-0.5">
         <li v-for="[hva, gjor] in gester" :key="hva" class="leading-snug">
           <span class="font-semibold">{{ hva }}</span>
