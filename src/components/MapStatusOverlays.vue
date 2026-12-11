@@ -24,6 +24,7 @@ const props = defineProps({
   // som er GALT (en avbrutt bygging), en ujevn kant er bare formen automatikken
   // gir. Derfor eget banner, lavere prioritet, og kostnaden skrevet på knappen.
   firkantAntall: { type: Number, default: 0 },
+  firkantNokkel: { type: String, default: '' },
   isOffline: { type: Boolean, default: false },
   showLowAccuracy: { type: Boolean, default: false },
   accuracyM: { type: Number, default: 0 },
@@ -75,12 +76,22 @@ const toastMaks = computed(() => ({
 // De re-vises hvis tilstanden dukker opp på nytt (nytt kart / nye hull / ny feil).
 const partialDismissed = ref(false)
 const gapsDismissed = ref(false)
-const firkantDismissed = ref(false)
+// Avvisningen huskes per SETT av manglende ruter (v9.0.22): et ark bygd bit for
+// bit har ujevn kant med vilje, og tilbudet kom tilbake ved hver åpning. Endrer
+// arket form, er det et nytt tilbud.
+const FIRKANT_AVVIST = 'lende-firkant-avvist'
+const lesAvviste = () => { try { return JSON.parse(localStorage.getItem(FIRKANT_AVVIST) || '[]') } catch { return [] } }
+const avvisteFirkant = ref(lesAvviste())
+const firkantDismissed = computed(() => !!props.firkantNokkel && avvisteFirkant.value.includes(props.firkantNokkel))
+function avvisFirkant() {
+  if (!props.firkantNokkel) return
+  avvisteFirkant.value = [props.firkantNokkel, ...avvisteFirkant.value.filter(n => n !== props.firkantNokkel)].slice(0, 20)
+  try { localStorage.setItem(FIRKANT_AVVIST, JSON.stringify(avvisteFirkant.value)) } catch { /* privat modus */ }
+}
 const positionErrorDismissed = ref(false)
 const fredetTruncDismissed = ref(false)
 watch(() => props.mapIsPartial, (v) => { if (v) partialDismissed.value = false })
 watch(() => props.mosaicGapCount, (v) => { if (v > 0) gapsDismissed.value = false })
-watch(() => props.firkantAntall, (v) => { if (v > 0) firkantDismissed.value = false })
 watch(() => props.positionError, () => { positionErrorDismissed.value = false })
 // Toast «mange arkeologiske kulturminner»: vises når laget kappet utvalget,
 // auto-skjules etter noen sekunder (kan også lukkes manuelt). Re-vises hver
@@ -396,7 +407,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
         oversikts-zoom hele området.
         <span v-if="isOffline" class="block mt-0.5 text-ink-2">Koble til nett for å bygge.</span>
       </div>
-      <button @click="firkantDismissed = true" aria-label="Lukk"
+      <button @click="avvisFirkant" aria-label="Lukk"
               :style="{ zoom: uiTextScale }"
               class="w-6 h-6 -mt-0.5 -mr-1 flex items-center justify-center rounded-md
                      text-ink-2 active:scale-90 active:bg-ink/10 shrink-0">

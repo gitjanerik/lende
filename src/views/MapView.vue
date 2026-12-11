@@ -1883,7 +1883,7 @@ const {
   autoMapBuildOpts, promoteTile, extendMap, armAutoMap,
   extendZonesBounds, arkRutenett, teardownMapExtend,
   refreshMosaicGaps, repairMosaicGaps,
-  firkantAntall, gjorArketFirkantet,
+  firkantAntall, firkantNokkel, gjorArketFirkantet,
 } = useMapExtend({
   wrapperRef, wrapperSize, meta, mapId, router,
   scale, rotation, translateX, translateY, isGesturing, panTo,
@@ -3730,6 +3730,7 @@ onUnmounted(() => {
       @complete-partial="retryMapDetails"
       @repair-mosaic="repairMosaicGaps"
       :firkant-antall="firkantAntall"
+      :firkant-nokkel="firkantNokkel"
       @square-mosaic="gjorArketFirkantet"
       @dismiss-low-accuracy="dismissLowAccuracy"
       @retry-gps="onRetryGps"
