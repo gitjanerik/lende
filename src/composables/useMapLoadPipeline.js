@@ -334,9 +334,7 @@ export function useMapLoadPipeline(deps) {
       merk('maal')
       // Hill-shading (med innbakt knaus-relieff) er default ON — fire-and-forget.
       // Lazy DEM-load skjer internt hvis nødvendig (Vardåsen).
-      const tRelieff = _now()
-      Promise.resolve(applyHillshade()).then(() => { steg.relieff = _now() - tRelieff }, () => {})
-      merk('relieffStart')
+      applyHillshade()
       // Flerspråklige navn → vis kun norsk (eller fullt, etter innstilling).
       // Må kjøre FØR søkeindeksen bygges: applyNameLanguage stempler det fulle
       // navnet i data-name-full, som useMapSearch indekserer (alle språk søkbare).
@@ -510,7 +508,6 @@ export function useMapLoadPipeline(deps) {
   // nyere loadMap (silent finalize-swap, flis-bytte) har byttet ut SVG-en.
   // Stegene i `pass` som tok tid. `…Les` og `tick` er ventinger, og en venting
   // slipper nettleseren til: tida der kan være maling av arket, ikke lesingen.
-  // `relieff` løper etter at `pass` er lest av og er ikke en del av summen.
   function stegTekst(steg) {
     const deler = Object.entries(steg ?? {}).filter(([, ms]) => ms >= 20).map(([k, ms]) => `${k} ${Math.round(ms)}`)
     return deler.length ? `: ${deler.join(', ')}` : ''

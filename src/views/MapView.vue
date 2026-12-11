@@ -43,6 +43,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, unref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { etterMaling } from '../lib/etterMaling.js'
+import { logPerf } from '../lib/perfLog.js'
 import { usePinchZoom } from '../composables/usePinchZoom.js'
 import { dekningsSkala } from '../lib/viewFit.js'
 import { zoomBroek, zoomFraBroek } from '../lib/navKontroller.js'
@@ -1737,7 +1739,28 @@ const {
 // men står IKKE her lenger (v7.8.7): useTemaBytte kaller applyHillshade ETTER at
 // den nye paletten er malt, så knappen kvitterer med det samme. Nivå-endringer
 // håndteres av reliefStepIndex-watchen.
-watch(storedDem, () => { applyHillshade() })
+watch(storedDem, () => { relieffEtterMaling() })
+
+// Ved lasting bygges relieffet ETTER at arket er malt og navnene er på plass
+// (v9.0.20). Båndene er d3-contour over hele DEM-et — 3 s på en telefon — og
+// både watchen over og lastingen kjørte dem før første bilde. To runder av
+// etterMaling: den første er bildet de utsatte indeks-passene venter på.
+let avbrytRelieff = null
+function relieffEtterMaling() {
+  avbrytRelieff?.()
+  let indre = null
+  const ytre = etterMaling(() => {
+    indre = etterMaling(() => {
+      const t0 = performance.now()
+      Promise.resolve(applyHillshade()).then(() => {
+        const ms = performance.now() - t0
+        if (ms >= 20) logPerf(`[perf] relieff ${Math.round(ms)}ms etter første bilde`)
+      }, () => {})
+    })
+  })
+  avbrytRelieff = () => { ytre(); indre?.() }
+}
+onUnmounted(() => avbrytRelieff?.())
 
 // Må stå ETTER useGhostTiles: restore-timingen venter på at spøkelsesflisene
 // dekker turens punkter, og leser `ghostRects` derfra.
@@ -3162,7 +3185,7 @@ const { loadMap, retryMapDetails } = useMapLoadPipeline({
   visibleLayers, currentTheme, applyTheme,
   applyLayerVisibility, applyDepthLayer, applyNameLanguage,
   applyStrokeScale, applyStrokeOverrides, applyTrailColors, applyLabelScale, applyLabelFonts,
-  applyHillshade, applyZoomTierClasses, applyUprightLabels, applyNameLOD,
+  applyHillshade: relieffEtterMaling, applyZoomTierClasses, applyUprightLabels, applyNameLOD,
   applyViewportCull, buildCullDomIndex, resetViewportCull,
   forcedVisibleNameEls, labelBoxCache, resetPrevShownNames,
   renderGhostTiles, renderAnnotations, renderTracks,

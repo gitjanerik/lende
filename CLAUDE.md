@@ -2945,6 +2945,15 @@ det — målestokk, ekvidistanse og kildelinja — står i «Kartdata»-rada
 og dybdekurver løftet ut av live-DOM-en i `kartVert`) står igjen: «Dybde»-laget
 i `useLagStyring` kloner fortsatt derfra.
 
+## Relieffet bygges ETTER første bilde ved lasting (v9.0.20)
+
+`relieffEtterMaling` i MapView er det `useMapLoadPipeline` og `watch(storedDem)`
+kaller, ikke `applyHillshade` direkte. Målt på telefon: båndene (d3-contour over
+DEM-et) er ~3 s på et 8 km-ark, og de kjørte i ventinga før første bilde
+(`tick` i `[perf] åpne`). To runder av `etterMaling`, så indeks-passene og
+navnene kommer først. Tema-bytte og knottene kaller `applyHillshade` direkte.
+Arbeidet står fortsatt på hovedtråden — en worker er neste steg, ikke gjort.
+
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 
 Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over
