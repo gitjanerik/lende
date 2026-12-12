@@ -10,8 +10,8 @@ import { ref, computed, watch } from 'vue'
 
 const STORAGE_KEY = 'lende-ui-theme'
 export const UI_THEME_OPTIONS = [
-  { value: 'lyst', label: 'Lyst' },
-  { value: 'mørkt', label: 'Mørkt' },
+  { value: 'lyst', label: 'Lys' },
+  { value: 'mørkt', label: 'Mørk' },
   { value: 'auto', label: 'Automatisk' },
 ]
 const VALID = new Set(UI_THEME_OPTIONS.map((o) => o.value))

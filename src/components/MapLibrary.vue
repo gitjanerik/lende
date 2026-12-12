@@ -22,17 +22,12 @@ function stjerneTittel(n) {
   return n === 1 ? '1 stjernemerket kulturminne' : `${n} stjernemerkede kulturminner`
 }
 import RenameMapDialog from './RenameMapDialog.vue'
-import GpsFeilVarsel from './GpsFeilVarsel.vue'
 import { buildMapFromCenter } from '../lib/createMapFlow.js'
 import { kartStil } from '../lib/kartStiler.js'
 import { useMapSizePreference, effectiveEquidistanceForWidthKm, defaultMapDims, aspectForFormat } from '../composables/useMapSizePreference.js'
-import { useNominatim } from '../composables/useNominatim.js'
-import { useSpeechInput } from '../composables/useSpeechInput.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
 import { reverseGeocode } from '../lib/geocode.js'
-import { gpsFeilTekst, GPS_IKKE_STOTTET } from '../lib/gpsFeil.js'
-import { mikrofonFeilForklaring } from '../lib/mikrofonFeil.js'
 
 const props = defineProps({
   // Forsiden viser PWA-install-CTA-en nederst; i modalen ville den bare
@@ -44,16 +39,10 @@ const props = defineProps({
   // komponenten som eier fremdrifts-chipen, avbryt-knappen og navigasjonen til
   // det ferdige kartet, og en andre kopi av den flyten i menyen ville vært to
   // steder å holde i takt. Verten åpner altså modalen og sender koordinatene
-  // inn; vi gjør nøyaktig det den grønne pin-knappen her gjør etter sin egen
-  // fix. Nullstilles av verten når byggingen er meldt (`@navigert`).
+  // inn. Nullstilles av verten når byggingen er meldt (`@navigert`).
   byggFra: { type: Object, default: null },
 })
-// open-picker: verten bestemmer HVORDAN «Flere valg» åpnes — forsiden navigerer
-// til /nytt, hovedmenyen åpner Nytt turkart som modal oppå seg selv. Uten dette
-// navigerte knappen alltid, så i modalen forsvant både menyen og modalen.
-// v6.5.45: nyttelasten { gps: true } er borte. Den grønne knappen i søkefeltet
-// BYGGER nå her — se onGpsBygg — så «Flere valg» åpnes bare av «Flere valg».
-const emit = defineEmits(['open-picker', 'navigert'])
+const emit = defineEmits(['navigert'])
 
 const router = useRouter()
 
@@ -81,9 +70,9 @@ const maps = ref([])
 const alleFliser = ref([])
 const loading = ref(true)
 
-// Lag-nytt-flyten (søk/GPS/Flere valg) vises alltid øverst i fanen — søk er
-// hovedflyten, også når brukeren har kart fra før (v3.0.20; det gamle
-// «+ Nytt kart»-utfoldingssteget er fjernet).
+// Lista har ingen lag-nytt-flyt selv (v9.0.36): et nytt kart lages fra
+// hovedmenyen, og kommer hit bare som en bestilling i `byggFra`.
+
 
 // ALL navigasjon ut av dette panelet går her, og `navigert` fyres FØR pushen.
 // Samme lærdom som den slettede Fritt lende-snarveien (v6.5.33): verten lukker
@@ -316,44 +305,10 @@ function arkBytesFor(m) {
   return arkFor(m)?.bytes || m.sizeBytes
 }
 
-// ── Bygge-tilstand for søk → kart ───────────────────────────────────────
-// Søketreffet bygger fortsatt direkte (KISS-snarveien under). GPS-pinnen gjør
-// det IKKE lenger — den åpner skjemaet sentrert på posisjonen — så det som er
-// igjen her er full-screen-loaderen søke-flyten deler med den.
-const supportsGeolocation = typeof navigator !== 'undefined' && !!navigator.geolocation
+// ── Bygge-tilstand ──────────────────────────────────────────────────────
 const buildingOnTheFly = ref(false)
 const buildingProgress = ref('')
 
-// ── Søk → bygg direkte ──────────────────────────────────────────────────
-// Søkefeltet på forsiden er en KISS-snarvei: velg et sted fra trefflista → bygg straks et standard 10 × 10 km,
-// 20 m ekvidistanse-kart sentrert der, og åpne det. Ingen mellomside med
-// størrelse/ekvidistanse-valg — det ligger fortsatt under «Flere valg»
-// (MapPickerView) for de som vil finjustere.
-const { query, results, isSearching, error: searchError } = useNominatim()
-
-// Tale-til-tekst: diktér søket. Knappen vises kun der nettleseren støtter det.
-const { isSupported: micSupported, isListening: micListening, error: micError, toggle: toggleMic } =
-  useSpeechInput({ onResult: (t) => { query.value = t; micError.value = null } })
-
-// Høyre-padding + spinner-plassering avhenger av hvor mange kontroll-knapper
-// (mikrofon + GPS) som faktisk vises.
-const rightControlCount = computed(() =>
-  (supportsGeolocation ? 1 : 0) + (micSupported.value ? 1 : 0))
-// v6.5.45: den grønne knappen er skrumpet fra 40 til 36 px, altså lik
-// mikrofonen. To knapper måler nå 36 + 4 + 36 + 6 = 82 px, én måler 42 px.
-const searchRightPad = computed(() =>
-  rightControlCount.value === 2 ? 'pr-22' : rightControlCount.value === 1 ? 'pr-13' : 'pr-3')
-const spinnerRight = computed(() =>
-  rightControlCount.value === 2 ? 'right-[5.5rem]' : rightControlCount.value === 1 ? 'right-[3rem]' : 'right-3.5')
-
-const showResults = computed(() =>
-  query.value.trim().length >= 2 && (results.value.length > 0 || isSearching.value)
-)
-
-// Ett sted der «Mine kart» lager kart. v6.5.45: den grønne GPS-knappen bygger
-// nå OGSÅ herfra, så et trykk på den og et valg i trefflista gjør nøyaktig det
-// samme — det er hele skillet mot «Flere valg», der et sted bare VELGES og
-// brukeren gjør resten av innstillingene selv.
 // Byggingen tar noen sekunder mot Kartverket og de bakte flisene, og overlegget som
 // dekker skjerma imens hadde ingen vei ut. Avbryteren er en
 // AbortController — `buildMapFromCenter`
@@ -365,8 +320,6 @@ let byggAvbryter = null
 // gjelder brukerens egen standardbredde og kartet åpnes som før.
 async function byggKartFra(sted) {
   if (buildingOnTheFly.value) return
-  query.value = ''
-  results.value = []
   buildingOnTheFly.value = true
   buildingProgress.value = 'Henter kartdata …'
   byggAvbryter = new AbortController()
@@ -412,24 +365,7 @@ function avbrytBygging() {
   buildingProgress.value = ''
 }
 
-function onSelectSearchResult(r) {
-  return byggKartFra({ lat: r.lat, lon: r.lon, navn: r.shortName })
-}
-
-// ── GPS → bygg direkte ──────────────────────────────────────────────────
-// Feilen MÅ sies: en nektet posisjon var stille her, og knappen så da ut som om
-// den var i stuss. Teksten kommer fra `lib/gpsFeil.js` — ÉN kilde, delt med
-// «Flere valg» og hovedmenyens «Nytt turkart».
-//
-// v7.8.14: ETIKETTEN ALENE. Rådet («Trykk på låsikonet i adressefeltet …») var
-// tre linjer nettleser-instruksjon rett over kart-lista, på et panel der det som
-// skal leses er kartene. Boksen har i stedet fått en X (se GpsFeilVarsel), så
-// den som har lest den blir kvitt den. Fra v7.8.16 gjelder det ALLE tre flatene
-// — rådet finnes ikke lenger, og `gpsFeil.js` har bare etiketten.
-const gpsLeter = ref(false)
-const gpsFeil = ref('')
-
-// Alt etter at koordinatene er kjent — delt av den grønne pin-knappen her og av
+// Alt etter at koordinatene er kjent — delt av
 // `byggFra`-propen, som er hovedmenyens fix. Reverse-geokodingen er beste
 // forsøk: uten navn er kartet like brukbart.
 async function byggFraPosisjon(lat, lon) {
@@ -439,20 +375,6 @@ async function byggFraPosisjon(lat, lon) {
     navn = g?.placeLabel || g?.shortName || navn
   } catch { /* uten navn er kartet like brukbart */ }
   await byggKartFra({ lat, lon, navn })
-}
-
-function onGpsBygg() {
-  if (buildingOnTheFly.value || gpsLeter.value) return
-  gpsFeil.value = ''
-  if (!supportsGeolocation) { gpsFeil.value = GPS_IKKE_STOTTET; return }
-  gpsLeter.value = true
-  navigator.geolocation.getCurrentPosition(async (pos) => {
-    gpsLeter.value = false
-    await byggFraPosisjon(pos.coords.latitude, pos.coords.longitude)
-  }, (err) => {
-    gpsLeter.value = false
-    gpsFeil.value = gpsFeilTekst(err.code)
-  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 })
 }
 
 // Hovedmenyen har alt en fix når den åpner oss (se `byggFra`-propen).
@@ -466,29 +388,13 @@ watch(() => props.byggFra, (p) => {
 }, { immediate: true })
 
 // ── Tastaturnavigasjon (desktop) ────────────────────────────────────────
-// Samme combobox-mønster som MapPickerView: pil ned/opp
-// markerer, Enter velger, Escape nullstiller. To lister deler mønsteret:
-//   1. Søketreff (når nedtrekket er åpent) — Enter bygger kart der.
-//   2. «Mine kart» (ellers) — Enter åpner det markerte kartet.
-const { activeIndex: searchActiveIndex, onKeydown: onSearchResultsKeydown } = useSearchKeyboard(results, {
-  onSelect: onSelectSearchResult,
-  onClear: () => { query.value = ''; results.value = [] },
-  optionId: (i) => `maphome-opt-${i}`,
-})
-
+// Pil ned/opp markerer et kart i lista, Enter åpner det.
 const { activeIndex: mapsActiveIndex, onKeydown: onMapsKeydown } = useSearchKeyboard(maps, {
   onSelect: (m) => { if (!buildingOnTheFly.value) openMap(m.id) },
   optionId: (i) => `maphome-map-${i}`,
 })
 
-// Keydown i søkefeltet: åpne nedtrekk → naviger treff; ellers faller
-// piltastene gjennom til kart-lista, så flyten virker uten å flytte fokus.
-function onSearchKeydown(e) {
-  if (showResults.value) onSearchResultsKeydown(e)
-  else if (e.key !== 'Escape') onMapsKeydown(e)
-}
-
-// Piltaster skal også virke uten fokus i søkefeltet (rett etter side-last).
+// Piltastene virker uten at noe i lista har fokus (rett etter side-last).
 // Interaktive elementer (knapper, input) beholder sin egen Enter/Escape.
 function onWindowKeydown(e) {
   if (buildingOnTheFly.value) return
@@ -509,125 +415,6 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
 <template>
 
   <div id="hjem-panel-kart">
-  <!-- Lag-nytt-flyten (søk/GPS/Flere valg) ligger alltid øverst — søk er
-       hovedflyten. Kartlista følger rett under, uten egen «Mine kart»-label. -->
-  <div class="flex items-center justify-between mb-2 mt-3">
-    <div class="text-ink-4 text-[11px] uppercase tracking-wide">Lag nytt kart</div>
-    <button @click="emit('open-picker')"
-            class="text-[11px] font-medium text-ink-3 active:text-ink
-                   flex items-center gap-1 transition">
-      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/>
-        <line x1="4" y1="18" x2="20" y2="18"/>
-      </svg>
-      Flere valg
-    </button>
-  </div>
-
-  <!-- Søkefelt med integrert GPS-knapp. Søk = hovedflyten: velg et sted →
-       bygg straks et kart. v6.5.45: den grønne pin-knappen gjør nøyaktig det
-       SAMME, bare med et målt senter i stedet for et søkt opp. Forskjellen på
-       de to inngangene er hvor senteret kommer fra, ikke hva som skjer etterpå,
-       og de deler derfor `byggKartFra`.
-       Fram til v6.5.28 bygde den et kart direkte; v6.5.28–44 lot den åpne
-       «Flere valg» sentrert der du står, med en hjelpetekst under som forklarte
-       forskjellen. Den runden er reversert med vilje: er dette «Mine kart»,
-       lager begge veier et kart, og vil man justere først, står «Flere valg»
-       rett over. Da trenger knappen ingen hjelpetekst. -->
-  <div class="relative z-20 mb-1.5">
-    <div class="relative">
-      <svg viewBox="0 0 24 24" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-4"
-           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>
-      </svg>
-      <input v-model="query" type="search" autocomplete="off" autocorrect="off"
-             @keydown="onSearchKeydown"
-             role="combobox" aria-autocomplete="list" :aria-expanded="showResults"
-             aria-controls="maphome-results"
-             :aria-activedescendant="searchActiveIndex >= 0 ? `maphome-opt-${searchActiveIndex}` : undefined"
-             placeholder="Søk etter sted, postnummer eller adresse"
-             aria-label="Søk etter sted, postnummer eller adresse"
-             :class="['w-full pl-11 py-3.5 rounded-xl bg-ink/[0.06] border border-ink/20 text-[15px]',
-                      'placeholder-ink/35 focus:bg-ink/[0.1]',
-                      'focus:border-aksent-300/40 focus:ring-2 focus:ring-aksent-400/15 transition',
-                      searchRightPad]" />
-      <!-- Søke-spinner (til venstre for kontroll-knappene) -->
-      <div v-if="isSearching"
-           :class="['absolute top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-ink/15',
-                    'border-t-ink/70 rounded-full animate-spin', spinnerRight]" />
-      <!-- Kontroll-knapper: mikrofon (diktér søk) + GPS (lag kart der jeg er) -->
-      <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-        <button v-if="micSupported" type="button" @click="toggleMic"
-                :aria-label="micListening ? 'Stopp diktering' : 'Diktér søk (tale til tekst)'"
-                :aria-pressed="micListening"
-                :class="['w-9 h-9 rounded-lg flex items-center justify-center transition active:scale-95',
-                         micListening ? 'bg-red-500/90 text-ink animate-pulse' : 'bg-ink/10 text-ink-2']">
-          <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
-            <path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/>
-          </svg>
-        </button>
-        <button v-if="supportsGeolocation"
-                @click="onGpsBygg"
-                :disabled="buildingOnTheFly || gpsLeter"
-                aria-label="Lag turkart der jeg står (GPS)"
-                class="w-9 h-9 rounded-lg bg-aksent-700 text-on-aksent flex items-center justify-center
-                       shadow-md active:scale-95 transition disabled:opacity-60">
-          <svg v-if="gpsLeter" viewBox="0 0 24 24" class="w-5 h-5 animate-spin" fill="none"
-               stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-          </svg>
-          <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="10" r="3"/>
-            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
-          </svg>
-        </button>
-      </div>
-    </div>
-
-    <!-- Søkeresultater -->
-      <!-- Treff-telling som live-region (v6.5.48). Lista er en listbox, og en
-           listbox annonserer bare det som er MARKERT — så en skjermleser-bruker
-           som skrev og ventet fikk ingen beskjed om at det kom fem treff, eller
-           ingen. Teksten er sr-only; tallet står ikke i UI-et fra før. -->
-    <div class="sr-only" role="status" aria-live="polite">
-      <template v-if="isSearching">Søker …</template>
-      <template v-else-if="showResults">{{ results.length }} treff</template>
-    </div>
-    <Transition name="fade">
-      <div v-if="showResults" id="maphome-results" role="listbox"
-           class="absolute left-0 right-0 mt-1 rounded-xl bg-surface/98 backdrop-blur
-                  border border-ink/10 shadow-2xl max-h-[50dvh] overflow-y-auto z-30">
-        <div v-if="results.length === 0 && !isSearching"
-             class="px-4 py-3 text-[13px] text-ink-4">Ingen treff</div>
-        <button v-for="(r, index) in results" :key="r.id"
-                :id="`maphome-opt-${index}`" role="option"
-                :aria-selected="index === searchActiveIndex"
-                @click="onSelectSearchResult(r)"
-                @mousemove="searchActiveIndex = index"
-                class="w-full text-left px-4 py-2.5 transition border-b
-                       border-ink/8 last:border-0"
-                :class="index === searchActiveIndex ? 'bg-ink/12' : 'active:bg-ink/10'">
-          <div class="text-[13px] font-medium text-ink truncate">{{ r.shortName }}</div>
-          <div class="text-[11px] text-ink-4 truncate">{{ r.name }}</div>
-        </button>
-      </div>
-    </Transition>
-  </div>
-
-  <!-- v6.5.45: hjelpeteksten under søkefeltet er fjernet. Den forklarte en
-       knapp som nå gjør det samme som lista over den, og den sto i veien for
-       nettopp den lista ved stor tekst. Det som ER verdt plass er en NEKTET
-       tillatelse: begge knappene var helt stille når nettleseren sa nei. -->
-  <GpsFeilVarsel v-if="gpsFeil" :tekst="gpsFeil" class="mb-4" @lukk="gpsFeil = ''" />
-  <div v-if="micError" role="alert"
-       class="mb-4 px-3 py-2.5 rounded-lg bg-orange-500/[0.12] border border-orange-400/35
-              text-orange-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
-  <div v-if="searchError" class="-mt-2 mb-4 px-1 text-[11px] text-slate-300">{{ searchError }}</div>
-
   <!-- Importer et kart en turkamerat har delt som fil. Står her, mellom
        «lag nytt» og lista, fordi det er den andre måten et kart havner i
        lista på. Virker uten nett — fila inneholder alt. -->
@@ -791,18 +578,8 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
       <path d="M9 4 V18 M15 6 V20"/>
     </svg>
     <div class="mt-4 text-[15px] font-semibold text-ink-2">Ingen egne kart ennå</div>
-    <!-- v6.5.28: den store grønne CTA-en «Lag kart der du står» er fjernet.
-         Den gjorde nøyaktig det samme som pin-knappen i søkefeltet rett over,
-         og to grønne knapper med samme handling på samme skjerm er ikke et
-         valg — det er en gjetning om hvilken som er den ekte.
-
-         v6.5.35: bruksanvisningen for de to inngangene er fjernet med. Søkefeltet
-         og pin-knappen står rett over, med hver sin plassholder og etikett, og
-         en linje som peker på kontroller man allerede ser er en linje man leser
-         forbi. Teksten står IGJEN der geolokasjon MANGLER: der er pin-knappen
-         borte, og «Søk opp et sted» er da det eneste som finnes å gjøre. -->
-    <div v-if="!supportsGeolocation" class="mt-1.5 text-[13px] text-ink-4 leading-relaxed max-w-[18rem]">
-      Søk opp et sted øverst for å lage ditt første turkart.
+    <div class="mt-1.5 text-[13px] text-ink-4 leading-relaxed max-w-[18rem]">
+      Lag ditt første turkart fra hovedmenyen: «Kart der du står» eller «Nytt turkart».
     </div>
 
   </div>

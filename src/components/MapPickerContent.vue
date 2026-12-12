@@ -819,7 +819,7 @@ onMounted(() => {
                    after:bg-white peer-checked:after:bg-on-aksent after:shadow-md after:transition-transform
                    peer-checked:after:translate-x-[15px]"></span>
       <span class="text-[12px] text-ink-3 leading-snug">
-        Dra kartet for å plassere, pinch / scroll for størrelse
+        Flytt og zoom utsnittet direkte i kartet
       </span>
     </label>
 
@@ -958,7 +958,7 @@ onMounted(() => {
                 :disabled="controlsLocked || opt.value < minEquidistance"
                 :title="opt.value < minEquidistance ? widthHintFor(opt.value) : opt.desc"
                 @click="equidistanceM = opt.value"
-                class="flex-1 min-w-[3.25rem] px-2 py-1.5 rounded-md border text-[11px] font-medium
+                class="flex-1 min-w-[3.25rem] px-2 py-2.5 rounded-md border text-[11px] font-medium
                        active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-40"
                 :class="equidistanceM === opt.value
                         ? 'bg-slate-400/20 border-slate-300/60 text-slate-100'
@@ -986,7 +986,7 @@ onMounted(() => {
                 role="radio" :aria-checked="format === opt.value"
                 :disabled="controlsLocked"
                 @click="format = opt.value"
-                class="flex-1 min-w-[6.5rem] px-2 py-1.5 rounded-md border text-[12px] font-medium
+                class="flex-1 min-w-[5.5rem] px-2 py-2.5 rounded-md border text-[13px] font-medium
                        active:scale-95 transition text-center
                        disabled:cursor-not-allowed disabled:opacity-40"
                 :class="format === opt.value
@@ -1032,7 +1032,7 @@ onMounted(() => {
       {{ buildError }}
     </div>
     <div class="mt-3 text-[10px] text-ink-4 text-center">
-      Kartdata fra OpenStreetMap (ODbL), bakt månedlig — Overpass når flisene ikke svarer.
+      Kartdata fra Kartverket og OpenStreetMap (ODbL).
       <span class="text-ink-4">·</span>
       <button @click="router.push({ name: 'kart-vis', params: { id: 'vardasen' } })"
               class="underline decoration-dotted underline-offset-2 hover:text-ink-2 transition">
