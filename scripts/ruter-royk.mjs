@@ -410,18 +410,22 @@ try {
   sjekk('Nytt turkart: «Lag turkart» slipper bunnen over 125 %',
     nytt200.festet === 'static', `position: ${nytt200.festet}`)
 
-  // Tastaturet kan ikke åpnes i en hodeløs nettleser, så sjekken later som:
-  // visualViewport krymper mens søkefeltet har fokus, og bunnknappen skal vike.
+  // Tastaturet kan ikke åpnes i en hodeløs nettleser, så sjekken later som.
+  // BÅDE visualViewport og innerHeight krymper, som på Android med
+  // interactive-widget=resizes-content — en differanse mellom de to fins ikke.
   const tastatur = await sN.evaluate(async () => {
     const vent = () => new Promise((r) => setTimeout(r, 150))
     const bar = document.querySelector('[role="dialog"] [data-bygg-bar]')
     const ekte = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height')
-    Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - 300, configurable: true })
+    const full = innerHeight
+    Object.defineProperty(visualViewport, 'height', { get: () => full - 300, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { get: () => full - 300, configurable: true })
     document.getElementById('mappicker-sok').focus()
     visualViewport.dispatchEvent(new Event('resize'))
     await vent()
     const skjult = getComputedStyle(bar).display === 'none'
     Object.defineProperty(visualViewport, 'height', ekte)
+    delete window.innerHeight
     visualViewport.dispatchEvent(new Event('resize'))
     await vent()
     return { skjult, tilbake: getComputedStyle(bar).display !== 'none' }
