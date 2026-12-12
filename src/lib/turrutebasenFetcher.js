@@ -156,6 +156,8 @@ export function erBatStrekk(ruteFolger) {
 // dedupeRoutesAgainstLines lenger nede ble en ReferenceError ved kjøring —
 // usynlig for enhetstestene, som importerer funksjonene direkte.
 import { erSkiloype } from './symbolizer.js'
+import { fetchN50StiLinjer } from './n50StiFetcher.js'
+import { lesTurruteFlis } from './turrutePakke.js'
 import {
   travelLineGeometries, dedupeRoutesAgainstLines,
   DEDUP_TOLERANCE_M, MIN_NEW_SEGMENT_M,
@@ -322,4 +324,45 @@ export function skiloypeElementsFrom(routes, osmElements, status = null) {
   }
   if (status && status.state === 'ok') status.nye = elements.length
   return elements
+}
+
+
+const FLIS_BASE =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_TURRUTE_FLIS_URL) ||
+  `${(typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/'}data/turruter/`
+
+/** Bakte flis-linjer → samme rute-objekter som parseFotruter/parseSkiloyper gir. */
+export function fliserTilRuter(linjer) {
+  const fot = [], ski = []
+  ;(linjer ?? []).forEach((l, i) => {
+    if (l.type === 'ski') {
+      ski.push({ id: `flis-ski-${i}`, belysning: l.lys ? 'JA' : 'NEI', navn: l.navn, geometry: l.geometry })
+    } else {
+      fot.push({
+        id: `flis-${i}`, merking: l.merket ? 'JA' : 'NEI', navn: l.navn, ansvarlig: l.ansvarlig,
+        ruteFolger: l.bat ? 'båt' : null, geometry: l.geometry,
+      })
+    }
+  })
+  return { fot, ski }
+}
+
+/**
+ * Fotruter og skiløyper fra de bakte flisene (scripts/bygg-turruter.mjs).
+ *
+ * Returnerer null når flisene ikke kan svare for utsnittet — ikke bakt,
+ * offline uten cache, eller en flis feilet. Null er signalet til kalleren om å
+ * spørre WFS-en; en tom liste betyr «ingen ruter her» og skal ikke utløse det.
+ */
+export async function fetchTurruteFliser(bbox, opts = {}) {
+  let status = null
+  const linjer = await fetchN50StiLinjer(bbox, {
+    basePath: opts.basePath ?? FLIS_BASE,
+    hentBytes: opts.hentBytes,
+    signal: opts.signal,
+    les: lesTurruteFlis,
+    onStatus: s => { status = s },
+  })
+  if (status?.state !== 'ok' || !status.manifest || status.feilet) return null
+  return fliserTilRuter(linjer)
 }

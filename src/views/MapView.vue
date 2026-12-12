@@ -263,7 +263,7 @@ const turruteStatusText = computed(() => {
   const s = meta.value.turruteStatus
   if (!s) return 'ingen status — kartet er bygd før v5.0.2; bygg kartet på nytt'
   if (s.state === 'ok') {
-    return `OK — ${s.ruter} merkede ruter, ${s.nye ?? 0} nye strekk (resten dekkes av OSM)`
+    return `OK — ${s.ruter} merkede ruter${s.kilde === 'fliser' ? ' fra bakte fliser' : ''}, ${s.nye ?? 0} nye strekk (resten dekkes av OSM)`
   }
   return `FEILET: ${s.message ?? 'ukjent feil'} — merkede ruter mangler`
 })
