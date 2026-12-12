@@ -1,6 +1,6 @@
 ## 2026-12-12 — v9.0.41: Store norske leksikon er ute av appen
 
-Lende brukte Store norske leksikon som reserve der Wikipedia manglet tekst om et sted, og lenket dit fra himmellegemene. Alt er fjernet: oppslaget (`snlFetcher.js`), krediteringen under teksten, lenka i himmelkortet, omtalen i «Om appen» og Preferanser, og personvern-avsnittet, som nå bare nevner Wikipedia. Der Wikipedia ikke har tekst, viser kortet ingen ingress. Cache-nøklene for stedsoppslag er byttet, så lagrede treff fra den gamle kilden ikke vises. Avsnittet om «oppdagelsesferd» og setningene om når liggende og stående passer best er også tatt ut av «Om appen».
+Lende brukte Store norske leksikon som reserve der Wikipedia manglet tekst om et sted, og lenket dit fra himmellegemene. Alt er fjernet: oppslaget (`snlFetcher.js`), krediteringen under teksten, lenka i himmelkortet, omtalen i «Om appen» og Preferanser, og personvern-avsnittet, som nå bare nevner Wikipedia. Der Wikipedia ikke har tekst, viser kortet ingen ingress. Cache-nøklene for stedsoppslag er byttet, så lagrede treff fra den gamle kilden ikke vises. Avsnittet om «oppdagelsesferd» og setningene om når liggende og stående passer best er også tatt ut av «Om appen». «To slags nord» er kortet ned fra femten avsnitt til fire, og den klikkbare sonefiguren er fjernet.
 
 ---
 
