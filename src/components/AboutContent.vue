@@ -321,10 +321,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Lende kan brukes både <strong class="text-ink">stående og liggende</strong>,
         også som installert app. Kartarket er kvadratisk som standard — 8 × 8 km,
-        og du kan velge alt fra 2 til 16 km i Format-fana — så liggende
-        gir deg mer av det i bredden — nyttig på sykkelstyret, i bilholderen, i
-        3D-visningen og på høydeprofilen. Stående gir mest plass til lange
-        infokort og til tastaturet når du søker.
+        og du kan velge alt fra 2 til 16 km i Format-fana.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Tekststørrelse</strong> settes i hovedmenyen
