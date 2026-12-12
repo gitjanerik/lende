@@ -1,4 +1,5 @@
 <script setup>
+import HakeIkon from '../HakeIkon.vue'
 // Drawer-fane «Eksport», skilt ut fra MapView v1.0.8. Del kart (Web Share API
 // med clipboard-fallback), del med markert sted, offline-fil, og
 // SVG/PNG/PDF/print-eksport. All eksportlogikk blir i forelderen (den eier
@@ -53,7 +54,7 @@ defineEmits(['update:sannNord'])
         </template>
       </svg>
       <span class="font-medium">
-        <template v-if="shareState === 'copied'">Lenke kopiert ✓</template>
+        <template v-if="shareState === 'copied'">Lenke kopiert <HakeIkon /></template>
         <template v-else-if="shareState === 'sharing'">Åpner delings-dialog …</template>
         <template v-else-if="shareState === 'error'">Kunne ikke dele — prøv igjen</template>
         <template v-else>Del kart</template>
@@ -98,7 +99,7 @@ defineEmits(['update:sannNord'])
         <polyline points="7 10 12 15 17 10"/>
         <line x1="12" y1="15" x2="12" y2="3"/>
       </svg>
-      <span class="font-medium truncate">{{ pakkeTekst }}</span>
+      <span class="font-medium truncate">{{ pakkeTekst }} <HakeIkon v-if="pakkeStatus === 'ferdig'" /></span>
     </button>
     <div class="text-[10px] text-ink-3 leading-snug mb-3 px-1">
       Hele kartet i én fil — kart, høyder, kulturminner og vannmålestasjoner.

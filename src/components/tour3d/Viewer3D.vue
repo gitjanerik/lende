@@ -1473,11 +1473,6 @@ function branchLabel(opt, i) {
            class="absolute inset-x-0 z-10 flex flex-col gap-2 px-3"
            style="bottom: max(env(safe-area-inset-bottom), 12px);">
         <template v-if="dykk.tilstand === 'tur'">
-          <p aria-hidden="true"
-             class="self-center rounded-full bg-black/40 backdrop-blur px-3 py-1 text-xs text-white/80"
-             :style="{ zoom: uiTextScale }">
-            Dra for å se deg rundt
-          </p>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-dykketur-pause
                     @click="engine?.pauseDykketur(!dykk.pauset)"

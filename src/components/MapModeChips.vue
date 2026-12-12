@@ -7,6 +7,7 @@
 // involverer andre delsystemer sendes ut som events.
 import { computed, ref, watch } from 'vue'
 import KartLaster from './KartLaster.vue'
+import HakeIkon from './HakeIkon.vue'
 
 const props = defineProps({
   autoMapToast: { type: String, default: '' },
@@ -63,7 +64,7 @@ function maksBredde(pst) {
 // clipboard-fallback på desktop) — samme mønster som drawer-knappene.
 const shareLabel = computed(() => ({
   sharing: 'Deler …',
-  copied: 'Lenke kopiert ✓',
+  copied: 'Lenke kopiert',
   error: 'Kunne ikke dele',
 }[props.shareState] ?? (props.sti.isLoop.value ? 'Del rundtur' : 'Del sti')))
 
@@ -457,7 +458,7 @@ function formatElevationDiff(m) {
               <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
               <line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>
             </svg>
-            {{ shareLabel }}
+            {{ shareLabel }}<HakeIkon v-if="shareState === 'copied'" />
           </button>
           <button @click="$emit('open3d')"
                   class="flex items-center gap-1 bg-ink/15 rounded px-1.5 py-0.5

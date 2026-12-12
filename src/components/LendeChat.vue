@@ -88,7 +88,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div ref="listRef" class="flex-1 overflow-y-auto px-4 py-4 space-y-3"
            role="log" aria-live="polite" :aria-busy="busy" aria-label="Samtale med Lende">
         <div v-if="!messages.length" class="text-ink-3 text-[14px] leading-relaxed">
-          <p class="font-medium text-ink-2 mb-1.5">Hei! 👋</p>
+          <p class="font-medium text-ink-2 mb-1.5">Hei!
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-hei-hand
+                 class="inline-block w-[1.25em] h-[1.25em] align-[-0.25em] -rotate-12">
+              <path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/>
+              <path d="M10 10.5V6a2 2 0 0 0-4 0v8"/>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.800-2.800L7 15"/>
+            </svg>
+          </p>
           <p>
             Spør meg om stedet og kartet du ser på, terrenget eller turmuligheter —
             jeg vet hvilket kart du har åpent. Jeg kan også bygge nye kart, tegne

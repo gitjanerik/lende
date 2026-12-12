@@ -37,7 +37,7 @@ export function useKartPakke({ meta, mapTitle, kartId, autoMapToast, hentSvgMark
       case 'samler': return pakkeDetalj.value || 'Samler kartdata …'
       case 'pakker': return 'Pakker fila …'
       case 'deler': return 'Åpner delings-dialog …'
-      case 'ferdig': return 'Fil klar ✓'
+      case 'ferdig': return 'Fil klar'
       case 'feil': return 'Kunne ikke lage fila'
       default: return 'Del som offline-fil'
     }

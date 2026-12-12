@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.40: de siste emojiene er tegnet
+
+Hånda i chattens «Hei!» og haken i «Lenke kopiert», «Kopiert» og «Fil klar» var en emoji og et teksttegn som operativsystemet tegner. Begge er nå SVG i appens strekstil (`HakeIkon.vue` for haken), så ingen ikoner i grensesnittet lenger kommer fra systemets emoji-font. Haken er ute av selve tekststrengene, så skjermlesere leser «Lenke kopiert» uten «hake». Den faste teksten «Dra for å se deg rundt» under svømmeturen er fjernet; den sto der hele turen og dekket bunnen.
+
+---
+
 ## 2026-12-12 — v9.0.39: tegnede ikoner i 3D-kortet
 
 Kortet som kommer opp når man trykker på en nål i 3D viste typen med en emoji (fjell, dråpe, hus, kirke, blad, tempel, kart, flagg, P, kurv). Emojier tegnes av operativsystemet og ser ulike ut på hver telefon, og de brøt med resten av appens ikoner. De tolv typene har nå hvert sitt strek-ikon i samme stil som snarveiene, samlet i `Tour3dTypeIkon.vue` sammen med dykkermasken fra v9.0.38. En ukjent type får stedsnåla. Himmelsøket og himmelkortet i nattmodus har fått tegnet sol, måne, planet, stjernebilde og stjerne (`HimmelTypeIkon.vue`) i stedet for 🌙, 🪐 og teksttegnene ✦ og ✧.

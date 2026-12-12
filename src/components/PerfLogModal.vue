@@ -4,6 +4,7 @@
 // Kun utvikler-flate (åpnes fra Utvikler-fanen). Selvstendig: eier hele
 // perf-logg-konseptet; forelderen styrer bare synlighet via v-model:open.
 import { ref, watch } from 'vue'
+import HakeIkon from './HakeIkon.vue'
 import { getPerfLog, clearPerfLog } from '../lib/perfLog.js'
 
 const props = defineProps({
@@ -68,7 +69,7 @@ function clear() {
                 :class="copied
                         ? 'bg-aksent-500/20 border-aksent-400/50 text-ink'
                         : 'bg-ink/5 border-ink/10 text-ink-2'">
-          {{ copied ? 'Kopiert ✓' : 'Kopier alt' }}
+          {{ copied ? 'Kopiert' : 'Kopier alt' }} <HakeIkon v-if="copied" />
         </button>
         <button @click="clear"
                 class="px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98]
