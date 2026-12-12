@@ -25,7 +25,6 @@ describe('HIMMEL_FAKTA', () => {
     expect(f.oppdaget).toBeTruthy()
     expect(f.fakta.length).toBeGreaterThanOrEqual(3)
     for (const linje of f.fakta) expect(linje.length).toBeGreaterThan(10)
-    expect(f.snl).toMatch(/^https:\/\/snl\.no\//)
     expect(f.wikipedia).toMatch(/^https:\/\/no\.wikipedia\.org\/wiki\//)
   })
 

@@ -670,8 +670,8 @@ function tilPersonvern() {
             er, hvor lange døgnene og årene er — og en kort liste over
             <strong class="text-ink">menneskets utforskning</strong>, fra
             Galileis fire Jupiter-måner i 1610 til roverne som står på Mars i dag.
-            Alt er bakt inn i appen, så det virker uten dekning; lenkene videre
-            til leksikon er for når du er hjemme
+            Alt er bakt inn i appen, så det virker uten dekning; lenka videre
+            til <strong class="text-ink">Wikipedia</strong> er for når du er hjemme
             igjen.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
@@ -863,8 +863,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Fakta om et sted.</strong>
         Holder du fingeren på kartet, eller trykker på Info, sendes koordinatene
-        til punktet til Wikipedia for å finne nærmeste artikkel, og stedsnavnet
-        til Store norske leksikon. Det skjer bare når du ber om det. Er punktet
+        til punktet til Wikipedia for å finne nærmeste artikkel. Det skjer bare når du ber om det. Er punktet
         din egen posisjon, er det posisjonen din som sendes.
       </p>
       <p v-if="harChat" class="text-[13px] leading-relaxed text-ink-2">

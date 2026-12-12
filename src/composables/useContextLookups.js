@@ -1,7 +1,7 @@
 // Long-press-kontekstmenyens tilstand og oppslag — skilt ut fra MapView
 // v1.0.10 (kode uendret). Gesten (long-press/høyreklikk), punkt-geometrien
 // (vann/land, nærmeste sted), contextMenuInfo og alle datakildene (NVE
-// innsjø/HydAPI, Naturbase + GBIF/rødliste, NiN-naturtyper, SNL/Wikipedia)
+// innsjø/HydAPI, Naturbase + GBIF/rødliste, NiN-naturtyper, Wikipedia)
 // med sine watches bor her. Forelderen eier SVG-verten og inset-refene;
 // composablen mottar refs destrukturert. Selve arket rendres av
 // ContextMenuSheet, handlings-knappene av forelderen.
@@ -16,8 +16,7 @@ import { fetchSpeciesSummary } from '../lib/gbifSpecies.js'
 import { summarizeRedListed } from '../lib/redListNo.js'
 import { groupSpecies } from '../lib/speciesGroups.js'
 import { fetchWikiSummary, titleMatches } from '../lib/wikiSummary.js'
-import { fetchSnlSummary } from '../lib/snlFetcher.js'
-import { hentStedsInfo, kildeNavn, flettSnl } from '../lib/stedsInfo.js'
+import { hentStedsInfo, kildeNavn } from '../lib/stedsInfo.js'
 import { fetchVarsel, naaVarsel } from '../lib/vaerFetcher.js'
 import { cacheGet, cacheSet, pointKey, naturtypePointKey, vaerPointKey, TTL } from '../lib/protectedAreaCache.js'
 import {
@@ -556,8 +555,7 @@ export function useContextLookups({
     return place
   })
 
-  // Kilde-etikett for lenke-/status-tekst. Oppslag kan komme fra SNL (foretrukket)
-  // eller Wikipedia (fallback). Default Wikipedia for gamle cachede objekter uten kilde.
+  // Kilde-etikett for lenke-/status-tekst.
   const sourceLabel = kildeNavn
 
   // Verdi-klasse for naturtype-badge: «svært høy»/«høy»/«svært viktig» → sterk
@@ -605,12 +603,11 @@ export function useContextLookups({
   async function loadVerneWiki(token, area) {
     const navn = area?.navn
     if (!navn) { patchVerne(token, { wiki: null }); return }
-    const key = `wiki3:${navn}|${area.verneform ?? ''}`
+    const key = `wiki4:${navn}|${area.verneform ?? ''}`
     try {
       let wiki = await cacheGet(key)
       if (!wiki) {
         wiki = await fetchWikiSummary(navn, { verneform: area.verneform })
-        if (!wiki?.extract) wiki = flettSnl(wiki, await fetchSnlSummary(navn, { accept: titleMatches }))
         if (wiki) cacheSet(key, wiki, TTL.wiki)
       }
       patchVerne(token, { wiki: wiki ?? null })

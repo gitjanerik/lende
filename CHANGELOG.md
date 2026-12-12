@@ -1,6 +1,6 @@
-## 2026-12-12 — v9.0.41: Store norske leksikon er ute av omtalen
+## 2026-12-12 — v9.0.41: Store norske leksikon er ute av appen
 
-«Om appen» og Preferanser nevnte Store norske leksikon som kilde ved siden av Wikipedia. Omtalen er fjernet tre steder: i beskrivelsen av fakta om et sted, i avsnittet om himmellegemene og i forklaringen til «Åpne i ny nettleser». Personvern-avsnittet som sier at stedsnavnet sendes dit, krediteringen under gjengitt tekst (et lisensvilkår) og selve lenka i himmelkortet står urørt.
+Lende brukte Store norske leksikon som reserve der Wikipedia manglet tekst om et sted, og lenket dit fra himmellegemene. Alt er fjernet: oppslaget (`snlFetcher.js`), krediteringen under teksten, lenka i himmelkortet, omtalen i «Om appen» og Preferanser, og personvern-avsnittet, som nå bare nevner Wikipedia. Der Wikipedia ikke har tekst, viser kortet ingen ingress. Cache-nøklene for stedsoppslag er byttet, så lagrede treff fra den gamle kilden ikke vises.
 
 ---
 

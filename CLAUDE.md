@@ -408,11 +408,8 @@ Bassenget er det som ligger i 3D-utsnittet; runden går ikke utenfor kartet.
 **NÅLEKORTET I 3D HAR «OM STEDET» (v9.0.4)**, lukket som standard. Oppslaget
 bor i `lib/stedsInfo.js`, delt med infopanelet (`useContextLookups`). Kortet
 krever at treffet bærer NÅLAS navn (`oppslagGjelder`) — infopanelet svarer
-«hva er nærmest», kortet står under et navn. **Wikipedia har forrang fra
-v9.0.6**; SNL fyller bare inn der Wikipedia mangler tekst, bare for artikler
-med fri lisens (ellers ikke et treff — heller ingen lenke), uten bilde, og med
-kreditering (`kildeKreditt`) under teksten. Lisensporten bor i
-`parseSnlSearch`, ikke i visningene.
+«hva er nærmest», kortet står under et navn. **Kilden er Wikipedia alene fra v9.0.41**: SNL-reserven,
+krediteringen og lenkene dit er fjernet på bestilling — ikke gjenopprett dem.
 
 **NED- OG OPPSTIGNINGEN ER TREG MED VILJE (v8.0.32):** dobbel tid mot før
 (`dykkSekvens` 'ned', `dykkeTur` 'stig'), inn-ut-kurve. Ellers rekker man ikke
@@ -1922,7 +1919,7 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   Solar System Scope på Commons (213 kB, CC BY 4.0). Et fotografi finnes ikke i
   kilden, og det er ikke et hull: Commons' SDO-/SOHO-opptak er SKIVEBILDER av
   sola sett forfra, altså ubrukelige som globe-tekstur. Sola sine
-  SNL-/Wikipedia-lenker er derimot fortsatt et FORSLAG — «Sola» er også
+  Wikipedia-lenka var derimot fortsatt et FORSLAG — «Sola» er også
   en kommune i Rogaland — og `probe-himmellenker` bærer kandidatene til CI kan
   avgjøre.
 - **Globene er OBJEKT-INSPEKTØRER, ikke reiser (v6.0.0, utvidet i v6.2.0 og
@@ -2040,7 +2037,7 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   helt normal ut i et panel og gjør historien uleselig. Kortet viser de fire
   nyeste sammenlagt, og «alle N» gir resten.
 
-  **Lenkene til SNL og Wikipedia er veien VIDERE, ikke kilden.** Faktaene står i
+  **Lenka til Wikipedia er veien VIDERE, ikke kilden.** Faktaene står i
   fila fordi bruksområdet er en kveld ute uten dekning; et oppslag i felt er et
   oppslag som feiler i felt. Legger du til et legeme, skriv faktaene inn — ikke en
   lenke og en tom blokk.

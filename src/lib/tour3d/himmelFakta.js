@@ -10,17 +10,10 @@
 // Dette er prosa og årstall. De to endres av helt ulike grunner, og en tabell som
 // blander dem inviterer til at et faktum flyttes og en koordinat blir med.
 //
-// LENKENE er til norsk Store norske leksikon og norsk Wikipedia, i den
-// rekkefølgen: SNL er redaksjonelt og på bokmål, Wikipedia er dypere. De åpnes i
-// nettleseren og krever altså dekning — derfor står FAKTAENE her, og lenkene er
-// bare veien videre for den som vil lese mer når hun er hjemme igjen.
-//
-// SNL-ADRESSENE ER MÅLT, IKKE UTLEDET (v6.3.6). Mønsteret er IKKE ensartet:
-// Merkur, Venus, Jupiter og Saturn ligger på det korte navnet (`snl.no/Venus`),
-// mens MARS faktisk bor på `snl.no/Mars_-_planet`. Jupiter sto feil i tre
-// leveranser fordi suffikset ble antatt å gjelde alle fem. Kjør
-// `npm run probe:lenker` (eller probe-himmellenker.yml i CI) framfor å gjette —
-// snl.no er sperret fra utviklingsmiljøene, så en lenke kan ikke prøves her.
+// LENKA er til norsk Wikipedia. Den åpnes i nettleseren og krever altså
+// dekning — derfor står FAKTAENE her, og lenka er bare veien videre for den
+// som vil lese mer når hun er hjemme igjen. Adressene er målt med
+// `npm run probe:lenker`, ikke utledet.
 //
 // KILDER for tallene: NASA/JPL Solar System Dynamics (månetall og oppdagelser),
 // IAU Minor Planet Center (månenavn) og oppdragsoversiktene til NASA, ESA, ISRO,
@@ -48,7 +41,6 @@ export const MANETALL_AR = 2025
  *   maner       { antall, navn: string[] } — navn på dem som er verdt å nevne
  *   fakta       korte nøkkeltall som EGEN linje hver. Ikke en avsnitt-suppe.
  *   utforskning milepæler, eldst først. Kortfattet: årstall og hva som skjedde.
- *   snl         Store norske leksikon-artikkel
  *   wikipedia   norsk Wikipedia-artikkel
  */
 export const HIMMEL_FAKTA = {
@@ -76,14 +68,7 @@ export const HIMMEL_FAKTA = {
       { ar: '2020', tekst: 'Solar Orbiter (ESA/NASA) skytes opp og forlater ekliptikken for å se solas poler for første gang.' },
       { ar: '2024', tekst: 'Parker Solar Probe passerer 6,1 millioner km over overflaten, inne i koronaen — det nærmeste noe menneskelaget har vært en stjerne.' },
     ],
-    // MÅLT I CI, ikke gjettet (v6.5.6). «Sola» er tvetydig på begge tjenestene —
-    // det er også en kommune i Rogaland — så proben fikk kandidatene og svarte:
-    //   snl.no/Sola          → 200 på sin egen adresse. Og snl.no/Solen
-    //                          OMDIRIGERER hit, som er beviset på at det er
-    //                          stjerna og ikke kommunen som eier det korte navnet.
-    //   snl.no/Sola_-_stjerne → 404. Mars-mønsteret gjelder altså ikke her.
-    //   no.wikipedia.org/Solen → 200 på sin egen adresse.
-    snl: 'https://snl.no/Sola',
+    // «Sola» er også en kommune i Rogaland; adressen er målt i CI (v6.5.6).
     wikipedia: 'https://no.wikipedia.org/wiki/Solen',
   },
   mane: {
@@ -107,7 +92,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2019', tekst: 'Chang’e 4 lander først av alle på baksida, med roveren Yutu-2.' },
       { ar: '2023', tekst: 'Indias Chandrayaan-3 lander nær sørpolen med roveren Pragyan.' },
     ],
-    snl: 'https://snl.no/M%C3%A5nen',
     wikipedia: 'https://no.wikipedia.org/wiki/M%C3%A5nen',
   },
 
@@ -126,7 +110,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2011–15', tekst: 'MESSENGER går i bane rundt Merkur og kartlegger den helt.' },
       { ar: '2025', tekst: 'BepiColombo (ESA/JAXA) skal gå i bane etter seks forbiflyvninger.' },
     ],
-    snl: 'https://snl.no/Merkur',
     wikipedia: 'https://no.wikipedia.org/wiki/Merkur_(planet)',
   },
 
@@ -148,7 +131,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2006–14', tekst: 'ESAs Venus Express studerer atmosfæren.' },
       { ar: '2030-tallet', tekst: 'DAVINCI og VERITAS (NASA) og EnVision (ESA) er planlagt.' },
     ],
-    snl: 'https://snl.no/Venus',
     wikipedia: 'https://no.wikipedia.org/wiki/Venus_(planet)',
   },
 
@@ -173,7 +155,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2021', tekst: 'Perseverance lander i Jezero og samler prøver. Helikopteret Ingenuity fløy 72 ganger.' },
       { ar: '2021', tekst: 'Kinas Zhurong-rover lander med Tianwen-1.' },
     ],
-    snl: 'https://snl.no/Mars_-_planet',
     wikipedia: 'https://no.wikipedia.org/wiki/Mars_(planet)',
   },
 
@@ -199,7 +180,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2023', tekst: 'ESAs JUICE er på vei til Ganymedes, Europa og Kallisto — ankomst 2031.' },
       { ar: '2024', tekst: 'Europa Clipper (NASA) skal undersøke havet under Europas isskorpe.' },
     ],
-    snl: 'https://snl.no/Jupiter',
     wikipedia: 'https://no.wikipedia.org/wiki/Jupiter_(planet)',
   },
 
@@ -226,7 +206,6 @@ export const HIMMEL_FAKTA = {
       { ar: '2017', tekst: 'Cassini sendes ned i Saturns atmosfære for ikke å forurense månene.' },
       { ar: '2028', tekst: 'Dragonfly (NASA) skal fly som et drone-helikopter på Titan.' },
     ],
-    snl: 'https://snl.no/Saturn',
     wikipedia: 'https://no.wikipedia.org/wiki/Saturn_(planet)',
   },
 }

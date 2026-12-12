@@ -5,7 +5,7 @@
 import { ref, watch, computed } from 'vue'
 import { fmtKm } from '../../lib/tour3d/tourFormat.js'
 import { svgToWgs84 } from '../../lib/utm.js'
-import { hentNaalInfo, kildeNavn, kildeKreditt } from '../../lib/stedsInfo.js'
+import { hentNaalInfo, kildeNavn } from '../../lib/stedsInfo.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useUiTextScale } from '../../composables/useUiTextScale.js'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
@@ -48,7 +48,7 @@ watch(() => props.feature, async (f) => {
   }
 }, { immediate: true })
 
-// Leksikon-oppslaget (SNL/Wikipedia) for nålas eget navn. Hentes når kortet
+// Leksikon-oppslaget (Wikipedia) for nålas eget navn. Hentes når kortet
 // vises, så «Om stedet» bare står der det faktisk finnes noe å åpne.
 const info = ref(null)
 const infoApen = ref(false)
@@ -151,7 +151,6 @@ function fmtObs(o, unit, digits = 1) {
              class="overflow-y-auto overscroll-contain touch-pan-y space-y-2 pb-1"
              :style="{ maxHeight: `${34 / (uiTextScale || 1)}vh` }">
           <p v-if="info.extract" class="text-[0.75rem] text-white/85 leading-snug">{{ info.extract }}</p>
-          <p v-if="kildeKreditt(info)" data-kreditt class="text-[0.625rem] text-white/60">{{ kildeKreditt(info) }}</p>
           <div v-if="info.url" class="flex flex-wrap gap-2">
             <a :href="info.url" :target="eksternTarget" rel="noopener"
                class="inline-flex items-center min-h-9 px-2.5 rounded-lg border border-white/25 bg-white/10 text-[0.6875rem]">

@@ -6060,7 +6060,7 @@ const SJEKKER = [
         }
 
         // ASTRONOMISKE FAKTA (v6.3.0). Kortet for et legeme skal bære nøkkeltall,
-        // utforskningshistorie og lenker til SNL og Wikipedia. Alt er DATA, så
+        // utforskningshistorie og lenke til Wikipedia. Alt er DATA, så
         // koden kan ikke kaste — en glemt faktablokk viser seg bare som et tomt
         // panel, og det er nettopp derfor sjekken må lese teksten.
         const faktaFunn = await evalMedTak(page, () => {
@@ -6075,7 +6075,6 @@ const SJEKKER = [
             fakta: /\bfakta\b/i.test(t),
             utforsket: /\butforsket\b/i.test(t),
             maner: /(måner|måne:|ingen måner)/i.test(t),
-            snl: lenke('snl.no'),
             wiki: lenke('wikipedia.org'),
             arstall: (t.match(/\b(1[5-9]\d\d|20[0-3]\d)\b/g) ?? []).length,
           }
@@ -6096,10 +6095,7 @@ const SJEKKER = [
         if (faktaFunn.arstall < 2) {
           throw new Error(`utforskningshistorien for «${medGlobe}» har ingen årstall`)
         }
-        if (!faktaFunn.snl || !faktaFunn.wiki) {
-          throw new Error(`kortet for «${medGlobe}» mangler lenke til `
-            + `${!faktaFunn.snl ? 'snl.no' : 'Wikipedia'}`)
-        }
+        if (!faktaFunn.wiki) throw new Error(`kortet for «${medGlobe}» mangler lenke til Wikipedia`)
         // «alle N» skal gi HELE historien. Bare de fire nyeste vises sammenlagt,
         // og en knapp som ikke utvider noe er verre enn ingen knapp.
         const flereFor = faktaFunn.arstall
