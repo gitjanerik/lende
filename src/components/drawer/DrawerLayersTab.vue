@@ -79,7 +79,7 @@ function merkeFor(key) {
     if (props.kulturminneStatus === 'feilet') {
       return {
         tekst: '(!)',
-        tone: 'text-amber-300/90',
+        tone: 'text-orange-300/90',
         tittel: 'Kunne ikke hente kulturminner — sjekk nettforbindelsen',
       }
     }
@@ -99,7 +99,7 @@ function merkeFor(key) {
 
 const laster = () => ({ tekst: '…', tone: 'text-ink-4', tittel: 'Henter …' })
 
-function tall(n, hva, paaTone = 'text-emerald-300/80') {
+function tall(n, hva, paaTone = 'text-aksent-300/80') {
   const kjent = Number.isFinite(n)
   return {
     tekst: tellingMerke(n),
@@ -147,7 +147,7 @@ const noeUkjent = computed(() =>
               :disabled="!layersDirty"
               class="px-3 py-2 rounded-lg border text-left transition"
               :class="layersDirty
-                      ? 'bg-amber-400/20 border-amber-300/50 text-ink active:scale-[0.98]'
+                      ? 'bg-orange-400/20 border-orange-300/50 text-ink active:scale-[0.98]'
                       : 'bg-ink/5 border-ink/5 text-ink-4 cursor-default'">
         <span class="text-[12px]">↺ Nullstill</span>
       </button>

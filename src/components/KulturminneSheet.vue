@@ -198,7 +198,7 @@ function onOpenKulturminnesok() {
                   :disabled="!link"
                   class="mt-4 w-full px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
                          flex items-center gap-2.5 transition
-                         bg-amber-500/[0.12] border-amber-400/35 text-amber-100
+                         bg-orange-500/[0.12] border-orange-400/35 text-orange-100
                          disabled:opacity-40 disabled:active:scale-100">
             <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
                  stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">

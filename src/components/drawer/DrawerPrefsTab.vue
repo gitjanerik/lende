@@ -86,7 +86,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
         <button v-for="v in UNDERLAG_VALG" :key="v.id" @click="ruteUnderlag = v.id"
                 :aria-pressed="ruteUnderlag === v.id"
                 class="flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors"
-                :class="ruteUnderlag === v.id ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                :class="ruteUnderlag === v.id ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
           {{ v.label }}
         </button>
       </div>
@@ -111,9 +111,9 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
         <button type="button" role="switch" :aria-checked="ruteKrav"
                 @click="ruteKrav = !ruteKrav"
                 class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="ruteKrav ? 'bg-emerald-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
-                :class="ruteKrav ? 'left-5' : 'left-0.5'" />
+                :class="ruteKrav ? 'bg-aksent-500' : 'bg-ink/15'">
+          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
+                :class="ruteKrav ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
         </button>
       </label>
 
@@ -128,7 +128,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
         </label>
         <input id="rute-slakk" type="range" v-model.number="ruteSlakk"
                :min="SLAKK_MIN_M" :max="SLAKK_MAKS_M" :step="SLAKK_STEG_M"
-               class="w-full mt-1.5 accent-emerald-600" />
+               class="w-full mt-1.5 accent-aksent-600" />
         <div class="text-[11px] text-ink-3 leading-snug mt-0.5">
           Så nær start, mål og hvert vendepunkt velges korteste vei uansett
           underlag. Går sti og skogsveg om hverandre, gir dette ruten rom til å
@@ -174,7 +174,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
         <button v-for="p in DENSITY_PRESETS" :key="p.id" @click="densityId = p.id"
                 :aria-pressed="densityId === p.id"
                 class="flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors"
-                :class="densityId === p.id ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                :class="densityId === p.id ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
           {{ p.label }}
         </button>
       </div>
@@ -194,9 +194,9 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
         <button type="button" role="switch" :aria-checked="densityApplyToAll"
                 @click="densityApplyToAll = !densityApplyToAll"
                 class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="densityApplyToAll ? 'bg-emerald-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
-                :class="densityApplyToAll ? 'left-5' : 'left-0.5'" />
+                :class="densityApplyToAll ? 'bg-aksent-500' : 'bg-ink/15'">
+          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
+                :class="densityApplyToAll ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
         </button>
       </label>
     </div>
@@ -257,7 +257,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
     </PrefBryterRad>
     <p class="text-[10px] text-ink-4 leading-snug mb-2 px-1">
       Alle tre leses når 3D åpnes, så et bytte slår inn neste gang du går inn i
-      3D-visningen.<span v-if="demoAktiv" class="text-amber-300/90">
+      3D-visningen.<span v-if="demoAktiv" class="text-orange-300/90">
       Vær- og nordlys-demoen overstyrer det ekte varselet så lenge de står på.</span>
     </p>
   </div>

@@ -133,8 +133,8 @@ async function sjekk() {
 .vs-status { font-size: inherit; color: inherit; opacity: 0.85; }
 .vs-oppdater {
   margin-top: 6px; font: inherit; font-weight: 600;
-  color: #fff;
-  background: #15803d;   /* green-700 — samme knapp som banneret i App.vue */
+  color: #1f1a05;
+  background: #ffd84a;   /* primærfargen — samme knapp som banneret i App.vue */
   border: 0; border-radius: 999px; padding: 6px 14px;
   min-height: 32px; cursor: pointer;
 }

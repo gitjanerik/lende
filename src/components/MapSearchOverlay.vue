@@ -122,7 +122,7 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
              Norge:» under — gjør det tydelig at dette er treff INNE i det
              åpne kartet, ikke nye kart. -->
         <div v-if="results.length" class="px-4 pt-4 pb-1.5">
-          <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">I dette kartet</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-aksent-300/90">I dette kartet</span>
         </div>
         <button v-for="(r, index) in results" :key="r.id"
                 :id="`mapsearch-opt-${index}`" role="option"

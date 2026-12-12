@@ -66,7 +66,7 @@ function clear() {
         <button @click="copy"
                 class="flex-1 px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98]"
                 :class="copied
-                        ? 'bg-emerald-500/20 border-emerald-400/50 text-ink'
+                        ? 'bg-aksent-500/20 border-aksent-400/50 text-ink'
                         : 'bg-ink/5 border-ink/10 text-ink-2'">
           {{ copied ? 'Kopiert ✓' : 'Kopier alt' }}
         </button>
@@ -86,7 +86,7 @@ function clear() {
           <div class="text-[9px] text-ink-4 tabular-nums mb-0.5">
             {{ new Date(e.t).toLocaleString('no-NO') }}
           </div>
-          <div class="text-[11px] text-emerald-200/90 font-mono break-all leading-snug">{{ e.msg }}</div>
+          <div class="text-[11px] text-aksent-200/90 font-mono break-all leading-snug">{{ e.msg }}</div>
         </div>
       </div>
     </div>

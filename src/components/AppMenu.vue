@@ -489,8 +489,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   --am-text: #eceade;
   --am-dim: #8d9182;
   --am-line: #2c3026;
-  --am-accent: #1fd18a;
-  --am-on-accent: #06210f;
+  --am-accent: #ffd84a;
+  --am-on-accent: #1f1a05;
+  --am-accent-tekst: #ffd84a;
 
   position: fixed;
   top: 0;
@@ -520,6 +521,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
      360 kulører. Sveipen står i systemAksent.test.js. */
   --am-dim: #616558;
   --am-line: #dcd8c8;
+  /* Gult på papir er 1,3:1; som TEKST og ikon brukes en mørk gulbrun. */
+  --am-accent-tekst: #6b4e00;
 }
 
 /* SYSTEMETS AKSENTFARGE TONER OGSÅ MENYEN (v7.9.9). Den er den største flata i
@@ -531,8 +534,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
    lyshet og får aksentens kulør med et klemt metningstak. Tallene, hvorfor de
    er som de er og kontrast-sveipen står i lib/systemAksent.js (`AKSENT_MENY`),
    som testen måler denne blokka mot. Bare FLATENE tones — `--am-text`,
-   `--am-dim` og den grønne `--am-accent` står, av samme grunn som
-   `--color-ink-*`: det er det som gjør kontrasten målbar, og grønn betyr «gjør
+   `--am-dim` og den gule `--am-accent` står, av samme grunn som
+   `--color-ink-*`: det er det som gjør kontrasten målbar, og gult betyr «gjør
    noe» uansett hvilken farge systemet har. */
 @supports (color: oklch(from AccentColor 0.5 min(c, 0.02) h)) {
   .app-menu {
@@ -702,7 +705,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   width: 26px;
   display: grid;
   place-items: center;
-  color: var(--am-accent);
+  color: var(--am-accent-tekst);
   flex: 0 0 auto;
 }
 .am-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -781,10 +784,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   width: 100%;
   height: 28px;
   background: transparent;
-  accent-color: var(--am-accent);
+  accent-color: var(--am-accent-tekst);
   cursor: pointer;
 }
-.am-size-range:focus-visible { outline: 2px solid var(--am-accent); outline-offset: 2px; }
+.am-size-range:focus-visible { outline: 2px solid var(--am-accent-tekst); outline-offset: 2px; }
 /* Tallet vokser med valget, så prosenten er et eksempel på seg selv.
    `tabular-nums` holder sporet i ro mens man drar — uten den hopper linja
    hver gang sifferbredden endrer seg.
@@ -802,7 +805,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .am-size-verdi {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: var(--am-accent);
+  color: var(--am-accent-tekst);
   line-height: 1.2;
 }
 

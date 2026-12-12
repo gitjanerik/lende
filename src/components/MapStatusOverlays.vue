@@ -148,8 +148,8 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
       <button type="button" @click="$emit('apneNyttKart')"
               class="px-4 py-2 rounded-lg border text-sm active:scale-95"
               :class="isDark
-                      ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-100'
-                      : 'bg-emerald-600 border-emerald-700 text-white'">
+                      ? 'bg-aksent-500/20 border-aksent-400/35 text-aksent-100'
+                      : 'bg-aksent-600 border-aksent-700 text-on-aksent'">
         <span :style="{ zoom: uiTextScale }">Nytt turkart</span>
       </button>
     </div>
@@ -209,9 +209,9 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
          :style="bandStyle">
       <div role="status" aria-live="polite" :style="toastMaks"
            class="pointer-events-auto
-                  rounded-lg backdrop-blur bg-surface/95 border border-amber-400/30
+                  rounded-lg backdrop-blur bg-surface/95 border border-orange-400/30
                   text-ink text-[12px] shadow-2xl flex items-start gap-2 pl-3 pr-1 py-2.5">
-        <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 text-amber-300 shrink-0" fill="none"
+        <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 text-orange-300 shrink-0" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>
           <circle cx="12" cy="8" r="0.6" fill="currentColor"/>
@@ -244,7 +244,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        :style="bandStyle">
     <div role="alert" :style="toastMaks"
          class="pointer-events-auto pl-3 pr-1 py-2
-                rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-slate-300/40
+                rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-slate-300/40
                 text-ink text-[12px] shadow-lg">
       <div class="flex items-start gap-1.5">
         <span class="flex-1 min-w-0 leading-snug pt-0.5"
@@ -277,7 +277,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        :style="bandStyle">
     <div role="status" aria-live="polite" :style="toastMaks"
          class="pointer-events-auto
-                rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-slate-300/40
+                rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-slate-300/40
                 text-ink text-[12px] shadow-lg pl-3 pr-1 py-2">
       <div class="flex items-center gap-1.5">
         <span class="min-w-0 leading-snug" :style="{ zoom: uiTextScale }">Du er utenfor dette kartet.</span>
@@ -303,7 +303,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        så kartet viser bare terreng. Lesbart, med «Prøv på nytt»-knapp. -->
   <div v-if="detailsFailed && !loading" role="status" aria-live="polite"
        class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
-              rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
+              rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-orange-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0 leading-snug" :style="{ zoom: uiTextScale }">
@@ -334,7 +334,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        om og erstatter den. Krever nett (knapp gråes ut offline). -->
   <div v-else-if="mapIsPartial && !partialDismissed && !loading" role="status" aria-live="polite"
        class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
-              rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
+              rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-orange-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0 leading-snug" :style="{ zoom: uiTextScale }">
@@ -366,7 +366,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        rører aldri eksisterende fliser. Krever nett. -->
   <div v-else-if="mosaicGapCount > 0 && !gapsDismissed && !loading" role="status" aria-live="polite"
        class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px]
-              rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
+              rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-orange-300/40
               text-ink text-[12px] shadow-lg p-3">
     <div class="flex items-start gap-2">
       <div class="flex-1 min-w-0 leading-snug" :style="{ zoom: uiTextScale }">
@@ -433,7 +433,7 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
        right-20 + max-w som de andre bannerne i denne filen: klar av knottene. -->
   <div v-else-if="!loading && showLowAccuracy" role="status" aria-live="polite"
        class="absolute bottom-[var(--dokk-fri)] left-3 right-20 z-20 max-w-[420px] px-3 py-2.5
-              rounded-lg backdrop-blur on-accent bg-amber-800/95 border border-amber-300/40
+              rounded-lg backdrop-blur on-accent bg-orange-800/95 border border-orange-300/40
               text-ink text-[12px] shadow-lg flex items-start gap-2">
     <div class="flex-1 min-w-0 leading-snug" :style="{ zoom: uiTextScale }">
       <div class="font-semibold mb-0.5">

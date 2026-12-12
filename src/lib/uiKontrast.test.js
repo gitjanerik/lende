@@ -76,16 +76,30 @@ describe('UI-ens teksthierarki', () => {
 })
 
 describe('faste aksentflater', () => {
-  // De solide aksentknappene og -toastene bærer hvit tekst i BEGGE tema
-  // (.on-accent), så de måles én gang og ikke per tema.
-  it('grønn knapp og gul toast bærer hvit tekst med margin', () => {
-    expect(kontrast('#047857', '#ffffff')).toBeGreaterThanOrEqual(AA_NORMAL)  // emerald-700
-    expect(kontrast('#92400e', '#ffffff')).toBeGreaterThanOrEqual(AA_NORMAL)  // amber-800
+  // Primærfargen er logoens gule og er lys i BEGGE tema, så fylte flater
+  // bærer mørk tekst (`text-on-aksent`, `.on-aksent`) og måles én gang.
+  const PA = '#1f1a05'
+  it('primærfylte flater bærer mørk tekst med margin', () => {
+    for (const fyll of ['#ffd84a', '#f2c832']) {
+      expect(kontrast(fyll, PA)).toBeGreaterThanOrEqual(7)
+    }
   })
 
-  it('emerald-500 og -600 med hvit tekst er ute av kodebasen', () => {
-    // De målte 2,5:1 og 3,8:1. Testen står så de ikke kan snike seg inn igjen.
-    expect(kontrast('#10b981', '#ffffff')).toBeLessThan(AA_NORMAL)
-    expect(kontrast('#059669', '#ffffff')).toBeLessThan(AA_NORMAL)
+  it('varsel-toast og via-knapp bærer hvit tekst', () => {
+    expect(kontrast('#9a3412', '#ffffff')).toBeGreaterThanOrEqual(AA_NORMAL)  // orange-800
+    expect(kontrast('#c2410c', '#ffffff')).toBeGreaterThanOrEqual(AA_NORMAL)  // orange-700
+  })
+
+  it('hvit tekst på primærfargen er ute av kodebasen', () => {
+    expect(kontrast('#ffd84a', '#ffffff')).toBeLessThan(AA_NORMAL)
+  })
+
+  it('primærfargen som TEKST: gul på mørke flater, gulbrun på lyse', () => {
+    for (const flate of ['#0e1116', '#18181b', '#27272a', '#09090b', '#151714', '#22251f']) {
+      expect(kontrast(flate, '#ffd84a')).toBeGreaterThanOrEqual(AA_NORMAL)
+    }
+    for (const flate of ['#efeae0', '#faf8f3', '#ffffff', '#f6f4ea', '#e6e3d5']) {
+      expect(kontrast(flate, '#6b4e00')).toBeGreaterThanOrEqual(AA_NORMAL)
+    }
   })
 })

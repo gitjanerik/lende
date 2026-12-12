@@ -1690,7 +1690,7 @@ function branchLabel(opt, i) {
            for hvorfor. -->
       <div v-if="phase === 'ready' && nordlysDemoPaa && stjernemodus"
            class="relative z-10 px-3 mt-2 flex justify-center">
-        <div class="flex items-center gap-2 rounded-2xl bg-emerald-900/70 backdrop-blur
+        <div class="flex items-center gap-2 rounded-2xl bg-aksent-900/70 backdrop-blur
                     px-3 py-1.5 text-white max-w-full">
           <button @click="nordlysDemoBla(-1)" aria-label="Forrige nordlysstyrke"
                   class="w-7 h-7 shrink-0 rounded-full bg-white/15 flex items-center
@@ -1703,11 +1703,11 @@ function branchLabel(opt, i) {
           <div class="min-w-0 leading-tight">
             <div class="text-xs font-semibold truncate">
               {{ nordlysDemoNaa.navn }}
-              <span class="text-[0.625rem] font-normal text-emerald-200/70 tabular-nums">
+              <span class="text-[0.625rem] font-normal text-aksent-200/70 tabular-nums">
                 {{ nordlysDemoSteg + 1 }}/{{ NORDLYS_STEG.length }} · {{ nordlysDemoIgjen }} s
               </span>
             </div>
-            <div v-if="nordlysDemoNaa.merk" class="text-[0.625rem] text-emerald-100/65 truncate">
+            <div v-if="nordlysDemoNaa.merk" class="text-[0.625rem] text-aksent-100/65 truncate">
               {{ nordlysDemoNaa.merk }}
             </div>
           </div>
@@ -1897,8 +1897,8 @@ function branchLabel(opt, i) {
       </div>
       <div v-else-if="errorText" role="alert"
            class="absolute inset-0 z-20 pointer-events-none flex items-center justify-center p-6">
-        <div class="rounded-xl bg-amber-500/10 border border-amber-300/30 px-4 py-3
-                    text-amber-100/90 text-[0.8125rem] max-w-sm text-center">
+        <div class="rounded-xl bg-orange-500/10 border border-orange-300/30 px-4 py-3
+                    text-orange-100/90 text-[0.8125rem] max-w-sm text-center">
           {{ errorText }}
         </div>
       </div>
@@ -1931,16 +1931,16 @@ function branchLabel(opt, i) {
              `self-start w-fit` holder boksen så smal som innholdet — full bredde
              la et grønt teppe over kartet for to korte knapper. -->
         <div v-if="walking && junction"
-             class="on-accent self-start w-fit max-w-full rounded-md bg-emerald-700 text-white
+             class="on-aksent self-start w-fit max-w-full rounded-md bg-aksent-700 text-on-aksent
                     text-[0.6875rem] shadow-lg px-3 py-2">
-          <div class="text-[0.5625rem] uppercase tracking-wide text-emerald-100/90 mb-1">
+          <div class="text-[0.5625rem] uppercase tracking-wide text-aksent-100/90 mb-1">
             {{ !playing ? 'Kryss — velg vei, eller ▶ for rett fram' : 'Kryss — fortsetter rett fram' }}
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="(opt, i) in junction.options" :key="opt.nodeId"
                     @click="chooseBranch(opt.nodeId)"
                     class="rounded px-2 py-1 text-[0.6875rem] font-medium active:scale-95"
-                    :class="opt.nodeId === junction.chosenNodeId ? 'bg-white text-emerald-700' : 'bg-ink/15'">
+                    :class="opt.nodeId === junction.chosenNodeId ? 'bg-on-aksent text-white' : 'bg-ink/15'">
               {{ branchLabel(opt, i) }}
             </button>
           </div>

@@ -112,9 +112,9 @@ const busyLabel = computed(() =>
              :class="busy ? 'w-fit max-w-[min(26rem,92vw)]' : 'w-full max-w-[420px]'">
           <!-- I arbeid: spinner. Ledig: oppdater-ikon. -->
           <span v-if="busy"
-                class="w-5 h-5 shrink-0 rounded-full border-2 border-emerald-300/30
-                       border-t-emerald-300 animate-spin"/>
-          <svg v-else viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-emerald-300" fill="none"
+                class="w-5 h-5 shrink-0 rounded-full border-2 border-aksent-300/30
+                       border-t-aksent-300 animate-spin"/>
+          <svg v-else viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-aksent-300" fill="none"
                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>
           </svg>
@@ -122,7 +122,7 @@ const busyLabel = computed(() =>
             {{ busy ? busyLabel : 'Ny versjon tilgjengelig' }}
           </span>
           <button v-if="!busy" @click="onUpdate"
-                  class="shrink-0 px-3.5 py-1.5 rounded-lg font-medium bg-emerald-700 text-white
+                  class="shrink-0 px-3.5 py-1.5 rounded-lg font-medium bg-aksent-700 text-on-aksent
                          active:scale-95 transition">
             Oppdater
           </button>

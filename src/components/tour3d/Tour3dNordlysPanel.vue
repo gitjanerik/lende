@@ -60,9 +60,9 @@ const prosentTekst = computed(() => (
 const styrkeFarge = computed(() => {
   const p = d.value.prosent
   if (!Number.isFinite(p) || p < 5) return 'text-white/72'
-  if (p < 15) return 'text-emerald-300/80'
-  if (p < 35) return 'text-emerald-300'
-  return 'text-emerald-400'
+  if (p < 15) return 'text-aksent-300/80'
+  if (p < 35) return 'text-aksent-300'
+  return 'text-aksent-400'
 })
 
 const alder = computed(() => alderMinutter(d.value.observert))

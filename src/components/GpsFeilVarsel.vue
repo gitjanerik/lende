@@ -3,7 +3,7 @@
 //
 // ÉN KOMPONENT FORDI DEN VISES TRE STEDER (v7.8.16): «Lag kart der jeg er» i
 // «Mine kart», «Nytt turkart» i hovedmenyen og utsnitts-velgeren. De hadde hver
-// sin kopi av den samme amber-boksen, og to av dem hadde ingen vei ut — boksen
+// sin kopi av den samme orange-boksen, og to av dem hadde ingen vei ut — boksen
 // ble stående til man lukket hele panelet.
 //
 // TEKSTEN ER ETIKETTEN ALENE, OGSÅ I VELGEREN (v7.8.16). Den bar tidligere rådet
@@ -29,8 +29,8 @@ const emit = defineEmits(['lukk'])
 
 <template>
   <div role="alert"
-       class="px-3 py-2.5 rounded-lg bg-amber-500/[0.12] border border-amber-400/35
-              text-amber-100 text-[0.82em] leading-snug flex items-center gap-2">
+       class="px-3 py-2.5 rounded-lg bg-orange-500/[0.12] border border-orange-400/35
+              text-orange-100 text-[0.82em] leading-snug flex items-center gap-2">
     <span class="flex-1 min-w-0">{{ tekst }}</span>
     <!-- X-en er 28 px og ikke 44: den står inne i en boks, ikke alene på et
          kart, og en knapp på størrelse med halve varselet leses som selve
@@ -39,7 +39,7 @@ const emit = defineEmits(['lukk'])
          veien tilbake fra et valg som nettopp gjorde alt større. -->
     <button type="button" @click="emit('lukk')" aria-label="Skjul varselet"
             class="-mr-1 w-7 h-7 shrink-0 rounded-full flex items-center justify-center
-                   text-amber-200/80 active:bg-amber-400/20 active:scale-95 transition">
+                   text-orange-200/80 active:bg-orange-400/20 active:scale-95 transition">
       <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" />

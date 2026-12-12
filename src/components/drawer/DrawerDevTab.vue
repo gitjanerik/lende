@@ -125,7 +125,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2 mb-1.5">
         <span class="text-ink-3 text-[11px] uppercase tracking-wide">Zoom-LOD</span>
         <span class="text-[11px] tabular-nums"
-              :class="{ 'text-ink-4': zoomTier === 'far', 'text-sky-300': zoomTier === 'mid', 'text-emerald-300': zoomTier === 'near' }">
+              :class="{ 'text-ink-4': zoomTier === 'far', 'text-sky-300': zoomTier === 'mid', 'text-aksent-300': zoomTier === 'near' }">
           {{ (scale || 1).toFixed(2) }}× · {{ zoomTier }}
         </span>
       </div>
@@ -134,7 +134,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
         <span class="text-ink-3 text-[11px] tabular-nums">{{ zoomNearThreshold.toFixed(1) }}×</span>
       </div>
       <input type="range" min="1.5" max="5" step="0.1" v-model.number="zoomNearThreshold"
-             aria-label="Detalj-terskel" class="w-full accent-emerald-400 mb-2"/>
+             aria-label="Detalj-terskel" class="w-full accent-aksent-400 mb-2"/>
       <div class="flex items-center justify-between gap-3 mb-0.5">
         <span class="text-ink-3 text-[11px]">Navne-budsjett (far/mid/near)</span>
         <span class="text-ink-3 text-[11px] tabular-nums">{{ nameBudgetFar }}/{{ nameBudgetMid }}/{{ nameBudgetNear }}</span>
@@ -144,7 +144,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <input type="range" min="40" max="250" step="10" v-model.number="nameBudgetMid"
              aria-label="Navne-budsjett mellomnivå" class="w-full accent-sky-400"/>
       <input type="range" min="80" max="500" step="10" v-model.number="nameBudgetNear"
-             aria-label="Navne-budsjett detalj" class="w-full accent-emerald-400"/>
+             aria-label="Navne-budsjett detalj" class="w-full accent-aksent-400"/>
       <button @click="resetLodTuning"
               class="mt-1.5 w-full px-3 py-1.5 rounded-lg text-[11px] border
                      bg-ink/5 border-ink/10 text-ink-2 active:scale-[0.98]">
@@ -185,7 +185,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <button @click="toggleCull()"
               class="px-2 py-1 rounded-md border text-[11px] active:scale-[0.98]"
               :class="cullDisabled
-                      ? 'bg-amber-400/20 border-amber-300/50 text-amber-200'
+                      ? 'bg-orange-400/20 border-orange-300/50 text-orange-200'
                       : 'bg-ink/5 border-ink/10 text-ink-2'">
         {{ cullDisabled ? 'AV — slå på' : 'Slå av' }}
       </button>
@@ -214,7 +214,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">Sjøkart-WFS</span>
         <span class="text-[11px]"
-              :class="meta?.sjokartStatus?.state === 'ok' ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.sjokartStatus?.state === 'ok' ? 'text-ink-3' : 'text-orange-300/80'">
           {{ sjokartStatusText }}
         </span>
       </div>
@@ -228,7 +228,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
          ark: bygd-med ≠ kjørende versjon → bygg kartet på nytt. -->
     <div v-if="meta" class="flex items-baseline justify-between gap-2 mb-2 px-1">
       <span class="text-ink-4 text-[11px]">Kart bygd med</span>
-      <span class="text-[11px]" :class="metaAppVersionText === appVersion ? 'text-ink-3' : 'text-amber-300/80'">
+      <span class="text-[11px]" :class="metaAppVersionText === appVersion ? 'text-ink-3' : 'text-orange-300/80'">
         {{ metaAppVersionText === appVersion ? `v${metaAppVersionText}` : `${metaAppVersionText ? 'v' + metaAppVersionText : 'eldre enn v1.0.47'} — app kjører v${appVersion}; bygg på nytt for ferske data` }}
       </span>
     </div>
@@ -240,7 +240,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">NVE-innsjø</span>
         <span class="text-[11px] text-right break-all"
-              :class="meta?.nveInnsjoStatus?.state === 'ok' ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.nveInnsjoStatus?.state === 'ok' ? 'text-ink-3' : 'text-orange-300/80'">
           {{ nveInnsjoStatusText }}
         </span>
       </div>
@@ -249,7 +249,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">OSM</span>
         <span class="text-[11px] text-right break-all"
-              :class="meta?.osmStatus?.kilde === 'fliser' ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.osmStatus?.kilde === 'fliser' ? 'text-ink-3' : 'text-orange-300/80'">
           {{ osmStatusTekst }}
         </span>
       </div>
@@ -261,7 +261,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">Turrutebasen</span>
         <span class="text-[11px] text-right break-all"
-              :class="meta?.turruteStatus?.state === 'ok' ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.turruteStatus?.state === 'ok' ? 'text-ink-3' : 'text-orange-300/80'">
           {{ turruteStatusText }}
         </span>
       </div>
@@ -272,7 +272,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">N50-sti</span>
         <span class="text-[11px] text-right break-all"
-              :class="meta?.n50StiStatus?.state === 'ok' ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.n50StiStatus?.state === 'ok' ? 'text-ink-3' : 'text-orange-300/80'">
           {{ n50StiStatusText }}
         </span>
       </div>
@@ -289,7 +289,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-ink-4 text-[11px]">Kyst-gate</span>
         <span class="text-[11px] text-right break-all"
-              :class="meta?.kystStatus?.kyst ? 'text-ink-3' : 'text-amber-300/80'">
+              :class="meta?.kystStatus?.kyst ? 'text-ink-3' : 'text-orange-300/80'">
           {{ kystStatusText }}
         </span>
       </div>
@@ -314,7 +314,7 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
     <button @click="toggleMykRot"
             class="w-full px-3 py-2 rounded-lg border text-[12px] active:scale-[0.98] mb-1"
             :class="mykRotAv
-                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-200'
+                    ? 'bg-orange-400/20 border-orange-300/50 text-orange-200'
                     : 'bg-ink/5 border-ink/10 text-ink-2'">
       {{ mykRotAv ? 'Myk tekstrotasjon: AV' : 'Myk tekstrotasjon: PÅ' }}
     </button>

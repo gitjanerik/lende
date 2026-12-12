@@ -205,7 +205,7 @@ function sampleSvg(category, code) {
       <span class="text-sm font-semibold uppercase tracking-wide"
             :class="isDark ? 'text-white/75' : 'text-zinc-500'">Tema</span>
       <select v-model="currentTheme" aria-label="Tema for tegnforklaringen"
-              class="min-w-0 max-w-full rounded-lg text-xs px-2 py-1.5 border focus:outline-none focus:ring-1 focus:ring-emerald-400
+              class="min-w-0 max-w-full rounded-lg text-xs px-2 py-1.5 border focus:outline-none focus:ring-1 focus:ring-aksent-400
                      [&>option]:text-zinc-900 [&>option]:bg-white"
               :class="isDark ? 'bg-white/10 text-white border-white/10' : 'bg-white text-zinc-800 border-zinc-300'">
         <optgroup v-for="s in sections" :key="s.key" :label="s.label">

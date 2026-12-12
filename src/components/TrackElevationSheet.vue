@@ -135,7 +135,7 @@ function formatDuration(ms) {
         </div>
       </template>
       <template v-else>
-        <div class="rounded-md bg-amber-500/10 border border-amber-300/30 px-3 py-3 text-amber-100/90 text-[12px]">
+        <div class="rounded-md bg-orange-500/10 border border-orange-300/30 px-3 py-3 text-orange-100/90 text-[12px]">
           Høydeprofil ikke tilgjengelig — DEM kunne ikke leses for dette kartet.
         </div>
       </template>

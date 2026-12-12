@@ -33,6 +33,15 @@
   --color-modal: #09090b;      /* modalvinduer (AppModal) — mørkt: som overlay */
   --color-ink: #ffffff;        /* tekst/kant/flate-base (var white) */
 
+  /* Primærfargen: logoens gule (#ffd84a, favicon.svg). 400–700 ER logofargen, så hver fylt
+     knapp har nøyaktig den; fylte flater er lyse i begge temaer og bærer derfor ALLTID mørk
+     tekst (`text-on-aksent`), aldri hvit. */
+  --color-aksent-50: #fffbe6;  --color-aksent-100: #fff4c2; --color-aksent-200: #ffec9c;
+  --color-aksent-300: #ffe273; --color-aksent-400: #ffd84a; --color-aksent-500: #ffd84a;
+  --color-aksent-600: #ffd84a; --color-aksent-700: #ffd84a; --color-aksent-800: #9a7a08;
+  --color-aksent-900: #6b5406; --color-aksent-950: #3d3003;
+  --color-on-aksent: #1f1a05;
+
   /* Semantiske teksttokens (v6.5.48). `text-ink/55` o.l. var HIERARKI skrevet
      som opasitet, og opasitet er ikke tema-nøytral: hvit på #0e1116 gir 6,1:1
      ved 55 %, mens #1c1917 på papirtonen gir 3,8:1 — samme klasse, bestått i
@@ -52,9 +61,9 @@
 :root {
   /* Pil-fargen på kanthåndtakene (MapEdgeHandles) — grønn i betydningen
      «ny/legg til», samme semantikk som ellers i appen. Egen token fordi den er
-     tema-avhengig: på mørk overlay-flate trengs en lys grønn (green-400), på
-     lys papirflate en mettet mørk (green-600), ellers forsvinner den. */
-  --pil-farge: #4ade80;
+     tema-avhengig: på mørk overlay-flate primærgul, på lys papirflate en
+     mørk gulbrun, ellers forsvinner den. */
+  --pil-farge: #ffd84a;
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -66,7 +75,7 @@
   --color-overlay: #ffffff;
   --color-modal: #f6f4ea;      /* modalvinduer matcher hovedmenyens papirtone (--am-bg) */
   --color-ink: #1c1917;        /* varm mørk blekk */
-  --pil-farge: #15803d;        /* green-700 — lesbar mot papirtonen */
+  --pil-farge: #6b4e00;        /* lesbar mot papirtonen */
   /* Behold anti-force-dark: temaet ER lyst, så «only light» er ærlig og
      hindrer at nettleseren auto-inverterer kart-SVG-en. */
   color-scheme: only light;
@@ -85,8 +94,9 @@
      nesten alle bærer en opasitet (`/60`–`/90`) som spiser kontrasten videre;
      en 600-tone ville vært lesbar bare uten opasitet. */
   --color-sky-50: #075985;       --color-sky-100: #075985;      --color-sky-200: #0369a1;
-  --color-emerald-50: #065f46;   --color-emerald-100: #065f46;  --color-emerald-200: #047857;
+  --color-aksent-50: #6b4e00;    --color-aksent-100: #6b4e00;   --color-aksent-200: #7a5a00;
   --color-amber-50: #92400e;     --color-amber-100: #92400e;    --color-amber-200: #b45309;
+  --color-orange-50: #9a3412;    --color-orange-100: #9a3412;   --color-orange-200: #c2410c;
   --color-rose-50: #9f1239;      --color-rose-100: #9f1239;     --color-rose-200: #be123c;
   --color-red-50: #991b1b;       --color-red-100: #991b1b;      --color-red-200: #b91c1c;
   --color-lime-50: #3f6212;      --color-lime-100: #3f6212;     --color-lime-200: #4d7c0f;
@@ -94,8 +104,9 @@
   --color-slate-100: #1e293b;    --color-slate-200: #334155;
 
   --color-sky-300: #075985;      --color-sky-400: #075985;
-  --color-emerald-300: #065f46;  --color-emerald-400: #065f46;
+  --color-aksent-300: #6b4e00;   --color-aksent-400: #6b4e00;
   --color-amber-300: #92400e;    --color-amber-400: #92400e;
+  --color-orange-300: #9a3412;   --color-orange-400: #9a3412;
   --color-rose-300: #9f1239;     --color-rose-400: #9f1239;
   --color-red-300: #991b1b;      --color-red-400: #991b1b;
   --color-lime-300: #3f6212;     --color-lime-400: #3f6212;
@@ -162,20 +173,22 @@ html { background: var(--color-app); }
    bakgrunnen er farget i BEGGE tema, så innholdet skal alltid være lyst
    (hvit tekst + pale aksent-skygger) — uavhengig av UI-tema. `.on-accent`
    pinner ink til hvit og aksent-100/200 til sine originale pale verdier, så
-   `text-ink`/`bg-ink/x`/`text-emerald-100` osv. rendrer lyst-på-farge i lyst
+   `text-ink`/`bg-ink/x`/`text-aksent-100` osv. rendrer lyst-på-farge i lyst
    tema også (mørkt tema er allerede slik → uendret). Motsatsen av den globale
    100/200-remappingen, som gjelder TONEDE (lys-på-lys) info-paneler. */
 .on-accent {
   --color-ink: #ffffff;
-  --color-emerald-50: #ecfdf5; --color-emerald-100: #d1fae5; --color-emerald-200: #a7f3d0;
+  --color-aksent-50: #fffbe6; --color-aksent-100: #fff4c2; --color-aksent-200: #ffec9c;
   --color-sky-50: #f0f9ff;     --color-sky-100: #e0f2fe;     --color-sky-200: #bae6fd;
   --color-amber-50: #fffbeb;   --color-amber-100: #fef3c7;   --color-amber-200: #fde68a;
+  --color-orange-50: #fff7ed;  --color-orange-100: #ffedd5;  --color-orange-200: #fed7aa;
   --color-rose-50: #fff1f2;    --color-rose-100: #ffe4e6;    --color-rose-200: #fecdd3;
   --color-lime-50: #f7fee7;    --color-lime-100: #ecfccb;    --color-lime-200: #d9f99d;
   --color-pink-50: #fdf2f8;    --color-pink-100: #fce7f3;    --color-pink-200: #fbcfe8;
-  --color-emerald-300: #6ee7b7; --color-emerald-400: #34d399;
+  --color-aksent-300: #ffe273; --color-aksent-400: #ffd84a;
   --color-sky-300: #7dd3fc;     --color-sky-400: #38bdf8;
   --color-amber-300: #fcd34d;   --color-amber-400: #fbbf24;
+  --color-orange-300: #fdba74;  --color-orange-400: #fb923c;
   --color-rose-300: #fda4af;    --color-rose-400: #fb7185;
   --color-lime-300: #bef264;    --color-lime-400: #a3e635;
   --color-pink-300: #f9a8d4;    --color-pink-400: #f472b6;
@@ -183,12 +196,28 @@ html { background: var(--color-app); }
   --color-slate-300: #cbd5e1;   --color-slate-400: #94a3b8;
   /* Teksthierarkiet må snus tilbake her av samme grunn som --color-ink:
      bakgrunnen er farget i BEGGE tema, så en mørk «ink-3» ville lagt
-     stone-600 på emerald-600. */
+     stone-600 på aksent-600. */
   --color-ink-2: #d4d4d8;
   --color-ink-3: #a1a1aa;
   --color-ink-4: #90909a;
   --color-focus-ring: #ffffff;
   --color-border-strong: #a1a1aa;
+}
+
+/* Paneler fylt med PRIMÆRFARGEN. Den er lys i begge temaer, så innholdet er
+   alltid mørkt — motsatt av `.on-accent`, som er for mørke fyll. */
+.on-aksent {
+  --color-ink: #1f1a05;
+  --color-ink-2: #2e2708;
+  --color-ink-3: #3d340c;
+  --color-ink-4: #4a4010;
+  --color-aksent-50: #3d3003;  --color-aksent-100: #3d3003; --color-aksent-200: #3d3003;
+  --color-aksent-300: #3d3003; --color-aksent-400: #3d3003;
+  --color-orange-50: #7c2d12;  --color-orange-100: #7c2d12; --color-orange-200: #7c2d12;
+  --color-orange-300: #7c2d12; --color-orange-400: #7c2d12;
+  --color-focus-ring: #1f1a05;
+  --color-border-strong: #4a4010;
+  color: var(--color-on-aksent);
 }
 
 /* iOS-statuslinje-høyde (notch/Dynamic Island) i frittstående app-modus.
@@ -295,7 +324,7 @@ html { background: var(--color-app); }
    fjernet; denne regelen er gulvet under resten.
 
    `:where()` gjør spesifisiteten NULL med vilje: komponenter som har sitt eget
-   ring (emerald-omrisset i kartlista, `focus:ring-*` i tema- og
+   ring (aksent-omrisset i kartlista, `focus:ring-*` i tema- og
    tegnforklaringsfanen) skal fortsatt vinne. Fargen er `--color-ink`, altså
    hvit på mørk flate og blekk på lys — samme mekanikk som plassholder-regelen
    under. */

@@ -70,7 +70,7 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
       <input type="range" :min="MAP_SIZE_MIN_KM" :max="MAP_SIZE_MAX_KM" step="1"
              v-model.number="mapSizeSlider"
              aria-label="Kartstørrelse i km (bredde på nye kart)"
-             class="w-full accent-emerald-400 cursor-pointer mt-1.5" />
+             class="w-full accent-aksent-400 cursor-pointer mt-1.5" />
       <div class="flex justify-between text-[10px] text-ink-4 tabular-nums mt-1 px-0.5">
         <span>{{ MAP_SIZE_MIN_KM }} km</span>
         <span>{{ MAP_SIZE_MAX_KM }} km</span>
@@ -86,7 +86,7 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
                         cursor-pointer select-none list-none active:opacity-70
                         [&::-webkit-details-marker]:hidden
                         focus-visible:outline-2 focus-visible:outline-offset-2
-                        focus-visible:outline-emerald-400 rounded">
+                        focus-visible:outline-aksent-400 rounded">
           <svg viewBox="0 0 24 24" class="w-3 h-3 transition-transform group-open:rotate-90"
                fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
                stroke-linejoin="round" aria-hidden="true">
@@ -112,7 +112,7 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
                 :aria-pressed="mapFormat === opt.value"
                 class="flex-1 min-w-[6.5rem] rounded-md px-1 py-1.5 text-[12px] font-medium
                        transition-colors leading-tight"
-                :class="mapFormat === opt.value ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                :class="mapFormat === opt.value ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
           {{ opt.label }}
         </button>
       </div>
@@ -130,7 +130,7 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
                 :aria-pressed="effectiveEq === eq"
                 class="flex-1 rounded-md px-1 py-1.5 text-[12px] font-medium transition-colors tabular-nums
                        disabled:opacity-35 disabled:cursor-not-allowed"
-                :class="effectiveEq === eq ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                :class="effectiveEq === eq ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
           {{ eq }} m
         </button>
       </div>
@@ -170,9 +170,9 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
               :aria-pressed="globalReliefEnabled"
               :aria-label="globalReliefEnabled ? 'Slå av relieff' : 'Slå på relieff'"
               class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-              :class="globalReliefEnabled ? 'bg-emerald-500' : 'bg-ink/15'">
-        <span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
-              :class="globalReliefEnabled ? 'left-5' : 'left-0.5'" />
+              :class="globalReliefEnabled ? 'bg-aksent-500' : 'bg-ink/15'">
+        <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
+              :class="globalReliefEnabled ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
       </button>
     </div>
     <p class="text-ink-4 text-[10px] mt-1">v{{ APP_VERSION }}</p>

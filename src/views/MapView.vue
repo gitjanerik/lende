@@ -2747,8 +2747,9 @@ function onRemoveVia(i) {
   sti.removeVia(i)
   renderRoutes()
 }
-// Farge på sikte/bekreft-knapp: gul i via-modus, grønn ved startvalg.
-const stiPickColor = computed(() => (sti.mode.value === 'pickingVia' ? '#f59e0b' : '#16a34a'))
+// Siktet tegnes PÅ kartet og beholder grønt for start: gult forsvinner mot
+// et kremgult ark.
+const stiPickColor = computed(() => (sti.mode.value === 'pickingVia' ? '#c2410c' : '#16a34a'))
 
 // Høydemeter A→B: ren høydeforskjell mellom start- og målpunktet (DEM-sampla
 // i samme svg-meter-rom som rutene). Rute-uavhengig — som luftlinja — så den
@@ -3651,9 +3652,9 @@ onUnmounted(() => {
                       : sti.mode.value === 'pickingDest' ? onConfirmDest()
                       : sti.mode.value === 'pickingOrigin' ? onConfirmLoopOrigin()
                       : onConfirmStart()"
-              class="px-5 py-3 rounded-full text-white text-[14px] font-semibold
+              class="px-5 py-3 rounded-full text-[14px] font-semibold
                      shadow-lg active:scale-95 flex items-center gap-2"
-              :class="sti.mode.value === 'pickingVia' ? 'bg-amber-500' : 'bg-emerald-600'">
+              :class="sti.mode.value === 'pickingVia' ? 'bg-orange-700 text-white' : 'bg-aksent-500 text-on-aksent'">
         <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 6 L9 17 L4 12"/>
