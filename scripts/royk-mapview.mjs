@@ -7340,13 +7340,37 @@ const SJEKKER = [
           .click({ timeout: 10_000 })
         const modal = page.locator('[role="dialog"][aria-label="Mine kart"]')
         await modal.waitFor({ state: 'visible', timeout: 10_000 })
-        const pille = modal.locator('span[title*="stjernemerke"]')
+        const pille = modal.locator('button[title*="stjernemerke"]')
         await pille.first().waitFor({ state: 'visible', timeout: 10_000 })
         const tekst = (await pille.first().innerText()).trim()
         if (!tekst.endsWith('1')) throw new Error(`ventet «1» i pilla, fant «${tekst}»`)
 
-        await page.keyboard.press('Escape')
-        return `ring i kartet (${ring.farge}, ${ring.bredde} px), pille med 1 i Mine kart`
+        // v9.0.34: pilla er en knapp som åpner kartet zoomet inn på første
+        // stjernemerke. Kartet i lista ER det vi står i, så ruta endrer seg
+        // ikke — nettopp tilfellet en query-basert bestilling ville mistet.
+        // Avstanden mellom de to markørene (200 m i terrenget) er zoomen.
+        const avstand = () => evalMedTak(page, () => {
+          const midt = (id) => {
+            const r = document.querySelector(`[data-kulturminne-id="${id}"] circle`).getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          }
+          const a = midt('royk-1'), b = midt('royk-2')
+          return { px: Math.hypot(a.x - b.x, a.y - b.y), a, w: innerWidth, h: innerHeight }
+        })
+        const for_ = await avstand()
+        await pille.first().click({ timeout: 10_000 })
+        await modal.waitFor({ state: 'hidden', timeout: 10_000 })
+        await page.waitForTimeout(1500)
+        const etter = await avstand()
+        if (!(etter.px > for_.px * 1.5)) {
+          throw new Error(`stjerna zoomet ikke inn: 200 m var ${Math.round(for_.px)} px, er ${Math.round(etter.px)} px`)
+        }
+        if (Math.abs(etter.a.x - etter.w / 2) > etter.w * 0.3 || Math.abs(etter.a.y - etter.h / 2) > etter.h * 0.3) {
+          throw new Error(`stjernemerket står ikke midt i bildet: (${Math.round(etter.a.x)}, ${Math.round(etter.a.y)}) av ${etter.w} × ${etter.h}`)
+        }
+
+        return `ring i kartet (${ring.farge}, ${ring.bredde} px), pille med 1 i Mine kart, `
+          + `og et trykk zoomer inn (200 m: ${Math.round(for_.px)} → ${Math.round(etter.px)} px)`
       } finally {
         await rydd().catch(() => {})
       }

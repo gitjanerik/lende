@@ -9,10 +9,18 @@ import { updateMap } from '../lib/mapStorage.js'
 import {
   KILDE_BRUKER, KILDE_FREDET,
   minneNokkel, harStjerne, veksleStjerne, stjerneAntall, stjerneRingFarge,
-  stjerneRingSkala, RING_MM,
+  stjerneRingSkala, RING_MM, forsteStjerneIKartet,
 } from '../lib/stjerneminner.js'
 
 const NS = 'http://www.w3.org/2000/svg'
+
+// Engangs-bestilling fra «Mine kart»: åpne kartet zoomet inn på første
+// stjernemerke. En ref og ikke en query, fordi en push til ruta man alt står i
+// er en no-op og kartvisningen ville aldri fått beskjeden.
+export const stjerneFokus = ref(null)
+export function bestillStjerneFokus(kartId) {
+  stjerneFokus.value = kartId ? { id: kartId } : null
+}
 
 export function useStjerneminner({ svgHostRef, mapId, isDark }) {
   const stjerner = ref([])
@@ -166,5 +174,27 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
     for (const ring of svg.querySelectorAll('.stjerne-ring')) settRingSkala(ring)
   }
 
-  return { stjerner, antall, kanLagre, load, erStjernet, veksle, merkAlle, settZoom }
+  function elementFor(svg, nokkel) {
+    const [kilde, ...rest] = nokkel.split(':')
+    const attr = kilde === KILDE_FREDET ? 'data-fredet-id' : 'data-kulturminne-id'
+    return svg.querySelector(`[${attr}="${CSS.escape(rest.join(':'))}"]`)
+  }
+
+  /**
+   * Posisjonen til første stjernemerke i kartet, i SVG-meter. `undefined` når
+   * laget det hører til ikke er bygget ennå, `null` når ingen merker står der.
+   */
+  function forsteIKartet() {
+    const svg = svgHostRef.value?.querySelector('svg')
+    if (!svg) return undefined
+    const ferdig = (n) => (n.startsWith(`${KILDE_FREDET}:`)
+      ? !!svg.querySelector('#fredet-km-layer')
+      : !!svg.querySelector('[data-kulturminne-id], #km-fallback-layer'))
+    const nokkel = forsteStjerneIKartet(stjerner.value, (n) => !!elementFor(svg, n), ferdig)
+    if (!nokkel) return nokkel
+    const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(elementFor(svg, nokkel).getAttribute('transform') || '')
+    return m ? { nokkel, x: +m[1], y: +m[2] } : null
+  }
+
+  return { stjerner, antall, kanLagre, load, erStjernet, veksle, merkAlle, settZoom, forsteIKartet }
 }
