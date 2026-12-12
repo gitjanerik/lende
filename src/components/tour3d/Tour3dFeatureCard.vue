@@ -9,6 +9,7 @@ import { hentNaalInfo, kildeNavn, kildeKreditt } from '../../lib/stedsInfo.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useUiTextScale } from '../../composables/useUiTextScale.js'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
+import Tour3dTypeIkon from './Tour3dTypeIkon.vue'
 
 const { uiTextScale } = useUiTextScale()
 
@@ -28,11 +29,6 @@ const TYPE_LABELS = {
   // Turens egne punkter — trykkbare nåler i 3D, ikke severdigheter.
   veipunkt: 'Turens punkt', parkering: 'Utfartsparkering', rast: 'Rasteplass',
   dyp: 'Største dyp',
-}
-const TYPE_ICONS = {
-  topp: '⛰️', vann: '💧', sted: '📍', hytte: '🏠', kirke: '⛪',
-  naturreservat: '🌿', kulturminne: '🏛️', vannstasjon: '💦', 'område': '🗺️',
-  veipunkt: '🚩', parkering: '🅿️', rast: '🧺',
 }
 
 const nveLatest = ref(null)
@@ -99,13 +95,7 @@ function fmtObs(o, unit, digits = 1) {
          class="rounded-xl bg-black/60 backdrop-blur-md text-white p-3 max-w-sm w-full
                 border border-white/10 shadow-xl pointer-events-auto">
       <div class="flex items-start gap-2.5">
-        <svg v-if="feature.type === 'dyp'" data-ikon-dykk viewBox="0 0 24 24" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-             aria-hidden="true" class="w-6 h-6 shrink-0 mt-0.5">
-          <path d="M5.5 8h10a2 2 0 0 1 2 2v3a3 3 0 0 1-3 3h-2l-2-2.5-2 2.5h-2a3 3 0 0 1-3-3v-3a2 2 0 0 1 2-2z"/>
-          <path d="M12.5 20h4a4 4 0 0 0 4-4V4"/>
-        </svg>
-        <div v-else class="text-2xl leading-none mt-0.5">{{ TYPE_ICONS[feature.type] ?? '📍' }}</div>
+        <Tour3dTypeIkon :type="feature.type" class="w-6 h-6 shrink-0 mt-0.5" />
         <div class="min-w-0 flex-1" :style="{ zoom: uiTextScale }">
           <div class="font-semibold text-sm leading-tight truncate">{{ feature.name }}</div>
           <div class="text-[0.6875rem] text-white/78">{{ subtitle }}</div>
