@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.38: «Lag turkart» viker faktisk for tastaturet
+
+Bunnknappen i «Nytt turkart» sto fortsatt oppe med tastaturet åpent på Android. Målingen i v9.0.37 sammenliknet `innerHeight` med `visualViewport.height`, men appen ber om `interactive-widget=resizes-content`, så begge krymper likt og differansen er null. Tastaturet oppdages nå ved at høyden har falt mer enn 140 px fra den største som er sett på samme skjermbredde, mens et tekstfelt har fokus. Røyk-sjekken simulerer nå det Android faktisk gjør (begge høydene krymper) og ville vært rød på den gamle målingen. Kortet ved «Største dyp» i dykket har fått en tegnet dykkermaske med snorkel i stedet for emojien, som på Android ble vist som en person.
+
+---
+
 ## 2026-12-12 — v9.0.37: Nytt turkart: kart-ikoner i format, slider for høydekurver, og bunnknappen viker for tastaturet
 
 Format-knappene i «Nytt turkart» viste arkets form som et tomt omriss, som leses som en avkrysningsboks. Ikonet er nå et lite kartark i riktig form med to høydekurver i, likt for alle tre, og knappene er smale nok til å stå på én rad også inne i modalen på en telefon. Høydekurvene velges med en slider med fem steg (5, 10, 20, 25, 50 m) i stedet for fem knapper; stegene som bredden ikke tillater er tonet ned, håndtaket stopper på gulvet, og linja under sier hvilken bredde det neste steget krever. «Lag turkart»-baren skjules mens skjermtastaturet er oppe (målt på `visualViewport`), så søketreffene og skjemaet får plassen — den kommer tilbake når tastaturet lukkes.

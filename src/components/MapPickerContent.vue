@@ -268,23 +268,33 @@ const ekviHint = computed(() => {
 })
 
 // Med tastaturet oppe er det bare en stripe igjen av skjemaet, og en fast
-// bunnknapp tar halvparten av den. Chrome på Android krymper bare
-// visualViewport (ikke innerHeight) for tastaturet, så det er den vi måler.
+// bunnknapp tar halvparten av den. index.html ber om
+// interactive-widget=resizes-content, så innerHeight krymper SAMMEN med
+// visualViewport og differansen mellom dem er null på Android. Vi måler
+// derfor mot den største høyden sett på denne bredden.
 const tastaturOppe = ref(false)
+let fullHoyde = 0
+let fullBredde = 0
 function maalTastatur() {
   const vv = window.visualViewport
+  const h = vv ? vv.height : window.innerHeight
+  if (window.innerWidth !== fullBredde) { fullBredde = window.innerWidth; fullHoyde = 0 }
+  fullHoyde = Math.max(fullHoyde, h, window.innerHeight)
   const el = document.activeElement
   const skriver = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
     && !['range', 'checkbox', 'radio', 'button'].includes(el.type)
-  tastaturOppe.value = skriver && !!vv && window.innerHeight - vv.height > 140
+  tastaturOppe.value = skriver && fullHoyde - h > 140
 }
 onMounted(() => {
+  maalTastatur()
   window.visualViewport?.addEventListener('resize', maalTastatur)
+  window.addEventListener('resize', maalTastatur)
   document.addEventListener('focusin', maalTastatur)
   document.addEventListener('focusout', maalTastatur)
 })
 onBeforeUnmount(() => {
   window.visualViewport?.removeEventListener('resize', maalTastatur)
+  window.removeEventListener('resize', maalTastatur)
   document.removeEventListener('focusin', maalTastatur)
   document.removeEventListener('focusout', maalTastatur)
 })
