@@ -7,7 +7,7 @@
 // Verten eier ramme og scroll; her ligger innholdet. «Lag turkart» navigerer til
 // det nye kartet, og verten rives ned av rute-endringen.
 import { ryddForeldreloseFliser } from '../lib/tileCache.js'
-import { ref, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useNominatim } from '../composables/useNominatim.js'
 import { useSpeechInput } from '../composables/useSpeechInput.js'
@@ -63,9 +63,9 @@ const customName = ref('')
 // Lista er den samme som i useMapSizePreference (MAP_FORMAT_OPTIONS) — se
 // v6.5.46-merknaden der for hvorfor skjerm-aspektet og undertekstene falt bort.
 const FORMAT_OPTIONS = [
-  { value: 'square',   label: 'Kvadratisk', b: 1.5,  h: 1.5 },
-  { value: 'staaende', label: 'Stående',    b: 1.15, h: 1.6 },
-  { value: 'liggende', label: 'Liggende',   b: 1.6,  h: 1.15 },
+  { value: 'square',   label: 'Kvadratisk', b: 22, h: 22, kurver: 'M1 14c4-5 7 2 10-2s6-6 10-3M5 21c2-3 5-4 8-3' },
+  { value: 'staaende', label: 'Stående',    b: 18, h: 25, kurver: 'M1 15c3-5 6 2 8-2s5-5 8-3M4 24c2-3 4-4 7-3' },
+  { value: 'liggende', label: 'Liggende',   b: 25, h: 18, kurver: 'M1 11c5-5 8 2 12-2s7-5 11-3M6 17c2-3 6-4 9-3' },
 ]
 const format = ref('square')
 // «Del kart og sted»-invitasjoner bærer avsenderens aspekt (?asp=) så
@@ -243,6 +243,51 @@ const EQUIDISTANCE_OPTIONS = EQUIDISTANSE_VALG
 // (lib/equidistanceRules).
 const minEquidistance = computed(() => minEquidistanceForWidthKm(halfKm.value * 2))
 const widthHintFor = breddeHintFor
+
+// Slideren holder INDEKSEN i lista; en verdi under bredde-gulvet klemmes opp,
+// så håndtaket stopper der gulvet går i stedet for å love en verdi som ikke
+// bygges.
+const ekviIndeks = computed({
+  get: () => Math.max(0, EQUIDISTANCE_OPTIONS.findIndex((o) => o.value === equidistanceM.value)),
+  set: (i) => {
+    const v = EQUIDISTANCE_OPTIONS[i]?.value ?? equidistanceM.value
+    equidistanceM.value = Math.max(v, minEquidistance.value)
+  },
+})
+// Ikke v-model: klemmes verdien tilbake til den den alt hadde, endres ingen
+// reaktiv verdi, og håndtaket ville blitt stående under gulvet.
+function settEkvi(e) {
+  ekviIndeks.value = Number(e.target.value)
+  e.target.value = ekviIndeks.value
+}
+const ekviHint = computed(() => {
+  const sperret = EQUIDISTANCE_OPTIONS.filter((o) => o.value < minEquidistance.value)
+  if (!sperret.length) return ''
+  const v = sperret[sperret.length - 1].value
+  return widthHintFor(v).replace(/^Krever/, `${v} m krever`)
+})
+
+// Med tastaturet oppe er det bare en stripe igjen av skjemaet, og en fast
+// bunnknapp tar halvparten av den. Chrome på Android krymper bare
+// visualViewport (ikke innerHeight) for tastaturet, så det er den vi måler.
+const tastaturOppe = ref(false)
+function maalTastatur() {
+  const vv = window.visualViewport
+  const el = document.activeElement
+  const skriver = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')
+    && !['range', 'checkbox', 'radio', 'button'].includes(el.type)
+  tastaturOppe.value = skriver && !!vv && window.innerHeight - vv.height > 140
+}
+onMounted(() => {
+  window.visualViewport?.addEventListener('resize', maalTastatur)
+  document.addEventListener('focusin', maalTastatur)
+  document.addEventListener('focusout', maalTastatur)
+})
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener('resize', maalTastatur)
+  document.removeEventListener('focusin', maalTastatur)
+  document.removeEventListener('focusout', maalTastatur)
+})
 
 // Auto-bump ekvidistanse n&aring;r bredde &oslash;kes forbi en grense og
 // gjeldende valg blir ulovlig.
@@ -947,27 +992,22 @@ onMounted(() => {
              class="text-[11px] text-ink-4 uppercase tracking-wide">Høydekurver</div>
         <div class="text-[13px] font-medium tabular-nums">hver {{ equidistanceM }} m</div>
       </div>
-      <!-- Knapperad som SER ut som et valg må også være det for en skjermleser:
-           uten radiogroup/aria-checked annonseres fire uavhengige knapper og
-           ingenting sier hvilken som gjelder. -->
-      <!-- Flex-wrap med `min-w`, som Format-raden: fem valg i et fast rutenett
-           gir en ensom knapp nederst, og raden bryter pent ved 200 % tekst. -->
-      <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby="mappicker-ekvi-etikett">
-        <button v-for="opt in EQUIDISTANCE_OPTIONS" :key="opt.value"
-                role="radio" :aria-checked="equidistanceM === opt.value"
-                :disabled="controlsLocked || opt.value < minEquidistance"
-                :title="opt.value < minEquidistance ? widthHintFor(opt.value) : opt.desc"
-                @click="equidistanceM = opt.value"
-                class="flex-1 min-w-[3.25rem] px-2 py-2.5 rounded-md border text-[12px] font-medium
-                       active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-40"
-                :class="equidistanceM === opt.value
-                        ? 'bg-aksent-500/15 border-aksent-400/70 text-aksent-100'
-                        : 'bg-ink/5 border-ink/10 text-ink-3'">
-          {{ opt.label }}
-        </button>
+      <input type="range" min="0" :max="EQUIDISTANCE_OPTIONS.length - 1" step="1"
+             :value="ekviIndeks" @input="settEkvi" data-ekvi-skyv
+             aria-labelledby="mappicker-ekvi-etikett"
+             :aria-valuetext="`hver ${equidistanceM} m`"
+             :disabled="controlsLocked"
+             class="w-full accent-slate-400 disabled:opacity-50 disabled:cursor-not-allowed" />
+      <!-- Stegene står under håndtakets stopp: sporet er smalere enn raden med
+           en halv håndtaksbredde i hver ende, derav polstringen. -->
+      <div class="flex justify-between px-[2px] text-[11px] tabular-nums mt-1" aria-hidden="true">
+        <span v-for="opt in EQUIDISTANCE_OPTIONS" :key="opt.value"
+              class="w-8 text-center first:text-left last:text-right"
+              :class="opt.value === equidistanceM ? 'text-aksent-100 font-semibold'
+                      : opt.value < minEquidistance ? 'text-ink-4 opacity-40' : 'text-ink-4'">{{ opt.value }}</span>
       </div>
       <div class="text-[10px] text-ink-4 mt-1.5">
-        {{ EQUIDISTANCE_OPTIONS.find(o => o.value === equidistanceM)?.desc }}
+        {{ EQUIDISTANCE_OPTIONS.find(o => o.value === equidistanceM)?.desc }}<template v-if="ekviHint"> · {{ ekviHint }}</template>
       </div>
     </div>
 
@@ -986,19 +1026,24 @@ onMounted(() => {
                 role="radio" :aria-checked="format === opt.value"
                 :disabled="controlsLocked"
                 @click="format = opt.value"
-                class="flex-1 min-w-[5.5rem] px-2 pt-3 pb-2 rounded-lg border text-[13px] font-medium
+                class="flex-1 min-w-[4.9rem] px-1 pt-3 pb-2 rounded-lg border text-[13px] font-medium
                        flex flex-col items-center gap-1.5
                        active:scale-95 transition text-center
                        disabled:cursor-not-allowed disabled:opacity-40"
                 :class="format === opt.value
                         ? 'bg-aksent-500/15 border-aksent-400/70 text-aksent-100'
                         : 'bg-ink/5 border-ink/10 text-ink-3'">
-          <!-- Arkets form i miniatyr; boksen er like høy for alle tre, så
-               etikettene står på samme linje. -->
-          <span class="h-[1.6em] flex items-center" aria-hidden="true">
-            <span class="block rounded-[2px] border-[1.5px] border-current"
-                  :class="format === opt.value ? 'bg-aksent-500/30' : ''"
-                  :style="{ width: opt.b + 'em', height: opt.h + 'em' }"></span>
+          <!-- Et lite kartark i riktig form, med to høydekurver: uten dem
+               leses omrisset som en avkrysningsboks. -->
+          <span class="h-[1.9em] flex items-center" aria-hidden="true">
+          <svg :viewBox="`0 0 ${opt.b} ${opt.h}`"
+               :style="{ width: `${opt.b / 13}em`, height: `${opt.h / 13}em` }"
+               fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true">
+            <rect x="1" y="1" :width="opt.b - 2" :height="opt.h - 2" rx="2.5"
+                  :fill="format === opt.value ? 'currentColor' : 'none'" fill-opacity="0.18" />
+            <path :d="opt.kurver" stroke-width="1.3" />
+          </svg>
           </span>
           <span>{{ opt.label }}</span>
         </button>
@@ -1014,7 +1059,8 @@ onMounted(() => {
        snarvei, den er en vegg. Ved 150/200 % ruller den med som siste rad, der
        den uansett er ett drag unna, og trefflista (z-40) maler over den så en
        rad alltid er synlig mens man skriver. -->
-  <div class="p-4 pb-4 bg-surface/95 backdrop-blur border-t border-ink/10"
+  <div v-show="!tastaturOppe" data-bygg-bar
+       class="p-4 pb-4 bg-surface/95 backdrop-blur border-t border-ink/10"
        :class="uiTextScale <= 1.25 ? 'sticky bottom-0 z-30' : ''">
     <button @click="generateMap" :disabled="buildState !== 'idle' && buildState !== 'error'"
             class="w-full py-4 rounded-xl text-on-aksent font-semibold flex items-center justify-center gap-2

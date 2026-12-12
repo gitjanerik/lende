@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.37: Nytt turkart: kart-ikoner i format, slider for høydekurver, og bunnknappen viker for tastaturet
+
+Format-knappene i «Nytt turkart» viste arkets form som et tomt omriss, som leses som en avkrysningsboks. Ikonet er nå et lite kartark i riktig form med to høydekurver i, likt for alle tre, og knappene er smale nok til å stå på én rad også inne i modalen på en telefon. Høydekurvene velges med en slider med fem steg (5, 10, 20, 25, 50 m) i stedet for fem knapper; stegene som bredden ikke tillater er tonet ned, håndtaket stopper på gulvet, og linja under sier hvilken bredde det neste steget krever. «Lag turkart»-baren skjules mens skjermtastaturet er oppe (målt på `visualViewport`), så søketreffene og skjemaet får plassen — den kommer tilbake når tastaturet lukkes.
+
+---
+
 ## 2026-12-12 — v9.0.36: Hovedmenyen har tre valg, og «Mine kart» er bare lista
 
 Det var utydelig at «Mine kart» også var stedet man søkte opp og lagde et nytt kart. Søkefeltet, mikrofonen, GPS-knappen og «Flere valg» er derfor tatt ut av «Mine kart», som nå bare er lista, import og sletting. Hovedmenyen har i stedet tre valg øverst: **«Nytt turkart»** (fylt, øverst) åpner skjemaet med søk, navn, forhåndsvisning, bredde, høydekurver og format; **«Kart der du står»** er merket «Snarvei», tegnet som omriss og sier «Krever GPS · bygger 8 × 8 km med en gang»; og **«Mine kart»**. Forsiden har fått en egen «Nytt turkart»-knapp over lista. I skjemaet er hjelpeteksten ved forhåndsvisningen skrevet om («Flytt og zoom utsnittet direkte i kartet»), valgknappene for høydekurver og format er høyere og gule når de er valgt, de tre formatene står på én rad og viser arkets form som et lite ikon over navnet, og kildelinja er kortet ned. Tema-valgene heter «Lys» og «Mørk».
