@@ -409,6 +409,33 @@ try {
     nytt200.formatSol === 0, `overflyt ${nytt200.formatSol} px`)
   sjekk('Nytt turkart: «Lag turkart» slipper bunnen over 125 %',
     nytt200.festet === 'static', `position: ${nytt200.festet}`)
+
+  // Tastaturet kan ikke åpnes i en hodeløs nettleser, så sjekken later som:
+  // visualViewport krymper mens søkefeltet har fokus, og bunnknappen skal vike.
+  const tastatur = await sN.evaluate(async () => {
+    const vent = () => new Promise((r) => setTimeout(r, 150))
+    const bar = document.querySelector('[role="dialog"] [data-bygg-bar]')
+    const ekte = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height')
+    Object.defineProperty(visualViewport, 'height', { get: () => innerHeight - 300, configurable: true })
+    document.getElementById('mappicker-sok').focus()
+    visualViewport.dispatchEvent(new Event('resize'))
+    await vent()
+    const skjult = getComputedStyle(bar).display === 'none'
+    Object.defineProperty(visualViewport, 'height', ekte)
+    visualViewport.dispatchEvent(new Event('resize'))
+    await vent()
+    return { skjult, tilbake: getComputedStyle(bar).display !== 'none' }
+  })
+  sjekk('Nytt turkart: «Lag turkart» viker mens tastaturet er oppe, og kommer tilbake',
+    tastatur.skjult && tastatur.tilbake, `skjult=${tastatur.skjult}, tilbake=${tastatur.tilbake}`)
+  const ekvi = await sN.evaluate(() => {
+    const el = document.querySelector('[role="dialog"] [data-ekvi-skyv]')
+    el.value = '0'
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    return { verdi: el.value, tekst: el.getAttribute('aria-valuetext') }
+  })
+  sjekk('Nytt turkart: høydekurve-slideren stopper på bredde-gulvet',
+    ekvi.verdi === '2' && ekvi.tekst === 'hver 20 m', `indeks ${ekvi.verdi}, «${ekvi.tekst}»`)
   await sN.evaluate(() => localStorage.removeItem('lende-ui-text-scale'))
   await sN.close()
 
