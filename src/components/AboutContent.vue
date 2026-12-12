@@ -300,11 +300,6 @@ function tilPersonvern() {
         henter Lende siste <strong class="text-ink">vannføring, vannstand og
         vanntemperatur</strong> fra NVE, med lenke videre til stasjonens side.
       </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Det gjør turen til litt av en oppdagelsesferd — hva heter tjernet, hva
-        slags skog går du gjennom, hvor kaldt er elva? En morsom måte å orientere
-        seg og bli kjent med landskapet du beveger deg i.
-      </p>
       <p class="text-[12px] leading-relaxed text-sky-100/70 border-t border-ink/10 pt-2.5 mt-1">
         <strong class="text-ink">Fungerer offline:</strong> kartene du lager
         lagres på enheten og virker uten dekning. Å bygge et <em>nytt</em> kart
