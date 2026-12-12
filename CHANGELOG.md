@@ -1,6 +1,6 @@
 ## 2026-12-12 — v9.0.38: «Lag turkart» viker faktisk for tastaturet
 
-Bunnknappen i «Nytt turkart» sto fortsatt oppe med tastaturet åpent på Android. Målingen i v9.0.37 sammenliknet `innerHeight` med `visualViewport.height`, men appen ber om `interactive-widget=resizes-content`, så begge krymper likt og differansen er null. Tastaturet oppdages nå ved at høyden har falt mer enn 140 px fra den største som er sett på samme skjermbredde, mens et tekstfelt har fokus. Røyk-sjekken simulerer nå det Android faktisk gjør (begge høydene krymper) og ville vært rød på den gamle målingen.
+Bunnknappen i «Nytt turkart» sto fortsatt oppe med tastaturet åpent på Android. Målingen i v9.0.37 sammenliknet `innerHeight` med `visualViewport.height`, men appen ber om `interactive-widget=resizes-content`, så begge krymper likt og differansen er null. Tastaturet oppdages nå ved at høyden har falt mer enn 140 px fra den største som er sett på samme skjermbredde, mens et tekstfelt har fokus. Røyk-sjekken simulerer nå det Android faktisk gjør (begge høydene krymper) og ville vært rød på den gamle målingen. Kortet ved «Største dyp» i dykket har fått en tegnet dykkermaske med snorkel i stedet for emojien, som på Android ble vist som en person.
 
 ---
 
