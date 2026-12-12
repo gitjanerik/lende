@@ -781,10 +781,15 @@ opsjon liggende er en stille datatap-vei), og hele Fritt lende-blokka i
 
 ## Viktig arkitektur-merknad — «Nytt turkart» spør om GPS, «Mine kart» bygger
 
-Raden i hovedmenyen (v7.8.14) er delt på tvers av to komponenter, og delingen er
-et valg som er lett å «rydde» bort i begge retninger. **Fra v9.0.2 er den ØVERST
-i menyen og en fylt CTA** (`.am-cta` i `.am-primary`), med «Mine kart»
-(`.am-kart`) og installer-knappen under — den er appens ene hovedhandling:
+**FRA v9.0.36 HAR MENYEN TRE VALG ØVERST, og navnene er byttet om:** «Nytt
+turkart» (`.am-nytt`, fylt) åpner SKJEMAET (`MapPickerContent`, arket `nytt`);
+GPS-snarveien heter «Kart der du står» (`.am-snarvei`, omriss, merket «Snarvei»);
+og «Mine kart» (`.am-kart`) er BARE lista — søkefeltet, pin-knappen og «Flere
+valg» i `MapLibrary` er slettet, og `open-picker`-eventen med dem. Der avsnittene
+under sier «Nytt turkart»-raden, er det snarveien de beskriver.
+
+Snarveien (v7.8.14) er delt på tvers av to komponenter, og delingen er et valg
+som er lett å «rydde» bort i begge retninger:
 
 **`AppMenu` henter POSISJONEN.** En avvist tillatelse skal sies der knappen står
 — et svar et annet sted enn spørsmålet leses ikke — så `getCurrentPosition` bor

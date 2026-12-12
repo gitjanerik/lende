@@ -163,41 +163,47 @@ try {
   await sov(900)
   await sM.locator('button[aria-label="Åpne meny"]').click()
   await sov(500)
-  // «NYTT TURKART» ER MENYENS CTA FRA v9.0.2: øverst, i aksentfargen, og den
-  // eneste knappen i menyen med fylt flate. Sjekken måler rekkefølgen i DOM-en
-  // og at flata faktisk er fylt — en CTA som har mistet fargen er en vanlig rad.
+  // MENYEN HAR TRE VALG ØVERST (v9.0.36): «Nytt turkart» (fylt, åpner skjemaet),
+  // GPS-snarveien (omriss) og «Mine kart». Sjekken måler rekkefølgen i DOM-en
+  // og at bare den første er fylt.
   const meny = await sM.evaluate(() => {
     const tekst = (el) => el.innerText.replace(/\s*\n\s*/g, ' · ').trim()
-    const cta = document.querySelector('.am-cta')
+    const cta = document.querySelector('.am-nytt')
+    const snarvei = document.querySelector('.am-snarvei')
     const kart = document.querySelector('.am-kart')
     const forste = cta?.closest('.am-primary')?.querySelector('button')
     return {
       cta: cta ? tekst(cta) : '',
       kart: kart ? tekst(kart) : '',
-      ctaForst: !!cta && forste === cta
-        && !!kart && !!(cta.compareDocumentPosition(kart) & Node.DOCUMENT_POSITION_FOLLOWING),
+      snarvei: snarvei ? tekst(snarvei) : '',
+      ctaForst: !!cta && forste === cta && !!snarvei && !!kart
+        && !!(cta.compareDocumentPosition(snarvei) & Node.DOCUMENT_POSITION_FOLLOWING)
+        && !!(snarvei.compareDocumentPosition(kart) & Node.DOCUMENT_POSITION_FOLLOWING),
       fylt: cta ? getComputedStyle(cta).backgroundColor : '',
+      snarveiFlate: snarvei ? getComputedStyle(snarvei).backgroundColor : '',
       alt: document.querySelector('.app-menu')?.innerText ?? '',
     }
   })
-  sjekk('hovedmenyen har «Nytt turkart» med størrelse og kilde',
-    /^Nytt turkart · \d+ × \d+ km · fra din posisjon$/.test(meny.cta),
-    meny.cta || 'fant ingen CTA')
-  sjekk('«Nytt turkart» står øverst som fylt CTA, foran «Mine kart»',
-    meny.ctaForst && /^Mine kart/.test(meny.kart) && !/rgba\(0, 0, 0, 0\)|transparent/.test(meny.fylt),
-    `først=${meny.ctaForst}, flate=${meny.fylt}, så «${meny.kart}»`)
+  sjekk('GPS-snarveien sier at den er en snarvei, krever GPS og hvor stort kartet blir',
+    /^Kart der du står\s*·?\s*Snarvei · Krever GPS · bygger \d+ × \d+ km med en gang$/i.test(meny.snarvei),
+    meny.snarvei || 'fant ingen snarvei')
+  sjekk('«Nytt turkart» står øverst som eneste fylte knapp, foran snarveien og «Mine kart»',
+    meny.ctaForst && /^Nytt turkart/.test(meny.cta) && /^Mine kart/.test(meny.kart)
+      && !/rgba\(0, 0, 0, 0\)|transparent/.test(meny.fylt)
+      && /rgba\(0, 0, 0, 0\)|transparent/.test(meny.snarveiFlate),
+    `rekkefølge=${meny.ctaForst}, flate=${meny.fylt}, snarvei=${meny.snarveiFlate}`)
   sjekk('hovedmenyen har verken Fritt lende eller ruter igjen',
     !/Fritt lende|Mine ruter|Ny rute|Ruteplanlegger/.test(meny.alt), 'ingen slike rader')
 
   await sM.evaluate(() => {
     navigator.geolocation.getCurrentPosition = (_ok, feil) => feil({ code: 1, message: 'denied' })
   })
-  await sM.locator('.am-cta').click()
+  await sM.locator('.am-snarvei').click()
   await sov(400)
   const varsel = await sM.evaluate(() => {
     const el = document.querySelector('[role="alert"]')
     if (!el) return null
-    const cta = document.querySelector('.am-cta').getBoundingClientRect()
+    const cta = document.querySelector('.am-snarvei').getBoundingClientRect()
     const kart = document.querySelector('.am-kart').getBoundingClientRect()
     const r = el.getBoundingClientRect()
     return {
@@ -234,7 +240,7 @@ try {
     await sM.evaluate(() => {
       navigator.geolocation.getCurrentPosition = (_ok, feil) => feil({ code: 1, message: 'denied' })
     })
-    await sM.locator('.am-cta').click()
+    await sM.locator('.am-snarvei').click()
     await sov(400)
     return sM.evaluate(() => {
       const el = document.querySelector('[role="alert"] span')
@@ -375,9 +381,7 @@ try {
   await sov(700)
   await sN.locator('button[aria-label="Åpne meny"]').click()
   await sov(400)
-  await sN.locator('.am-kart').click()
-  await sov(700)
-  await sN.locator('[role="dialog"] button', { hasText: 'Flere valg' }).first().click()
+  await sN.locator('.am-nytt').click()
   await sov(900)
   const nytt200 = await sN.evaluate(() => {
     const rute = [...document.querySelectorAll('[role="dialog"] div.aspect-square')]

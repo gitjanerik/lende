@@ -10,11 +10,6 @@ import MapLibrary from '../components/MapLibrary.vue'
 const { uiTextScale } = useUiTextScale()
 const router = useRouter()
 
-// «Flere valg» ender her. v6.5.45: `?gps=1` er borte — søkefeltets grønne pin
-// bygger nå kartet på stedet, den navigerer ikke hit.
-function apnePicker() {
-  router.push('/nytt')
-}
 </script>
 
 <template>
@@ -45,7 +40,17 @@ function apnePicker() {
          Siden scroller selv (ingen indre overflow-container), så mobil-nettleserens
          adressefelt oppfører seg normalt. Global tekststørrelse skalerer flaten. -->
     <main class="mx-auto w-full max-w-[700px] px-4 pt-4 pb-32" :style="{ zoom: uiTextScale }">
-      <MapLibrary @open-picker="apnePicker" />
+      <button type="button" data-hjem-nytt @click="router.push('/nytt')"
+              class="w-full mb-3 px-4 py-3 rounded-lg bg-aksent-500 text-on-aksent
+                     text-[15px] font-semibold flex items-center justify-center gap-2
+                     active:scale-[0.99]">
+        <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>
+        </svg>
+        Nytt turkart
+      </button>
+      <MapLibrary />
     </main>
   </div>
 </template>

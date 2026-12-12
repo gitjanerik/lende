@@ -63,9 +63,9 @@ const customName = ref('')
 // Lista er den samme som i useMapSizePreference (MAP_FORMAT_OPTIONS) — se
 // v6.5.46-merknaden der for hvorfor skjerm-aspektet og undertekstene falt bort.
 const FORMAT_OPTIONS = [
-  { value: 'square',   label: 'Kvadratisk' },
-  { value: 'staaende', label: 'Stående' },
-  { value: 'liggende', label: 'Liggende' },
+  { value: 'square',   label: 'Kvadratisk', b: 1.5,  h: 1.5 },
+  { value: 'staaende', label: 'Stående',    b: 1.15, h: 1.6 },
+  { value: 'liggende', label: 'Liggende',   b: 1.6,  h: 1.15 },
 ]
 const format = ref('square')
 // «Del kart og sted»-invitasjoner bærer avsenderens aspekt (?asp=) så
@@ -819,7 +819,7 @@ onMounted(() => {
                    after:bg-white peer-checked:after:bg-on-aksent after:shadow-md after:transition-transform
                    peer-checked:after:translate-x-[15px]"></span>
       <span class="text-[12px] text-ink-3 leading-snug">
-        Dra kartet for å plassere, pinch / scroll for størrelse
+        Flytt og zoom utsnittet direkte i kartet
       </span>
     </label>
 
@@ -958,10 +958,10 @@ onMounted(() => {
                 :disabled="controlsLocked || opt.value < minEquidistance"
                 :title="opt.value < minEquidistance ? widthHintFor(opt.value) : opt.desc"
                 @click="equidistanceM = opt.value"
-                class="flex-1 min-w-[3.25rem] px-2 py-1.5 rounded-md border text-[11px] font-medium
+                class="flex-1 min-w-[3.25rem] px-2 py-2.5 rounded-md border text-[12px] font-medium
                        active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-40"
                 :class="equidistanceM === opt.value
-                        ? 'bg-slate-400/20 border-slate-300/60 text-slate-100'
+                        ? 'bg-aksent-500/15 border-aksent-400/70 text-aksent-100'
                         : 'bg-ink/5 border-ink/10 text-ink-3'">
           {{ opt.label }}
         </button>
@@ -986,12 +986,20 @@ onMounted(() => {
                 role="radio" :aria-checked="format === opt.value"
                 :disabled="controlsLocked"
                 @click="format = opt.value"
-                class="flex-1 min-w-[6.5rem] px-2 py-1.5 rounded-md border text-[12px] font-medium
+                class="flex-1 min-w-[5.5rem] px-2 pt-3 pb-2 rounded-lg border text-[13px] font-medium
+                       flex flex-col items-center gap-1.5
                        active:scale-95 transition text-center
                        disabled:cursor-not-allowed disabled:opacity-40"
                 :class="format === opt.value
-                        ? 'bg-slate-400/20 border-slate-300/60 text-slate-100'
+                        ? 'bg-aksent-500/15 border-aksent-400/70 text-aksent-100'
                         : 'bg-ink/5 border-ink/10 text-ink-3'">
+          <!-- Arkets form i miniatyr; boksen er like høy for alle tre, så
+               etikettene står på samme linje. -->
+          <span class="h-[1.6em] flex items-center" aria-hidden="true">
+            <span class="block rounded-[2px] border-[1.5px] border-current"
+                  :class="format === opt.value ? 'bg-aksent-500/30' : ''"
+                  :style="{ width: opt.b + 'em', height: opt.h + 'em' }"></span>
+          </span>
           <span>{{ opt.label }}</span>
         </button>
       </div>
@@ -1032,7 +1040,7 @@ onMounted(() => {
       {{ buildError }}
     </div>
     <div class="mt-3 text-[10px] text-ink-4 text-center">
-      Kartdata fra OpenStreetMap (ODbL), bakt månedlig — Overpass når flisene ikke svarer.
+      Kartdata fra Kartverket og OpenStreetMap (ODbL).
       <span class="text-ink-4">·</span>
       <button @click="router.push({ name: 'kart-vis', params: { id: 'vardasen' } })"
               class="underline decoration-dotted underline-offset-2 hover:text-ink-2 transition">

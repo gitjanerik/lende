@@ -90,7 +90,7 @@ const mineKartMeta = computed(() => mapsSummary(maps.value))
 const { mapSizeKm } = useMapSizePreference()
 const nyttKartBredde = computed(() => mapSizeKm.value ?? DEFAULT_MAP_WIDTH_KM)
 const nyttKartMeta = computed(() =>
-  `${nyttKartBredde.value} × ${nyttKartBredde.value} km · fra din posisjon`)
+  `Krever GPS · bygger ${nyttKartBredde.value} × ${nyttKartBredde.value} km med en gang`)
 
 const gpsLeter = ref(false)
 const gpsFeil = ref('')          // '' = ingen boks. X-en setter den tilbake hit.
@@ -129,9 +129,9 @@ function nyttTurkart({ apneVedFeil = false } = {}) {
 
 // ── Utseende ─────────────────────────────────────────────────────────────────
 const THEMES = [
-  { value: 'lyst', label: 'Lyst',
+  { value: 'lyst', label: 'Lys',
     d: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 2.5v2m0 15v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2.5 12h2m15 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4' },
-  { value: 'mørkt', label: 'Mørkt', d: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z' },
+  { value: 'mørkt', label: 'Mørk', d: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z' },
   { value: 'auto', label: 'Auto', d: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z' },
 ]
 // TEKSTSTØRRELSEN ER ET SPENN, IKKE FIRE KNAPPER (v7.8.4). Fire samtidige valg
@@ -200,7 +200,7 @@ async function onInstall() {
 // «Mine kart» — ellers ville halvparten oppført seg på den ene måten.
 const sheet = ref(null)   // 'kart' | 'nytt' | 'om' | null
 
-// «Nytt kart»-skjemaet har to innganger — menyens «+» og «Flere valg».
+// «Nytt kart»-skjemaet har to innganger — menyens «Nytt turkart» og ruta /nytt.
 // v6.5.45: den tredje er borte. Søkefeltets grønne pin bygger nå kartet der den
 // står, så flagget som ba dette skjemaet hente posisjonen hadde ingen avsender
 // igjen.
@@ -232,9 +232,6 @@ function openSheet(name) {
   close()
 }
 
-function apnePicker() {
-  sheet.value = 'nytt'
-}
 
 // Lukk ved rute-endring (f.eks. maskinvare-tilbake) og på Escape. Modalen kan
 // nå stå åpen uten menyen, så den må ryddes her også.
@@ -291,31 +288,47 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
       <div class="am-scroll">
         <div class="am-primary">
-          <!-- «Nytt turkart» er HELE flata én knapp: pluss-tegnet til høyre er
-               en del av den, ikke en knapp til med samme handling. -->
-          <button type="button" class="am-cta" :aria-busy="gpsLeter" @click="nyttTurkart()">
+          <!-- Den vanlige veien til et nytt kart og menyens ene fylte flate:
+               søk, størrelse, format og forhåndsvisning før «Lag turkart». -->
+          <button type="button" class="am-cta am-nytt" @click="openSheet('nytt')">
             <span class="am-cta-icon">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 21.5s7-6.2 7-11.5a7 7 0 1 0-14 0c0 5.3 7 11.5 7 11.5Z" />
-                <circle cx="12" cy="10" r="2.6" />
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" />
               </svg>
             </span>
             <span class="am-cta-tekst">
               <span class="am-cta-tittel">Nytt turkart</span>
+              <span class="am-cta-meta">Søk opp et sted, velg størrelse og format</span>
+            </span>
+            <svg class="am-cta-pluss" viewBox="0 0 24 24" width="22" height="22" fill="none"
+                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+
+          <!-- Snarveien forbi skjemaet: GPS-fix og et kart i standardstørrelsen.
+               Omriss og ikke fyll, så den leses som nummer to ved siden av
+               knappen over. -->
+          <button type="button" class="am-cta am-snarvei" :aria-busy="gpsLeter" @click="nyttTurkart()">
+            <span class="am-cta-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="6.5" />
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+                <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+              </svg>
+            </span>
+            <span class="am-cta-tekst">
+              <span class="am-cta-tittel">Kart der du står
+                <span class="am-snarvei-merke">Snarvei</span></span>
               <!-- `is-svar` er ikke pynt: i liggende skjules meta-linjene for
                    å spare høyde, men «Finner posisjonen din …» er SVARET på
-                   trykket man nettopp gjorde — skjules det, ser knappen ut til
-                   å ikke gjøre noe mens GPS-en jobber. -->
+                   trykket man nettopp gjorde. -->
               <span class="am-cta-meta" :class="{ 'is-svar': gpsLeter }">{{
                 gpsLeter ? 'Finner posisjonen din …' : nyttKartMeta }}</span>
             </span>
-            <!-- Mens GPS-en leter blir plusset en spinner: trykket er tatt imot. -->
             <span v-if="gpsLeter" class="am-cta-spinner" aria-hidden="true"></span>
-            <svg v-else class="am-cta-pluss" viewBox="0 0 24 24" width="22" height="22" fill="none"
-                 stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
-              <path d="M12 5.5v13M5.5 12h13" />
-            </svg>
           </button>
 
           <!-- Varselet står RETT UNDER knappen det gjelder, ikke øverst i
@@ -464,7 +477,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <AppModal :open="sheet === 'kart'" title="Mine kart" @close="sheet = null">
     <div class="px-4 py-4">
       <MapLibrary :show-install="false" :bygg-fra="byggFraPos"
-                  @open-picker="apnePicker"
                   @navigert="sheet = null" />
     </div>
   </AppModal>
@@ -626,8 +638,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   padding-bottom: calc(max(env(safe-area-inset-bottom, 0px), 18px) + 32px);
 }
 
-/* ── «Nytt turkart» og «Mine kart» ──
-   Handlingsknappen er menyens eneste fylte grønne flate. Teksten er hardkodet
+/* ── «Nytt turkart», GPS-snarveien og «Mine kart» ──
+   «Nytt turkart» er menyens eneste fylte flate. Teksten er hardkodet
    `--am-on-accent` og ikke `--am-text`: aksenten er lys i begge temaer. */
 .am-primary { display: flex; flex-direction: column; gap: 10px; }
 .am-cta {
@@ -687,6 +699,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .am-cta-tittel { font-size: 1.12em; font-weight: 700; letter-spacing: -0.005em; }
 .am-cta-meta { font-size: 0.78em; opacity: 0.82; }
 .am-cta-pluss { flex: 0 0 auto; }
+.am-snarvei {
+  padding: 13px 16px;
+  background: transparent;
+  color: var(--am-text);
+  border: 1.5px solid color-mix(in srgb, var(--am-accent-tekst) 55%, transparent);
+  box-shadow: none;
+}
+.am-snarvei .am-cta-icon { color: var(--am-accent-tekst); }
+.am-snarvei .am-cta-tittel { font-size: 1.02em; font-weight: 600; }
+.am-snarvei .am-cta-meta { opacity: 1; color: var(--am-dim); }
+.am-snarvei-merke {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  color: var(--am-accent-tekst);
+  font-size: 0.66em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 0.12em;
+  white-space: nowrap;
+}
 
 .am-row {
   display: flex;
