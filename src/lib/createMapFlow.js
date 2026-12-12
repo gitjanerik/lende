@@ -22,7 +22,7 @@ import { apneByggeOkt } from './buildSvgClient.js'
 import { fetchN50Water } from './n50Fetcher.js'
 import { fetchNveLakePolygons } from './nveLakeFetcher.js'
 import { fetchKulturminner } from './kulturminneFetcher.js'
-import { fetchTurruteRoutes, turruteElementsFrom, fetchSkiloyper, skiloypeElementsFrom } from './turrutebasenFetcher.js'
+import { fetchTurruteRoutes, turruteElementsFrom, fetchSkiloyper, skiloypeElementsFrom, fetchTurruteFliser } from './turrutebasenFetcher.js'
 import { fetchN50StiLinjer, n50StiElementerFra, fetchN50VegLinjer, n50VegTilElementer } from './n50StiFetcher.js'
 import { fjernGrovOsm } from './linjeDedup.js'
 import { fetchN50Areal, fetchN50Vann } from './n50ArealFetcher.js'
@@ -506,24 +506,25 @@ export async function buildMapFromCenter({
       return []
     })
   }))
-  // Merkede fotruter (Kartverkets Turrutebasen). Fyrt parallelt med Overpass;
-  // uttynningen mot OSM-stiene skjer i assembleAndBuildFull når begge er inne,
-  // så WFS-en aldri ligger på kritisk sti. Feiler aldri hardt → [].
+  // Fotruter og skiløyper (Kartverkets Turrutebasen) fra bakte fliser (v9.0.32).
+  // WFS-en spørres bare når flisene ikke kan svare (null), og da med sitt eget
+  // korte budsjett i assembleAndBuildFull. Feiler aldri hardt.
   let turruteStatus = null
-  const turruteP = timeAsync('turrute', fetchTurruteRoutes(bbox, {
+  const turFlisP = timeAsync('turrute', fetchTurruteFliser(bbox, { signal }).catch(e => {
+    console.warn('Turrute-fliser ikke tilgjengelig:', e?.message ?? e)
+    return null
+  }))
+  const turruteP = turFlisP.then(flis => flis ? [] : fetchTurruteRoutes(bbox, {
     signal, onStatus: s => { turruteStatus = s },
-  }).catch(e => {
+  })).catch(e => {
     console.warn('Turrutebasen ikke tilgjengelig:', e?.message ?? e)
     turruteStatus = { state: 'feil', message: String(e?.message ?? e) }
     return []
-  }))
-  // Skiløypene fra samme WFS (v7.9.19) — egen spørring, samme restbudsjett.
-  // Hentes uansett om lysløype-laget er på: laget er en visnings-bryter, og et
-  // kart bygget uten løypene kunne ikke fått dem ved å slå laget på etterpå.
-  const skiloypeP = timeAsync('turrute-ski', fetchSkiloyper(bbox, { signal }).catch(e => {
+  })
+  const skiloypeP = turFlisP.then(flis => flis ? [] : fetchSkiloyper(bbox, { signal })).catch(e => {
     console.warn('Turrutebasen-skiløyper ikke tilgjengelig:', e?.message ?? e)
     return []
-  }))
+  })
   // N50-stinettet fra statiske fliser. Fyres parallelt; uttynningen mot OSM
   // OG Turrutebasen skjer i assembleAndBuildFull når alt er inne. Feiler aldri
   // hardt — er flisene ikke bakt, blir kartet som før.
@@ -861,19 +862,30 @@ export async function buildMapFromCenter({
       }
       return v
     })
-    const [sjokart, kulturminner, turruteRoutes, n50StiLinjer, n50Areal, n50Rivers, skiloyper] = await Promise.all([
+    const turruterMedBudsjett = async () => {
+      const flis = await withHardTimeout(turFlisP, SEKUNDAER_BUDSJETT_MS, null, 'Turrute-fliser (restbudsjett)')
+      if (flis) {
+        turruteStatus = { state: 'ok', ruter: flis.fot.length, kilde: 'fliser' }
+        return flis
+      }
+      const [fot, ski] = await Promise.all([
+        budsjett(turruteP, [], 'Turrutebasen (restbudsjett)',
+          () => { turruteStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } },
+          TURRUTE_BUDSJETT_MS),
+        budsjett(skiloypeP, [], 'Turrutebasen-ski (restbudsjett)', undefined, TURRUTE_BUDSJETT_MS),
+      ])
+      return { fot, ski }
+    }
+    const [sjokart, kulturminner, { fot: turruteRoutes, ski: skiloyper }, n50StiLinjer, n50Areal, n50Rivers] = await Promise.all([
       budsjett(sjokartPromise, { ...EMPTY_SJOKART, timedOut: true }, 'Sjøkart (restbudsjett)'),
       budsjett(kulturminneP, [], 'Kulturminner (restbudsjett)'),
-      budsjett(turruteP, [], 'Turrutebasen (restbudsjett)',
-        () => { turruteStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } },
-        TURRUTE_BUDSJETT_MS),
+      turruterMedBudsjett(),
       budsjett(n50StiP, [], 'N50-sti (restbudsjett)',
         () => { n50StiStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
       budsjett(n50ArealP, [], 'N50-areal (restbudsjett)',
         () => { n50ArealStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
       budsjett(n50VannP, [], 'N50-vann (restbudsjett)',
         () => { n50VannStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
-      budsjett(skiloypeP, [], 'Turrutebasen-ski (restbudsjett)', undefined, TURRUTE_BUDSJETT_MS),
     ])
     const sjokartElements = sjokartToElements(sjokart)
     // Merkede fotruter, tynnet mot OSM-ferdselslinjene: ~72 % av Turrutebasen
@@ -1017,7 +1029,7 @@ export async function buildMapFromCenter({
     } else if (maaKlampes(brukTetthet(svar))) {
       indreStopp.abort()
       byggOkt.avslutt()
-      for (const p of [overpassP, osmStatusP, n50P, nveLakesP, turruteP, skiloypeP, n50StiP, n50VegP,
+      for (const p of [overpassP, osmStatusP, n50P, nveLakesP, turFlisP, turruteP, skiloypeP, n50StiP, n50VegP,
         n50ArealP, n50VannP, kulturminneP, saltvannPromise, coastalPromise, demPromise, sjokartPromise]) {
         p.catch(() => {})
       }

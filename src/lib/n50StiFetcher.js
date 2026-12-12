@@ -114,6 +114,7 @@ export async function fetchN50StiLinjer(bbox, opts = {}) {
   const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : () => {}
   const basePath = opts.basePath ?? BASE
   const hentBytes = opts.hentBytes ?? hentBytesViaFetch
+  const les = opts.les ?? lesFlis
   if (!bbox || ![bbox.south, bbox.west, bbox.north, bbox.east].every(Number.isFinite)) {
     onStatus({ state: 'feil', message: 'ugyldig bbox' })
     return []
@@ -123,7 +124,7 @@ export async function fetchN50StiLinjer(bbox, opts = {}) {
   // Uten manifest prøver vi alle flisene; med manifest bare de som finnes.
   const nokler = manifest ? alle.filter(n => manifest.has(n)) : alle
   if (!nokler.length) {
-    onStatus({ state: 'ok', fliser: 0, linjer: 0, utenfor: !!manifest })
+    onStatus({ state: 'ok', fliser: 0, linjer: 0, utenfor: !!manifest, manifest: !!manifest })
     return []
   }
 
@@ -133,7 +134,7 @@ export async function fetchN50StiLinjer(bbox, opts = {}) {
     try {
       const { status, bytes } = await hentBytes(`${basePath}${nokkel}.bin`, opts.signal)
       if (!bytes) { if (status !== 404) feilet++; return }
-      for (const l of lesFlis(bytes)) {
+      for (const l of les(bytes)) {
         if (berorerBbox(l.geometry, bbox)) linjer.push(l)
       }
     } catch (e) {
@@ -146,7 +147,7 @@ export async function fetchN50StiLinjer(bbox, opts = {}) {
     onStatus({ state: 'feil', message: `${feilet} av ${nokler.length} fliser feilet` })
     return []
   }
-  onStatus({ state: 'ok', fliser: nokler.length, linjer: linjer.length, feilet: feilet || undefined })
+  onStatus({ state: 'ok', fliser: nokler.length, linjer: linjer.length, feilet: feilet || undefined, manifest: !!manifest })
   return linjer
 }
 

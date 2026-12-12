@@ -2972,10 +2972,12 @@ igjen. MapView nullstiller når chatten eller et ark lukkes, og ved berøring av
 kartflata. Grepet er å ENDRE `initial-scale` et øyeblikk; `maximum-scale` alene
 er målt virkningsløst i Chromium.
 
-**Turrutebasen bakes (v9.0.31, steg 1 av 2).** `scripts/bygg-turruter.mjs` →
+**Turrutebasen leses fra bakte fliser (v9.0.31–32).** `scripts/bygg-turruter.mjs` →
 `public/data/turruter/` (`lib/turrutePakke.js`), månedlig i `bygg-turruter.yml`.
-WFS-en har et tak per svar, så et utsnitt som når det deles i fire. Appen leser
-ikke flisene før steg 2 — til da gjelder `TURRUTE_BUDSJETT_MS`.
+WFS-en har et tak per svar, så et utsnitt som når det deles i fire.
+`fetchTurruteFliser` svarer `null` når flisene ikke kan svare (manifest mangler,
+en flis feilet) — BARE da spørres WFS-en, med `TURRUTE_BUDSJETT_MS`. En tom
+liste er «ingen ruter her» og skal ikke utløse WFS. Headless bruker fortsatt WFS.
 
 **Utvidelses-fliser uten kart ryddes (v9.0.24, `foreldreloseFliser`).** En flis
 har ingen peker til kartet sitt; tilhørigheten er gitteret. Slettes kartet,

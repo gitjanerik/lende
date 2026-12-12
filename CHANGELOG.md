@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.32: Turrutene leses fra bakte fliser (steg 2 av 2)
+
+Fotruter og skiløyper fra Kartverkets Turrutebasen leses nå fra de bakte flisene i `public/data/turruter/` (195 fliser, 5,5 MB, 54 108 km fotrute og 16 194 km skiløype, bakt månedlig) i stedet for fra WFS-en. Målt på telefon ventet hvert eneste bygg hele sekundet i `TURRUTE_BUDSJETT_MS` på et svar som ikke kom, og rutene ble derfor heller ikke med på kartet. `fetchTurruteFliser` gjenbruker sti-flisenes henting (manifest, cache-nøkkel, samme rutenett) med sin egen dekoder, og service workeren cacher flisene som N50-flisene. WFS-en spørres bare når flisene ikke kan svare for utsnittet — manifestet mangler eller en flis feilet — og da med det samme korte budsjettet som før. Utvikler-fana sier «fra bakte fliser» når det er de som svarte. Headless og MCP bruker fortsatt WFS-en.
+
+---
+
 ## 2026-12-12 — v9.0.31: Turrutebasen kan bakes til fliser (steg 1 av 2)
 
 Turrutebasen ble spurt direkte ved hvert kart-bygg, er målt til 8–25 s og rakk aldri fram innen budsjettet — men holdt kartet ett sekund hver gang. Dette er første steg mot å bake den som N50-stiene: `scripts/bygg-turruter.mjs` henter fotruter og skiløyper for hele fastlandet rute for rute fra samme WFS, deler et utsnitt i fire når svaret når taket (eller oppgir flere treff enn det leverte), og skriver fliser til `public/data/turruter/` i et eget format (`lib/turrutePakke.js`) som bærer merking, båtstrekk, lys, rutenavn og ansvarlig. Workflowen `bygg-turruter.yml` kjører den månedlig og for hånd, med `mal` for å måle uten å skrive. Appen leser ikke flisene ennå; det kommer i steg 2, når baken er kjørt og størrelsen målt.
