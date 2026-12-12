@@ -1446,7 +1446,7 @@ function branchLabel(opt, i) {
       <div class="sr-only" role="status" aria-live="polite">{{ dykkMelding }}</div>
 
       <div v-if="phase === 'ready' && dykker"
-           class="relative z-10 flex items-center gap-2 px-3"
+           class="relative z-10 flex items-center gap-2 dykk-kant"
            style="padding-top: max(env(safe-area-inset-top), 10px);">
         <button type="button" data-dykk-opp @click="dykkOpp"
                 :disabled="dykk?.tilstand === 'opp'"
@@ -1470,15 +1470,12 @@ function branchLabel(opt, i) {
            står der turkontrollene står over vann, i samme form: bokser over,
            play/pause til venstre og tempo til høyre. -->
       <div v-if="phase === 'ready' && (dykk?.tur || dykk?.tilstand === 'tur')"
-           class="absolute inset-x-0 z-10 flex flex-col gap-2 px-3"
+           class="absolute inset-x-0 z-10 flex flex-col gap-2 dykk-kant"
            style="bottom: max(env(safe-area-inset-bottom), 12px);">
         <template v-if="dykk.tilstand === 'tur'">
-          <p aria-hidden="true"
-             class="self-center rounded-full bg-black/40 backdrop-blur px-3 py-1 text-xs text-white/80"
-             :style="{ zoom: uiTextScale }">
-            Dra for å se deg rundt
-          </p>
-          <div class="flex flex-wrap items-center gap-2">
+          <!-- Fra 40rem (liggende telefon) står tempoet samlet med boksene til
+               venstre, så kompasset får bunnhjørnet til høyre. -->
+          <div class="flex flex-wrap items-center gap-2 min-[40rem]:pr-[5.5rem]">
             <button type="button" data-dykketur-pause
                     @click="engine?.pauseDykketur(!dykk.pauset)"
                     :aria-label="dykk.pauset ? 'Fortsett svømmeturen' : 'Pause svømmeturen'"
@@ -1510,7 +1507,7 @@ function branchLabel(opt, i) {
                 </div>
               </div>
             </div>
-            <div class="ml-auto flex items-center gap-1 rounded-full bg-black/72 backdrop-blur p-1"
+            <div class="ml-auto min-[40rem]:ml-0 flex items-center gap-1 rounded-full bg-black/72 backdrop-blur p-1"
                  role="radiogroup" aria-label="Tempo" data-dykketur-tempo>
               <button v-for="x in DYKK_TEMPO" :key="x" type="button"
                       @click="velgDykkTempo(x)"
@@ -2093,10 +2090,8 @@ function branchLabel(opt, i) {
            like borte som om natta. Under svømmeturen løftes det over
            turkontrollene, som eier bunnen. -->
       <div v-if="phase === 'ready' && (stjernemodus || dykker)"
-           class="absolute right-0 bottom-0 z-10 pointer-events-none p-3"
-           :style="{ paddingBottom: dykk?.tilstand === 'tur'
-             ? 'calc(max(env(safe-area-inset-bottom), 12px) + 9.5rem)'
-             : 'max(env(safe-area-inset-bottom), 12px)' }">
+           class="absolute right-0 bottom-0 z-10 pointer-events-none kompass-hjorne"
+           :class="{ 'kompass-hjorne--tur': dykk?.tilstand === 'tur' }">
         <Tour3dHimmelKompass :blikk="blikk" @nord="engine?.seMotNord()"/>
       </div>
 
@@ -2127,6 +2122,18 @@ function branchLabel(opt, i) {
 </template>
 
 <style scoped>
+.dykk-kant {
+  padding-left: max(env(safe-area-inset-left), 0.75rem);
+  padding-right: max(env(safe-area-inset-right), 0.75rem);
+}
+.kompass-hjorne {
+  --loft: 0rem;
+  padding: 0.75rem max(env(safe-area-inset-right), 0.75rem)
+    calc(max(env(safe-area-inset-bottom), 12px) + var(--loft)) 0.75rem;
+}
+.kompass-hjorne--tur { --loft: 9.5rem; }
+@media (min-width: 32rem) { .kompass-hjorne--tur { --loft: 4rem; } }
+@media (min-width: 40rem) { .kompass-hjorne--tur { --loft: 0rem; } }
 /* «Trykk meg»: play-knappen pulserer rolig så lenge turen står stille —
    både rett etter sti-valg (ingen autostart) og i krysspause. */
 @keyframes pulse-play {
