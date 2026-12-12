@@ -329,7 +329,7 @@ const flateStil = computed(() => {
 })
 
 // Margin til hver skjermkant. Raden er sentrert, så halve verdien per side.
-const KANT_PX = 24
+const KANT_PX = 12
 // TAK PÅ HØYDEN, OG DET ER MÅLT MOT VIEWPORTEN (v7.8.4). Pilla hadde ingen:
 // høyden var summen av det gitteret og knott-panelet MÅLTE, og ved 200 % tekst
 // på en telefon er den summen høyere enn skjermen — håndtaket havnet under
