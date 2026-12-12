@@ -47,16 +47,16 @@ function formatElevationDiff(m) {
         </svg>
         Mål distanse og areal
       </button>
-      <div v-else class="rounded-lg border border-emerald-400/40 bg-emerald-500/10 p-3 space-y-2">
+      <div v-else class="rounded-lg border border-aksent-400/40 bg-aksent-500/10 p-3 space-y-2">
         <!-- «Lukk»-knappen sto her til v9.0.0. Den avsluttet målingen, som
              X-en på måle-brikka øverst i kartet alt gjør — to knapper for det
              samme i samme bilde, og en tredje (arkets X) som gjør noe annet. -->
-        <div class="text-[11px] text-emerald-100/85 uppercase tracking-wide">
+        <div class="text-[11px] text-aksent-100/85 uppercase tracking-wide">
           Trykk på kartet for å plassere punkter
         </div>
         <div class="text-ink text-[14px] tabular-nums font-medium">
           {{ formatDistance(measureStats.distM) }}
-          <span v-if="measureClosed" class="text-emerald-200/85">
+          <span v-if="measureClosed" class="text-aksent-200/85">
             · {{ formatArea(measureStats.areaM2) }}
           </span>
           <span v-if="measureVertices.length === 0"
@@ -65,7 +65,7 @@ function formatElevationDiff(m) {
           </span>
         </div>
         <div v-if="measureStats.eleDiffM !== null && measureStats.eleDiffM !== undefined"
-             class="text-[11px] text-emerald-100/85 tabular-nums">
+             class="text-[11px] text-aksent-100/85 tabular-nums">
           Høyde A {{ formatElevation(measureStats.eleA) }} ·
           B {{ formatElevation(measureStats.eleB) }} ·
           differanse {{ formatElevationDiff(measureStats.eleDiffM) }}
@@ -76,7 +76,7 @@ function formatElevationDiff(m) {
           <button @click="closeMeasure"
                   :disabled="measureVertices.length < 3 || measureClosed"
                   class="flex-1 min-h-11 px-2 rounded-lg text-[13px] font-medium border active:scale-[0.98]
-                         bg-emerald-500/20 border-emerald-300/40 text-ink
+                         bg-aksent-500/20 border-aksent-300/40 text-ink
                          disabled:opacity-40 disabled:cursor-not-allowed">
             Lukk polygon
           </button>

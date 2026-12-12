@@ -135,7 +135,7 @@ const temaSeksjoner = computed(() => {
               :aria-pressed="aktivStil === s.key"
               class="flex items-stretch gap-3 rounded-xl border p-2 text-left active:scale-[0.99] transition"
               :class="aktivStil === s.key
-                      ? 'bg-emerald-500/20 border-emerald-300/60'
+                      ? 'bg-aksent-500/20 border-aksent-300/60'
                       : 'bg-ink/5 border-ink/10'">
         <!-- Miniatyren er kartet i miniatyr, ikke en fargeprikk: en skogflate
              med vann, en høydekurve og en sti oppå, i stilens egne farger. -->
@@ -226,7 +226,7 @@ const temaSeksjoner = computed(() => {
       <div class="rounded-lg bg-ink/5 px-3 py-2.5">
         <select v-model="fontPairId" aria-label="Font-par for kart-navn"
                 class="w-full rounded-md bg-ink/10 text-ink text-[12px] px-2 py-1.5
-                       border border-ink/10 focus:outline-none focus:ring-1 focus:ring-emerald-400
+                       border border-ink/10 focus:outline-none focus:ring-1 focus:ring-aksent-400
                        [&>option]:text-zinc-900 [&>option]:bg-white">
           <option v-for="p in FONT_PAIRS" :key="p.id" :value="p.id">{{ p.id }}</option>
         </select>
@@ -290,7 +290,7 @@ const temaSeksjoner = computed(() => {
       <div class="flex gap-2">
         <button @click="emit('strek-standard')"
                 class="flex-1 px-3 py-2 rounded-lg text-[12px] font-medium border transition
-                       active:scale-[0.98] bg-emerald-500/15 border-emerald-400/40 text-emerald-100">
+                       active:scale-[0.98] bg-aksent-500/15 border-aksent-400/40 text-aksent-100">
           Angi som standard
         </button>
         <button @click="emit('strek-nullstill')"
@@ -312,8 +312,8 @@ const temaSeksjoner = computed(() => {
       <!-- Temaets auto-av er ikke brukerens valg, og uten denne linja ser en
            slider som står på et trinn mens kartet er flatt ut som en feil. -->
       <div v-if="reliefTrinn > 0 && reliefAutoAv"
-           class="rounded-lg bg-amber-400/10 border border-amber-300/30 px-3 py-2 mb-2
-                  text-[11px] text-amber-100 leading-snug">
+           class="rounded-lg bg-orange-400/10 border border-orange-300/30 px-3 py-2 mb-2
+                  text-[11px] text-orange-100 leading-snug">
         Kartstilen du står i er monokrom, og slår relieffet av for å holde
         flatene rene. Bytt kartstil eller stemning for å få det tilbake.
       </div>
@@ -333,7 +333,7 @@ const temaSeksjoner = computed(() => {
                @input="emit('set-relief-trinn', Number($event.target.value))"
                aria-label="Relieff-styrke for alle kart — helt til venstre er av"
                :aria-valuetext="reliefTrinn === 0 ? 'av' : `${reliefProsent} prosent`"
-               class="w-full accent-amber-400"/>
+               class="w-full accent-aksent-400"/>
         <div class="text-[11px] text-ink-3 leading-snug mt-1.5">
           Helt til venstre er av. Relieff bruker mer minne/GPU — dra ned på svake enheter.
         </div>
@@ -346,13 +346,13 @@ const temaSeksjoner = computed(() => {
             <button @click="reliefMode = 'vektor'"
                     :aria-pressed="reliefMode === 'vektor'"
                     class="flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors"
-                    :class="reliefMode === 'vektor' ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                    :class="reliefMode === 'vektor' ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
               Skarp (vektor)
             </button>
             <button @click="reliefMode = 'mjuk'"
                     :aria-pressed="reliefMode === 'mjuk'"
                     class="flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors"
-                    :class="reliefMode === 'mjuk' ? 'bg-emerald-700 text-white' : 'bg-ink/10 text-ink-2'">
+                    :class="reliefMode === 'mjuk' ? 'bg-aksent-700 text-on-aksent' : 'bg-ink/10 text-ink-2'">
               Mjuk (bilde)
             </button>
           </div>
@@ -366,7 +366,7 @@ const temaSeksjoner = computed(() => {
       <div class="flex gap-2">
         <button @click="emit('relieff-standard')"
                 class="flex-1 px-3 py-2 rounded-lg text-[12px] font-medium border transition
-                       active:scale-[0.98] bg-emerald-500/15 border-emerald-400/40 text-emerald-100">
+                       active:scale-[0.98] bg-aksent-500/15 border-aksent-400/40 text-aksent-100">
           Angi som standard
         </button>
         <button @click="emit('relieff-nullstill')"

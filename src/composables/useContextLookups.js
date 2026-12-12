@@ -564,7 +564,7 @@ export function useContextLookups({
   // grønn, «moderat»/«viktig» → gulgrønn, «lav»/«lokalt» → dempet. Ukjent → nøytral.
   function naturtypeVerdiClass(verdi) {
     const v = String(verdi ?? '').toLowerCase()
-    if (/sv[æa]rt h[øo]y|^h[øo]y|sv[æa]rt viktig/.test(v)) return 'bg-emerald-500/25 text-emerald-100 border-emerald-400/40'
+    if (/sv[æa]rt h[øo]y|^h[øo]y|sv[æa]rt viktig/.test(v)) return 'bg-aksent-500/25 text-aksent-100 border-aksent-400/40'
     if (/moderat|^viktig/.test(v)) return 'bg-lime-500/20 text-lime-100 border-lime-400/35'
     if (/lav|lokalt/.test(v)) return 'bg-white/8 text-white/60 border-white/15'
     return 'bg-white/8 text-white/70 border-white/15'

@@ -57,8 +57,8 @@ import { useCompass } from '../composables/useCompass.js'
 import { useDraggableDrawer } from '../composables/useDraggableDrawer.js'
 import { useResizablePanel } from '../composables/useResizablePanel.js'
 import { useMapAnnotations, ANNOTATION_SYMBOLS } from '../composables/useMapAnnotations.js'
-import { useStjerneminner } from '../composables/useStjerneminner.js'
-import { KILDE_BRUKER, minneNokkel } from '../lib/stjerneminner.js'
+import { useStjerneminner, stjerneFokus } from '../composables/useStjerneminner.js'
+import { KILDE_BRUKER, minneNokkel, lagForNokkel } from '../lib/stjerneminner.js'
 import { useStifinner } from '../composables/useStifinner.js'
 import { findByName } from '../composables/useMapSearch.js'
 import { useNominatim } from '../composables/useNominatim.js'
@@ -872,6 +872,32 @@ const stjerne = useStjerneminner({ svgHostRef, mapId: () => mapId.value, isDark 
 // ellers står en mørk gulltone igjen på et natt-tema der den ikke er å se.
 watch(isDark, () => stjerne.merkAlle())
 
+// Stjerna i «Mine kart» åpner kartet zoomet inn på første stjernemerke.
+// Bestillingen venter til lasten har satt utsnittet (`stjerneFokusKlarFor`) —
+// en panorering før det overskrives av tilpasningen til arket — og til laget
+// merket hører til er bygget; de to kulturminne-lagene kommer asynkront.
+let stjerneFokusKlarFor = null
+// Bakke-meter over skjermens korteste side når stjerna åpner kartet.
+const STJERNE_UTSNITT_M = 600
+function provStjerneFokus() {
+  const b = stjerneFokus.value
+  if (!b || b.id !== mapId.value || stjerneFokusKlarFor !== mapId.value || !meta.value) return
+  const lag = lagForNokkel(stjerne.stjerner.value[0])
+  if (lag && !visibleLayers.value.has(lag)) toggleLayer(lag)
+  const maal = stjerne.forsteIKartet()
+  if (maal === undefined) return
+  stjerneFokus.value = null
+  if (!maal) return
+  const w = wrapperRef.value, m = meta.value
+  const fit = w?.clientWidth ? Math.min(w.clientWidth / m.widthM, w.clientHeight / m.heightM) : 0
+  const naer = fit ? Math.min(w.clientWidth, w.clientHeight) / STJERNE_UTSNITT_M / fit : 0
+  panToSettled(maal.x, maal.y, {
+    vbWidth: m.widthM, vbHeight: m.heightM,
+    targetScale: Math.max(scale.value, zoomNearThreshold.value, naer),
+  })
+}
+watch(stjerneFokus, () => provStjerneFokus())
+
 // Fredet-kulturminne-lag + brukerminne-fallback — flyttet til
 // useHeritageLayers; meta-watchen under blir her.
 const {
@@ -880,7 +906,7 @@ const {
   openFredetDetailFromEl, refreshFredetCount,
 } = useHeritageLayers({
   svgHostRef, visibleLayers, meta,
-  merkStjerneminner: () => stjerne.merkAlle(),
+  merkStjerneminner: () => { stjerne.merkAlle(); provStjerneFokus() },
   // Lazy wrapper: applyUprightLabels destruktureres fra useSymbolRenderers
   // lenger nede — direkte referanse her ville truffet TDZ ved setup.
   applyUprightLabels: (...a) => applyUprightLabels(...a),
@@ -1617,6 +1643,8 @@ function maybeHighlightFromQuery() {
   const slon = parseFloat(route.query.slon)
   const svg = svgHostRef.value?.querySelector('svg')
   if (!svg) return
+  stjerneFokusKlarFor = mapId.value
+  provStjerneFokus()
 
   // «Del kart og sted»: eksakte koordinater → samme rosa markering som om
   // mottakeren selv hadde søkt i utsnittet. Koordinat-basert er robust;
@@ -2747,8 +2775,9 @@ function onRemoveVia(i) {
   sti.removeVia(i)
   renderRoutes()
 }
-// Farge på sikte/bekreft-knapp: gul i via-modus, grønn ved startvalg.
-const stiPickColor = computed(() => (sti.mode.value === 'pickingVia' ? '#f59e0b' : '#16a34a'))
+// Siktet tegnes PÅ kartet og beholder grønt for start: gult forsvinner mot
+// et kremgult ark.
+const stiPickColor = computed(() => (sti.mode.value === 'pickingVia' ? '#c2410c' : '#16a34a'))
 
 // Høydemeter A→B: ren høydeforskjell mellom start- og målpunktet (DEM-sampla
 // i samme svg-meter-rom som rutene). Rute-uavhengig — som luftlinja — så den
@@ -3651,9 +3680,9 @@ onUnmounted(() => {
                       : sti.mode.value === 'pickingDest' ? onConfirmDest()
                       : sti.mode.value === 'pickingOrigin' ? onConfirmLoopOrigin()
                       : onConfirmStart()"
-              class="px-5 py-3 rounded-full text-white text-[14px] font-semibold
+              class="px-5 py-3 rounded-full text-[14px] font-semibold
                      shadow-lg active:scale-95 flex items-center gap-2"
-              :class="sti.mode.value === 'pickingVia' ? 'bg-amber-500' : 'bg-emerald-600'">
+              :class="sti.mode.value === 'pickingVia' ? 'bg-orange-700 text-white' : 'bg-aksent-500 text-on-aksent'">
         <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
              stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 6 L9 17 L4 12"/>

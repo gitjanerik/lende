@@ -80,7 +80,7 @@ function save() {
                @keydown.esc.prevent="close"
                class="w-full px-3 py-3 rounded-xl bg-ink/[0.06] border border-ink/15
                       text-[15px] text-ink placeholder-ink/30
-                      focus:bg-ink/12 focus:border-emerald-300/50 transition" />
+                      focus:bg-ink/12 focus:border-aksent-300/50 transition" />
 
         <div class="mt-3 flex gap-2">
           <button @click="close"
@@ -90,7 +90,7 @@ function save() {
           </button>
           <button @click="save" :disabled="!canSave()"
                   class="flex-1 px-3 py-2.5 rounded-lg text-[13px] font-semibold
-                         bg-emerald-700 text-white active:scale-[0.98] transition
+                         bg-aksent-700 text-on-aksent active:scale-[0.98] transition
                          disabled:opacity-50 disabled:cursor-not-allowed">
             Lagre
           </button>

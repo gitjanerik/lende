@@ -190,7 +190,7 @@ function formatDuration(ms) {
               :aria-label="copyState === 'copied' ? 'Kopiert' : 'Kopier posisjon som Google Maps-lenke'"
               class="px-3 rounded-lg border text-[11px] active:scale-[0.98] transition disabled:opacity-40"
               :class="copyState === 'copied'
-                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                      ? 'bg-aksent-500/20 border-aksent-400/50 text-aksent-100'
                       : copyState === 'failed'
                         ? 'bg-rose-500/20 border-rose-400/50 text-rose-100'
                         : 'bg-ink/5 border-ink/10 text-ink-2'">
@@ -201,18 +201,18 @@ function formatDuration(ms) {
 
   <!-- Førstegangs-tips om Android «Presis posisjon». -->
   <div v-if="showGpsTip"
-       class="relative text-[11px] leading-snug bg-amber-500/15 border border-amber-400/40
-              text-amber-50/95 rounded-lg px-3 py-2.5 mb-2 pr-8">
+       class="relative text-[11px] leading-snug bg-orange-500/15 border border-orange-400/40
+              text-orange-50/95 rounded-lg px-3 py-2.5 mb-2 pr-8">
     <button @click="dismissGpsTip"
             aria-label="Skjul tips"
             class="absolute top-1.5 right-1.5 w-6 h-6 flex items-center justify-center
-                   rounded-md text-amber-100/70 active:scale-90 hover:bg-ink/10">
+                   rounded-md text-orange-100/70 active:scale-90 hover:bg-ink/10">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
       </svg>
     </button>
-    <div class="font-semibold text-amber-100 mb-0.5">Tips: Sjekk «Presis posisjon»</div>
+    <div class="font-semibold text-orange-100 mb-0.5">Tips: Sjekk «Presis posisjon»</div>
     Hvis prikken ligger langt unna deg, har nettleseren sannsynligvis bare «Omtrentlig»
     posisjon (~2 km nøyaktighet). På Android 12+: Innstillinger → Apper → din nettleser →
     Tillatelser → Posisjon → velg <b>Presis</b>.

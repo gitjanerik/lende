@@ -37,7 +37,7 @@ defineEmits(['update:sannNord'])
             class="w-full mb-3 px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
                    flex items-center justify-center gap-2 transition"
             :class="shareState === 'copied'
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                    ? 'bg-aksent-500/20 border-aksent-400/50 text-aksent-100'
                     : 'bg-sky-500/15 border-sky-400/40 text-sky-100'">
       <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -86,12 +86,12 @@ defineEmits(['update:sannNord'])
             class="w-full mb-1.5 px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98]
                    flex items-center justify-center gap-2 transition disabled:opacity-70"
             :class="pakkeStatus === 'ferdig'
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                    ? 'bg-aksent-500/20 border-aksent-400/50 text-aksent-100'
                     : pakkeStatus === 'feil'
                       ? 'bg-rose-500/15 border-rose-400/40 text-rose-100'
-                      : 'bg-amber-500/15 border-amber-400/40 text-amber-100'">
+                      : 'bg-orange-500/15 border-orange-400/40 text-orange-100'">
       <span v-if="pakkeStatus && pakkeStatus !== 'ferdig' && pakkeStatus !== 'feil'"
-            class="w-3.5 h-3.5 rounded-full border-2 border-amber-200/30 border-t-amber-100 animate-spin shrink-0"></span>
+            class="w-3.5 h-3.5 rounded-full border-2 border-orange-200/30 border-t-orange-100 animate-spin shrink-0"></span>
       <svg v-else viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor"
            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -131,9 +131,9 @@ defineEmits(['update:sannNord'])
                 :aria-pressed="sannNord"
                 :aria-label="sannNord ? 'Eksporter uten nord-korreksjon' : 'Eksporter med sann nord opp'"
                 class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="sannNord ? 'bg-emerald-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all"
-                :class="sannNord ? 'left-5' : 'left-0.5'" />
+                :class="sannNord ? 'bg-aksent-500' : 'bg-ink/15'">
+          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
+                :class="sannNord ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
         </button>
       </div>
     </div>

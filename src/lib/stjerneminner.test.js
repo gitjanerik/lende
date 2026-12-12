@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   KILDE_BRUKER, KILDE_FREDET,
   minneNokkel, harStjerne, veksleStjerne, stjerneAntall, stjerneRingFarge,
-  stjerneRingSkala, RING_MM, RING_MIN_PX,
+  stjerneRingSkala, RING_MM, RING_MIN_PX, forsteStjerneIKartet, lagForNokkel,
 } from './stjerneminner.js'
 
 describe('minneNokkel', () => {
@@ -107,5 +107,31 @@ describe('stjerneRingSkala', () => {
   it('krymper aldri ringen, og tåler en ukjent zoom', () => {
     for (const z of [0.01, 0.1, 1, 10]) expect(stjerneRingSkala(z)).toBeGreaterThanOrEqual(1)
     for (const z of [0, -1, NaN, undefined]) expect(stjerneRingSkala(z)).toBe(1)
+  })
+})
+
+describe('forsteStjerneIKartet', () => {
+  const alltid = () => true
+  it('tar det først lagrede merket som står i kartet', () => {
+    expect(forsteStjerneIKartet(['k:2', 'f:1'], alltid, alltid)).toBe('k:2')
+  })
+  it('hopper over et merke som mangler når laget er ferdig bygget', () => {
+    expect(forsteStjerneIKartet(['k:2', 'f:1'], (n) => n === 'f:1', alltid)).toBe('f:1')
+  })
+  it('venter når et tidligere merke kan komme med et lag som ikke er bygget', () => {
+    expect(forsteStjerneIKartet(['f:1', 'k:2'], (n) => n === 'k:2', (n) => n !== 'f:1')).toBeUndefined()
+  })
+  it('svarer null når ingen merker står i kartet', () => {
+    expect(forsteStjerneIKartet(['k:2'], () => false, alltid)).toBeNull()
+    expect(forsteStjerneIKartet(undefined, alltid, alltid)).toBeNull()
+  })
+})
+
+describe('lagForNokkel', () => {
+  it('skiller de to kildene og avviser ukjente', () => {
+    expect(lagForNokkel('k:1')).toBe('kulturminne')
+    expect(lagForNokkel('f:1')).toBe('fredet-kulturminne')
+    expect(lagForNokkel('x:1')).toBeNull()
+    expect(lagForNokkel(undefined)).toBeNull()
   })
 })

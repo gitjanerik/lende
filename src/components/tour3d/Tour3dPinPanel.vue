@@ -66,13 +66,13 @@ watch(visibleGroups, (gs) => { if (!gs.length) expanded.value = false })
 </script>
 
 <template>
-  <div v-if="visibleGroups.length" class="on-accent relative">
+  <div v-if="visibleGroups.length" class="on-aksent relative">
     <button type="button" @click="expanded = !expanded"
             :aria-expanded="expanded" aria-controls="tour3d-poi-kropp"
             :aria-label="expanded
               ? `Skjul filter for ${tittel.toLowerCase()}`
               : `Vis filter for ${tittel.toLowerCase()}`"
-            class="flex items-center gap-1.5 rounded-full bg-emerald-700 text-white
+            class="flex items-center gap-1.5 rounded-full bg-aksent-700 text-on-aksent
                    text-[0.6875rem] font-semibold shadow-lg pl-3 pr-2 py-1.5 active:scale-[0.97]
                    tabular-nums">
       <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
@@ -94,11 +94,11 @@ watch(visibleGroups, (gs) => { if (!gs.length) expanded.value = false })
          3D-lerretet og dreier kameraet under fingeren. -->
     <div v-if="expanded" id="tour3d-poi-kropp"
          class="absolute right-0 top-full mt-1.5 w-max overflow-y-auto overscroll-contain
-                touch-pan-y rounded-md bg-emerald-700 text-white text-[0.6875rem]
+                touch-pan-y rounded-md bg-aksent-700 text-on-aksent text-[0.6875rem]
                 font-medium shadow-lg px-3 py-2"
          :style="{ maxWidth: props.maksBredde, maxHeight: props.maksHoyde }">
       <div class="flex items-center gap-3">
-        <div class="text-[0.5625rem] uppercase tracking-wide text-emerald-100/90 flex-1">
+        <div class="text-[0.5625rem] uppercase tracking-wide text-aksent-100/90 flex-1">
           {{ tittel }}
         </div>
         <button @click="setAll(!allOn)"
@@ -117,10 +117,10 @@ watch(visibleGroups, (gs) => { if (!gs.length) expanded.value = false })
                 role="checkbox" :aria-checked="!!modelValue[g.key]"
                 class="flex items-center gap-2 rounded px-1 py-1 text-left active:scale-[0.98]"
                 :class="modelValue[g.key] ? 'bg-ink/10' : 'opacity-55'">
-          <span class="w-3.5 h-3.5 shrink-0 rounded-sm border border-white/70
+          <span class="w-3.5 h-3.5 shrink-0 rounded-sm border border-ink/70
                        flex items-center justify-center"
-                :class="modelValue[g.key] ? 'bg-white' : ''">
-            <svg v-if="modelValue[g.key]" viewBox="0 0 24 24" class="w-3 h-3 text-emerald-700"
+                :class="modelValue[g.key] ? 'bg-on-aksent' : ''">
+            <svg v-if="modelValue[g.key]" viewBox="0 0 24 24" class="w-3 h-3 text-aksent-500"
                  fill="none" stroke="currentColor" stroke-width="3.5"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="4 12 10 18 20 6"/>
@@ -131,13 +131,13 @@ watch(visibleGroups, (gs) => { if (!gs.length) expanded.value = false })
                hvilket lag man skrur av. Kroppen er et nedtrekk med eget tak,
                så en linje til koster ingen naboer noe. -->
           <span class="flex-1 min-w-0 leading-snug">{{ g.label }}</span>
-          <span class="text-[0.625rem] text-emerald-100/85 tabular-nums shrink-0">
+          <span class="text-[0.625rem] text-aksent-100/85 tabular-nums shrink-0">
             {{ counts[g.key] ?? 0 }}
           </span>
         </button>
       </div>
 
-      <div v-if="loading" class="mt-1 text-[0.625rem] text-emerald-100/80 leading-snug">
+      <div v-if="loading" class="mt-1 text-[0.625rem] text-aksent-100/80 leading-snug">
         Henter kulturminner og målestasjoner …
       </div>
     </div>

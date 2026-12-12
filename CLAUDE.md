@@ -2770,6 +2770,15 @@ toner som skal være LIKE side om side. Bare flatene tones. `--am-text`, `--am-d
 og den grønne `--am-accent` står — tekst må stå fast for at kontrasten skal være
 målbar, og grønn betyr «gjør noe» uansett hvilken farge systemet har.
 
+**PRIMÆRFARGEN ER LOGOENS GULE FRA v9.0.35 (`aksent-*` i `style.css`), ikke
+grønn.** Der avsnittene i denne fila sier «grønn» om knapper og «på»-tilstand,
+er det nå gult. Tre ting må stå: (1) fylte flater bærer MØRK tekst
+(`text-on-aksent`, `.on-aksent` for paneler) — `.on-accent` er for mørke fyll og
+gir hvit tekst; (2) i lyst tema er `aksent-50…400` remappet til gulbrun #6b4e00,
+og menyen har `--am-accent-tekst` av samme grunn; (3) varsler er `orange-*`,
+stjernemerker `amber-*` — ikke bland dem inn i `aksent`. Kart-overleggene
+(siktet, startprikken, målelinja) er fortsatt grønne med vilje.
+
 **`--am-line` er med i toningen og UTE av kontrast-sveipen**, fordi den er en
 `border-top` og aldri bærer tekst. En tekstkontrast mot en skillelinje måler noe
 som ikke finnes — og den var det eneste «bruddet» en naiv sveip fant.

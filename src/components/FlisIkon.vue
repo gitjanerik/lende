@@ -34,7 +34,7 @@ const ruter = computed(() =>
   <svg viewBox="0 0 32 32" class="w-6 h-6 shrink-0" fill="none" aria-hidden="true">
     <template v-for="(r, i) in ruter" :key="r.k">
       <rect v-if="r.aktiv" :x="r.x" :y="r.y" :width="r.w" :height="r.h" rx="1.5"
-            :stroke="i % 2 ? '#34d399' : '#7dd3fc'" stroke-width="1.5"
+            :stroke="i % 2 ? '#ffd84a' : '#7dd3fc'" stroke-width="1.5"
             stroke-dasharray="44" stroke-linecap="round">
         <animate attributeName="stroke-dashoffset" values="44;0" dur="1.6s"
                  :begin="`${(i % 2) * 0.4}s`" repeatCount="indefinite"/>

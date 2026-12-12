@@ -697,7 +697,7 @@ onMounted(() => {
                 @click="onCenterOnMe"
                 :disabled="gpsState.status === 'locating'"
                 aria-label="Sentrer kartet på min posisjon (GPS)"
-                class="w-9 h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center
+                class="w-9 h-9 rounded-lg bg-aksent-700 text-on-aksent flex items-center justify-center
                        shadow-md active:scale-95 transition disabled:opacity-60">
           <svg v-if="gpsState.status === 'locating'"
                viewBox="0 0 24 24" class="w-5 h-5 animate-spin" fill="none" stroke="currentColor"
@@ -761,8 +761,8 @@ onMounted(() => {
                    @lukk="gpsState = { status: 'idle', error: null }" />
     <div v-if="micError"
          role="alert"
-         class="mt-2 px-3 py-2.5 rounded-lg bg-amber-500/[0.12] border border-amber-400/35
-                text-amber-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
+         class="mt-2 px-3 py-2.5 rounded-lg bg-orange-500/[0.12] border border-orange-400/35
+                text-orange-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
   </div>
 
   <!-- Kartets navn. v9.1.x: skjult i delingsmodus — navnet er låst til det
@@ -812,11 +812,11 @@ onMounted(() => {
            class="-mt-1 flex items-center gap-2.5 cursor-pointer select-none">
       <input type="checkbox" v-model="justerUtsnitt" class="sr-only peer" />
       <span class="relative shrink-0 w-10 h-6 rounded-full bg-ink/15 border border-ink/20
-                   transition-colors peer-checked:bg-emerald-500 peer-checked:border-emerald-400
-                   peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400/50
+                   transition-colors peer-checked:bg-aksent-500 peer-checked:border-aksent-400
+                   peer-focus-visible:ring-2 peer-focus-visible:ring-aksent-400/50
                    after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2
                    after:left-[3px] after:w-[18px] after:h-[18px] after:rounded-full
-                   after:bg-white after:shadow-md after:transition-transform
+                   after:bg-white peer-checked:after:bg-on-aksent after:shadow-md after:transition-transform
                    peer-checked:after:translate-x-[15px]"></span>
       <span class="text-[12px] text-ink-3 leading-snug">
         Dra kartet for å plassere, pinch / scroll for størrelse
@@ -843,7 +843,7 @@ onMounted(() => {
                 relative"
          :class="previewLaast
                  ? (controlsLocked ? 'cursor-not-allowed opacity-90 touch-auto' : 'touch-auto')
-                 : 'cursor-move touch-none ring-2 ring-emerald-400/40'"
+                 : 'cursor-move touch-none ring-2 ring-aksent-400/40'"
          @touchstart="onPreviewTouchStart"
          @touchmove="onPreviewTouchMove"
          @touchend="onPreviewTouchEnd"
@@ -912,15 +912,15 @@ onMounted(() => {
         <div id="mappicker-bredde-etikett"
              class="text-[11px] text-ink-4 uppercase tracking-wide">Bredde</div>
         <div class="text-[13px] font-medium tabular-nums"
-             :class="overAnbefalt ? 'text-amber-300' : ''">{{ sizeKm }} km</div>
+             :class="overAnbefalt ? 'text-orange-300' : ''">{{ sizeKm }} km</div>
       </div>
       <!-- Anbefalt-tak fra tetthets-sonderingen: sonen over taket tones ned så
            det er synlig HVOR grensen går, men slideren er ikke sperret — drar du
            forbi, bygges bredden du ba om. -->
       <div class="relative">
         <div v-if="anbefaltMaksKm != null && anbefaltMaksKm < BREDDE_MAKS_KM"
-             class="absolute top-1/2 -translate-y-1/2 right-0 h-1.5 rounded-r bg-amber-400/25
-                    border-r border-amber-300/40 pointer-events-none"
+             class="absolute top-1/2 -translate-y-1/2 right-0 h-1.5 rounded-r bg-orange-400/25
+                    border-r border-orange-300/40 pointer-events-none"
              :style="{ width: `${amberAndel}%` }"></div>
         <!-- aria-valuetext fordi input-en holder HALVBREDDEN mens skjermen viser
              hele: uten den leser skjermleseren «5» der det står «10 km». -->
@@ -934,7 +934,7 @@ onMounted(() => {
         <span>{{ BREDDE_MIN_KM }} km</span><span>{{ (BREDDE_MIN_KM + BREDDE_MAKS_KM) / 2 }} km</span><span>{{ BREDDE_MAKS_KM }} km</span>
       </div>
       <div v-if="tetthetTekst" class="text-[10px] mt-1.5"
-           :class="overAnbefalt ? 'text-amber-300/90' : 'text-ink-4'">
+           :class="overAnbefalt ? 'text-orange-300/90' : 'text-ink-4'">
         {{ tetthetTekst }}<template v-if="overAnbefalt"> — bygges enklere for å holde seg responsivt</template>
       </div>
       <div v-else-if="tetthetLaster" class="text-[10px] text-ink-4 mt-1.5">Måler datamengden …</div>
@@ -1009,11 +1009,11 @@ onMounted(() => {
   <div class="p-4 pb-4 bg-surface/95 backdrop-blur border-t border-ink/10"
        :class="uiTextScale <= 1.25 ? 'sticky bottom-0 z-30' : ''">
     <button @click="generateMap" :disabled="buildState !== 'idle' && buildState !== 'error'"
-            class="w-full py-4 rounded-xl text-ink font-semibold flex items-center justify-center gap-2
+            class="w-full py-4 rounded-xl text-on-aksent font-semibold flex items-center justify-center gap-2
                    active:scale-[0.99] transition disabled:opacity-60
-                   bg-emerald-600 hover:bg-emerald-500 disabled:bg-emerald-900">
+                   bg-aksent-500 hover:bg-aksent-400">
       <div v-if="buildState !== 'idle' && buildState !== 'error'"
-           class="w-4 h-4 border-2 border-ink/30 border-t-white rounded-full animate-spin"/>
+           class="w-4 h-4 border-2 border-on-aksent/30 border-t-on-aksent rounded-full animate-spin"/>
       <span v-if="buildState !== 'idle' && buildState !== 'error'">{{ buildProgress }}</span>
       <template v-else>
         <!-- v9.1.x: når mottakeren har huket av install i del-kart-banneret

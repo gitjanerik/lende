@@ -191,7 +191,7 @@ function formatDistance(m) {
                     class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center
                            border active:scale-90 transition"
                     :class="contextActionState === 'copied'
-                            ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                            ? 'bg-aksent-500/20 border-aksent-400/50 text-aksent-200'
                             : contextActionState === 'failed'
                               ? 'bg-rose-500/20 border-rose-400/50 text-rose-200'
                               : 'bg-ink/5 border-ink/10 text-ink-3'">
@@ -207,10 +207,10 @@ function formatDistance(m) {
             </button>
           </div>
           <div v-if="depthEstimateWarning"
-               class="text-[10px] text-amber-300 font-medium leading-snug">
+               class="text-[10px] text-orange-300 font-medium leading-snug">
             {{ depthEstimateWarning }}
           </div>
-          <div v-if="!contextMenuInfo.inside" class="text-[10px] text-amber-300 mt-0.5">
+          <div v-if="!contextMenuInfo.inside" class="text-[10px] text-orange-300 mt-0.5">
             Utenfor kart-utsnittet
           </div>
         </div>
@@ -245,8 +245,8 @@ function formatDistance(m) {
              appen, derfor egen farge og ikke ut-ikonet. Bare med chat-tilgang. -->
         <button v-if="chatAktiv && onChat" type="button" @click="onChat()"
                 class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl
-                       bg-emerald-500/15 text-[12px] text-ink font-medium
-                       active:scale-95 transition hover:bg-emerald-500/25">
+                       bg-aksent-500/15 text-[12px] text-ink font-medium
+                       active:scale-95 transition hover:bg-aksent-500/25">
           <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0"
                fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                stroke-linejoin="round" aria-hidden="true">
@@ -379,7 +379,7 @@ function formatDistance(m) {
         <div class="rounded-xl border border-sky-400/30 bg-sky-500/10 p-3">
           <template v-if="userPos.isWatching && ctxTooFarToArm">
             <div class="flex items-start gap-2">
-              <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-amber-300 mt-0.5" fill="none"
+              <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-orange-300 mt-0.5" fill="none"
                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
                 <path d="M12 9 v4 M12 17 h.01"/>
@@ -735,30 +735,30 @@ function formatDistance(m) {
            varemerkebeskyttet og brukes IKKE — derfor et eget fjell-ikon. -->
       <div v-if="nasjonalparker.length" class="px-4 pt-3 space-y-2">
         <div v-for="park in nasjonalparker" :key="park.navn"
-             class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 space-y-2">
+             class="rounded-xl border border-aksent-400/30 bg-aksent-500/10 p-3 space-y-2">
           <div class="flex items-start gap-3">
-            <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 shrink-0 text-emerald-300" fill="none"
+            <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 shrink-0 text-aksent-300" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="m8 3 4 8 5-5 5 15H2L8 3z"/>
             </svg>
             <div class="min-w-0">
-              <div class="text-emerald-100 font-semibold text-[13px] leading-tight">{{ park.navn }}</div>
-              <div v-if="park.altNavn" class="text-emerald-200/70 text-[11px] italic">{{ park.altNavn }}</div>
-              <div class="text-emerald-200/80 text-[11px]">Nasjonalpark</div>
+              <div class="text-aksent-100 font-semibold text-[13px] leading-tight">{{ park.navn }}</div>
+              <div v-if="park.altNavn" class="text-aksent-200/70 text-[11px] italic">{{ park.altNavn }}</div>
+              <div class="text-aksent-200/80 text-[11px]">Nasjonalpark</div>
             </div>
           </div>
           <div class="space-y-1 text-[12px]">
             <div v-if="park.vernedato" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Vernet</span>
-              <span class="text-emerald-50 tabular-nums">{{ formatVernedato(park.vernedato) }}</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Vernet</span>
+              <span class="text-aksent-50 tabular-nums">{{ formatVernedato(park.vernedato) }}</span>
             </div>
             <div v-if="park.forvaltning" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Forvaltning</span>
-              <span class="text-emerald-50/90 truncate">{{ park.forvaltning }}</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Forvaltning</span>
+              <span class="text-aksent-50/90 truncate">{{ park.forvaltning }}</span>
             </div>
           </div>
           <a v-if="park.faktaarkUrl" :href="park.faktaarkUrl" :target="eksternTarget" rel="noopener"
-             class="inline-block text-[11px] text-emerald-300 underline underline-offset-2">
+             class="inline-block text-[11px] text-aksent-300 underline underline-offset-2">
             Naturbase faktaark ↗
           </a>
         </div>
@@ -767,18 +767,18 @@ function formatDistance(m) {
       <!-- Verneområde: Naturbase-metadata + GBIF-arter + Wikipedia.
            Vises kun når long-press traff et verneområde. -->
       <div v-if="verneQuery?.status === 'done'" class="px-4 pt-3">
-        <div class="rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 space-y-2">
+        <div class="rounded-xl border border-aksent-400/30 bg-aksent-500/10 p-3 space-y-2">
           <div class="flex items-start gap-2">
-            <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 shrink-0 text-emerald-300" fill="none"
+            <svg viewBox="0 0 24 24" class="w-4 h-4 mt-0.5 shrink-0 text-aksent-300" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
               <path d="M2 21c0-3 1.85-5.36 5.08-6"/>
             </svg>
             <div class="min-w-0">
-              <div class="text-emerald-100 font-semibold text-[13px] leading-tight">
+              <div class="text-aksent-100 font-semibold text-[13px] leading-tight">
                 {{ verneQuery.area.navn }}
               </div>
-              <div v-if="verneQuery.area.verneform" class="text-emerald-200/80 text-[11px]">
+              <div v-if="verneQuery.area.verneform" class="text-aksent-200/80 text-[11px]">
                 {{ verneQuery.area.verneform }}
               </div>
             </div>
@@ -786,16 +786,16 @@ function formatDistance(m) {
 
           <div class="space-y-1 text-[12px]">
             <div v-if="verneQuery.area.vernedato" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Vernet</span>
-              <span class="text-emerald-50 tabular-nums">{{ formatVernedato(verneQuery.area.vernedato) }}</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Vernet</span>
+              <span class="text-aksent-50 tabular-nums">{{ formatVernedato(verneQuery.area.vernedato) }}</span>
             </div>
             <div v-if="verneQuery.area.arealKm2 != null" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Areal</span>
-              <span class="text-emerald-50 tabular-nums">{{ formatAreaKm2(verneQuery.area.arealKm2) }} km²</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Areal</span>
+              <span class="text-aksent-50 tabular-nums">{{ formatAreaKm2(verneQuery.area.arealKm2) }} km²</span>
             </div>
             <div v-if="verneQuery.area.forvaltning" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Forvaltning</span>
-              <span class="text-emerald-50/90 truncate">{{ verneQuery.area.forvaltning }}</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Forvaltning</span>
+              <span class="text-aksent-50/90 truncate">{{ verneQuery.area.forvaltning }}</span>
             </div>
 
             <!-- Observerte rødlistearter: arter med GBIF-funn innenfor
@@ -805,12 +805,12 @@ function formatDistance(m) {
                  Trykk en kategori (CR/EN/VU/NT) for å folde ut artene,
                  gruppert etter dyre-/plantegruppe. -->
             <div v-if="verneQuery.species === 'loading'" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Rødlistet</span>
-              <span class="text-emerald-200/50">vurderer arter …</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Rødlistet</span>
+              <span class="text-aksent-200/50">vurderer arter …</span>
             </div>
             <template v-else-if="verneQuery.species && verneQuery.species.redListNo && verneQuery.species.redListNo.count > 0">
               <div class="flex items-baseline gap-2">
-                <span class="text-emerald-200/70 font-medium">Observerte rødlistearter</span>
+                <span class="text-aksent-200/70 font-medium">Observerte rødlistearter</span>
                 <span class="text-rose-200 tabular-nums shrink-0">· {{ formatCount(verneQuery.species.redListNo.count) }}</span>
               </div>
               <!-- Klikkbare kategori-chips -->
@@ -825,33 +825,33 @@ function formatDistance(m) {
               <!-- Utvidet, gruppert artsliste for valgt kategori -->
               <div v-if="expandedRedCat" class="pr-1 pt-1 space-y-2">
                 <div v-for="grp in redListGroups(verneQuery.species.redListNo, expandedRedCat)" :key="grp.group">
-                  <div class="text-emerald-200/70 text-[11px] font-medium">
-                    {{ grp.group }} <span class="text-emerald-200/40">· {{ grp.species.length }}</span>
+                  <div class="text-aksent-200/70 text-[11px] font-medium">
+                    {{ grp.group }} <span class="text-aksent-200/40">· {{ grp.species.length }}</span>
                   </div>
                   <ul class="mt-0.5 space-y-0.5">
                     <li v-for="sp in grp.species" :key="sp.key" class="leading-snug text-[11px]">
-                      <span v-if="sp.vern" class="text-emerald-50">{{ sp.vern }}</span><span
-                            class="text-emerald-200/55 italic">{{ sp.vern ? ' · ' : '' }}{{ sp.sci }}</span>
+                      <span v-if="sp.vern" class="text-aksent-50">{{ sp.vern }}</span><span
+                            class="text-aksent-200/55 italic">{{ sp.vern ? ' · ' : '' }}{{ sp.sci }}</span>
                     </li>
                   </ul>
                 </div>
                 <div v-if="!verneQuery.species.redListNo.species || verneQuery.species.redListNo.species.length === 0"
-                     class="text-emerald-200/45 text-[11px] italic">
+                     class="text-aksent-200/45 text-[11px] italic">
                   Artsnavn oppdateres ved neste datagenerering.
                 </div>
               </div>
             </template>
             <div v-else-if="verneQuery.species" class="flex items-baseline gap-2">
-              <span class="text-emerald-200/55 w-20 shrink-0">Rødlistet</span>
-              <span class="text-emerald-200/50">ingen observerte rødlistearter</span>
+              <span class="text-aksent-200/55 w-20 shrink-0">Rødlistet</span>
+              <span class="text-aksent-200/50">ingen observerte rødlistearter</span>
             </div>
           </div>
 
           <!-- Leksikon-ingress (Wikipedia først, SNL med fri lisens som reserve) -->
           <div v-if="verneQuery.wiki && verneQuery.wiki !== 'loading' && verneQuery.wiki.extract"
-               class="text-[12px] text-emerald-50/80 leading-snug border-t border-emerald-400/15 pt-2">
+               class="text-[12px] text-aksent-50/80 leading-snug border-t border-aksent-400/15 pt-2">
             {{ verneQuery.wiki.extract }}
-            <span v-if="kildeKreditt(verneQuery.wiki)" data-kreditt class="block pt-1 text-[10px] text-emerald-100/60">
+            <span v-if="kildeKreditt(verneQuery.wiki)" data-kreditt class="block pt-1 text-[10px] text-aksent-100/60">
               {{ kildeKreditt(verneQuery.wiki) }}
             </span>
           </div>
@@ -859,16 +859,16 @@ function formatDistance(m) {
           <!-- Lenker -->
           <div class="flex flex-wrap gap-2 pt-0.5">
             <a v-if="verneQuery.area.faktaarkUrl" :href="verneQuery.area.faktaarkUrl" :target="eksternTarget" rel="noopener"
-               class="px-2.5 py-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-emerald-100 text-[11px]">
+               class="px-2.5 py-1.5 rounded-lg border border-aksent-400/30 bg-aksent-500/10 text-aksent-100 text-[11px]">
               Naturbase faktaark ↗
             </a>
             <a v-if="verneQuery.wiki && verneQuery.wiki !== 'loading'" :href="verneQuery.wiki.url"
                :target="eksternTarget" rel="noopener"
-               class="px-2.5 py-1.5 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-emerald-100 text-[11px]">
+               class="px-2.5 py-1.5 rounded-lg border border-aksent-400/30 bg-aksent-500/10 text-aksent-100 text-[11px]">
               {{ sourceLabel(verneQuery.wiki.source) }} ↗
             </a>
             <span v-else
-               class="px-2.5 py-1.5 rounded-lg border border-emerald-400/15 bg-emerald-500/5 text-emerald-100/35 text-[11px] cursor-not-allowed"
+               class="px-2.5 py-1.5 rounded-lg border border-aksent-400/15 bg-aksent-500/5 text-aksent-100/35 text-[11px] cursor-not-allowed"
                :title="verneQuery.wiki === 'loading' ? 'Søker i leksika …' : 'Ingen leksikon-artikkel funnet'">
               Oppslag {{ verneQuery.wiki === 'loading' ? '…' : '—' }}
             </span>

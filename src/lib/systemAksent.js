@@ -120,7 +120,7 @@ export const AKSENT_FLATER = {
 
 // HOVEDMENYEN HAR SIN EGEN PALETT (`--am-*` i AppMenu.vue), og den må tones
 // sammen med resten. Den er ikke en glemt kopi av tokenene over: menyen er
-// bevisst grønnlig-mørk / varm papir med sin egen grønne aksent, og den er den
+// bevisst grønnlig-mørk / varm papir med sin egen gule aksent, og den er den
 // STØRSTE flata i appen. Ble den stående utonet, ville en blå Lende hatt én blå
 // halvdel og én grå — og `--am-bg` er dessuten nøyaktig samme tone som lyst
 // `--color-modal` (modalene matcher menyens papir), så de to ville drevet fra
@@ -128,7 +128,7 @@ export const AKSENT_FLATER = {
 //
 // BARE FLATENE. `--am-text` og `--am-dim` er TEKST og tones ikke, av samme grunn
 // som `--color-ink-*`: det er det som gjør kontrasten målbar. `--am-accent` er
-// den grønne «gjør noe»-fargen og betyr det samme uansett hvilken farge
+// den gule «gjør noe»-fargen og betyr det samme uansett hvilken farge
 // systemet har.
 //
 // Lyst `--am-card` er nesten hvitt (L = 0,9934) og har derfor et tak på 0,003 —

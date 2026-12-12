@@ -18,7 +18,7 @@ defineProps({
             stroke-dasharray="66" stroke-linecap="round" opacity="0.9">
       <animate attributeName="stroke-dashoffset" values="66;0;0;66" dur="2.4s" repeatCount="indefinite"/>
     </circle>
-    <circle cx="16" cy="16" r="6" stroke="#34d399" stroke-width="1.6"
+    <circle cx="16" cy="16" r="6" stroke="#ffd84a" stroke-width="1.6"
             stroke-dasharray="38" stroke-linecap="round" opacity="0.9">
       <animate attributeName="stroke-dashoffset" values="38;0;0;38" dur="2.4s" begin="0.3s" repeatCount="indefinite"/>
     </circle>

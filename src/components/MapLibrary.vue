@@ -14,6 +14,7 @@ import { APP_VERSION } from '../version.js'
 import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
 import { stjerneAntall } from '../lib/stjerneminner.js'
+import { bestillStjerneFokus } from '../composables/useStjerneminner.js'
 
 // Entall/flertall skrives ut fordi tittelen er hele setningen brukeren hører
 // eller ser i hover — «1 stjernemerkede kulturminner» er norsk ingen skriver.
@@ -137,6 +138,11 @@ onActivated(refresh)
 
 function openMap(id) {
   gaaTil({ name: 'kart-vis', params: { id } })
+}
+
+function openStjerne(id) {
+  bestillStjerneFokus(id)
+  openMap(id)
 }
 
 // ── Importer et delt kart (.lendekart) ──────────────────────────────────────
@@ -544,7 +550,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
              aria-label="Søk etter sted, postnummer eller adresse"
              :class="['w-full pl-11 py-3.5 rounded-xl bg-ink/[0.06] border border-ink/20 text-[15px]',
                       'placeholder-ink/35 focus:bg-ink/[0.1]',
-                      'focus:border-emerald-300/40 focus:ring-2 focus:ring-emerald-400/15 transition',
+                      'focus:border-aksent-300/40 focus:ring-2 focus:ring-aksent-400/15 transition',
                       searchRightPad]" />
       <!-- Søke-spinner (til venstre for kontroll-knappene) -->
       <div v-if="isSearching"
@@ -567,7 +573,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
                 @click="onGpsBygg"
                 :disabled="buildingOnTheFly || gpsLeter"
                 aria-label="Lag turkart der jeg står (GPS)"
-                class="w-9 h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center
+                class="w-9 h-9 rounded-lg bg-aksent-700 text-on-aksent flex items-center justify-center
                        shadow-md active:scale-95 transition disabled:opacity-60">
           <svg v-if="gpsLeter" viewBox="0 0 24 24" class="w-5 h-5 animate-spin" fill="none"
                stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -618,8 +624,8 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
        tillatelse: begge knappene var helt stille når nettleseren sa nei. -->
   <GpsFeilVarsel v-if="gpsFeil" :tekst="gpsFeil" class="mb-4" @lukk="gpsFeil = ''" />
   <div v-if="micError" role="alert"
-       class="mb-4 px-3 py-2.5 rounded-lg bg-amber-500/[0.12] border border-amber-400/35
-              text-amber-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
+       class="mb-4 px-3 py-2.5 rounded-lg bg-orange-500/[0.12] border border-orange-400/35
+              text-orange-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
   <div v-if="searchError" class="-mt-2 mb-4 px-1 text-[11px] text-slate-300">{{ searchError }}</div>
 
   <!-- Importer et kart en turkamerat har delt som fil. Står her, mellom
@@ -655,12 +661,12 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
   <!-- Vises kun når brukeren har samlet opp mange kart. Filene er små,
        så dette handler om ryddighet/utdaterte kart, ikke lagringsplass. -->
   <div v-if="!loading && maps.length > 9"
-       class="mb-2 px-3 py-2 rounded-lg bg-amber-500/[0.08] border border-amber-400/20
-              text-amber-200/80 text-[11px] leading-snug">
+       class="mb-2 px-3 py-2 rounded-lg bg-orange-500/[0.08] border border-orange-400/20
+              text-orange-200/80 text-[11px] leading-snug">
     Du har mange og potensielt utdaterte kart. Slett kart du ikke trenger lenger for å
     holde lista ryddig — eller
     <button type="button" @click="onDeleteAll"
-            class="underline font-medium text-amber-100 active:text-ink">slett alle kart</button>.
+            class="underline font-medium text-orange-100 active:text-ink">slett alle kart</button>.
   </div>
 
   <div v-if="loading" class="flex justify-center py-6">
@@ -685,12 +691,12 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
        :id="`maphome-map-${index}`"
        class="mb-2 rounded-lg border overflow-hidden"
        :class="index === mapsActiveIndex
-         ? 'border-emerald-300/50 bg-ink/[0.08]'
+         ? 'border-aksent-300/50 bg-ink/[0.08]'
          : 'border-ink/10 bg-ink/[0.04]'">
     <button type="button" @click="openMap(m.id)"
             class="w-full text-left flex items-center gap-3 px-4 pt-3 pb-2
                    active:bg-ink/[0.07] focus-visible:outline-2 focus-visible:-outline-offset-2
-                   focus-visible:outline-emerald-400">
+                   focus-visible:outline-aksent-400">
       <!-- Ikonet er ren dekorasjon: hvert kort i lista har det samme, så det
            skiller ingenting. På en stående telefon — og særlig ved 200 %
            tekstskalering — spiser det bredden de tre tekstlinjene trenger, så
@@ -704,23 +710,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
         </svg>
       </div>
       <div class="flex-1 min-w-0">
-        <!-- Stjernemerkede kulturminner på dette kartet. Pilla står FORAN navnet
-             fordi den er en egenskap ved kartet og ikke en handling, og den er
-             HELT BORTE ved null: «0 ★» er en opplysning ingen har bruk for, og
-             en kolonne med nuller ville drukna de kartene som faktisk har noe. -->
-        <div class="flex items-baseline gap-1.5 min-w-0">
-          <span v-if="stjerneAntall(m.stjerneminner)"
-                class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full
-                       bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px]
-                       font-medium leading-none"
-                :title="stjerneTittel(stjerneAntall(m.stjerneminner))">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
-            </svg>
-            <span class="sr-only">Stjernemerkede kulturminner: </span>{{ stjerneAntall(m.stjerneminner) }}
-          </span>
-          <div class="font-medium text-[14px] truncate text-ink min-w-0">{{ m.navn }}</div>
-        </div>
+        <div class="font-medium text-[14px] truncate text-ink">{{ m.navn }}</div>
         <div class="text-[12px] text-ink-3 truncate">
           {{ [storrelseFor(m), m.equidistanceM ? `${m.equidistanceM} m ekv.` : '', demLabel(m.demResolutionM, m.demSource)].filter(Boolean).join(' · ') }}
         </div>
@@ -733,13 +723,27 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
          en knapp er ugyldig markup, og @click.stop er en avtale man må huske
          hver gang det kommer en knapp til. -->
     <div class="flex items-center justify-end gap-1 px-3 pb-2">
+      <!-- Borte ved null: en kolonne med «0 ★» ville drukna kartene som har noe. -->
+      <button v-if="stjerneAntall(m.stjerneminner)" type="button" @click="openStjerne(m.id)"
+              :aria-label="`${stjerneTittel(stjerneAntall(m.stjerneminner))} på ${m.navn} – vis i kartet`"
+              :title="stjerneTittel(stjerneAntall(m.stjerneminner))"
+              class="mr-auto h-9 min-w-9 px-2.5 rounded-full inline-flex items-center gap-1
+                     bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[12px]
+                     font-medium leading-none active:bg-amber-400/25
+                     focus-visible:outline-2 focus-visible:outline-offset-1
+                     focus-visible:outline-aksent-400">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
+        </svg>
+        {{ stjerneAntall(m.stjerneminner) }}
+      </button>
       <button type="button" @click="onLastNed(m)" :disabled="!!lasterNed"
               :aria-label="`Last ned ${m.navn} som fil`"
               :aria-busy="lasterNed === m.id ? 'true' : undefined"
               class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
                      active:bg-ink/10 active:text-ink disabled:opacity-40
                      focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-emerald-400">
+                     focus-visible:outline-aksent-400">
         <span v-if="lasterNed === m.id"
               class="w-4 h-4 rounded-full border-2 border-ink/20 border-t-ink/70 animate-spin"></span>
         <svg v-else viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
@@ -754,7 +758,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
               class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
                      active:bg-ink/10 active:text-ink
                      focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-emerald-400">
+                     focus-visible:outline-aksent-400">
         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 20h9"/>
@@ -766,7 +770,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
               class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
                      active:bg-ink/10 active:text-ink
                      focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-emerald-400">
+                     focus-visible:outline-aksent-400">
         <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="3 6 5 6 21 6"/>

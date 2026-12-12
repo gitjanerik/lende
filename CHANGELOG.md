@@ -1,3 +1,15 @@
+## 2026-12-12 — v9.0.35: Primærfargen er logoens gule, og varslene er oransje
+
+Den grønne primærfargen er byttet ut med gulfargen fra Lende-logoen (#ffd84a) i hele appens grensesnitt: «Nytt turkart», valgte segmenter, vippebrytere, «på»-snarveier, Stifinner- og måle-panelet, bekreft-knappene, fokusringer og lasteindikatorene. Fargen bor nå i én Tailwind-familie, `aksent-*` (`@theme` i `style.css`), i stedet for `emerald-*` spredt over femti filer. Gult er lyst i begge temaer, så alt som er FYLT med det bærer mørk tekst (`text-on-aksent`, og `.on-aksent` for hele paneler) der grønt bar hvit, og vippebryternes knott er mørk når bryteren er på. Som tekst og ikon på lyse flater brukes en mørk gulbrun (#6b4e00), fordi gult på papir måler 1,3:1. Varslene — GPS-feil, «utenfor kartet», via-punkt i Stifinner, mikrofonfeil — er flyttet fra gult til oransje, så gult bare betyr «primær/på/gjør noe»; stjernemerkene er fortsatt gule. Det som tegnes PÅ kartet er urørt: siktet og startprikken er grønne, for gult forsvinner mot et kremgult ark. Kontrast-testen måler de nye parene.
+
+---
+
+## 2026-12-12 — v9.0.34: Stjerna i «Mine kart» er en knapp som åpner kartet på merket
+
+Stjerne-pilla sto foran kartnavnet og tok plass fra det — «Hammerfest, H…» på en vanlig telefon. Den står nå nede til venstre på handlingsraden, på linje med last ned, nytt navn og slett, og navnet har hele bredden. Pilla er dessuten en knapp: et trykk åpner kartet zoomet inn (omtrent 600 m over skjermens korteste side) på det stjernemerkede kulturminnet. Har kartet flere, brukes det som ble lagret først — lista i kart-recorden er i lagret rekkefølge, så valget er det samme hver gang. Er laget merket hører til slått av, slås det på; mangler det første merket i kartet (klynget bort eller ikke levert av kilden), tas det neste. Bestillingen går som en engangs-ref (`stjerneFokus` i `useStjerneminner`) og ikke som en query, fordi kartet i lista ofte ER det man står i, og en push til samme rute er en no-op. Røyk-sjekken for stjernemerkene trykker nå på knappen og måler at kartet zoomer inn med merket midt i bildet.
+
+---
+
 ## 2026-12-12 — v9.0.33: Seks snarveier per rad på en 360 px-telefon, og ærligere ventetid
 
 Dokkas marg mot skjermkantene er halvert (`KANT_PX` 24 → 12, altså 6 px per side). På en 360 px bred telefon er seks celler med mellomrom 332 px, nøyaktig det budsjettet den gamle margen ga, så desimalene i cellebredden avgjorde og raden endte på fem. Med 344 px budsjett får seks plass ved 100 % tekst. Cellene, mellomrommene og trykkflatene er uendret; raden er fortsatt sentrert. Bygge-overlegget i «Mine kart» sier «Tar vanligvis under 10 sekunder» i stedet for «5–30 sekunder»: et 8 km-kart er målt til 3–8 s på telefon etter at OSM og turrutene kom fra bakte fliser.

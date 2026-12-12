@@ -1106,7 +1106,7 @@ function celleTransform(i) {
                    :value="reliefTrinn"
                    @input="emit('set-relief-trinn', Number($event.target.value))"
                    aria-labelledby="snarvei-relieff-navn"
-                   class="knott-boks__skyv accent-amber-400" />
+                   class="knott-boks__skyv accent-aksent-400" />
             <span class="knott-boks__verdi tabular-nums text-ink-3">
               {{ reliefProsent === 0 ? 'av' : `${reliefProsent} %` }}
             </span>
@@ -1273,12 +1273,10 @@ function celleTransform(i) {
   line-height: 12px;
 }
 
-/* EN KNAPP SOM ER PÅ: av er den nøytrale grå flata, på er appens aksentgrønne
-   med hvitt innhold — samme par som hver vippebryter i skuffene. Emerald-600 og
-   ikke -500: hvitt på -500 gir 2,6:1, altså under WCAG 1.4.11 sitt krav på 3:1
-   for grafiske objekter. */
-.shortcut-btn--pa { background: #059669; color: #fff; }
-.shortcut-btn--pa:hover { background: #047857; }
+/* EN KNAPP SOM ER PÅ: av er den nøytrale grå flata, på er appens primærgule
+   med mørkt innhold — samme par som hver vippebryter i skuffene. */
+.shortcut-btn--pa { background: #ffd84a; color: #1f1a05; }
+.shortcut-btn--pa:hover { background: #f2c832; }
 
 /* SORTERINGS-MODUS. Cella er den samme knappen — samme størrelse, samme plass
    i gitteret — men den er nå et OBJEKT man flytter og ikke en funksjon man
@@ -1315,11 +1313,11 @@ function celleTransform(i) {
 }
 
 /* Løftet med ETT trykk, venter på en plass (SC 2.5.7). Aksentfargen er radens
-   egen «på»-grønn: i denne boksen betyr grønt allerede «denne er aktiv». */
+   egen «på»-gule: i denne boksen betyr gult allerede «denne er aktiv». */
 .shortcut-btn--valgt {
-  background: #059669;
-  color: #fff;
-  border-color: #fff;
+  background: #ffd84a;
+  color: #1f1a05;
+  border-color: #1f1a05;
 }
 
 /* Footer-knappene. Samme form som snarvei-cellene, bare lavere: de hører til
@@ -1339,8 +1337,8 @@ function celleTransform(i) {
 .sorter-knapp:hover {
   box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--color-ink) 12%, transparent);
 }
-.sorter-knapp--pa { background: #059669; color: #fff; }
-.sorter-knapp--pa:hover { background: #047857; }
+.sorter-knapp--pa { background: #ffd84a; color: #1f1a05; }
+.sorter-knapp--pa:hover { background: #f2c832; }
 /* «Ferdig» er veien ut, og den eneste knappen her som avslutter noe. */
 .sorter-knapp--ferdig {
   background: var(--color-ink);
