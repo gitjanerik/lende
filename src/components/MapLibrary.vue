@@ -348,7 +348,7 @@ const showResults = computed(() =>
 // nå OGSÅ herfra, så et trykk på den og et valg i trefflista gjør nøyaktig det
 // samme — det er hele skillet mot «Flere valg», der et sted bare VELGES og
 // brukeren gjør resten av innstillingene selv.
-// Byggingen tar 5–30 sekunder mot Overpass og Kartverket, og overlegget som
+// Byggingen tar noen sekunder mot Kartverket og de bakte flisene, og overlegget som
 // dekker skjerma imens hadde ingen vei ut. Avbryteren er en
 // AbortController — `buildMapFromCenter`
 // videresender signalet helt ned i hver enkelt henting.
@@ -864,11 +864,11 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
                 min-h-[18px] leading-snug" role="status" aria-live="polite">
       {{ buildingProgress }}
     </div>
-    <!-- Ærlig ventetid: kartdataene hentes fra Overpass og Kartverket, og på
-         dårlig dekning er det de sekundene det tar. Uten tallet leses et
+    <!-- Ærlig ventetid: målt til 3–8 s på telefon (des. 2026); på dårlig
+         dekning tar det lenger. Uten tallet leses et
          overlegg som står i ti sekunder som en app som har hengt seg. -->
     <div class="text-[11px] text-ink-3 mt-1.5 px-6 text-center">
-      Tar vanligvis 5–30 sekunder.
+      Tar vanligvis under 10 sekunder.
     </div>
     <button type="button" @click="avbrytBygging"
             class="mt-6 px-5 py-2.5 rounded-xl text-[13px] font-medium border

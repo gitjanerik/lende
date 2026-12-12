@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.33: Seks snarveier per rad på en 360 px-telefon, og ærligere ventetid
+
+Dokkas marg mot skjermkantene er halvert (`KANT_PX` 24 → 12, altså 6 px per side). På en 360 px bred telefon er seks celler med mellomrom 332 px, nøyaktig det budsjettet den gamle margen ga, så desimalene i cellebredden avgjorde og raden endte på fem. Med 344 px budsjett får seks plass ved 100 % tekst. Cellene, mellomrommene og trykkflatene er uendret; raden er fortsatt sentrert. Bygge-overlegget i «Mine kart» sier «Tar vanligvis under 10 sekunder» i stedet for «5–30 sekunder»: et 8 km-kart er målt til 3–8 s på telefon etter at OSM og turrutene kom fra bakte fliser.
+
+---
+
 ## 2026-12-12 — v9.0.32: Turrutene leses fra bakte fliser (steg 2 av 2)
 
 Fotruter og skiløyper fra Kartverkets Turrutebasen leses nå fra de bakte flisene i `public/data/turruter/` (195 fliser, 5,5 MB, 54 108 km fotrute og 16 194 km skiløype, bakt månedlig) i stedet for fra WFS-en. Målt på telefon ventet hvert eneste bygg hele sekundet i `TURRUTE_BUDSJETT_MS` på et svar som ikke kom, og rutene ble derfor heller ikke med på kartet. `fetchTurruteFliser` gjenbruker sti-flisenes henting (manifest, cache-nøkkel, samme rutenett) med sin egen dekoder, og service workeren cacher flisene som N50-flisene. WFS-en spørres bare når flisene ikke kan svare for utsnittet — manifestet mangler eller en flis feilet — og da med det samme korte budsjettet som før. Utvikler-fana sier «fra bakte fliser» når det er de som svarte. Headless og MCP bruker fortsatt WFS-en.
