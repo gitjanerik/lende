@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.39: tegnede ikoner i 3D-kortet
+
+Kortet som kommer opp når man trykker på en nål i 3D viste typen med en emoji (fjell, dråpe, hus, kirke, blad, tempel, kart, flagg, P, kurv). Emojier tegnes av operativsystemet og ser ulike ut på hver telefon, og de brøt med resten av appens ikoner. De tolv typene har nå hvert sitt strek-ikon i samme stil som snarveiene, samlet i `Tour3dTypeIkon.vue` sammen med dykkermasken fra v9.0.38. En ukjent type får stedsnåla. Himmelsøket og himmelkortet i nattmodus har fått tegnet sol, måne, planet, stjernebilde og stjerne (`HimmelTypeIkon.vue`) i stedet for 🌙, 🪐 og teksttegnene ✦ og ✧.
+
+---
+
 ## 2026-12-12 — v9.0.38: «Lag turkart» viker faktisk for tastaturet
 
 Bunnknappen i «Nytt turkart» sto fortsatt oppe med tastaturet åpent på Android. Målingen i v9.0.37 sammenliknet `innerHeight` med `visualViewport.height`, men appen ber om `interactive-widget=resizes-content`, så begge krymper likt og differansen er null. Tastaturet oppdages nå ved at høyden har falt mer enn 140 px fra den største som er sett på samme skjermbredde, mens et tekstfelt har fokus. Røyk-sjekken simulerer nå det Android faktisk gjør (begge høydene krymper) og ville vært rød på den gamle målingen. Kortet ved «Største dyp» i dykket har fått en tegnet dykkermaske med snorkel i stedet for emojien, som på Android ble vist som en person.

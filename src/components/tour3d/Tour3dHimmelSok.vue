@@ -1,4 +1,5 @@
 <script setup>
+import HimmelTypeIkon from './HimmelTypeIkon.vue'
 // Himmelsøket: velg en formasjon, en planet, månen eller én enkelt stjerne —
 // fra lista eller ved å skrive.
 //
@@ -45,7 +46,6 @@ const valgt = computed(() => props.objekter.find((o) => o.id === props.valgtId) 
 // I en liste som leses i mørket, der alt annet er dempet hvitt på svart, ville
 // den vært det eneste som lyste. En strøket SVG i currentColor arver radens egen
 // farge og markeringen, akkurat som globe-merket til høyre.
-const IKON = { mane: '🌙', planet: '🪐', formasjon: '✦', stjerne: '✧' }
 
 async function apne() {
   apen.value = true
@@ -96,7 +96,7 @@ watch(() => props.objekter, () => {
            innhold — og «Finn på himmelen» hadde ikke engang `truncate`: ved
            200 % tekst i en smal pille brøt den over sju–ti linjer og pilla ble
            en blokk midt på himmelen. -->
-      <span v-if="valgt" class="min-w-0 truncate">{{ IKON[valgt.type] }} {{ valgt.navn }}</span>
+      <span v-if="valgt" class="min-w-0 truncate"><HimmelTypeIkon :type="valgt.type" /> {{ valgt.navn }}</span>
       <span v-else class="min-w-0 truncate">Finn på himmelen</span>
     </button>
 
@@ -141,7 +141,7 @@ watch(() => props.objekter, () => {
                          M12.7 3.3l-1.2 1.2M4.5 11.5l-1.2 1.2"/>
               </svg>
             </span>
-            <span v-else class="text-[0.8125rem] leading-tight shrink-0" aria-hidden="true">{{ IKON[o.type] }}</span>
+            <HimmelTypeIkon v-else :type="o.type" />
             <span class="min-w-0 flex-1">
               <span class="block text-[0.8125rem] font-medium text-white/90 truncate">{{ o.navn }}</span>
               <span class="block text-[0.625rem] text-white/70 truncate">{{ himmelUndertekst(o) }}</span>
@@ -152,8 +152,8 @@ watch(() => props.objekter, () => {
                  som ikke finnes er verre enn ingen merke, samme regel som
                  trykk-ringen på himmelen.
 
-                 En liten trådklode og ikke en emoji: 🪐 er alt brukt som
-                 TYPE-ikon til venstre for planetene, så en emoji her ville sagt
+                 En liten trådklode og ikke planet-ikonet: det står alt som
+                 TYPE-ikon til venstre for planetene, så det samme her ville sagt
                  «planet» to ganger og ingenting om at den kan åpnes. Kula leses
                  som 3D fordi meridianen er en ELLIPSE — en rett strek ville gitt
                  et delt-i-to-symbol. -->
