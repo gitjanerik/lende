@@ -58,6 +58,37 @@ export function stjerneAntall(liste) {
   return new Set(liste.filter((n) => typeof n === 'string' && n)).size
 }
 
+/** Kartlaget et stjernemerke hører til, eller null for en ukjent nøkkel. */
+export function lagForNokkel(nokkel) {
+  const kilde = String(nokkel ?? '').split(':')[0]
+  if (kilde === KILDE_BRUKER) return 'kulturminne'
+  if (kilde === KILDE_FREDET) return 'fredet-kulturminne'
+  return null
+}
+
+/**
+ * Første stjernemerke som faktisk står i kartet. Lista er i lagret rekkefølge
+ * (`veksleStjerne` legger til bakerst), så første treff er det eldste.
+ *
+ * Returnerer `undefined` når svaret ikke kan gis ennå: et tidligere merke
+ * mangler i kartet, men laget dets er ikke ferdig bygget. Uten det skillet
+ * ville et sent lag sendt brukeren til merke nummer to.
+ *
+ * @param {string[]} liste
+ * @param {(nokkel: string) => boolean} finnes
+ * @param {(nokkel: string) => boolean} lagFerdig
+ * @returns {string|null|undefined}
+ */
+export function forsteStjerneIKartet(liste, finnes, lagFerdig) {
+  if (!Array.isArray(liste)) return null
+  for (const n of liste) {
+    if (typeof n !== 'string' || !n) continue
+    if (finnes(n)) return n
+    if (!lagFerdig(n)) return undefined
+  }
+  return null
+}
+
 /**
  * Ringens farge. Den skal LESES som en markering på både et kremgult ISOM-ark
  * og et natt-tema, og gult er appens farge for «brukerens egen

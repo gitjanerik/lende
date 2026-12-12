@@ -14,6 +14,7 @@ import { APP_VERSION } from '../version.js'
 import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
 import { stjerneAntall } from '../lib/stjerneminner.js'
+import { bestillStjerneFokus } from '../composables/useStjerneminner.js'
 
 // Entall/flertall skrives ut fordi tittelen er hele setningen brukeren hører
 // eller ser i hover — «1 stjernemerkede kulturminner» er norsk ingen skriver.
@@ -137,6 +138,11 @@ onActivated(refresh)
 
 function openMap(id) {
   gaaTil({ name: 'kart-vis', params: { id } })
+}
+
+function openStjerne(id) {
+  bestillStjerneFokus(id)
+  openMap(id)
 }
 
 // ── Importer et delt kart (.lendekart) ──────────────────────────────────────
@@ -704,23 +710,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
         </svg>
       </div>
       <div class="flex-1 min-w-0">
-        <!-- Stjernemerkede kulturminner på dette kartet. Pilla står FORAN navnet
-             fordi den er en egenskap ved kartet og ikke en handling, og den er
-             HELT BORTE ved null: «0 ★» er en opplysning ingen har bruk for, og
-             en kolonne med nuller ville drukna de kartene som faktisk har noe. -->
-        <div class="flex items-baseline gap-1.5 min-w-0">
-          <span v-if="stjerneAntall(m.stjerneminner)"
-                class="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full
-                       bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[11px]
-                       font-medium leading-none"
-                :title="stjerneTittel(stjerneAntall(m.stjerneminner))">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
-            </svg>
-            <span class="sr-only">Stjernemerkede kulturminner: </span>{{ stjerneAntall(m.stjerneminner) }}
-          </span>
-          <div class="font-medium text-[14px] truncate text-ink min-w-0">{{ m.navn }}</div>
-        </div>
+        <div class="font-medium text-[14px] truncate text-ink">{{ m.navn }}</div>
         <div class="text-[12px] text-ink-3 truncate">
           {{ [storrelseFor(m), m.equidistanceM ? `${m.equidistanceM} m ekv.` : '', demLabel(m.demResolutionM, m.demSource)].filter(Boolean).join(' · ') }}
         </div>
@@ -733,6 +723,20 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
          en knapp er ugyldig markup, og @click.stop er en avtale man må huske
          hver gang det kommer en knapp til. -->
     <div class="flex items-center justify-end gap-1 px-3 pb-2">
+      <!-- Borte ved null: en kolonne med «0 ★» ville drukna kartene som har noe. -->
+      <button v-if="stjerneAntall(m.stjerneminner)" type="button" @click="openStjerne(m.id)"
+              :aria-label="`${stjerneTittel(stjerneAntall(m.stjerneminner))} på ${m.navn} – vis i kartet`"
+              :title="stjerneTittel(stjerneAntall(m.stjerneminner))"
+              class="mr-auto h-9 min-w-9 px-2.5 rounded-full inline-flex items-center gap-1
+                     bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[12px]
+                     font-medium leading-none active:bg-amber-400/25
+                     focus-visible:outline-2 focus-visible:outline-offset-1
+                     focus-visible:outline-emerald-400">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
+        </svg>
+        {{ stjerneAntall(m.stjerneminner) }}
+      </button>
       <button type="button" @click="onLastNed(m)" :disabled="!!lasterNed"
               :aria-label="`Last ned ${m.navn} som fil`"
               :aria-busy="lasterNed === m.id ? 'true' : undefined"
