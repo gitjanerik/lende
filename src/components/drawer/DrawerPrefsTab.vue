@@ -209,7 +209,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
                    aria-av="Åpne eksterne lenker i samme fane"
                    aria-pa="Åpne eksterne lenker i ny nettleser">
       Gjelder alle lenker ut av appen — ut.no, kulturminnesok.no, NVE,
-      Naturbase, Wikipedia og SNL. Av: samme fane, og telefonens tilbake-knapp
+      Naturbase og Wikipedia. Av: samme fane, og telefonens tilbake-knapp
       fører rett hjem til kartet. På: eget vindu, som er poenget på en stor
       skjerm.
     </PrefBryterRad>

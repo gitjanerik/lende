@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.41: Store norske leksikon er ute av omtalen
+
+«Om appen» og Preferanser nevnte Store norske leksikon som kilde ved siden av Wikipedia. Omtalen er fjernet tre steder: i beskrivelsen av fakta om et sted, i avsnittet om himmellegemene og i forklaringen til «Åpne i ny nettleser». Personvern-avsnittet som sier at stedsnavnet sendes dit, krediteringen under gjengitt tekst (et lisensvilkår) og selve lenka i himmelkortet står urørt.
+
+---
+
 ## 2026-12-12 — v9.0.40: de siste emojiene er tegnet, ryddigere dykk i liggende
 
 Hånda i chattens «Hei!» og haken i «Lenke kopiert», «Kopiert» og «Fil klar» var en emoji og et teksttegn som operativsystemet tegner. Begge er nå SVG i appens strekstil (`HakeIkon.vue` for haken), så ingen ikoner i grensesnittet lenger kommer fra systemets emoji-font. Haken er ute av selve tekststrengene, så skjermlesere leser «Lenke kopiert» uten «hake». Den faste teksten «Dra for å se deg rundt» under svømmeturen er fjernet; den sto der hele turen og dekket bunnen. I liggende format står tempovelgeren nå samlet med dybde-boksene til venstre, kompasset er flyttet ned i høyre bunnhjørne (det hang midt på kanten, løftet for en to-linjers kontrollrad som bare finnes i stående), og dykke-radene holder seg klar av skjermens utsparinger.

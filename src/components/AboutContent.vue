@@ -287,7 +287,6 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Hold fingeren på et punkt på kartet, så henter Lende fakta om stedet fra
         åpne kilder: stedsnavn og leksikon-ingress fra
-        <strong class="text-ink">Store norske leksikon</strong> og
         <strong class="text-ink">Wikipedia</strong>, arter og rødliste-status
         fra <strong class="text-ink">Artsdatabanken</strong>, naturtyper og
         verneområder, vann-data fra <strong class="text-ink">NVE</strong>, og
@@ -672,8 +671,7 @@ function tilPersonvern() {
             <strong class="text-ink">menneskets utforskning</strong>, fra
             Galileis fire Jupiter-måner i 1610 til roverne som står på Mars i dag.
             Alt er bakt inn i appen, så det virker uten dekning; lenkene videre
-            til <strong class="text-ink">Store norske leksikon</strong> og
-            <strong class="text-ink">Wikipedia</strong> er for når du er hjemme
+            til leksikon er for når du er hjemme
             igjen.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
