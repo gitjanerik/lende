@@ -1,4 +1,5 @@
 <script setup>
+import HimmelTypeIkon from './HimmelTypeIkon.vue'
 // Infokort for det valgte på himmelen: stjernebilde, planet, månen — eller én
 // enkelt stjerne (v6.4.0), som er den halvparten av himmelen som fram til nå
 // ikke kunne svare for seg.
@@ -70,7 +71,6 @@ const retning = computed(() => kompass((props.objekt?.azimut ?? 0) * GRAD))
 // FYLT stjerne for en figur, ÅPEN for én enkelt stjerne. To tegn fra samme
 // familie, så raden leses som én liste og ikke som to — men forskjellen er der
 // når man leter etter «det jeg trykket på i himmelen».
-const IKON = { mane: '🌙', planet: '🪐', formasjon: '✦', stjerne: '✧' }
 
 // Astronomiske fakta og utforskningshistorie. Finnes for månen og alle
 // planetene — også Merkur og Venus, som ikke har globe: at man ikke kan snurre
@@ -152,7 +152,7 @@ const faseNavn = computed(() => {
               flex items-center gap-1 pl-3 pr-1 py-1">
     <button @click="emit('utvid')" :aria-label="`Vis mer om ${objekt.navn}`"
             class="flex-1 min-w-0 flex items-baseline gap-1.5 text-left active:scale-[0.98]">
-      <span class="text-[0.75rem]" aria-hidden="true">{{ IKON[objekt.type] }}</span>
+      <HimmelTypeIkon :type="objekt.type" />
       <!-- NAVNET FØR RETNINGEN når det blir trangt: retningen er en detalj man
            kan miste, navnet er hele grunnen til at pilla står der. Fram til nå
            var det motsatt — retningen var `shrink-0` og navnet det eneste som
@@ -259,7 +259,7 @@ const faseNavn = computed(() => {
 
       <!-- RAD 2: navnet, over HELE kortbredden. -->
       <div class="flex items-baseline gap-1.5">
-        <span class="text-[0.8125rem] shrink-0" aria-hidden="true">{{ IKON[objekt.type] }}</span>
+        <HimmelTypeIkon :type="objekt.type" />
         <!-- Ikke `truncate`: navnet er det man kom hit for, og med stor tekst
              ble «Cassiopeia» til «Cas…». Det får heller bryte over to linjer.
              `data-himmel-navn` er et målepunkt for røyktesten: bredden her er
@@ -474,7 +474,7 @@ const faseNavn = computed(() => {
                   :aria-label="`Hopp til ${n.navn}, ${Math.round(n.avstandGrader)} grader unna`"
                   class="rounded-full bg-white/10 px-2 py-1 text-[0.625rem] text-white/75
                          active:scale-95 transition-colors">
-            {{ IKON[n.type] }} {{ n.navn }}
+            <HimmelTypeIkon :type="n.type" /> {{ n.navn }}
             <span class="text-white/70">{{ Math.round(n.avstandGrader) }}°</span>
           </button>
         </div>

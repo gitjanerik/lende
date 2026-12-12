@@ -1,6 +1,6 @@
 ## 2026-12-12 — v9.0.39: tegnede ikoner i 3D-kortet
 
-Kortet som kommer opp når man trykker på en nål i 3D viste typen med en emoji (fjell, dråpe, hus, kirke, blad, tempel, kart, flagg, P, kurv). Emojier tegnes av operativsystemet og ser ulike ut på hver telefon, og de brøt med resten av appens ikoner. De tolv typene har nå hvert sitt strek-ikon i samme stil som snarveiene, samlet i `Tour3dTypeIkon.vue` sammen med dykkermasken fra v9.0.38. En ukjent type får stedsnåla.
+Kortet som kommer opp når man trykker på en nål i 3D viste typen med en emoji (fjell, dråpe, hus, kirke, blad, tempel, kart, flagg, P, kurv). Emojier tegnes av operativsystemet og ser ulike ut på hver telefon, og de brøt med resten av appens ikoner. De tolv typene har nå hvert sitt strek-ikon i samme stil som snarveiene, samlet i `Tour3dTypeIkon.vue` sammen med dykkermasken fra v9.0.38. En ukjent type får stedsnåla. Himmelsøket og himmelkortet i nattmodus har fått tegnet sol, måne, planet, stjernebilde og stjerne (`HimmelTypeIkon.vue`) i stedet for 🌙, 🪐 og teksttegnene ✦ og ✧.
 
 ---
 
