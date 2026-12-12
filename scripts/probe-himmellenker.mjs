@@ -44,7 +44,6 @@ const ALTERNATIVER = [
 
 const lenker = []
 for (const [id, f] of Object.entries(HIMMEL_FAKTA)) {
-  if (f.snl) lenker.push({ hvor: `fakta:${id}`, felt: 'snl', url: f.snl })
   if (f.wikipedia) lenker.push({ hvor: `fakta:${id}`, felt: 'wikipedia', url: f.wikipedia })
 }
 for (const [id, i] of Object.entries(STJERNEBILDE_INFO)) {

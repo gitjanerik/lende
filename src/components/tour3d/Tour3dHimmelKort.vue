@@ -48,7 +48,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['lukk', 'velg', 'minimer', 'utvid', 'fokus'])
 
-// SNL- og Wikipedia-lenkene følger hovedmenyens bryter — se useEksterneLenker.
+// Wikipedia-lenkene følger hovedmenyens bryter — se useEksterneLenker.
 const { eksternTarget } = useEksterneLenker()
 
 const GRAD = 180 / Math.PI
@@ -407,9 +407,7 @@ const faseNavn = computed(() => {
 
         <!-- LES MER. Samme pille som legemene har, og samme resonnement: teksten
              over står i appen fordi bruksområdet er en kveld uten dekning, og
-             lenka er veien videre for den som vil lese mer hjemme igjen.
-             Stjernebildene har bare Wikipedia — SNL har ikke en artikkel per
-             stjernebilde, så en pille dit ville vært et løfte vi ikke kan holde. -->
+             lenka er veien videre for den som vil lese mer hjemme igjen. -->
         <div v-if="objekt.info.wikipedia" class="mt-2 flex flex-wrap gap-1">
           <a :href="objekt.info.wikipedia" :target="eksternTarget" rel="noopener noreferrer"
              class="rounded-full bg-white/10 px-2 py-1 text-[0.625rem] text-white/75
@@ -453,12 +451,8 @@ const faseNavn = computed(() => {
         </ul>
 
         <!-- LES MER. Krever dekning, og derfor står faktaene over her i appen —
-             lenkene er veien videre for den som vil lese mer hjemme igjen. SNL
-             først: redaksjonelt og på bokmål. -->
+             lenka er veien videre for den som vil lese mer hjemme igjen. -->
         <div class="mt-2 flex flex-wrap gap-1">
-          <a :href="fakta.snl" :target="eksternTarget" rel="noopener noreferrer"
-             class="rounded-full bg-white/10 px-2 py-1 text-[0.625rem] text-white/75
-                    active:scale-95">Store norske leksikon ↗</a>
           <a :href="fakta.wikipedia" :target="eksternTarget" rel="noopener noreferrer"
              class="rounded-full bg-white/10 px-2 py-1 text-[0.625rem] text-white/75
                     active:scale-95">Wikipedia ↗</a>

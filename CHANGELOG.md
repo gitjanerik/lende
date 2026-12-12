@@ -1,3 +1,9 @@
+## 2026-12-12 — v9.0.41: Store norske leksikon er ute av appen
+
+Lende brukte Store norske leksikon som reserve der Wikipedia manglet tekst om et sted, og lenket dit fra himmellegemene. Alt er fjernet: oppslaget (`snlFetcher.js`), krediteringen under teksten, lenka i himmelkortet, omtalen i «Om appen» og Preferanser, og personvern-avsnittet, som nå bare nevner Wikipedia. Der Wikipedia ikke har tekst, viser kortet ingen ingress. Cache-nøklene for stedsoppslag er byttet, så lagrede treff fra den gamle kilden ikke vises. Avsnittet om «oppdagelsesferd» og setningene om når liggende og stående passer best er også tatt ut av «Om appen». «To slags nord» er kortet ned fra femten avsnitt til fire, og den klikkbare sonefiguren er fjernet.
+
+---
+
 ## 2026-12-12 — v9.0.40: de siste emojiene er tegnet, ryddigere dykk i liggende
 
 Hånda i chattens «Hei!» og haken i «Lenke kopiert», «Kopiert» og «Fil klar» var en emoji og et teksttegn som operativsystemet tegner. Begge er nå SVG i appens strekstil (`HakeIkon.vue` for haken), så ingen ikoner i grensesnittet lenger kommer fra systemets emoji-font. Haken er ute av selve tekststrengene, så skjermlesere leser «Lenke kopiert» uten «hake». Den faste teksten «Dra for å se deg rundt» under svømmeturen er fjernet; den sto der hele turen og dekket bunnen. I liggende format står tempovelgeren nå samlet med dybde-boksene til venstre, kompasset er flyttet ned i høyre bunnhjørne (det hang midt på kanten, løftet for en to-linjers kontrollrad som bare finnes i stående), og dykke-radene holder seg klar av skjermens utsparinger.

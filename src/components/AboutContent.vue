@@ -3,7 +3,6 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { hasAiToken, hentAiModell } from '../lib/lendeAi.js'
 import VersjonSjekk from './VersjonSjekk.vue'
 import { useOsmOppdatering } from '../composables/useOsmOppdatering.js'
-import UtmSoneFigur from './UtmSoneFigur.vue'
 import InnsjoDybdeListe from './InnsjoDybdeListe.vue'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
 
@@ -287,7 +286,6 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Hold fingeren på et punkt på kartet, så henter Lende fakta om stedet fra
         åpne kilder: stedsnavn og leksikon-ingress fra
-        <strong class="text-ink">Store norske leksikon</strong> og
         <strong class="text-ink">Wikipedia</strong>, arter og rødliste-status
         fra <strong class="text-ink">Artsdatabanken</strong>, naturtyper og
         verneområder, vann-data fra <strong class="text-ink">NVE</strong>, og
@@ -300,11 +298,6 @@ function tilPersonvern() {
         dukker NVEs hydrologiske stasjoner opp som blå medaljonger med hvite bølger. Trykk på en, så
         henter Lende siste <strong class="text-ink">vannføring, vannstand og
         vanntemperatur</strong> fra NVE, med lenke videre til stasjonens side.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Det gjør turen til litt av en oppdagelsesferd — hva heter tjernet, hva
-        slags skog går du gjennom, hvor kaldt er elva? En morsom måte å orientere
-        seg og bli kjent med landskapet du beveger deg i.
       </p>
       <p class="text-[12px] leading-relaxed text-sky-100/70 border-t border-ink/10 pt-2.5 mt-1">
         <strong class="text-ink">Fungerer offline:</strong> kartene du lager
@@ -327,10 +320,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Lende kan brukes både <strong class="text-ink">stående og liggende</strong>,
         også som installert app. Kartarket er kvadratisk som standard — 8 × 8 km,
-        og du kan velge alt fra 2 til 16 km i Format-fana — så liggende
-        gir deg mer av det i bredden — nyttig på sykkelstyret, i bilholderen, i
-        3D-visningen og på høydeprofilen. Stående gir mest plass til lange
-        infokort og til tastaturet når du søker.
+        og du kan velge alt fra 2 til 16 km i Format-fana.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Tekststørrelse</strong> settes i hovedmenyen
@@ -341,13 +331,6 @@ function tilPersonvern() {
       </div>
     </details>
 
-    <!-- To slags nord: meridiankonvergensen, hvorfor arket står litt på skrå og
-         hva bryteren i Eksport-fanen gjør. Står som egen seksjon fordi den
-         gjelder BÅDE kartet på skjermen og fila du deler.
-         Sone-avsnittene svarer på det spørsmålet tallene reiser av seg selv:
-         hvorfor nullinja ligger på 9° øst og ikke på Greenwich, og hvorfor
-         fortegnet snur. Uten dem leser Bergens «mot øst» og Oslos «mot vest»
-         som en inkonsekvens. -->
     <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
       <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
         <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">To slags nord</h3>
@@ -356,158 +339,32 @@ function tilPersonvern() {
       </summary>
       <div class="px-4 pb-4 space-y-2">
       <p class="text-[13px] leading-relaxed text-ink-2">
-        Et Lende-kart er projisert i <strong class="text-ink">UTM 32N</strong>
-        — <em>Universal Transverse Mercator</em>, sone 32 nord — og
-        i en projeksjon peker rutenettets nord ikke helt der sann nord er. Avviket
-        heter <em>meridiankonvergens</em> og er null bare på sentralmeridianen
-        (9° øst, omtrent gjennom Sunnmøre). Det vokser jo lenger unna du er — og
-        jo lenger nord.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Et papirturkart trykkes med rutenettets nord opp. Lende roterer det bort:
-        <strong class="text-ink">arket lastes ferdig rotert, så sann nord er
-        opp.</strong> To ting som ligger rett nord–sør i terrenget gjør det da
-        også på skjermen, og kompasset i handa er enig med kartet. Har du dreid
-        kartet, legger et trykk på <strong class="text-ink">kompassnåla øverst til
-        høyre</strong>, ved siden av søket, det med nord opp igjen — uten å flytte deg eller endre
-        zoomen — og «opp» er sann nord, ikke rutenettets. Hold fingeren på nåla
-        for å zoome ut til hele arket samtidig; i Preferanser kan du bytte om
-        hva trykket og holdet gjør.
-      </p>
-
-      <!-- Spørsmålet står HER fordi det er avsnittet over som reiser det: har
-           man nettopp lest at Lende roterer arket, er den nærmeste tanken at
-           telefonen jo alltid har hatt nord opp. Svaret er at appene bruker en
-           projeksjon der avviket ikke kan oppstå — og det er verdt å si før
-           tallene kommer, ellers leses de som en kuriositet.
-           v7.9.7: sto «ikke fordi de har løst noe». Det er en nedsettelse, og
-           den er dessuten gal: valget av projeksjon ER en løsning. -->
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">«Men har ikke alle kartapper nord opp?»</strong>
-        Jo — og de har ikke dette problemet, rett og slett fordi de bruker en
-        <em>annen projeksjon</em>. Google Maps, Apple Maps og alt annet som ruller
-        fliser bruker <em>Web Mercator</em>, der hver meridian er en rett, loddrett
-        linje. Rutenettets nord <em>er</em> sann nord, overalt, så avviket kan ikke
-        oppstå. Prisen betales i <em>målestokk</em> i stedet: den vokser med
-        breddegraden, og ett ark har derfor ikke én målestokk å trykke.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Det gjør dem ikke ute av stand til å måle.</strong>
-        Enhver projeksjon har en skalafaktor, og et måleverktøy som kjenner sin
-        egen kan dele den ut igjen — Web Mercator ganger med
-        <em>cosinus av breddegraden</em>, UTM deler på sin
-        <em>punktskala&nbsp;k</em>. Forskjellen er hvor mye som blir igjen etterpå:
-        i Web Mercator endrer faktoren seg med 0,35&nbsp;% over et 8&nbsp;km-ark i
-        Finnmark, mens den i UTM32 endrer seg med 0,02&nbsp;% over det samme arket.
-        Det er derfor Lende kan bruke <em>ett</em> tall for hele arket og likevel
-        ligge rundt en meter på fem kilometer, mens et rullende verdenskart må ta
-        hensyn til at faktoren endrer seg underveis langs strekket.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Lende bruker UTM fordi et turkart skal være et <em>ark med fast
-        målestokk</em> — samme grunn som Kartverket og o-kartene. Der krummer
-        meridianene, og da finnes konvergensen.
-        <strong class="text-ink">Det er altså projeksjonen som lager skjevheten,
-        ikke papiret</strong> — og et norsk papirturkart har den i fullt monn, for
-        det trykkes med <em>rutenettets</em> nord opp: i Finnmark peker «opp» på
-        arket nesten 20° fra sann nord. Det er et fornuftig valg på papir, for da
-        er rutelinjene parallelle med arkkanten og lette å legge en linjal langs.
-        Lende tegner ikke noe rutenett, og har derfor råd til å bytte den fordelen
-        mot sann nord.
-      </p>
-      <!-- v7.9.7: sto «under 0,4°». Målt med appens egen nordavvikDeg over et
-           16 × 16 km-ark er spredningen 0,427° i Vardø og 0,412° i Kirkenes —
-           altså gal nettopp i Finnmark, som avsnittene rundt bruker som
-           eksempel. «En halv grad» er sant overalt. Skru du tallet tilbake til
-           en desimal, mål først. -->
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Det er en ren rotasjon av hele arket — ikke en forvrengning. Over ett ark
-        er konvergensen praktisk talt konstant — selv på det største, 16 × 16 km,
-        varierer den under en halv grad fra kant til kant — så ingen koordinat er rørt;
-        kartet er bare snudd de få gradene det skal.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        Hvor mye det utgjør, avhenger av hvor du står:
+        Et Lende-kart er projisert i <strong class="text-ink">UTM 32N</strong>,
+        som gir arket én fast målestokk. Prisen er at rutenettets nord ikke er
+        helt sann nord. Avviket heter <em>meridiankonvergens</em>: det er null
+        langs 9° øst og vokser jo lenger øst, vest og nord du er —
         <strong class="text-ink">Bergen 3,2° mot øst</strong>,
         <strong class="text-ink">Oslo 1,5° mot vest</strong>,
-        <strong class="text-ink">Kirkenes 19,9° mot vest</strong>. I Finnmark er
-        det altså mer enn to streker på et kompass — nok til å ta feil av hvilken
-        dal du ser inn i.
+        <strong class="text-ink">Kirkenes 19,9° mot vest</strong>.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Merk at fortegnet snur.</strong> Vest for 9° øst
-        ligger Nordpolen litt nord-<em>øst</em> for rutenettets nord, og arket
-        vris mot klokka; øst for 9° ligger den nord-<em>vest</em>, og arket vris
-        med klokka. Bergen og Tromsø heller derfor hver sin vei. Hvor mye det blir,
-        er lengdegradsforskjellen ganget med <em>sinus av breddegraden</em> — det
-        er den andre faktoren som gjør nord så skjevt: på ekvator er den null, i
-        Tromsø er den 0,94.
+        <strong class="text-ink">Lende roterer avviket bort, så sann nord er
+        opp</strong> og kompasset i handa er enig med kartet. Det er en ren
+        rotasjon av hele arket; ingen koordinat er rørt. Har du dreid kartet,
+        legger et trykk på <strong class="text-ink">kompassnåla</strong> det med
+        nord opp igjen.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Hvorfor 9° øst, og ikke Greenwich?</strong>
-        Greenwich er nullpunktet for å <em>telle</em> lengdegrader — en avtale fra
-        1884, valgt fordi britene hadde flest sjøkart. Meridianen der er ikke
-        geometrisk annerledes enn den gjennom Bergen. En sentralmeridian er
-        derimot et ingeniørvalg: den legges der kartet skal <em>brukes</em>, fordi
-        forvrengningen vokser med avstanden fra den.
+        <strong class="text-ink">Lengdene er bakkemeter.</strong> En meter i
+        rutenettet er ikke nøyaktig en meter i terrenget — i Vardø er forskjellen
+        0,77&nbsp;% — så alt som oppgir en lengde, fra linjalen til GPX-filene,
+        regner avviket bort.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
-        UTM deler kloden i 60 soner à 6°, og tellingen starter ved 180° —
-        datolinja, ikke Greenwich. Sentralmeridianen i sone <em>n</em> er
-        6<em>n</em> − 183, altså 3°, 9°, 15°, 21° … Greenwich havner derfor på en
-        sonegrense og aldri i en sonemidte: den er vestkanten av sone 31. At
-        sonene er praktiske valg og ikke naturlover, ser man på unntakene — sone
-        32 er strukket vestover til 3° øst mellom 56° og 64° nord, nettopp så
-        Sørvestlandet ikke skal deles av en grense. Uten det unntaket hadde Bergen
-        ligget i sone 31.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Lende gjør et slikt valg selv:</strong> hele
-        landet projiseres i sone 32, også der Kartverket ville brukt 33 eller 35.
-        Det er derfor arket står så tydelig på skrå i nord — Tromsø får 9,4° i
-        stedet for 3,7°, Vardø 20,9° i stedet for 3,9°. Til gjengjeld ligger hele
-        landet i ett og samme rutenett, så to nabofliser alltid passer sammen,
-        også tvers over et sted der Kartverket ville byttet sone.
-      </p>
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Valget koster i målestokk også</strong>, og den
-        prisen er lettere å overse enn den skrå nålen. En rutemeter i UTM er ikke
-        en bakkemeter: faktoren er 0,9996 på sentralmeridianen og vokser utover.
-        I Oslo og Trondheim er den 0,03&nbsp;% for lav, i Tromsø 0,14&nbsp;% for
-        høy, i Vardø <strong class="text-ink">0,77&nbsp;% for høy</strong> — en
-        femkilometer målt på arket ville vært 38 meter for lang. Hadde Vardø fått
-        sin egen sone, ville avviket vært 0,01&nbsp;%.
-      </p>
-      <!-- v7.9.7, to rettinger. (1) Lista er hele måleflaten, ikke bare
-           linjalen: fra v7.9.6 deler ALT som rapporterer en lengde på k — se
-           «rapporteringsgrensa» i routing.js. Legger du til et måleverktøy,
-           hører det hjemme her. (2) Spredningen sto som «under 0,04 %»; målt er
-           den 0,0416 % i Vardø på det største arket. -->
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Derfor regner Lende det bort.</strong> Alt som
-        oppgir en lengde deler på arkets egen punktskala — linjalen og
-        målestokk-streken, stifinneren og runden, GPX-filene, høydeprofilene,
-        nærhetsvarselet, stinett-analysen, Lende-chatten og MCP-verktøyene — så
-        tallene du leser er bakkemeter og ikke rutemeter. Over ett ark varierer
-        faktoren så lite — under 0,05&nbsp;% fra hjørne til hjørne på det største —
-        at ett tall for hele arket holder. Koordinatene er urørt: det er bare
-        tallene som vises som er regnet om.
-      </p>
-
-      <!-- Figuren står HER og ikke før sone-avsnittene: den viser både
-           inndelingen og prisen Lende betaler for å bli i sone 32, og begge
-           delene må være lest før man kan dra i den. -->
-      <UtmSoneFigur />
-      <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Det samme gjelder eksport og utskrift.</strong>
-        En fil har ingen app rundt seg til å rotere den, så der roteres selve
-        kartet. Papiret må da vokse litt, siden et skrått rektangel ikke får plass
-        i sitt eget omriss, og hjørnene som blir til overs males i
-        bakgrunnsfargen. Vil du heller ha det rene UTM-arket, slår du av
-        <em>«Sann nord opp i fila»</em> i Eksport-fanen. Uansett hvilken vei
-        bryteren står, skriver kartet det ut selv: i boksen nederst til venstre,
-        sammen med målestokk og ekvidistanse, står det hvilken nord arket har og
-        hvor mange grader det er snakk om.
+        <strong class="text-ink">Eksport og utskrift</strong> roteres på samme
+        måte. Vil du ha det rene UTM-arket, slår du av <em>«Sann nord opp i
+        fila»</em> i Eksport-fanen. Boksen nederst til venstre på kartet sier
+        hvilken nord arket har.
       </p>
       </div>
     </details>
@@ -671,9 +528,8 @@ function tilPersonvern() {
             er, hvor lange døgnene og årene er — og en kort liste over
             <strong class="text-ink">menneskets utforskning</strong>, fra
             Galileis fire Jupiter-måner i 1610 til roverne som står på Mars i dag.
-            Alt er bakt inn i appen, så det virker uten dekning; lenkene videre
-            til <strong class="text-ink">Store norske leksikon</strong> og
-            <strong class="text-ink">Wikipedia</strong> er for når du er hjemme
+            Alt er bakt inn i appen, så det virker uten dekning; lenka videre
+            til <strong class="text-ink">Wikipedia</strong> er for når du er hjemme
             igjen.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
@@ -865,8 +721,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Fakta om et sted.</strong>
         Holder du fingeren på kartet, eller trykker på Info, sendes koordinatene
-        til punktet til Wikipedia for å finne nærmeste artikkel, og stedsnavnet
-        til Store norske leksikon. Det skjer bare når du ber om det. Er punktet
+        til punktet til Wikipedia for å finne nærmeste artikkel. Det skjer bare når du ber om det. Er punktet
         din egen posisjon, er det posisjonen din som sendes.
       </p>
       <p v-if="harChat" class="text-[13px] leading-relaxed text-ink-2">

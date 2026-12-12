@@ -161,10 +161,9 @@ export function naturtypePointKey(lat, lon) {
   return `naturtype:pt:${lat.toFixed(3)},${lon.toFixed(3)}`
 }
 
-/** Nøkkel for nærmeste sted (geosearch + navne-søk + SNL) på ~100 m-grid.
- *  v3-navnerom: gamle treff mangler `source` og prøvde aldri SNL. */
+/** Nøkkel for nærmeste sted (geosearch + navne-søk) på ~100 m-grid. */
 export function placePointKey(lat, lon) {
-  return `wikiplace5:pt:${lat.toFixed(3)},${lon.toFixed(3)}`
+  return `wikiplace6:pt:${lat.toFixed(3)},${lon.toFixed(3)}`
 }
 
 /** Nøkkel for værvarsel på ~100 m-grid.

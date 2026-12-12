@@ -19,7 +19,7 @@ import { ref, computed, watch } from 'vue'
 // bryteren PÅ, og alt går tilbake til `_blank` med `noopener`.
 //
 // BRYTEREN GJELDER ALLE UTGÅENDE LENKER, ikke bare ut.no: kulturminnesok.no,
-// NVEs stasjonssider, Naturbase-faktaark, Wikipedia og SNL i 3D-himmelen.
+// NVEs stasjonssider, Naturbase-faktaark, og Wikipedia i 3D-himmelen.
 // Legger du til en ny utgående lenke, gå gjennom `eksternTarget` (for en `<a>`)
 // eller `apneEkstern` (for et klikk) — ellers har brukeren en bryter som
 // gjelder alt unntatt det nyeste.
