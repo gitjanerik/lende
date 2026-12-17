@@ -8737,7 +8737,7 @@ const SJEKKER = [
             pinner: [...document.querySelectorAll('button')]
               .filter((b) => b.offsetParent && b.getAttribute('aria-label') === 'Vis turen i 3D'
                 && !b.closest('[data-sti-panel]')).length,
-            iPanelet: !!document.querySelector('[data-sti-panel]')?.innerText.includes('Vis turen i 3D'),
+            iPanelet: !!document.querySelector('[data-sti-panel] button[aria-label="Vis turen i 3D"]'),
             marger: (() => {
               const p = document.querySelector('[data-sti-panel]')
               const bruk = [...p.querySelectorAll('button')].find((b) => /Bruk rute/.test(b.innerText))
