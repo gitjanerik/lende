@@ -2936,6 +2936,29 @@ firesifret høyde fikk ikke plass. **Kolonnene er `minmax(0, auto)`, ikke like
 brøker:** feltene trenger ulik bredde, og like kolonner klippet «1117 moh» på en
 360 px-telefon mens «Tid igjen» hadde luft.
 
+## Lagrede stier (v9.0.43)
+
+En lagret sti er GEOMETRI i `entry.stier[]` (`lib/lagredeStier.js`, ren;
+`useLagredeStier.js` lagrer, tegner og eier toasten), med oppskriften (start,
+mål, via) ved siden av. Tre ting er lette å «rydde» bort:
+1. **Å følge en lagret sti går gjennom Stifinner** (`sti.brukLagret`), ikke en
+   egen modus — da virker følge-pillen, delingen, 3D og chattens `aktivTur` av
+   seg selv. `fulgtId` sier hvilken som følges, og nulles når følge-modusen går.
+2. **«Stier»-snarveien og «Spor» åpner SAMME ark** («Stier og spor»), men
+   «Spor» starter et opptak (`startSporing`) og «Stier» gjør det ikke.
+3. **«Mine kart» leser tellerne fra meta-storet** (`antallStier`,
+   `antallStedsmerker` i `projectMetaEntry`). Meta uten feltene bygges om én
+   gang i `listMaps`. Stiene følger med i `.lendekart` (ikke i
+   `PERSONLIGE_FELTER`).
+
+**«Ta med i fila» (v9.0.44, `lib/taMed.js`) er ETT valg per kart** for alle
+utgangene, også nedlastingen i «Mine kart». To ting er lette å «rydde» bort:
+1. **Bildefilene tegner stier og stedsmerker PÅ NYTT i print-mm**
+   (`lib/eksportMerker.js`); skjerm-laget `#lagrede-stier-layer` fjernes fra
+   klonen, fordi streken der er delt på zoomen.
+2. **Pakka bærer `medtatt`**, og `lesKartPakke` slipper bare inn de personlige
+   feltene den lista nevner. En fil uten lista stripper dem som før.
+
 ## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
 
 Valgene bak «+ N valg» i `ContextMenuSheet` er LIKE FLISER i ett rutenett

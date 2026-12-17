@@ -26,7 +26,7 @@ describe('katalogen', () => {
     // fordi et spørsmål til Lende er noe man skriver når man har stoppet.
     expect(STANDARD_REKKEFOLGE).toEqual(
       ['posisjon', 'stifinner', 'runde', 'maaling', 'tre-d', 'annotering',
-       'sporing', 'info', 'natt', 'hjelp', 'innstillinger', 'chat'])
+       'sporing', 'stier', 'info', 'natt', 'hjelp', 'innstillinger', 'chat'])
     expect(STANDARD_REKKEFOLGE.at(-1)).toBe('chat')
     expect(STANDARD_REKKEFOLGE).not.toContain('sok')
   })

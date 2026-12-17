@@ -1,7 +1,7 @@
 {
   "name": "lende",
   "private": true,
-  "version": "9.0.41",
+  "version": "9.0.44",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -60,7 +60,7 @@
     "linkedom": "^0.18.14",
     "playwright": "^1.64.1",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5",
+    "vite": "^8.3.7",
     "vitest": "^4.1.11"
   }
 }

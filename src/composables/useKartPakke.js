@@ -23,10 +23,10 @@ import { APP_VERSION } from '../version.js'
  * @param {{
  *   meta: import('vue').Ref, mapTitle: import('vue').Ref,
  *   kartId: () => string, autoMapToast: import('vue').Ref,
- *   hentSvgMarkup: () => string,
+ *   hentSvgMarkup: () => string, taMed?: () => object,
  * }} deps
  */
-export function useKartPakke({ meta, mapTitle, kartId, autoMapToast, hentSvgMarkup }) {
+export function useKartPakke({ meta, mapTitle, kartId, autoMapToast, hentSvgMarkup, taMed = () => null }) {
   // '' | 'samler' | 'pakker' | 'deler' | 'ferdig' | 'feil'
   const pakkeStatus = ref('')
   const pakkeDetalj = ref('')
@@ -100,6 +100,7 @@ export function useKartPakke({ meta, mapTitle, kartId, autoMapToast, hentSvgMark
         navn: mapTitle.value || kart.navn,
         meta: meta.value,
         appVersion: APP_VERSION,
+        taMed: taMed(),
         onProgress: (t) => {
           if (t === 'Pakker fila …') settStatus('pakker')
           else if (pakkeStatus.value === 'samler') pakkeDetalj.value = t

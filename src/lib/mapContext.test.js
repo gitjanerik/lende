@@ -3,6 +3,7 @@ import {
   pointToSegmentDist,
   pointToPolylineDist,
   findNearestPlace,
+  stedsmerkerForChat,
 } from './mapContext.js'
 
 describe('pointToSegmentDist', () => {
@@ -68,5 +69,27 @@ describe('findNearestPlace', () => {
 
   it('tom indeks gir null', () => {
     expect(findNearestPlace([], 0, 0)).toBeNull()
+  })
+})
+
+describe('stedsmerkerForChat', () => {
+  const tilWgs = (x, y) => ({ lat: 59 + y / 1e5, lon: 10 + x / 1e5 })
+  it('nummererer i rekkefølgen de ble satt, med høyde og nærmeste navn', () => {
+    const ut = stedsmerkerForChat([
+      { x: 100, y: 0, opprettet: 2000, label: 'Bålplass' },
+      { x: 0, y: 0, opprettet: 1000 },
+    ], {
+      tilWgs,
+      hoydeVed: (x) => 300 + x / 10,
+      naermeste: () => ({ name: 'Vardåsen', x: 0, y: 100, distM: 100.4 }),
+    })
+    expect(ut.map((m) => m.nr)).toEqual([1, 2])
+    expect(ut[0]).toMatchObject({ lat: 59, lon: 10, hoydeM: 300, naermesteSted: 'Vardåsen', avstandTilStedM: 100, retningFraSted: 'nord' })
+    expect(ut[0].navn).toBeUndefined()
+    expect(ut[1]).toMatchObject({ navn: 'Bålplass', hoydeM: 310 })
+  })
+  it('utelater høyde uten DEM og tåler tom liste', () => {
+    expect(stedsmerkerForChat([{ x: 0, y: 0 }], { tilWgs })[0].hoydeM).toBeUndefined()
+    expect(stedsmerkerForChat(null, { tilWgs })).toEqual([])
   })
 })

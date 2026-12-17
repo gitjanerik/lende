@@ -1,3 +1,21 @@
+## 2026-12-17 — v9.0.44: ta med stier, stedsmerker og stjerner i fila
+
+Eksport-fana har fått «Ta med i fila», et valg per kart som gjelder alle utgangene: SVG, PNG, PDF, utskrift, den nye «Lagre .gpx» og offline-fila (også nedlastingen i «Mine kart»). Lagrede stier og stjernemerkede kulturminner er med som standard, stedsmerker og GPS-spor er av til man haker dem på, og hver sti kan velges for seg. I bildefilene tegnes stiene på nytt i print-mm — fiolett med nummer ved starten og en tegnforklaring øverst til venstre — stedsmerkene som røde dråper med navn, og stjernene beholder ringen uten puls. GPX-fila har punktene som waypoints og stiene og sporene som hvert sitt spor. Offline-fila bærer en liste over hva som er tatt med, og importen slipper inn nøyaktig det; en fil uten lista kan fortsatt ikke smugle inn stedsmerker eller spor. Vite er løftet til 8.3.7 i samme slengen: en ny rådgivning (GHSA-p4f5-76q4-ffq7, kritisk) stoppet `npm audit --omit=dev` i CI.
+
+---
+
+## 2026-12-17 — v9.0.43: lagrede stier
+
+En rute fra Sti eller Runde kan nå lagres i kartet. Rute-panelet har fått en rad med like fliser under «Bruk rute» — Lagre · 3D · Spør — og følge-pillen en «Lagre»-knapp. Ett trykk lagrer med et navn laget av stedene i endene («Sandtjern → Vardåsen», «Runde fra Kolsås · 6,2 km»), og toasten tilbyr «Gi navn». Stiene står øverst i arket «Stier og spor» (det gamle Sporing-arket), som også åpnes av den nye snarveien «Stier» — uten å starte et GPS-opptak, slik «Spor» gjør. Der kan de vises/skjules, få nytt navn, lastes ned som GPX (rute med høyder) og slettes med «Angre». Et trykk på en sti følger den gjennom Stifinner, så følge-pillen, deling, 3D og «Spør Lende» virker som for en fersk rute. På kartet tegnes stiene i ISOM-løypefiolett med start og dobbel målring. Lende-chatten får stiene i konteksten (lengde, stigning, gangtid, start og mål), og stien som følges med høydeprofil. «Mine kart» viser en samlet teller med stier, stedsmerker og stjernemerkede kulturminner, der hver del åpner kartet med riktig ark; meta-storet bygges om én gang så eksisterende stedsmerker telles. Stiene lagres som geometri i `entry.stier` og følger med i en delt `.lendekart`-fil.
+
+---
+
+## 2026-12-17 — v9.0.42: Lende-chatten kjenner stedsmerkene dine
+
+«Hvilke steder har jeg markert i kartet?» ga svaret «Jeg fikk ikke merket stedet»: chatten fikk aldri vite om de røde dråpe-pinnene, og vakten mot falske merke-påstander leste «har jeg markert» som en bestilling og skrev over svaret. Nå står stedsmerkene i chattens kontekst, nummerert i rekkefølgen de ble satt, med navn (om de har ett), posisjon, høyde over havet fra kartets høydemodell og nærmeste navn i kartet med avstand og retning (`stedsmerkerForChat` i `mapContext.js`). Vakten slår ikke inn på spørsmål om det som alt er merket, og systemprompten skiller stedsmerkene fra den rosa markeringen.
+
+---
+
 ## 2026-12-12 — v9.0.41: Store norske leksikon er ute av appen
 
 Lende brukte Store norske leksikon som reserve der Wikipedia manglet tekst om et sted, og lenket dit fra himmellegemene. Alt er fjernet: oppslaget (`snlFetcher.js`), krediteringen under teksten, lenka i himmelkortet, omtalen i «Om appen» og Preferanser, og personvern-avsnittet, som nå bare nevner Wikipedia. Der Wikipedia ikke har tekst, viser kortet ingen ingress. Cache-nøklene for stedsoppslag er byttet, så lagrede treff fra den gamle kilden ikke vises. Avsnittet om «oppdagelsesferd» og setningene om når liggende og stående passer best er også tatt ut av «Om appen». «To slags nord» er kortet ned fra femten avsnitt til fire, og den klikkbare sonefiguren er fjernet.

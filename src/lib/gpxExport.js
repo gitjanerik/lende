@@ -95,16 +95,77 @@ ${pts}
 }
 
 /**
+ * Hele kartets eget innhold i én GPX: punkter som `<wpt>` (det GPS-klokker
+ * faktisk viser), lagrede stier og GPS-spor som hvert sitt `<trk>`.
+ * Rekkefølgen wpt → trk er påbudt av GPX 1.1-skjemaet.
+ *
+ * @param {{ navn?: string, opprettet?: number,
+ *   punkter?: Array<{lat:number, lon:number, ele?:number, navn?:string, type?:string}>,
+ *   stier?: Array<{navn?:string, points: Array<[lon:number, lat:number, ele?:number]>}>,
+ *   spor?: Array<{navn?:string, points: Array<{lat:number, lon:number, t?:number}>}> }} o
+ */
+export function buildKartGpx({ navn = 'Lende', opprettet = Date.now(), punkter = [], stier = [], spor = [] } = {}) {
+  if (!punkter.length && !stier.length && !spor.length) return ''
+  const tid = new Date(opprettet).toISOString()
+  const ll = (lat, lon) => `lat="${lat.toFixed(7)}" lon="${lon.toFixed(7)}"`
+  const ele = (e) => (Number.isFinite(e) ? `<ele>${e.toFixed(1)}</ele>` : '')
+  const wpt = punkter
+    .filter((p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon))
+    .map((p) => `  <wpt ${ll(p.lat, p.lon)}>${ele(p.ele)}<name>${escapeXml(p.navn || 'Punkt')}</name>`
+      + `${p.type ? `<type>${escapeXml(p.type)}</type>` : ''}</wpt>`)
+  const trk = (n, segPts) => `  <trk>\n    <name>${escapeXml(n)}</name>\n    <trkseg>\n${segPts.join('\n')}\n    </trkseg>\n  </trk>`
+  const stiTrk = stier
+    .filter((s) => s?.points?.length > 1)
+    .map((s) => trk(s.navn || 'Sti', s.points.map(([lon, lat, e]) => `      <trkpt ${ll(lat, lon)}>${ele(e)}</trkpt>`)))
+  const sporTrk = spor
+    .filter((s) => s?.points?.length > 1)
+    .map((s) => trk(s.navn || 'GPS-spor', s.points.map((p) => `      <trkpt ${ll(p.lat, p.lon)}>`
+      + `${Number.isFinite(p.t) ? `<time>${new Date(p.t).toISOString()}</time>` : ''}</trkpt>`)))
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Lende"
+     xmlns="http://www.topografix.com/GPX/1/1"
+     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+  <metadata>
+    <name>${escapeXml(navn)}</name>
+    <copyright author="OpenStreetMap contributors">
+      <year>${new Date(opprettet).getUTCFullYear()}</year>
+      <license>https://opendatacommons.org/licenses/odbl/1-0/</license>
+    </copyright>
+    <time>${tid}</time>
+  </metadata>
+${[...wpt, ...stiTrk, ...sporTrk].join('\n')}
+</gpx>
+`
+}
+
+export function downloadKartGpx(innhold) {
+  lastNedGpxTekst(buildKartGpx(innhold), gpxFilnavn(innhold?.navn))
+}
+
+/**
  * Last ned GPX-fil i nettleseren.
  */
 export function downloadGpx(track, meta, mapName, fileName) {
-  const text = buildGpx(track, meta, mapName)
+  lastNedGpxTekst(buildGpx(track, meta, mapName), fileName ?? gpxFilnavn(mapName))
+}
+
+/** Planlagt rute (lagret sti) som `<rte>` — se buildRouteGpx. */
+export function downloadRouteGpx(route) {
+  lastNedGpxTekst(buildRouteGpx(route), gpxFilnavn(route?.navn))
+}
+
+function gpxFilnavn(navn) {
+  return `${(navn || 'tur').replace(/[^a-z0-9æøå]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'tur'}.gpx`
+}
+
+function lastNedGpxTekst(text, fileName) {
   if (!text) return
   const blob = new Blob([text], { type: 'application/gpx+xml' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = fileName ?? `${(mapName || 'tur').replace(/[^a-z0-9æøå]+/gi, '-').toLowerCase()}.gpx`
+  a.download = fileName
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)

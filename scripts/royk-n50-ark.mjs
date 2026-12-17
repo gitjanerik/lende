@@ -49,6 +49,10 @@ await ctx.route(/\/osm\/(manifest\.json|.*\.json\.gz)/, (route) => route.abort('
 const page = await ctx.newPage()
 const feil = []
 page.on('pageerror', (e) => feil.push(e.message))
+// Konsollen skrives ut bare når kjøringen feiler: byggets kildelogg er det
+// eneste som sier hvilken av DEM, vann og N50-sti som ikke kom inn.
+const konsoll = []
+page.on('console', (m) => konsoll.push(m.text().slice(0, 200)))
 
 try {
   await page.goto(`${BASE}/`)
@@ -123,6 +127,7 @@ try {
   sjekk('ingen JS-feil', feil.length === 0, feil.join(' | '))
 } catch (e) {
   sjekk('kjøringen', false, e?.message ?? String(e))
+  for (const linje of konsoll.slice(-60)) console.log(`   │ ${linje}`)
 } finally {
   await browser.close()
   dev.kill()

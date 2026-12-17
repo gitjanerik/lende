@@ -15,6 +15,8 @@
 // DEM-et er en Float32-ArrayBuffer (se demSampling.packDem) og må base64-es for
 // å overleve JSON. Det er den ene delen av kart-posten som ikke er ren JSON.
 
+import { filtrerForPakke } from './taMed.js'
+
 export const PAKKE_FORMAT = 'lende-kart'
 export const PAKKE_FORMAT_VERSION = 1
 export const PAKKE_FILENDELSE = '.lendekart'
@@ -30,7 +32,12 @@ export const PAKKE_FILENDELSE = '.lendekart'
 // anbefaling. Nøklene er dessuten kildens egne ider (k:/f:), altså de samme hos
 // mottakeren, og offlinePakke tar allerede med både bboksene og detaljteksten
 // bak hvert ikon — så merkene har markører å feste seg på uten dekning.
+//
+// Fra v9.0.44 kan brukeren likevel BE om stedsmerker og spor («Ta med i
+// fila», lib/taMed.js). Pakka bærer da `medtatt`, og leseren slipper inn
+// nøyaktig de feltene lista nevner — resten strippes som før.
 const PERSONLIGE_FELTER = ['annotations', 'tracks', 'trackStyle']
+const MEDTATT_FELTER = { stedsmerker: ['annotations'], spor: ['tracks', 'trackStyle'] }
 
 // ── base64 ──────────────────────────────────────────────────────────────────
 // I chunks: btoa(String.fromCharCode(...arr)) sprenger call-stacken rundt
@@ -153,16 +160,16 @@ export function sikreDataMeta(markup, meta) {
  *           appVersion?: string }} arg
  * @returns {Promise<Blob>} gzip-et JSON, klar for nedlasting eller navigator.share
  */
-export async function lagKartPakke({ kart, cache = [], appVersion = null }) {
+export async function lagKartPakke({ kart, cache = [], appVersion = null, taMed = null }) {
   if (!kart?.svg) throw new Error('Kartet mangler SVG — kan ikke pakkes.')
-  const ut = { ...kart }
-  for (const f of PERSONLIGE_FELTER) delete ut[f]
+  const { kart: ut, medtatt } = filtrerForPakke(kart, taMed)
   ut.dem = demTilJson(kart.dem)
   const json = JSON.stringify({
     format: PAKKE_FORMAT,
     formatVersion: PAKKE_FORMAT_VERSION,
     appVersion: appVersion ?? kart.appVersion ?? null,
     eksportert: Date.now(),
+    medtatt,
     kart: ut,
     cache,
   })
@@ -234,7 +241,9 @@ export async function lesKartPakke(kilde) {
   const kart = pakke.kart
   if (!kart?.svg) throw new Error('Kartfila mangler selve kartet.')
   kart.dem = demFraJson(kart.dem)
-  for (const f of PERSONLIGE_FELTER) delete kart[f]
+  const slipp = new Set((Array.isArray(pakke.medtatt) ? pakke.medtatt : [])
+    .flatMap((m) => MEDTATT_FELTER[m] ?? []))
+  for (const f of PERSONLIGE_FELTER) if (!slipp.has(f)) delete kart[f]
   return {
     kart,
     cache: Array.isArray(pakke.cache) ? pakke.cache : [],

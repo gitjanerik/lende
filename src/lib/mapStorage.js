@@ -10,6 +10,7 @@
 // og listMaps() backfiller lazy hvis meta mangler entries (første last etter
 // oppgradering).
 
+import { innholdsTall } from './lagredeStier.js'
 const DB_NAME = 'lende-maps'
 const STORE = 'maps'
 const META_STORE = 'meta'
@@ -90,9 +91,11 @@ export function erFrittLendeId(id) {
  * for visning).
  */
 export function projectMetaEntry(entry) {
-  const { svg, dem, annotations, tracks, trackStyle, ...rest } = entry
+  const { svg, dem, annotations, tracks, trackStyle, stier, ...rest } = entry
   return {
     ...rest,
+    // «Mine kart» teller stier og stedsmerker uten å lese hele kartet.
+    ...innholdsTall(entry),
     hasDem: !!dem,
     sizeBytes: (svg?.length ?? 0) + (dem?.buffer?.byteLength ?? 0),
   }
@@ -130,7 +133,9 @@ export async function listMaps() {
   ])
   if (metaCount >= mapsCount) {
     const metas = await asPromise(t.objectStore(META_STORE).getAll())
-    return synligeKart(metas)
+    // Meta skrevet før tellerne fantes (v9.0.43) bygges på nytt ÉN gang, så
+    // kart med stedsmerker viser telleren uten å måtte lagres først.
+    if (metas.every((m) => 'antallStier' in m)) return synligeKart(metas)
   }
   // Backfill: engangs full lesing (samme kost som gammel listMaps hadde hver gang)
   const all = await asPromise(t.objectStore(STORE).getAll())

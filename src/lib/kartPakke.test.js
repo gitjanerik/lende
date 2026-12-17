@@ -72,7 +72,27 @@ describe('lagKartPakke → lesKartPakke', () => {
     expect(pakke.cache).toEqual(cache)
   })
 
-  it('tar ALDRI med annoteringer eller GPS-spor', async () => {
+  it('tar med stedsmerker og spor bare når brukeren ber om det', async () => {
+    const inn = {
+      ...kart(), annotations: [{ id: 'a1', isomCode: '999' }], tracks: [{ id: 't1' }], trackStyle: 'rød',
+    }
+    const pakke = await lesKartPakke(await lagKartPakke({ kart: inn, taMed: { stedsmerker: true, spor: true } }))
+    expect(pakke.kart.annotations).toEqual([{ id: 'a1', isomCode: '999' }])
+    expect(pakke.kart.tracks).toEqual([{ id: 't1' }])
+    expect(pakke.kart.trackStyle).toBe('rød')
+  })
+
+  it('en fil uten `medtatt` kan ikke smugle inn personlige felter', async () => {
+    const somBytes = (obj) => new TextEncoder().encode(JSON.stringify(obj))
+    const pakke = await lesKartPakke(somBytes({
+      format: PAKKE_FORMAT, formatVersion: 1, cache: [],
+      kart: { svg: '<svg/>', dem: null, annotations: [{ id: 'x' }], tracks: [{ id: 'y' }] },
+    }))
+    expect(pakke.kart.annotations).toBeUndefined()
+    expect(pakke.kart.tracks).toBeUndefined()
+  })
+
+  it('tar som standard IKKE med annoteringer eller GPS-spor', async () => {
     const inn = { ...kart(), annotations: [{ id: 'a1' }], tracks: [{ id: 't1' }], trackStyle: 'rød' }
     const pakke = await lesKartPakke(await lagKartPakke({ kart: inn }))
     expect(pakke.kart.annotations).toBeUndefined()

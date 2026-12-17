@@ -74,3 +74,32 @@ export function findNearestPlace(searchIndex, x, y) {
   }
   return best
 }
+
+// Brukerens stedsmerker (røde dråpe-pinner) slik chatten ser dem: nummerert i
+// den rekkefølgen de ble satt, med posisjon, høyde og nærmeste navn i kartet.
+// Avhengighetene sendes inn, så funksjonen er ren og ikke trenger DEM eller
+// kart-meta for å testes.
+export function stedsmerkerForChat(annotations, { tilWgs, hoydeVed, naermeste } = {}) {
+  if (!Array.isArray(annotations) || !tilWgs) return []
+  return annotations
+    .filter((a) => Number.isFinite(a?.x) && Number.isFinite(a?.y))
+    .sort((a, b) => (a.opprettet ?? 0) - (b.opprettet ?? 0))
+    .map((a, i) => {
+      const { lat, lon } = tilWgs(a.x, a.y)
+      const hoyde = hoydeVed?.(a.x, a.y)
+      const sted = naermeste?.(a.x, a.y)
+      return {
+        nr: i + 1,
+        ...(a.label ? { navn: a.label } : {}),
+        lat: +lat.toFixed(6),
+        lon: +lon.toFixed(6),
+        ...(Number.isFinite(hoyde) ? { hoydeM: Math.round(hoyde) } : {}),
+        ...(sted?.name ? {
+          naermesteSted: sted.name,
+          avstandTilStedM: Math.round(sted.distM),
+          retningFraSted: bearingToCompass(bearingDeg(sted.x, sted.y, a.x, a.y)),
+        } : {}),
+        ...(a.opprettet ? { satt: new Date(a.opprettet).toISOString().slice(0, 10) } : {}),
+      }
+    })
+}

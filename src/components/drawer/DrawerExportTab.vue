@@ -1,5 +1,6 @@
 <script setup>
 import HakeIkon from '../HakeIkon.vue'
+import TaMedValg from './TaMedValg.vue'
 // Drawer-fane «Eksport», skilt ut fra MapView v1.0.8. Del kart (Web Share API
 // med clipboard-fallback), del med markert sted, offline-fil, og
 // SVG/PNG/PDF/print-eksport. All eksportlogikk blir i forelderen (den eier
@@ -25,8 +26,15 @@ defineProps({
   onExportPng: { type: Function, required: true },
   onExportPdf: { type: Function, required: true },
   onPrint: { type: Function, required: true },
+  onExportGpx: { type: Function, required: true },
+  kanGpx: { type: Boolean, default: false },
+  taMed: { type: Object, default: null },
+  stier: { type: Array, default: () => [] },
+  antallStedsmerker: { type: Number, default: 0 },
+  antallStjerner: { type: Number, default: 0 },
+  antallSpor: { type: Number, default: 0 },
 })
-defineEmits(['update:sannNord'])
+defineEmits(['update:sannNord', 'update:taMed'])
 </script>
 
 <template>
@@ -78,6 +86,10 @@ defineEmits(['update:sannNord'])
       Markert sted: <span class="text-pink-300 font-medium">{{ highlightedFeature.name }}</span>.
       Mottakeren ser samme markering, og utsnittet er låst så stedet ikke går tapt.
     </div>
+
+    <TaMedValg :model-value="taMed" @update:model-value="$emit('update:taMed', $event)"
+               :stier="stier" :antall-stedsmerker="antallStedsmerker"
+               :antall-stjerner="antallStjerner" :antall-spor="antallSpor" />
 
     <!-- Del som offline-fil: hele kartet (SVG, høyderutenett, kulturminner og
          NVE-stasjoner) i én .lendekart-fil. Delings-arket gir AirDrop / Nearby
@@ -172,6 +184,17 @@ defineEmits(['update:sannNord'])
               class="w-3 h-3 rounded-full border-2 border-ink/25 border-t-ink/80 animate-spin shrink-0"></span>
         {{ exporting === 'print' ? 'Forbereder …' : 'Skriv ut' }}
       </button>
+      <!-- GPX tar bare med det brukeren selv har lagt i kartet; uten noe valgt
+           finnes det ingenting å skrive. -->
+      <button @click="onExportGpx" :disabled="!!exporting || !kanGpx" data-eksport-gpx
+              class="col-span-2 px-3 py-2 rounded-lg bg-ink/5 border border-ink/10 text-ink-2
+                     text-[11px] active:scale-[0.98] disabled:opacity-50
+                     flex items-center justify-center gap-1.5">
+        Lagre .gpx — stier og punkter
+      </button>
     </div>
+    <p v-if="!kanGpx" class="text-[10px] text-ink-3 leading-snug -mt-1 mb-3 px-1">
+      GPX krever en lagret sti, et stedsmerke, en stjerne eller et spor valgt over.
+    </p>
   </div>
 </template>
