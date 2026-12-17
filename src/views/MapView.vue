@@ -162,6 +162,7 @@ import { useFloatAboveSheets } from '../composables/useFloatAboveSheets.js'
 import { fetchKulturminneById } from '../lib/kulturminneFetcher.js'
 import { polylineToPath } from '../lib/pathUtils.js'
 import { sampleElevation } from '../lib/demSampling.js'
+import { findNearestPlace, stedsmerkerForChat } from '../lib/mapContext.js'
 import { routeProgress } from '../lib/routeProgress.js'
 import { cacheGet, cacheSet, kulturminneIdKey, TTL } from '../lib/protectedAreaCache.js'
 import {
@@ -2819,7 +2820,8 @@ watch([shareInfo, mapTitle, () => sti.mode.value, () => sti.routes.value,
        () => sti.selectedRouteIdx.value, stiSelectedClimb,
        () => userPos.latRaw, () => userPos.lonRaw,
        highlightedFeature, contextMenuOpen, contextMenuInfo,
-       measureMode, measureStats, measureVertices, measureClosed], ([s, tittel]) => {
+       measureMode, measureStats, measureVertices, measureClosed,
+       () => annot.annotations.value, storedDem, () => mapSearch.index.value], ([s, tittel]) => {
   const ctx = s ? {
     visning: 'turkart',
     kartId: route.params.id ?? null,
@@ -2875,6 +2877,16 @@ watch([shareInfo, mapTitle, () => sti.mode.value, () => sti.routes.value,
       til: tilLatLon(mv[mv.length - 1].x, mv[mv.length - 1].y),
       ...(Number.isFinite(ms.eleDiffM) ? { hoydeforskjellM: Math.round(ms.eleDiffM) } : {}),
     }
+  }
+  // Brukerens egne stedsmerker (røde dråper) — «hvilke steder har jeg merket?»
+  // og «hvor høyt ligger de?» besvares herfra, uten verktøykall.
+  if (ctx && meta.value && annot.annotations.value.length) {
+    const dem = storedDem.value
+    ctx.stedsmerker = stedsmerkerForChat(annot.annotations.value, {
+      tilWgs: (x, y) => svgToWgs84(x, y, meta.value),
+      hoydeVed: dem ? (x, y) => sampleElevation(dem, x, y) : null,
+      naermeste: (x, y) => findNearestPlace(mapSearch.index.value, x, y),
+    })
   }
   setChatContext(ctx)
 }, { immediate: true })

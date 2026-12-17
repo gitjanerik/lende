@@ -412,7 +412,11 @@ describe('erMerkeOnske / paastaarMerking', () => {
       'Kan du merke det', 'merk Stordammen', 'Marker det største vannet',
       'vis meg hvor det er', 'kan du highlighte det',
     ]) expect(erMerkeOnske(sp), sp).toBe(true)
-    for (const sp of ['Hvor mange km sti i kartet', 'Lag en rundtur', '']) {
+    for (const sp of [
+      'Hvor mange km sti i kartet', 'Lag en rundtur', '',
+      'Hvilke steder har jeg markert i kartet?', 'Hvor høyt ligger stedsmerkene mine?',
+      'hva har jeg merket her',
+    ]) {
       expect(erMerkeOnske(sp), sp).toBe(false)
     }
   })

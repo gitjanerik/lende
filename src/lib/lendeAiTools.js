@@ -1761,7 +1761,10 @@ export function merkeSvarTekst({ navn, fjernet = false, byttetKart = null, range
 export function erMerkeOnske(tekst) {
   const s = String(tekst ?? '').toLowerCase()
   if (!s) return false
-  return /\b(merk|merke|merker|marker|markere|marker\w*|uthev\w*|highlight\w*)\b/.test(s)
+  // Et spørsmål om det som ALT er merket («hvilke steder har jeg markert?»)
+  // er ikke en bestilling — stedsmerkene står i konteksten.
+  if (/\b(har|hadde) (jeg|du|vi)\b[^?]*\b(merket|markert)\b|\bstedsmerke/.test(s)) return false
+  return /\b(merk|merke|merker|marker|markér|markere|markering\w*|uthev\w*|highlight\w*)\b/.test(s)
     || /vis (meg )?(hvor|hvilket|hvilken)/.test(s)
 }
 
