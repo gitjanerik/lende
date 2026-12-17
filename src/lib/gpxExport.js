@@ -98,13 +98,25 @@ ${pts}
  * Last ned GPX-fil i nettleseren.
  */
 export function downloadGpx(track, meta, mapName, fileName) {
-  const text = buildGpx(track, meta, mapName)
+  lastNedGpxTekst(buildGpx(track, meta, mapName), fileName ?? gpxFilnavn(mapName))
+}
+
+/** Planlagt rute (lagret sti) som `<rte>` — se buildRouteGpx. */
+export function downloadRouteGpx(route) {
+  lastNedGpxTekst(buildRouteGpx(route), gpxFilnavn(route?.navn))
+}
+
+function gpxFilnavn(navn) {
+  return `${(navn || 'tur').replace(/[^a-z0-9æøå]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'tur'}.gpx`
+}
+
+function lastNedGpxTekst(text, fileName) {
   if (!text) return
   const blob = new Blob([text], { type: 'application/gpx+xml' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = fileName ?? `${(mapName || 'tur').replace(/[^a-z0-9æøå]+/gi, '-').toLowerCase()}.gpx`
+  a.download = fileName
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)

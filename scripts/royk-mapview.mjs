@@ -3228,6 +3228,110 @@ const SJEKKER = [
     },
   },
   {
+    // Lagrede stier (v9.0.43). Sjekken seeder et eget kart med én lagret sti —
+    // demokartene er innebygde og kan ikke lagre — og måler hele løkka: stien
+    // tegnes, «Stier»-snarveien lister den UTEN å starte et opptak, et trykk
+    // følger den (følge-pillen bærer navnet), og slett gir en Angre som virker.
+    navn: 'lagrede stier: tegnes, listes, følges, slettes med angre',
+    domene: 'useLagredeStier',
+    async kjør(page) {
+      const ID = 'royk-stier'
+      const db = (fn, arg) => evalMedTak(page, async ([id, kode, a]) => {
+        const d = await new Promise((ok, nei) => {
+          const r = indexedDB.open('lende-maps', 3)
+          r.onsuccess = () => ok(r.result)
+          r.onerror = () => nei(r.error)
+        })
+        const AsyncFn = Object.getPrototypeOf(async () => {}).constructor
+        const res = await new AsyncFn('d', 'id', 'a', kode)(d, id, a)
+        d.close()
+        return res
+      }, [ID, fn, arg])
+      const seed = () => evalMedTak(page, async (id) => {
+        const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`)
+          .then((r) => r.text())
+        const vb = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? '0 0 2000 2000').split(/\s+/).map(Number)
+        const cx = vb[0] + vb[2] / 2, cy = vb[1] + vb[3] / 2
+        const sti = {
+          id: 'sroyk', navn: 'Røykstien', opprettet: Date.now(), type: 'sti',
+          coordinates: [[cx - 300, cy], [cx, cy - 200], [cx + 300, cy]], lengthM: 721,
+          stigningM: 40, fallM: 30, gangtidMin: 14, synlig: true,
+          oppskrift: { start: { svgX: cx - 300, svgY: cy }, maal: { svgX: cx + 300, svgY: cy }, via: [] },
+        }
+        const post = {
+          id, navn: 'Stier-sjekken', svg, opprettet: Date.now(),
+          bbox: { south: 59.79, north: 59.84, west: 10.37, east: 10.46 },
+          equidistanceM: 20, isAuto: false, partial: false, annotations: [], tracks: [], stier: [sti],
+        }
+        const d = await new Promise((ok, nei) => {
+          const r = indexedDB.open('lende-maps', 3)
+          r.onsuccess = () => ok(r.result)
+          r.onerror = () => nei(r.error)
+        })
+        await new Promise((ok, nei) => {
+          const t = d.transaction(['maps', 'meta'], 'readwrite')
+          t.objectStore('maps').put(post)
+          const { svg: _s, annotations: _a, tracks: _t, stier: _st, ...lett } = post
+          t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length, antallStier: 1, antallStedsmerker: 0 })
+          t.oncomplete = ok
+          t.onerror = () => nei(t.error)
+        })
+        d.close()
+      }, ID)
+      const radTekst = () => page.evaluate(() =>
+        document.querySelector('[data-lagrede-stier]')?.innerText ?? null)
+
+      try {
+        await seed()
+        await page.goto(`${BASE}/kart/${ID}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+          null, { timeout: 30_000 })
+        await lukkDrawer(page)
+        await page.waitForFunction(() =>
+          !!document.querySelector('#lagrede-stier-layer [data-sti-id="sroyk"] path'),
+        null, { timeout: 10_000 }).catch(() => {
+          throw new Error('den lagrede stien er ikke tegnet på kartet')
+        })
+
+        await klikkSnarvei(page, 'stier')
+        await page.waitForTimeout(500)
+        if (!/Røykstien/.test(await radTekst() ?? '')) throw new Error('«Stier» viser ikke den lagrede stien')
+        const opptak = await page.evaluate(() =>
+          [...document.querySelectorAll('button')].some((b) => b.offsetParent && /^Stopp opptak$/.test(b.innerText.trim())))
+        if (opptak) throw new Error('«Stier»-snarveien startet et GPS-opptak')
+
+        await page.locator('[data-lagrede-stier] button[aria-label^="Følg «Røykstien»"]').click()
+        await page.waitForTimeout(600)
+        const pille = await page.evaluate(() =>
+          [...document.querySelectorAll('button')].some((b) => b.offsetParent && /Røykstien/.test(b.innerText)))
+        if (!pille) throw new Error('følge-pillen bærer ikke stiens navn')
+        // Dokka står ikke mens en rute følges — avslutt før arket åpnes igjen.
+        await page.locator('button:visible', { hasText: 'Røykstien' }).first().click()
+        await page.locator('button[aria-label="Avslutt rute"]:visible').click()
+        await page.waitForTimeout(400)
+
+        await klikkSnarvei(page, 'stier')
+        await page.waitForTimeout(500)
+        await page.locator('[data-lagrede-stier] button[aria-label^="Flere valg for «Røykstien»"]').click()
+        await klikkTekst(page, /^Slett$/)
+        await page.waitForTimeout(400)
+        if (/Røykstien/.test(await radTekst() ?? '')) throw new Error('stien står igjen etter sletting')
+        await page.locator('[data-handlings-toast] button', { hasText: 'Angre' }).click()
+        await page.waitForTimeout(500)
+        if (!/Røykstien/.test(await radTekst() ?? '')) throw new Error('Angre fikk ikke stien tilbake')
+        const lagret = await db("const t = d.transaction('maps'); return await new Promise((ok) => { const r = t.objectStore('maps').get(id); r.onsuccess = () => ok(r.result?.stier?.length ?? -1) })")
+        if (lagret !== 1) throw new Error(`IndexedDB har ${lagret} stier etter angre, ventet 1`)
+        await lukkFunksjonsSkuff(page, 'Stier og spor')
+        return 'tegnet, listet, fulgt, slettet og angret'
+      } finally {
+        await db("await new Promise((ok) => { const t = d.transaction(['maps', 'meta'], 'readwrite'); t.objectStore('maps').delete(id); t.objectStore('meta').delete(id); t.oncomplete = ok; t.onerror = ok })").catch(() => {})
+        await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+          null, { timeout: 30_000 })
+      }
+    },
+  },
+  {
     navn: 'eksport bygger SVG-markup, tema-bytte maler om',
     domene: 'useKartEksport+useTemaBytte',
     async kjør(page) {

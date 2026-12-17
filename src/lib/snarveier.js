@@ -103,6 +103,10 @@ export const SNARVEIER = [
   { id: 'tre-d',      label: '3D',    aria: 'Se kartet i 3D' },
   { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
   { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },
+  // LAGREDE STIER (v9.0.43) åpner det SAMME arket som «Spor» — «Stier og spor»
+  // — men uten å starte et opptak, som Spor-snarveien gjør. Én egen knapp
+  // fordi «se stiene mine» og «ta opp et spor» er to ulike ærender.
+  { id: 'stier',      label: 'Stier', aria: 'Lagrede stier', kunEgne: true },
   { id: 'info',       label: 'Info',  aria: 'Informasjon om stedet' },
   // NATT ER EN VEKSEL, OG DEN VISER HANDLINGEN OG IKKE TILSTANDEN (v7.8.6):
   // står kartet lyst heter den «Natt» med en måne, står det mørkt heter den

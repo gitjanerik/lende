@@ -99,7 +99,7 @@ export function useMapLoadPipeline(deps) {
     renderGhostTiles, renderAnnotations, renderTracks,
     renderMeasure, renderProximityTarget, refreshAutoTileCount,
     computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
-    annot, tracker, sti, userPos, restoreProximityAlert, stjerne,
+    annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
     detachedDetailLayers, showAutoMapToast, armAutoMap,
     reliefStepIndex, FRESH_RELIEF_MIN_IDX,
   } = deps
@@ -321,6 +321,8 @@ export function useMapLoadPipeline(deps) {
       await tracker.load(stored)
       merk('sporLes')
       renderTracks()
+      await lagredeStier?.load(stored)
+      lagredeStier?.render()
       // Gjenoppta GPS-opptak etter et auto-kart-bytte. userPos.start() er allerede
       // kalt over (pendingAutoStartGps) og setter isWatching synkront, så
       // startRecording() lykkes. Sporet fortsetter som et nytt segment på denne flisa.

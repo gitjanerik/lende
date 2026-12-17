@@ -507,6 +507,23 @@ export function useStifinner(opts = {}) {
     mode.value = 'following'
   }
 
+  // En lagret sti følges uten å regnes ut på nytt: geometrien ER stien. Start,
+  // mål og via settes fra oppskriften, så deling, 3D og chatten leser den som
+  // enhver annen rute i følge-modus.
+  function brukLagret({ coordinates, lengthM, isLoop: loop = false, start: a = null, maal = null, via: v = [] }) {
+    if (!coordinates?.length) return
+    cancel()
+    const fra = a ?? { svgX: coordinates[0][0], svgY: coordinates[0][1] }
+    const til = loop ? fra : (maal ?? { svgX: coordinates.at(-1)[0], svgY: coordinates.at(-1)[1] })
+    isLoop.value = !!loop
+    start.value = fra
+    destination.value = til
+    via.value = v ?? []
+    routes.value = [{ coordinates, lengthM, costM: lengthM }]
+    selectedRouteIdx.value = 0
+    mode.value = 'following'
+  }
+
   function stopFollowing() {
     if (mode.value !== 'following') return
     mode.value = 'showing'
@@ -531,7 +548,7 @@ export function useStifinner(opts = {}) {
     startSnap, destSnap, viaSnaps, directDistanceM, canAddVia, MAX_VIA,
     begin, beginLoop, beginPickStart, confirmDest, beginPickLoop, confirmLoopOrigin,
     cancel, confirmStart, beginAddVia, confirmVia, removeVia, clearVia,
-    selectRoute, follow, stopFollowing, estWalkMinutes,
+    selectRoute, follow, stopFollowing, brukLagret, estWalkMinutes,
     // Eksponert for MapView: DEM-en kan komme etter at ruta er beregnet, og
     // grafen må da bygges på nytt med terreng-regelen.
     recompute,

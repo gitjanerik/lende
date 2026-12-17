@@ -15,6 +15,8 @@ import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
 import { stjerneAntall } from '../lib/stjerneminner.js'
 import { bestillStjerneFokus } from '../composables/useStjerneminner.js'
+import { bestillArk, STI_FARGE } from '../composables/useLagredeStier.js'
+import { stiAntallTittel, stedsmerkeAntallTittel } from '../lib/lagredeStier.js'
 
 // Entall/flertall skrives ut fordi tittelen er hele setningen brukeren hører
 // eller ser i hover — «1 stjernemerkede kulturminner» er norsk ingen skriver.
@@ -131,6 +133,10 @@ function openMap(id) {
 
 function openStjerne(id) {
   bestillStjerneFokus(id)
+  openMap(id)
+}
+function openArk(id, ark) {
+  bestillArk(id, ark)
   openMap(id)
 }
 
@@ -510,20 +516,49 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
          en knapp er ugyldig markup, og @click.stop er en avtale man må huske
          hver gang det kommer en knapp til. -->
     <div class="flex items-center justify-end gap-1 px-3 pb-2">
-      <!-- Borte ved null: en kolonne med «0 ★» ville drukna kartene som har noe. -->
-      <button v-if="stjerneAntall(m.stjerneminner)" type="button" @click="openStjerne(m.id)"
-              :aria-label="`${stjerneTittel(stjerneAntall(m.stjerneminner))} på ${m.navn} – vis i kartet`"
-              :title="stjerneTittel(stjerneAntall(m.stjerneminner))"
-              class="mr-auto h-9 min-w-9 px-2.5 rounded-full inline-flex items-center gap-1
-                     bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[12px]
-                     font-medium leading-none active:bg-amber-400/25
-                     focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-aksent-400">
-        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true">
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
-        </svg>
-        {{ stjerneAntall(m.stjerneminner) }}
-      </button>
+      <!-- Innholdet brukeren har lagt i kartet (v9.0.43): stier, stedsmerker og
+           stjernemerkede kulturminner som ÉN gruppe, hver del borte ved null — en
+           kolonne med «0 ★» ville drukna kartene som har noe. Hver del har sin egen
+           FORM (sti, dråpe, stjerne), så fargen aldri bærer alene. -->
+      <div v-if="m.antallStier || m.antallStedsmerker || stjerneAntall(m.stjerneminner)"
+           class="mr-auto h-9 rounded-full inline-flex items-stretch overflow-hidden
+                  bg-ink/5 border border-ink/15 divide-x divide-ink/15" data-kart-innhold>
+        <button v-if="m.antallStier" type="button" @click="openArk(m.id, 'stier')"
+                :aria-label="`${stiAntallTittel(m.antallStier)} på ${m.navn} – vis i kartet`"
+                :title="stiAntallTittel(m.antallStier)"
+                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                       leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
+                       focus-visible:outline-aksent-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" :stroke="STI_FARGE" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/>
+            <path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>
+          </svg>
+          {{ m.antallStier }}
+        </button>
+        <button v-if="m.antallStedsmerker" type="button" @click="openArk(m.id, 'stedsmerker')"
+                :aria-label="`${stedsmerkeAntallTittel(m.antallStedsmerker)} på ${m.navn} – vis i kartet`"
+                :title="stedsmerkeAntallTittel(m.antallStedsmerker)"
+                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                       leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
+                       focus-visible:outline-aksent-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="#dc2626" aria-hidden="true">
+            <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
+          </svg>
+          {{ m.antallStedsmerker }}
+        </button>
+        <button v-if="stjerneAntall(m.stjerneminner)" type="button" @click="openStjerne(m.id)"
+                :aria-label="`${stjerneTittel(stjerneAntall(m.stjerneminner))} på ${m.navn} – vis i kartet`"
+                :title="stjerneTittel(stjerneAntall(m.stjerneminner))"
+                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                       leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
+                       focus-visible:outline-aksent-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4 text-amber-400" fill="currentColor" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26"/>
+          </svg>
+          {{ stjerneAntall(m.stjerneminner) }}
+        </button>
+      </div>
       <button type="button" @click="onLastNed(m)" :disabled="!!lasterNed"
               :aria-label="`Last ned ${m.navn} som fil`"
               :aria-busy="lasterNed === m.id ? 'true' : undefined"

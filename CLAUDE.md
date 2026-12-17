@@ -2936,6 +2936,22 @@ firesifret høyde fikk ikke plass. **Kolonnene er `minmax(0, auto)`, ikke like
 brøker:** feltene trenger ulik bredde, og like kolonner klippet «1117 moh» på en
 360 px-telefon mens «Tid igjen» hadde luft.
 
+## Lagrede stier (v9.0.43)
+
+En lagret sti er GEOMETRI i `entry.stier[]` (`lib/lagredeStier.js`, ren;
+`useLagredeStier.js` lagrer, tegner og eier toasten), med oppskriften (start,
+mål, via) ved siden av. Tre ting er lette å «rydde» bort:
+1. **Å følge en lagret sti går gjennom Stifinner** (`sti.brukLagret`), ikke en
+   egen modus — da virker følge-pillen, delingen, 3D og chattens `aktivTur` av
+   seg selv. `fulgtId` sier hvilken som følges, og nulles når følge-modusen går.
+2. **«Stier»-snarveien og «Spor» åpner SAMME ark** («Stier og spor»), men
+   «Spor» starter et opptak (`startSporing`) og «Stier» gjør det ikke.
+3. **«Mine kart» leser tellerne fra meta-storet** (`antallStier`,
+   `antallStedsmerker` i `projectMetaEntry`). Meta uten feltene bygges om én
+   gang i `listMaps`. Stiene følger med i `.lendekart` (ikke i
+   `PERSONLIGE_FELTER`); eksport-valg og GPX for hele kartet er trinn 2 i
+   `docs/UX_LAGREDE_STIER.md`.
+
 ## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
 
 Valgene bak «+ N valg» i `ContextMenuSheet` er LIKE FLISER i ett rutenett

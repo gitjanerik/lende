@@ -94,6 +94,9 @@ import { usePanGrenser } from '../composables/usePanGrenser.js'
 import { kartdataTekst } from '../lib/kartStorrelse.js'
 import { useGestPerf } from '../composables/useGestPerf.js'
 import { useGpsSpor } from '../composables/useGpsSpor.js'
+import { useLagredeStier, arkBestilling } from '../composables/useLagredeStier.js'
+import { stierForChat, autoStiNavn } from '../lib/lagredeStier.js'
+import { downloadRouteGpx } from '../lib/gpxExport.js'
 import { useSymbolRenderers } from '../composables/useSymbolRenderers.js'
 import { useContextLookups } from '../composables/useContextLookups.js'
 import { useMapTheme } from '../composables/useMapTheme.js'
@@ -123,6 +126,8 @@ import KulturminneSheet from '../components/KulturminneSheet.vue'
 import TekstStorrelseKnapp from '../components/TekstStorrelseKnapp.vue'
 import HydroStationSheet from '../components/HydroStationSheet.vue'
 import MapModeChips from '../components/MapModeChips.vue'
+import HandlingsToast from '../components/HandlingsToast.vue'
+import DrawerStierSeksjon from '../components/drawer/DrawerStierSeksjon.vue'
 import SnarveiRad from '../components/SnarveiRad.vue'
 import FunksjonDrawer from '../components/FunksjonDrawer.vue'
 import FlisIkon from '../components/FlisIkon.vue'
@@ -899,6 +904,17 @@ function provStjerneFokus() {
 }
 watch(stjerneFokus, () => provStjerneFokus())
 
+// Stier- og merke-tellerne i «Mine kart» åpner kartet med arket sitt oppe.
+// Venter på samme klarsignal som stjerna, så lasten ikke lukker arket igjen.
+function provArkBestilling() {
+  const b = arkBestilling.value
+  if (!b || b.id !== mapId.value || stjerneFokusKlarFor !== mapId.value) return
+  arkBestilling.value = null
+  if (b.ark === 'stier') apneStierArk()
+  else if (b.ark === 'stedsmerker') onShortcutAnnotering()
+}
+watch(arkBestilling, () => provArkBestilling())
+
 // Fredet-kulturminne-lag + brukerminne-fallback — flyttet til
 // useHeritageLayers; meta-watchen under blir her.
 const {
@@ -1646,6 +1662,7 @@ function maybeHighlightFromQuery() {
   if (!svg) return
   stjerneFokusKlarFor = mapId.value
   provStjerneFokus()
+  provArkBestilling()
 
   // «Del kart og sted»: eksakte koordinater → samme rosa markering som om
   // mottakeren selv hadde søkt i utsnittet. Koordinat-basert er robust;
@@ -1832,6 +1849,75 @@ const {
   brukerKurs: () => brukerKursIKart.value,
   brukerPulsStart: () => posPulsStart.value,
 })
+
+// Lagrede stier (v9.0.43) — lagring, tegning og toast i useLagredeStier. Å
+// FØLGE en går gjennom Stifinner (`sti.brukLagret`), så følge-pillen, delingen,
+// 3D og chattens aktivTur virker uten egen modus. Glue-en mot Stifinner, arket
+// og chatten står her.
+const lagredeStier = useLagredeStier({
+  mapId: mapId.value, svgHostRef, scale, pxToUserUnits,
+  stifinnerAktiv: () => sti.mode.value === 'showing' || sti.mode.value === 'pickingVia',
+})
+const valgtRute = computed(() =>
+  (sti.mode.value === 'showing' || sti.mode.value === 'following')
+    ? sti.routes.value[sti.selectedRouteIdx.value] ?? null : null)
+const stiErLagret = computed(() => !!lagredeStier.finnLagret(valgtRute.value))
+// En lagret sti følges bare så lenge følge-modusen står.
+watch(() => sti.mode.value, (m) => { if (m !== 'following') lagredeStier.fulgtId.value = null })
+watch([lagredeStier.stier, lagredeStier.fulgtId, () => sti.mode.value], () => lagredeStier.render())
+
+function stedVed(p) {
+  if (!p) return null
+  return findNearestPlace(mapSearch.index.value, p.svgX, p.svgY)?.name ?? null
+}
+async function onLagreSti() {
+  const r = valgtRute.value
+  if (!r || stiErLagret.value) return
+  const loop = sti.isLoop.value
+  await lagredeStier.lagre(r, {
+    isLoop: loop,
+    start: sti.start.value, maal: sti.destination.value, via: sti.via.value,
+    climb: stiSelectedClimb.value,
+    gangtidMin: sti.estWalkMinutes(r.lengthM, stiSelectedClimb.value),
+    navn: autoStiNavn({
+      isLoop: loop, lengdeM: r.lengthM,
+      startSted: stedVed(sti.start.value),
+      maalSted: loop ? null : stedVed(sti.destination.value),
+    }),
+  }, { onGiNavn: (id) => apneStierArk(id) })
+}
+function apneStierArk(redigerId = null) {
+  closeDrawer()
+  lukkFunksjonsSkuffer()
+  sporingDrawer.reset()
+  sporingOpen.value = true
+  lagredeStier.redigerId.value = redigerId
+}
+function onVelgSti(id) {
+  const s = lagredeStier.stier.value.find((x) => x.id === id)
+  if (!s) return
+  sti.brukLagret({
+    coordinates: s.coordinates, lengthM: s.lengthM, isLoop: s.type === 'rundtur',
+    start: s.oppskrift?.start, maal: s.oppskrift?.maal, via: s.oppskrift?.via,
+  })
+  lagredeStier.fulgtId.value = id
+  sporingOpen.value = false
+  renderRoutes()
+  visHeleRuta()
+}
+function onGpxSti(id) {
+  const s = lagredeStier.stier.value.find((x) => x.id === id)
+  if (!s || !meta.value) return
+  const dem = storedDem.value
+  downloadRouteGpx({
+    navn: s.navn, opprettet: s.opprettet,
+    points: s.coordinates.map(([x, y]) => {
+      const { lat, lon } = svgToWgs84(x, y, meta.value)
+      const ele = dem ? sampleElevation(dem, x, y) : NaN
+      return [lon, lat, ele]
+    }),
+  })
+}
 
 // ── GPS-MERKET (v9.0.0) ─────────────────────────────────────────────────────
 // Kurs-nesa: GPS-kursen er sann nord, arket er kartnord — forskjellen er
@@ -2532,6 +2618,7 @@ const SNARVEI_HANDLING = {
   'tre-d': () => onShortcut3d(),
   annotering: () => onShortcutAnnotering(),
   sporing: () => onShortcutSporing(),
+  stier: () => apneStierArk(),
   info: () => onShortcutInfo(),
   // DEN ENE SNARVEIEN SOM IKKE ÅPNER EN FUNKSJON (v7.6.0). Skillet mellom
   // funksjon og innstilling står fortsatt — skuffen bærer bare innstillinger —
@@ -2811,6 +2898,19 @@ const stiRouteClimbs = computed(() => {
 })
 const stiSelectedClimb = computed(() => stiRouteClimbs.value[sti.selectedRouteIdx.value] ?? null)
 
+// Computed og ikke i watchen under: den kjøres på hver GPS-fix, og profilen og
+// stedsoppslagene skal bare regnes når stiene, valget eller DEM-et endres.
+const lagredeStierForChat = computed(() => {
+  if (!meta.value || !lagredeStier.stier.value.length) return null
+  const dem = storedDem.value, m = meta.value, k = punktSkala.value
+  return stierForChat(lagredeStier.stier.value, {
+    tilWgs: (x, y) => svgToWgs84(x, y, m),
+    naermeste: (x, y) => findNearestPlace(mapSearch.index.value, x, y),
+    valgtId: lagredeStier.fulgtId.value,
+    profilFor: dem ? (st) => sampleProfile({ points: st.coordinates.map(([x, y]) => ({ x, y })) }, dem, k) : null,
+  })
+})
+
 // Lende-chat (KI): fortell assistenten hvilket kart brukeren ser på — pluss
 // den aktive Stifinner-/Runde-ruta (aktivTur), så oppfølgingsspørsmål («hvor
 // mange høydemeter?») besvares fra data i stedet for nye verktøykall. Flettes
@@ -2821,7 +2921,8 @@ watch([shareInfo, mapTitle, () => sti.mode.value, () => sti.routes.value,
        () => userPos.latRaw, () => userPos.lonRaw,
        highlightedFeature, contextMenuOpen, contextMenuInfo,
        measureMode, measureStats, measureVertices, measureClosed,
-       () => annot.annotations.value, storedDem, () => mapSearch.index.value], ([s, tittel]) => {
+       () => annot.annotations.value, storedDem, () => mapSearch.index.value,
+       lagredeStierForChat], ([s, tittel]) => {
   const ctx = s ? {
     visning: 'turkart',
     kartId: route.params.id ?? null,
@@ -2888,6 +2989,9 @@ watch([shareInfo, mapTitle, () => sti.mode.value, () => sti.routes.value,
       naermeste: (x, y) => findNearestPlace(mapSearch.index.value, x, y),
     })
   }
+  // Lagrede stier: «hvilken av stiene mine er kortest?» besvares herfra, og
+  // stien som følges får høydeprofil («hvor er den bratteste bakken?»).
+  if (ctx && lagredeStierForChat.value) ctx.lagredeStier = lagredeStierForChat.value
   setChatContext(ctx)
 }, { immediate: true })
 
@@ -3046,7 +3150,7 @@ watch(() => annot.isAnnotateMode.value, () => renderAnnotations())
 // straks gesten slipper (gest-slutt-watcheren under).
 watch(scale, () => {
   if (isGesturing.value) return
-  renderAnnotations(); updateUserDot(); renderTracks()
+  renderAnnotations(); updateUserDot(); renderTracks(); lagredeStier.render()
 })
 // Gest-slutt: snapp de skjerm-konstante/opprett-orienterte symbolene tilbake til
 // riktig størrelse/vinkel etter at de fikk følge kart-transformen under gesten.
@@ -3069,7 +3173,7 @@ watch(isGesturing, (g) => {
   // bare det som var synlig da gesten startet, og culling/navne-LOD kan ha vært
   // lettet i mellomtiden.
   stoppMykRotasjon()
-  if (scaleChanged) { renderAnnotations(); updateUserDot(); renderTracks() }
+  if (scaleChanged) { renderAnnotations(); updateUserDot(); renderTracks(); lagredeStier.render() }
   if (scaleChanged || rotationChanged) applyUprightLabels()
 })
 
@@ -3236,7 +3340,7 @@ const { loadMap, retryMapDetails } = useMapLoadPipeline({
   renderGhostTiles, renderAnnotations, renderTracks,
   renderMeasure, renderProximityTarget, refreshAutoTileCount,
   computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
-  annot, tracker, sti, userPos, restoreProximityAlert, stjerne,
+  annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
   detachedDetailLayers, showAutoMapToast, armAutoMap,
   reliefStepIndex, FRESH_RELIEF_MIN_IDX,
 })
@@ -3741,7 +3845,15 @@ onUnmounted(() => {
       @start-gps="startPositioning"
       @open3d="openTour3d"
       :chat-aktiv="lendeChatEnabled"
+      :kan-lagre-sti="lagredeStier.kanLagre() && !!valgtRute"
+      :sti-lagret="stiErLagret"
+      :fulgt-sti-navn="lagredeStier.fulgt.value?.navn ?? null"
+      @lagre-sti="onLagreSti"
       @chat="openChat" />
+
+    <HandlingsToast :toast="lagredeStier.toast.value" :ui-text-scale="overleggSkala"
+                    :stil-band="snarveiRadStyle" :topp="sporingOpen"
+                    @lukk="lagredeStier.lukkToast()" />
 
     <!-- Status/feil-overlays: lasting, last-feil, posisjons-status,
          detalj-feil og lav GPS-nøyaktighet. Trekt ut til MapStatusOverlays
@@ -4061,9 +4173,15 @@ onUnmounted(() => {
         :clear-measure="clearMeasure" />
     </FunksjonDrawer>
 
-    <FunksjonDrawer :open="sporingOpen" :drawer="sporingDrawer" etikett="Sporing"
+    <FunksjonDrawer :open="sporingOpen" :drawer="sporingDrawer" etikett="Stier og spor"
                     :ui-text-scale="uiTextScale"
                     @lukk="sporingOpen = false">
+      <DrawerStierSeksjon
+        :stier="lagredeStier.stier.value" :fulgt-id="lagredeStier.fulgtId.value"
+        v-model:rediger-id="lagredeStier.redigerId.value"
+        @velg="onVelgSti" @veksle="lagredeStier.veksleSynlig"
+        @slett="lagredeStier.slett" @navn="lagredeStier.giNavn" @gpx="onGpxSti" />
+      <h3 class="text-ink-3 text-[11px] uppercase tracking-wide mb-2">GPS-spor</h3>
       <DrawerTracksTab
         :tracker="tracker" :user-pos="userPos" :live-track-stats="liveTrackStats"
         :on-toggle-recording="onToggleRecording" :on-export-track-gpx="onExportTrackGpx"

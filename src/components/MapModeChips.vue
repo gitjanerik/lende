@@ -40,11 +40,16 @@ const props = defineProps({
   // Snarvei-raden (med «Lende») er skjult mens Stifinneren er aktiv, så
   // turpanelet bærer sin egen vei inn i chatten. Bare med invitasjon.
   chatAktiv: { type: Boolean, default: false },
+  // Lagrede stier (v9.0.43): «Lagre» i rute-panelet og følge-pillen.
+  kanLagreSti: { type: Boolean, default: false },
+  stiLagret: { type: Boolean, default: false },
+  // Navnet på den lagrede stien som følges nå — null for en fersk rute.
+  fulgtStiNavn: { type: String, default: null },
 })
 defineEmits([
   'clearHighlight', 'stopMeasure',
   'selectRoute', 'removeVia', 'beginAddVia', 'cancelStifinner',
-  'followRoute', 'stopFollowing', 'shareRoundTrip', 'startGps', 'open3d', 'chat',
+  'followRoute', 'stopFollowing', 'shareRoundTrip', 'startGps', 'open3d', 'chat', 'lagreSti',
 ])
 
 // Boksene har prosent-tak på bredden, og teksten i dem vokser med skalaen —
@@ -344,29 +349,48 @@ function formatElevationDiff(m) {
             </svg>
             Bruk rute
           </button>
-          <!-- 3D-visning av valgt rute — samme handling som 3D-pinnen ved
-               startpunktet (som ofte er panorert utenfor skjermen). -->
-          <button @click="$emit('open3d')"
-                  class="mt-1 w-full min-h-10 flex items-center justify-center gap-1.5 rounded-md
-                         bg-ink/15 text-white font-medium text-[12px] px-3
-                         active:scale-[0.98]">
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
-              <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
-            </svg>
-            Vis turen i 3D
-          </button>
-          <button v-if="chatAktiv" @click="$emit('chat')"
-                  class="mt-1 w-full min-h-10 flex items-center justify-center gap-1.5 rounded-md
-                         bg-ink/15 text-white font-medium text-[12px] px-3
-                         active:scale-[0.98]">
-            <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>
-            </svg>
-            Spør Lende om turen
-          </button>
+          <!-- Lagre · 3D · Spør: like fliser under primærknappen (v9.0.43). Tre
+               stablede fullbredde-knapper gjorde panelet høyere enn kartet tåler. -->
+          <div class="mt-1 grid gap-1" data-sti-fliser
+               :style="{ gridTemplateColumns: `repeat(${1 + (kanLagreSti ? 1 : 0) + (chatAktiv ? 1 : 0)}, minmax(0, 1fr))` }">
+            <button v-if="kanLagreSti" @click="$emit('lagreSti')" data-lagre-sti
+                    :aria-disabled="stiLagret ? 'true' : undefined"
+                    :aria-label="stiLagret ? 'Stien er lagret' : 'Lagre stien'"
+                    class="min-h-11 flex flex-col items-center justify-center gap-0.5 rounded-md
+                           bg-ink/15 font-medium text-[11px] px-1 active:scale-[0.98]"
+                    :class="stiLagret ? 'opacity-70' : ''">
+              <svg v-if="stiLagret" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                   stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+              </svg>
+              {{ stiLagret ? 'Lagret' : 'Lagre' }}
+            </button>
+            <!-- 3D-visning av valgt rute — samme handling som 3D-pinnen ved
+                 startpunktet (som ofte er panorert utenfor skjermen). -->
+            <button @click="$emit('open3d')" aria-label="Vis turen i 3D"
+                    class="min-h-11 flex flex-col items-center justify-center gap-0.5 rounded-md
+                           bg-ink/15 font-medium text-[11px] px-1 active:scale-[0.98]">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
+                <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
+              </svg>
+              3D
+            </button>
+            <button v-if="chatAktiv" @click="$emit('chat')" aria-label="Spør Lende om turen"
+                    class="min-h-11 flex flex-col items-center justify-center gap-0.5 rounded-md
+                           bg-ink/15 font-medium text-[11px] px-1 active:scale-[0.98]">
+              <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                   stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>
+              </svg>
+              Spør
+            </button>
+          </div>
         </template>
       </template>
     </div>
@@ -394,7 +418,7 @@ function formatElevationDiff(m) {
                    text-[11px] font-semibold shadow-lg pl-3 pr-2 py-1.5 active:scale-[0.97]
                    tabular-nums"
             :style="{ zoom: uiTextScale }">
-      <span>{{ sti.isLoop.value ? 'Rundtur' : 'Rute' }}</span>
+      <span class="truncate max-w-[14rem]">{{ fulgtStiNavn || (sti.isLoop.value ? 'Rundtur' : 'Rute') }}</span>
       <span v-if="followedRoute" class="font-normal text-aksent-100/95">
         · {{ onRoute ? formatDistance(stiProgress.remainingM) + ' igjen' : formatDistance(followedRoute.lengthM) }}
       </span>
@@ -408,8 +432,9 @@ function formatElevationDiff(m) {
                 px-3 py-2">
       <div class="min-w-0" :style="{ zoom: uiTextScale }">
         <div class="text-[9px] uppercase tracking-wide text-aksent-100/90" :style="kryssPlass">
-          {{ sti.isLoop.value ? 'Følger rundtur' : 'Følger rute' }}
+          {{ fulgtStiNavn ? 'Følger lagret sti' : sti.isLoop.value ? 'Følger rundtur' : 'Følger rute' }}
         </div>
+        <div v-if="fulgtStiNavn" class="text-[12px] font-semibold truncate" :style="kryssPlass">{{ fulgtStiNavn }}</div>
         <div v-if="followedRoute" class="text-[13px] font-semibold tabular-nums" :style="kryssPlass">
           {{ formatDistance(followedRoute.lengthM) }}
           · {{ sti.estWalkMinutes(followedRoute.lengthM, stiSelectedClimb) }} min
@@ -439,7 +464,8 @@ function formatElevationDiff(m) {
           Slå på GPS for fremdrift
         </button>
         <div class="flex flex-wrap items-center gap-1 mt-1.5">
-          <button @click="$emit('stopFollowing')"
+          <!-- En lagret sti har ingen forslag å gå tilbake til. -->
+          <button v-if="!fulgtStiNavn" @click="$emit('stopFollowing')"
                   class="flex items-center gap-1 bg-ink/15 rounded px-1.5 py-0.5
                          text-[10px] font-medium active:scale-95">
             <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor"
@@ -459,6 +485,15 @@ function formatElevationDiff(m) {
               <line x1="8.6" y1="10.5" x2="15.4" y2="6.5"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/>
             </svg>
             {{ shareLabel }}<HakeIkon v-if="shareState === 'copied'" />
+          </button>
+          <button v-if="kanLagreSti && !stiLagret" @click="$emit('lagreSti')" data-lagre-sti
+                  class="flex items-center gap-1 bg-ink/15 rounded px-1.5 py-0.5
+                         text-[10px] font-medium active:scale-95">
+            <svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0" fill="none" stroke="currentColor"
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+            </svg>
+            Lagre
           </button>
           <button @click="$emit('open3d')"
                   class="flex items-center gap-1 bg-ink/15 rounded px-1.5 py-0.5

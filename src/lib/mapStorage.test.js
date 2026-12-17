@@ -31,6 +31,13 @@ describe('projectMetaEntry — lett liste-projeksjon', () => {
     expect(meta.annotations).toBeUndefined()
     expect(meta.tracks).toBeUndefined()
     expect(meta.trackStyle).toBeUndefined()
+    expect(meta.stier).toBeUndefined()
+  })
+
+  it('teller stier og stedsmerker for «Mine kart»', () => {
+    const m = projectMetaEntry({ id: 'x', stier: [{}, {}], annotations: [{ isomCode: '999' }] })
+    expect(m.antallStier).toBe(2)
+    expect(m.antallStedsmerker).toBe(1)
   })
 
   it('beregner sizeBytes (svg-lengde + dem-buffer) og hasDem', () => {
