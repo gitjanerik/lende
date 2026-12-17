@@ -106,10 +106,10 @@ export async function importerKartPakke(fil) {
     isAuto: false,
     // Kartet i fila er ferdig bygget uansett hva avsenderen sto i.
     partial: false,
-    // Personlig innhold følger ikke med en delt fil (kartPakke stripper det på
-    // vei ut; her settes tomrommet eksplisitt så MapView slipper undefined).
-    annotations: [],
-    tracks: [],
+    // Stedsmerker og spor følger bare med når avsenderen ba om det
+    // (`medtatt`, se kartPakke); ellers står tomrommet eksplisitt.
+    annotations: Array.isArray(pakke.kart.annotations) ? pakke.kart.annotations : [],
+    tracks: Array.isArray(pakke.kart.tracks) ? pakke.kart.tracks : [],
     // Appversjonen KARTET ble bygget med beholdes — den forteller hvilken
     // pipeline SVG-en kom fra. Hvem som importerte, og når, står for seg.
     appVersion: pakke.kart.appVersion ?? pakke.appVersion ?? null,

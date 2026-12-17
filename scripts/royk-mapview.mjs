@@ -3232,8 +3232,8 @@ const SJEKKER = [
     // demokartene er innebygde og kan ikke lagre — og måler hele løkka: stien
     // tegnes, «Stier»-snarveien lister den UTEN å starte et opptak, et trykk
     // følger den (følge-pillen bærer navnet), og slett gir en Angre som virker.
-    navn: 'lagrede stier: tegnes, listes, følges, slettes med angre',
-    domene: 'useLagredeStier',
+    navn: 'lagrede stier: tegnes, listes, følges, eksporteres, slettes med angre',
+    domene: 'useLagredeStier+TaMedValg',
     async kjør(page) {
       const ID = 'royk-stier'
       const db = (fn, arg) => evalMedTak(page, async ([id, kode, a]) => {
@@ -3310,6 +3310,29 @@ const SJEKKER = [
         await page.locator('button[aria-label="Avslutt rute"]:visible').click()
         await page.waitForTimeout(400)
 
+        // «Ta med i fila»: stien er med som standard, i fila og i GPX.
+        await åpneDrawer(page)
+        await klikkTekst(page, /^EKSPORT$/)
+        await page.waitForTimeout(300)
+        const taMed = await page.evaluate(() => document.querySelector('[data-ta-med]')?.innerText ?? '')
+        if (!/Lagrede stier/.test(taMed)) throw new Error('«Ta med i fila» viser ikke de lagrede stiene')
+        const lesNed = async (tekst) => {
+          const last = page.waitForEvent('download', { timeout: 20_000 })
+          await klikkTekst(page, tekst)
+          const fil = await last
+          const p = await fil.path()
+          return p ? readFileSync(p, 'utf8') : ''
+        }
+        const svgFil = await lesNed(/Lagre \.svg/)
+        if (!/id="eksport-merker"/.test(svgFil)) throw new Error('SVG-eksporten mangler den lagrede stien')
+        if (!/data-sti-forklaring/.test(svgFil)) throw new Error('SVG-eksporten mangler tegnforklaringen')
+        if (/id="lagrede-stier-layer"/.test(svgFil)) throw new Error('skjerm-laget for stier ble med i fila')
+        await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => /Lagrer …/.test(b.innerText)),
+          null, { timeout: 10_000 })
+        const gpx = await lesNed(/Lagre \.gpx/)
+        if (!/<trk>[\s\S]*Røykstien/.test(gpx)) throw new Error('GPX-en mangler stien som <trk>')
+        await lukkDrawer(page)
+
         await klikkSnarvei(page, 'stier')
         await page.waitForTimeout(500)
         await page.locator('[data-lagrede-stier] button[aria-label^="Flere valg for «Røykstien»"]').click()
@@ -3322,7 +3345,7 @@ const SJEKKER = [
         const lagret = await db("const t = d.transaction('maps'); return await new Promise((ok) => { const r = t.objectStore('maps').get(id); r.onsuccess = () => ok(r.result?.stier?.length ?? -1) })")
         if (lagret !== 1) throw new Error(`IndexedDB har ${lagret} stier etter angre, ventet 1`)
         await lukkFunksjonsSkuff(page, 'Stier og spor')
-        return 'tegnet, listet, fulgt, slettet og angret'
+        return 'tegnet, listet, fulgt, eksportert (SVG + GPX), slettet og angret'
       } finally {
         await db("await new Promise((ok) => { const t = d.transaction(['maps', 'meta'], 'readwrite'); t.objectStore('maps').delete(id); t.objectStore('meta').delete(id); t.oncomplete = ok; t.onerror = ok })").catch(() => {})
         await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })

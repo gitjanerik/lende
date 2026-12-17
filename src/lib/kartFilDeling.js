@@ -98,10 +98,11 @@ export function filStorrelseTekst(bytes) {
  * pakker kartet alene, som er riktig utfall for et ark uten geo-forankring.
  *
  * @param {{ kart: object, navn?: string, meta?: object|null,
- *           appVersion?: string|null, onProgress?: (t: string) => void }} arg
+ *           appVersion?: string|null, taMed?: object|null,
+ *           onProgress?: (t: string) => void }} arg
  * @returns {Promise<{ blob: Blob, filnavn: string }>}
  */
-export async function pakkKartTilFil({ kart, navn = '', meta = null, appVersion = null, onProgress = () => {} }) {
+export async function pakkKartTilFil({ kart, navn = '', meta = null, appVersion = null, taMed = null, onProgress = () => {} }) {
   if (!kart?.svg) throw new Error('Fant ikke kartet å pakke.')
   const forankring = meta ?? forankringFraSvg(kart.svg)
   // samleOfflineData svelger feil per kilde: uten dekning kommer vi tilbake med
@@ -110,6 +111,6 @@ export async function pakkKartTilFil({ kart, navn = '', meta = null, appVersion 
     ? await samleOfflineData({ meta: forankring, svg: kart.svg, onProgress })
     : []
   onProgress('Pakker fila …')
-  const blob = await lagKartPakke({ kart, cache, appVersion })
+  const blob = await lagKartPakke({ kart, cache, appVersion, taMed })
   return { blob, filnavn: pakkeFilnavn(navn || kart.navn) }
 }

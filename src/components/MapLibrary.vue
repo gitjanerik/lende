@@ -10,6 +10,7 @@ import { listMaps, loadMap, deleteMap, clearAll, renameMap } from '../lib/mapSto
 import { importerKartPakke } from '../lib/kartImport.js'
 import { PAKKE_FILENDELSE, lesefeilPaaNorsk } from '../lib/kartPakke.js'
 import { delEllerLastNedFil, pakkKartTilFil } from '../lib/kartFilDeling.js'
+import { lesTaMed } from '../lib/taMed.js'
 import { APP_VERSION } from '../version.js'
 import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
 import { formatKartBytes, formatKartKm, kartdataTekst } from '../lib/kartStorrelse.js'
@@ -200,7 +201,7 @@ async function onLastNed(m) {
   nedlastFeil.value = ''
   try {
     const kart = await loadMap(m.id)
-    const { blob, filnavn } = await pakkKartTilFil({ kart, navn: m.navn, appVersion: APP_VERSION })
+    const { blob, filnavn } = await pakkKartTilFil({ kart, navn: m.navn, appVersion: APP_VERSION, taMed: lesTaMed(m.id) })
     await delEllerLastNedFil(blob, filnavn, m.navn || 'Lende — turkart')
   } catch (err) {
     console.error('Nedlasting av kartfil feilet:', err)

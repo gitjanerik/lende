@@ -96,7 +96,8 @@ import { useGestPerf } from '../composables/useGestPerf.js'
 import { useGpsSpor } from '../composables/useGpsSpor.js'
 import { useLagredeStier, arkBestilling } from '../composables/useLagredeStier.js'
 import { stierForChat, autoStiNavn } from '../lib/lagredeStier.js'
-import { downloadRouteGpx } from '../lib/gpxExport.js'
+import { downloadRouteGpx, downloadKartGpx } from '../lib/gpxExport.js'
+import { lesTaMed, lagreTaMed, valgteStier, erStedsmerke, normaliserTaMed } from '../lib/taMed.js'
 import { useSymbolRenderers } from '../composables/useSymbolRenderers.js'
 import { useContextLookups } from '../composables/useContextLookups.js'
 import { useMapTheme } from '../composables/useMapTheme.js'
@@ -1919,6 +1920,81 @@ function onGpxSti(id) {
   })
 }
 
+// ── «TA MED I FILA» (v9.0.44) ───────────────────────────────────────────────
+// Ett valg per kart (lib/taMed.js), delt av bildefilene, GPX og offline-fila.
+const taMedValg = ref(lesTaMed(mapId.value))
+watch(mapId, (id) => { taMedValg.value = lesTaMed(id) })
+function settTaMed(v) {
+  taMedValg.value = normaliserTaMed(v)
+  lagreTaMed(mapId.value, taMedValg.value)
+}
+const stedsmerkerIKartet = computed(() => (annot.annotations.value ?? []).filter(erStedsmerke))
+
+function eksportInnhold() {
+  const v = taMedValg.value
+  return {
+    stier: valgteStier(lagredeStier.stier.value, v),
+    merker: v.stedsmerker
+      ? stedsmerkerIKartet.value.map((a) => ({ x: a.x, y: a.y, label: a.label }))
+      : [],
+    stjerner: v.stjerner,
+  }
+}
+
+// Stjernemerkene har ingen egen posisjon: de peker på et kulturminne, og
+// posisjonen står bare på markøren i kartet. Merker i et lag som ikke er
+// lastet kommer derfor ikke med.
+function stjernePunkter() {
+  const svg = svgHostRef.value?.querySelector('svg')
+  if (!svg) return []
+  const ut = []
+  for (const nokkel of stjerne.stjerner.value) {
+    const [kilde, ...rest] = nokkel.split(':')
+    const attr = kilde === 'f' ? 'data-fredet-id' : 'data-kulturminne-id'
+    const el = svg.querySelector(`[${attr}="${CSS.escape(rest.join(':'))}"]`)
+    const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(el?.getAttribute('transform') || '')
+    if (!m) continue
+    ut.push({ x: +m[1], y: +m[2], navn: el.getAttribute('data-navn') || el.getAttribute('data-tittel') || 'Kulturminne' })
+  }
+  return ut
+}
+
+const kanGpx = computed(() => {
+  const v = taMedValg.value
+  return valgteStier(lagredeStier.stier.value, v).length > 0
+    || (v.stedsmerker && stedsmerkerIKartet.value.length > 0)
+    || (v.stjerner && stjerne.antall.value > 0)
+    || (v.spor && tracker.tracks.value.length > 0)
+})
+
+function onExportGpx() {
+  const m = meta.value
+  if (!m) return
+  const v = taMedValg.value
+  const dem = storedDem.value
+  const hoyde = (x, y) => (dem ? sampleElevation(dem, x, y) : NaN)
+  const punkt = (x, y, navn, type) => ({ ...svgToWgs84(x, y, m), ele: hoyde(x, y), navn, type })
+  const punkter = [
+    ...(v.stedsmerker ? stedsmerkerIKartet.value.map((a) => punkt(a.x, a.y, a.label || 'Stedsmerke', 'Stedsmerke')) : []),
+    ...(v.stjerner ? stjernePunkter().map((p) => punkt(p.x, p.y, p.navn, 'Kulturminne')) : []),
+  ]
+  downloadKartGpx({
+    navn: mapTitle.value || 'Lende',
+    punkter,
+    stier: valgteStier(lagredeStier.stier.value, v).map((s) => ({
+      navn: s.navn,
+      points: s.coordinates.map(([x, y]) => {
+        const { lat, lon } = svgToWgs84(x, y, m)
+        return [lon, lat, hoyde(x, y)]
+      }),
+    })),
+    spor: v.spor ? tracker.tracks.value.map((t) => ({
+      navn: t.navn || 'GPS-spor',
+      points: (t.points ?? []).map((p) => ({ ...svgToWgs84(p.x, p.y, m), t: p.t })),
+    })) : [],
+  })
+}
+
 // ── GPS-MERKET (v9.0.0) ─────────────────────────────────────────────────────
 // Kurs-nesa: GPS-kursen er sann nord, arket er kartnord — forskjellen er
 // arkets hvilevinkel. Under gangfart har kursen ingen mening og tegnes ikke.
@@ -3296,7 +3372,10 @@ const {
 } = useKartEksport({
   svgHostRef, meta, mapTitle, currentTheme, autoMapToast,
   // Tilbakekall: useSymbolRenderers opprettes lenger ned i fila.
-  hooks: { applyUprightLabels: (rot) => applyUprightLabels(rot) },
+  hooks: {
+    applyUprightLabels: (rot) => applyUprightLabels(rot),
+    eksportInnhold: () => eksportInnhold(),
+  },
 })
 
 // «Del som offline-fil»: hele kartet i én .lendekart-fil, for turkameraten uten
@@ -3306,6 +3385,7 @@ const {
 const { pakkeStatus, pakkeTekst, onDelOffline } = useKartPakke({
   meta, mapTitle, kartId: () => mapId.value, autoMapToast,
   hentSvgMarkup: () => mapSvgMarkupForExport(),
+  taMed: () => taMedValg.value,
 })
 
 // MÅ stå FØR useMapLoadPipeline: pipelinen tar imot `applyTheme` som en VERDI.
@@ -4105,7 +4185,13 @@ onUnmounted(() => {
             :pakke-status="pakkeStatus" :pakke-tekst="pakkeTekst"
             :on-del-offline="onDelOffline"
             :on-export-svg="onExportSvg" :on-export-png="onExportPng"
-            :on-export-pdf="onExportPdf" :on-print="onPrint" />
+            :on-export-pdf="onExportPdf" :on-print="onPrint"
+            :on-export-gpx="onExportGpx" :kan-gpx="kanGpx"
+            :ta-med="taMedValg" @update:ta-med="settTaMed"
+            :stier="lagredeStier.stier.value"
+            :antall-stedsmerker="stedsmerkerIKartet.length"
+            :antall-stjerner="stjerne.antall.value"
+            :antall-spor="tracker.tracks.value.length" />
 
           <DrawerPrefsTab v-show="activeTab === 'pref'"
             id="drawer-panel-pref" role="tabpanel" aria-labelledby="drawer-fane-pref"

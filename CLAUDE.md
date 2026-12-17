@@ -2949,8 +2949,15 @@ mål, via) ved siden av. Tre ting er lette å «rydde» bort:
 3. **«Mine kart» leser tellerne fra meta-storet** (`antallStier`,
    `antallStedsmerker` i `projectMetaEntry`). Meta uten feltene bygges om én
    gang i `listMaps`. Stiene følger med i `.lendekart` (ikke i
-   `PERSONLIGE_FELTER`); eksport-valg og GPX for hele kartet er trinn 2 i
-   `docs/UX_LAGREDE_STIER.md`.
+   `PERSONLIGE_FELTER`).
+
+**«Ta med i fila» (v9.0.44, `lib/taMed.js`) er ETT valg per kart** for alle
+utgangene, også nedlastingen i «Mine kart». To ting er lette å «rydde» bort:
+1. **Bildefilene tegner stier og stedsmerker PÅ NYTT i print-mm**
+   (`lib/eksportMerker.js`); skjerm-laget `#lagrede-stier-layer` fjernes fra
+   klonen, fordi streken der er delt på zoomen.
+2. **Pakka bærer `medtatt`**, og `lesKartPakke` slipper bare inn de personlige
+   feltene den lista nevner. En fil uten lista stripper dem som før.
 
 ## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
 

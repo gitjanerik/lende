@@ -24,6 +24,7 @@ import isomCatalog from '../lib/isomCatalog.json'
 import { withColophon } from '../lib/mapColophon.js'
 import { nordavvikForMeta, sannNordRotasjonForMeta, nordavvikTekst } from '../lib/utm.js'
 import { roterRamme } from '../lib/nordRamme.js'
+import { byggEksportMerker, byggStiForklaring, limInnFoerSlutt } from '../lib/eksportMerker.js'
 
 /**
  * @param {{
@@ -32,6 +33,7 @@ import { roterRamme } from '../lib/nordRamme.js'
  *   autoMapToast: import('vue').Ref,   // deles med useMapExtend (feilmelding)
  *   hooks: {
  *     applyUprightLabels: (kartRotDeg?: number) => void,
+ *     eksportInnhold?: () => ({ stier: object[], merker: object[], stjerner: boolean }),
  *   },
  * }} deps
  */
@@ -57,8 +59,13 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
   // stilt spørsmålet, og da skrives det heller ingen påstand om nord i kolofonen.
   // Det er forskjellen på pakka (som ikke vet hvordan mottakeren viser arket) og
   // en fil brukeren nettopp valgte orientering for.
+  //
+  // `innhold` er brukerens eget innhold valgt i «Ta med i fila» (lib/taMed.js):
+  // stiene og stedsmerkene tegnes på nytt i print-mm (eksportMerker), og
+  // stjernemerkene beholder ringen uten puls. Uten `innhold` (pakka, 3D) står
+  // ingen av dem i arket.
   function mapSvgMarkupForExport({
-    colophon = true, theme = null, extent = null, sannNord = null,
+    colophon = true, theme = null, extent = null, sannNord = null, innhold = null,
   } = {}) {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg) return ''
@@ -88,8 +95,16 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // Stjernemerke-ringene er en SKJERM-affordanse (pulsen bor i app-CSS, ikke
     // i kartets stilark). En fil, et ark eller 3D-teksturen har ingen animasjon
     // å vise, og tre stillestående sirkler utenpå hverandre leses som en feil i
-    // kartet — ikke som «dette minnet har jeg merket».
-    for (const r of clone.querySelectorAll('.stjerne-ring')) r.remove()
+    // kartet — ikke som «dette minnet har jeg merket». Er stjernene valgt med,
+    // står den faste ringen og flata igjen; skjerm-skaleringen tas bort.
+    for (const r of clone.querySelectorAll('.stjerne-ring')) {
+      if (!innhold?.stjerner) { r.remove(); continue }
+      for (const p of r.querySelectorAll('.stjerne-puls')) p.remove()
+      r.removeAttribute('transform')
+    }
+    // Skjerm-laget har strek i skjerm-piksler; fila får sitt eget i mm.
+    clone.querySelector('#lagrede-stier-layer')?.remove()
+    if (innhold && !extent) leggInnMerker(clone, innhold, nordRot)
     if (extent) {
       // Utvidet 3D-tur: behold nabo-flisene og utvid viewBoxen til union-
       // utsnittet. width/height settes i px med nytt aspekt — print-mm-attrs
@@ -135,6 +150,9 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // har ingen app rundt seg til å vise tallene.
     if (rotert) roterTilSannNord(clone, nordRot, bg)
     if (!colophon) return clone.outerHTML
+    const forklaring = byggStiForklaring({
+      stier: innhold?.stier ?? [], widthM: meta.value?.widthM, scaleDenom: meta.value?.scaleDenom,
+    })
     // Nordraden skrives BARE når kalleren har tatt stilling til spørsmålet
     // (`sannNord` sendt inn). Offline-pakka får kolofonen sin uendret: dens SVG
     // vises igjen i en app som roterer arket selv, og en innbakt påstand om
@@ -143,9 +161,20 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
       : rotert
         ? `Sann nord opp  ·  korrigert ${Math.abs(avvik).toFixed(1).replace('.', ',')}° for UTM 32N`
         : `Kartnord (UTM 32N) opp  ·  sann nord ${nordavvikTekst(avvik)}`
-    return withColophon(clone.outerHTML, {
+    return limInnFoerSlutt(withColophon(clone.outerHTML, {
       meta: meta.value, title: mapTitle.value, nordText,
+    }), forklaring)
+  }
+
+  function leggInnMerker(clone, innhold, rotDeg) {
+    const g = byggEksportMerker({
+      stier: innhold.stier ?? [], merker: innhold.merker ?? [],
+      widthM: meta.value?.widthM, scaleDenom: meta.value?.scaleDenom, rotDeg,
     })
+    if (!g) return
+    const doc = new DOMParser().parseFromString(`<svg xmlns="${SVG_NS}">${g}</svg>`, 'image/svg+xml')
+    const node = doc.documentElement.firstElementChild
+    if (node) clone.appendChild(document.importNode(node, true))
   }
 
   // Pakk hele arkinnholdet i ett rotert <g> og utvid viewBoxen til omrisset.
@@ -256,6 +285,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     hooks.applyUprightLabels()
     // Samme grunn som i eksporten over: ringen er en skjerm-affordanse.
     for (const r of clone.querySelectorAll('.stjerne-ring')) r.remove()
+    clone.querySelector('#lagrede-stier-layer')?.remove()
 
     const themeKey = theme ?? currentTheme.value
     const themeCss = buildThemeCss(themeKey)
@@ -330,7 +360,9 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // står med sann nord opp så lenge bryteren i Eksport-fanen er på — det er
     // klonen som roteres, ikke visningen — og labelene rettes opp i den samme
     // klonen av mapSvgMarkupForExport.
-    const m = mapSvgMarkupForExport({ sannNord: sannNordEksport.value })
+    const m = mapSvgMarkupForExport({
+      sannNord: sannNordEksport.value, innhold: hooks.eksportInnhold?.() ?? null,
+    })
     if (!m) return
     exporting.value = type
     try {

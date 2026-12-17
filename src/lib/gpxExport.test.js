@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildRouteGpx, buildGpx, trackLengthM } from './gpxExport.js'
+import { buildRouteGpx, buildGpx, buildKartGpx, trackLengthM } from './gpxExport.js'
 
 describe('buildRouteGpx — planlagt rute som GPX <rte>', () => {
   const route = {
@@ -77,5 +77,25 @@ describe('trackLengthM — punktskala (v7.9.6)', () => {
   it('et spor uten to punkter er 0 uansett skala', () => {
     expect(trackLengthM({ points: [{ x: 0, y: 0 }] }, 1.00769)).toBe(0)
     expect(trackLengthM(null, 1.00769)).toBe(0)
+  })
+})
+
+describe('buildKartGpx — hele kartets eget innhold', () => {
+  it('tomt innhold gir ingen fil', () => {
+    expect(buildKartGpx({})).toBe('')
+  })
+
+  it('wpt før trk, som GPX 1.1 krever', () => {
+    const gpx = buildKartGpx({
+      navn: 'Vardåsen', opprettet: Date.UTC(2026, 11, 17),
+      punkter: [{ lat: 59.8, lon: 10.4, ele: 312.04, navn: 'Bål & benk', type: 'Stedsmerke' }],
+      stier: [{ navn: 'Runde', points: [[10.4, 59.8, 300], [10.41, 59.81, NaN]] }],
+      spor: [{ navn: 'Spor', points: [{ lat: 59.8, lon: 10.4, t: 0 }, { lat: 59.81, lon: 10.41 }] }],
+    })
+    expect(gpx.indexOf('<wpt')).toBeLessThan(gpx.indexOf('<trk>'))
+    expect(gpx).toContain('<ele>312.0</ele><name>Bål &amp; benk</name><type>Stedsmerke</type>')
+    expect((gpx.match(/<trk>/g) ?? []).length).toBe(2)
+    expect(gpx).toContain('<trkpt lat="59.8100000" lon="10.4100000"></trkpt>')
+    expect(gpx).toContain('<time>1970-01-01T00:00:00.000Z</time>')
   })
 })
