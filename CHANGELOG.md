@@ -1,3 +1,8 @@
+## 2026-12-18 — v9.0.47: større forhåndsvisning, fast knappetekst og vann-navn i vannet
+
+Forhåndsvisningen i «Nytt turkart» går nå ut til kantene av skjemaet, fortsatt kvadratisk, og flislaget skaleres så utsnittsrammen alltid fyller det meste av bildet — ved store bredder lå rammen utenfor. «Lag turkart» beholder teksten sin mens kartet bygges; fremdriften står som en løpende strek og én linje under knappen. Navn og høyde på en innsjø flyttes inn i vannet når tyngdepunktet ligger på land eller på en øy (Dikemarkvannene: «Verkensvannet» sto i bebyggelsen mellom armene, og høyden ble lest av bakken der). Tegnforklaringen nevner ikke lenger v5.23.0 under Bygninger.
+
+---
 ## 2026-12-18 — v9.0.46: trykk i kartet åpner «Lagret» på det du trykket på
 
 Et trykk på et stedsmerke, en lagret sti eller et stjernemerket kulturminne i kartet åpner nå «Lagret» på riktig fane, med raden rullet fram og markert. Stedsmerkene og stiene ligger i lag uten trefflate, så treffet regnes: pinnene i skjermrom som de andre markørene (22 px), stiene som avstand til streken. Kulturminnets eget ark nås fra raden med ⓘ. Stier-fana har fått «Skjul alle / Vis alle på kartet» ved siden av øyet per sti, og valget lagres i kartet. En sti man lagrer på nytt mens den er skjult, blir synlig igjen.

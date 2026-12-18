@@ -73,8 +73,8 @@ const SECTIONS = [
       + 'Laget er av i alle kartstiler unntatt Vinter, der de er røde.' },
   { title: 'Bygninger', codes: ['521', '522', '532', '525', '528'], category: 'manmade',
     note: 'Bygg under 500 m² tegnes som et standardisert kvadrat på bygningens sentrum — '
-      + 'faktiske småpolygoner er irregulære og forsvinner mot nærliggende stier. Fra v5.23.0 '
-      + 'skilles tre slag: HYTTE (fylt kvadrat) er hytter, koier og turisthytter — landemerker '
+      + 'faktiske småpolygoner er irregulære og forsvinner mot nærliggende stier. '
+      + 'Tre slag skilles: HYTTE (fylt kvadrat) er hytter, koier og turisthytter — landemerker '
       + 'og mulig ly; BOLIG (hvitt kvadrat med omriss) er hus og alt OSM ikke sier noe nærmere '
       + 'om; UTHUS (mindre og dempet) er garasjer, boder, låver og carporter, som er støy på et '
       + 'turkart. Kirker og kapell får korsmarkør i stedet for kvadrat.' },

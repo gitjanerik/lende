@@ -2134,9 +2134,13 @@ export function buildSvg(elements, bbox, options = {}) {
   // Punkt godt inne i en (klippet) ring: sentroiden hvis den ligger inni,
   // ellers det rutenett-punktet med størst avstand til kanten (grov
   // «pole of inaccessibility»). Garanterer navn PÅ vann, ikke på land.
-  const interiorLabelPoint = (ring) => {
+  // `hull` er øyene: punktet skal ikke lande på en av dem, og avstanden
+  // måles til øy-kantene også.
+  const iVann = (pt, ring, hull) =>
+    pointInRing(pt, ring) && !hull.some(h => pointInRing(pt, h))
+  const interiorLabelPoint = (ring, hull = []) => {
     const ac = ringAreaCentroid(ring)
-    if (ac && pointInRing([ac.x, ac.y], ring)) return { x: ac.x, y: ac.y }
+    if (ac && iVann([ac.x, ac.y], ring, hull)) return { x: ac.x, y: ac.y }
     let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity
     for (const p of ring) {
       if (p[0] < minx) minx = p[0]
@@ -2152,18 +2156,21 @@ export function buildSvg(elements, bbox, options = {}) {
       const qx = ax + t * dx, qy = ay + t * dy
       return (px - qx) * (px - qx) + (py - qy) * (py - qy)
     }
-    const N = 12
+    const N = 24
+    const kanter = [ring, ...hull]
     let best = null, bestD = -Infinity
     for (let ix = 1; ix < N; ix++) {
       for (let iy = 1; iy < N; iy++) {
         const x = minx + (maxx - minx) * ix / N
         const y = miny + (maxy - miny) * iy / N
-        if (!pointInRing([x, y], ring)) continue
+        if (!iVann([x, y], ring, hull)) continue
         let d = Infinity
-        for (let i = 0, n = ring.length; i < n; i++) {
-          const j = (i + 1) % n
-          const dd = segDistSq(x, y, ring[i][0], ring[i][1], ring[j][0], ring[j][1])
-          if (dd < d) d = dd
+        for (const r of kanter) {
+          for (let i = 0, n = r.length; i < n; i++) {
+            const j = (i + 1) % n
+            const dd = segDistSq(x, y, r[i][0], r[i][1], r[j][0], r[j][1])
+            if (dd < d) d = dd
+          }
         }
         if (d > bestD) { bestD = d; best = { x, y } }
       }
@@ -2182,6 +2189,7 @@ export function buildSvg(elements, bbox, options = {}) {
       let areaM2 = 0
       let centroid = null
       let outerRingSvg = null
+      let hullSvg = []
 
       if (el.type === 'merged-water' && el._mergedRings && el._mergedRings.length) {
         // Bruk største outer-ring (første polygon, første ring) som proxy
@@ -2191,6 +2199,7 @@ export function buildSvg(elements, bbox, options = {}) {
         areaM2 = ac.areaM2
         centroid = { x: ac.x, y: ac.y }
         outerRingSvg = ring
+        hullSvg = el._mergedRings[0].slice(1)
       } else if (el.type === 'way' && el.geometry) {
         areaM2 = polygonAreaM2(el.geometry)
         centroid = polygonCentroid(el.geometry)
@@ -2218,6 +2227,8 @@ export function buildSvg(elements, bbox, options = {}) {
         areaM2 = largestArea
         centroid = { x: largest.x, y: largest.y }
         outerRingSvg = largestRing
+        hullSvg = assembleRelationRings(el.members, 'inner').map(ring =>
+          ring.map(g => { const p = project(g.lat, g.lon); return [p.x, p.y] }))
       } else {
         continue
       }
@@ -2231,9 +2242,16 @@ export function buildSvg(elements, bbox, options = {}) {
                      centroid.y >= 0 && centroid.y <= heightM
       if (!inView) {
         const clipped = outerRingSvg ? clipRingToBounds(outerRingSvg) : []
-        const pt = clipped.length ? interiorLabelPoint(clipped) : null
+        const pt = clipped.length ? interiorLabelPoint(clipped, hullSvg) : null
         if (!pt) continue
         centroid = pt
+      } else if (outerRingSvg && !iVann([centroid.x, centroid.y], outerRingSvg, hullSvg)) {
+        // Tyngdepunktet til en hesteskoformet innsjø, eller en med en stor øy,
+        // ligger på LAND. Navnet sto da i bebyggelsen mellom armene, og
+        // høyden ble lest av bakken der (Dikemarkvannene, v9.0.47).
+        const clipped = clipRingToBounds(outerRingSvg)
+        const pt = clipped.length ? interiorLabelPoint(clipped, hullSvg) : null
+        if (pt) centroid = pt
       }
 
       // Saltvann har lavere areal-terskel siden et lite "Pollen" eller
