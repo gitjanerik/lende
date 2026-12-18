@@ -6,7 +6,8 @@
 // Watchene som driver re-render/aktiverings-sjekk ligger fortsatt i MapView.
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
-import { buildMapFromCenter } from '../lib/createMapFlow.js'
+import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { VARM_VENT_MS, velgVarmeRetninger, plukkVarmeFliser, bboxNokkel, alleVarmet } from '../lib/naboVarming.js'
 import { BYGG_SAMTIDIG, kjorMedTak, lagFramdrift } from '../lib/parallellBygg.js'
 import { rectOverlapFraction, findGridGaps, findRectangleGaps, plassIArket, arkCelleAntall, MAKS_ARK_KM2 } from '../lib/tileCache.js'
 import {
@@ -331,6 +332,8 @@ export function useMapExtend({
     clearAutoPromote()
     if (autoMapToastTimer) clearTimeout(autoMapToastTimer)
     if (avslorTimer) clearTimeout(avslorTimer)
+    if (varmTimer) clearTimeout(varmTimer)
+    varmAvbryter?.abort()
   }
   // Om kartet som vises NÅ ble auto-/utvidelses-generert (settes fra init-prefs).
   const currentMapIsAuto = ref(false)
@@ -526,6 +529,56 @@ export function useMapExtend({
       })
     }
     return out
+  })
+
+  // ── Varming av nabofliser (v9.0.51) ────────────────────────────────────────
+  // Står en arkkant i bildet og kartet har ligget i ro, hentes OSM-flisene og
+  // probe-DEM-et for flisene pila i den retningen ville bygd. INGENTING BYGGES:
+  // pilene er fortsatt eneste vei til en ny flis (se «arket utvides bare på
+  // bestilling» i CLAUDE.md). Bygget som følger et trykk deler nedlastingene
+  // som alt pågår, så varmingen avbrytes ikke når extendMap starter.
+  // `varmet` gjelder økta: det er lista offline-porten i extendMap leser.
+  const varmet = new Set()
+  const varmes = new Set()
+  let varmTimer = null
+  let varmAvbryter = null
+  function planleggNaboVarming() {
+    if (varmTimer) clearTimeout(varmTimer)
+    varmTimer = setTimeout(() => { varmTimer = null; varmNaboer() }, VARM_VENT_MS)
+  }
+  function varmNaboer() {
+    if (isGesturing?.value || !extendZonesVisible.value || !meta.value) return
+    if (typeof navigator !== 'undefined' &&
+        (navigator.onLine === false || navigator.connection?.saveData)) return
+    const retninger = velgVarmeRetninger({
+      naere: edgeHandles.value.filter(h => !h.dokket).map(h => h.dir),
+      hover: hoveredDir.value,
+      oversikt: serHeleArket(),
+    })
+    const m = meta.value
+    const kandidater = []
+    for (const dir of retninger) {
+      const geom = extendMapGeometry(dir)
+      if (!geom) continue
+      geom.neighborCenters.forEach((c, i) => {
+        if (!centerOverExistingTile(c, m)) kandidater.push(geom.neighborBboxes[i])
+      })
+    }
+    const fliser = plukkVarmeFliser(kandidater, new Set([...varmet, ...varmes]))
+    if (!fliser.length) return
+    varmAvbryter ??= new AbortController()
+    for (const utmBbox of fliser) {
+      const n = bboxNokkel(utmBbox)
+      varmes.add(n)
+      forhaandshentKartdata({ utmBbox, signal: varmAvbryter.signal })
+        .then((r) => { if (r?.osm && r?.dem) varmet.add(n) }, () => {})
+        .finally(() => varmes.delete(n))
+    }
+  }
+  onMounted(() => {
+    watch([scale, rotation, translateX, translateY, hoveredDir, extendZonesVisible,
+      () => ghostRects.value.length], planleggNaboVarming)
+    planleggNaboVarming()
   })
 
   // Forhåndsvisningen RØRER IKKE kartflaten (v2.4.14). Den gjorde to ting som
@@ -845,19 +898,22 @@ export function useMapExtend({
     if (!m) return
     const geom = extendMapGeometry(direction)
     if (!geom) return
-    // Offline-gate: bygging krever nett (OSM Overpass + Kartverket WCS).
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    // Hopp over naboer vi allerede har en (rutenett-flukta) flis for — da gir en
+    // ny flis på samme senter ≈100 % overlapp med en eksisterende spøkelses-flis.
+    const toBuild = geom.neighborCenters
+      .map((center, i) => ({ center, utmBbox: geom.neighborBboxes[i] }))
+      .filter(({ center }) => !centerOverExistingTile(center, m))
+    // Offline-gate: bygging krever nett — unntatt når OSM og DEM for HVER flis
+    // ble varmet mens det var dekning. Kildene som hentes live (NVE-innsjøer,
+    // Sjøkart, kulturminner) mangler da; vannet kommer fra OSM.
+    const utenNett = typeof navigator !== 'undefined' && navigator.onLine === false
+    if (utenNett && toBuild.length && !alleVarmet(toBuild.map(t => t.utmBbox), varmet)) {
       if (!autoMapOfflineNotified) {
         autoMapOfflineNotified = true
         showAutoMapToast('Offline — kan ikke lage nytt utsnitt')
       }
       return
     }
-    // Hopp over naboer vi allerede har en (rutenett-flukta) flis for — da gir en
-    // ny flis på samme senter ≈100 % overlapp med en eksisterende spøkelses-flis.
-    const toBuild = geom.neighborCenters
-      .map((center, i) => ({ center, utmBbox: geom.neighborBboxes[i] }))
-      .filter(({ center }) => !centerOverExistingTile(center, m))
     if (!toBuild.length) {
       panTo(geom.panPoint.x, geom.panPoint.y, {
         vbWidth: m.widthM, vbHeight: m.heightM,
@@ -956,7 +1012,9 @@ export function useMapExtend({
         void refreshAutoTileCount()
         showAutoMapToast(feilet
           ? `Utvidet kartet mot ${EXTEND_DIR_WORD[direction]} — ${feilet} av ${toBuild.length} utsnitt feilet`
-          : `Utvidet kartet mot ${EXTEND_DIR_WORD[direction]}`)
+          : utenNett
+            ? `Utvidet mot ${EXTEND_DIR_WORD[direction]} uten nett — innsjøer og kystdetaljer kan mangle`
+            : `Utvidet kartet mot ${EXTEND_DIR_WORD[direction]}`)
         avslorHandtak()
       }
     } catch (e) {
