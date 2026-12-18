@@ -17,91 +17,43 @@
  */
 export function zhangSuenSkeletonize(src, cols, rows) {
   const out = new Uint8Array(src)
-  const toRemove = []
-  let changed = true
-
-  while (changed) {
-    changed = false
-
-    // ── Sub-iterasjon 1 ──
-    toRemove.length = 0
-    for (let y = 1; y < rows - 1; y++) {
-      for (let x = 1; x < cols - 1; x++) {
-        const i = y * cols + x
-        if (out[i] === 0) continue
-        if (passOne(out, x, y, cols)) toRemove.push(i)
-      }
+  // Bare forgrunnspikslene besøkes (v9.0.49). Stup er noen promille av et
+  // rutenett, og hver runde gikk over alle cellene — med en ny nabo-array per
+  // piksel. Hver deliterasjon tester fortsatt ALLE gjenværende piksler mot
+  // samme øyeblikksbilde, så resultatet er uendret.
+  let aktive = []
+  for (let y = 1; y < rows - 1; y++) {
+    for (let x = 1; x < cols - 1; x++) {
+      const i = y * cols + x
+      if (out[i]) aktive.push(i)
     }
-    if (toRemove.length > 0) changed = true
-    for (const i of toRemove) out[i] = 0
-
-    // ── Sub-iterasjon 2 ──
-    toRemove.length = 0
-    for (let y = 1; y < rows - 1; y++) {
-      for (let x = 1; x < cols - 1; x++) {
-        const i = y * cols + x
-        if (out[i] === 0) continue
-        if (passTwo(out, x, y, cols)) toRemove.push(i)
-      }
-    }
-    if (toRemove.length > 0) changed = true
-    for (const i of toRemove) out[i] = 0
   }
-
+  const fjernes = (i, andre) => {
+    const p2 = out[i - cols], p3 = out[i - cols + 1], p4 = out[i + 1], p5 = out[i + cols + 1]
+    const p6 = out[i + cols], p7 = out[i + cols - 1], p8 = out[i - 1], p9 = out[i - cols - 1]
+    const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9
+    if (B < 2 || B > 6) return false
+    const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) +
+              (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2)
+    if (A !== 1) return false
+    return andre
+      ? (p2 * p4 * p8 === 0 && p2 * p6 * p8 === 0)
+      : (p2 * p4 * p6 === 0 && p4 * p6 * p8 === 0)
+  }
+  const fjern = []
+  let endret = true
+  while (endret) {
+    endret = false
+    for (let del = 0; del < 2; del++) {
+      fjern.length = 0
+      for (const i of aktive) if (fjernes(i, del === 1)) fjern.push(i)
+      if (!fjern.length) continue
+      endret = true
+      for (const i of fjern) out[i] = 0
+      aktive = aktive.filter(i => out[i])
+    }
+  }
   return out
-}
-
-// 8-naboers indekser: P2..P9 (med klokken fra øverst-nord)
-function neighbors(arr, x, y, cols) {
-  return [
-    arr[(y - 1) * cols + x],         // P2 (N)
-    arr[(y - 1) * cols + (x + 1)],   // P3 (NE)
-    arr[y * cols + (x + 1)],         // P4 (E)
-    arr[(y + 1) * cols + (x + 1)],   // P5 (SE)
-    arr[(y + 1) * cols + x],         // P6 (S)
-    arr[(y + 1) * cols + (x - 1)],   // P7 (SW)
-    arr[y * cols + (x - 1)],         // P8 (W)
-    arr[(y - 1) * cols + (x - 1)],   // P9 (NW)
-  ]
-}
-
-function countTransitions01(p) {
-  // Antall 0→1-transisjoner i sekvensen P2,P3,...,P9,P2
-  let count = 0
-  for (let i = 0; i < 8; i++) {
-    if (p[i] === 0 && p[(i + 1) % 8] === 1) count++
-  }
-  return count
-}
-
-function countNonzero(p) {
-  let n = 0
-  for (let i = 0; i < 8; i++) if (p[i]) n++
-  return n
-}
-
-function passOne(arr, x, y, cols) {
-  const p = neighbors(arr, x, y, cols)
-  const B = countNonzero(p)
-  if (B < 2 || B > 6) return false
-  if (countTransitions01(p) !== 1) return false
-  // P2 * P4 * P6 = 0
-  if (p[0] * p[2] * p[4] !== 0) return false
-  // P4 * P6 * P8 = 0
-  if (p[2] * p[4] * p[6] !== 0) return false
-  return true
-}
-
-function passTwo(arr, x, y, cols) {
-  const p = neighbors(arr, x, y, cols)
-  const B = countNonzero(p)
-  if (B < 2 || B > 6) return false
-  if (countTransitions01(p) !== 1) return false
-  // P2 * P4 * P8 = 0
-  if (p[0] * p[2] * p[6] !== 0) return false
-  // P2 * P6 * P8 = 0
-  if (p[0] * p[4] * p[6] !== 0) return false
-  return true
 }
 
 /**
