@@ -5,6 +5,7 @@
 // Brukes både fra build-vardasen-svg.js (Node) og fra MapPickerView.vue
 // (klient-side ved kart-generering).
 
+import { bassengPunkt, iVann } from './vannEtikett.js'
 import { wgs84ToUtm32, utm32BboxFromWgs84 } from './utm.js'
 import { APP_VERSION } from '../version.js'
 import { kategoriForIsomKode } from './mapLayerCatalog.js'
@@ -2121,54 +2122,15 @@ export function buildSvg(elements, bbox, options = {}) {
     return pts.length >= 3 ? pts : []
   }
 
-  const pointInRing = (pt, ring) => {
-    let inside = false
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1]
-      if (((yi > pt[1]) !== (yj > pt[1])) &&
-          (pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi)) inside = !inside
-    }
-    return inside
-  }
-
-  // Punkt godt inne i en (klippet) ring: sentroiden hvis den ligger inni,
-  // ellers det rutenett-punktet med størst avstand til kanten (grov
-  // «pole of inaccessibility»). Garanterer navn PÅ vann, ikke på land.
-  const interiorLabelPoint = (ring) => {
+  // Navnet står midt i BASSENGET (vannEtikett.bassengPunkt), ikke i
+  // tyngdepunktet. Små tjern beholder tyngdepunktet når det ligger i vannet:
+  // der er etiketten større enn flata, og søket koster uten å synes.
+  const BASSENG_MIN_M2 = 20000
+  const interiorLabelPoint = (ring, hull = []) => {
+    const p = bassengPunkt(ring, hull)
+    if (p) return { x: p.x, y: p.y }
     const ac = ringAreaCentroid(ring)
-    if (ac && pointInRing([ac.x, ac.y], ring)) return { x: ac.x, y: ac.y }
-    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity
-    for (const p of ring) {
-      if (p[0] < minx) minx = p[0]
-      if (p[0] > maxx) maxx = p[0]
-      if (p[1] < miny) miny = p[1]
-      if (p[1] > maxy) maxy = p[1]
-    }
-    const segDistSq = (px, py, ax, ay, bx, by) => {
-      const dx = bx - ax, dy = by - ay
-      const l2 = dx * dx + dy * dy
-      let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0
-      t = t < 0 ? 0 : t > 1 ? 1 : t
-      const qx = ax + t * dx, qy = ay + t * dy
-      return (px - qx) * (px - qx) + (py - qy) * (py - qy)
-    }
-    const N = 12
-    let best = null, bestD = -Infinity
-    for (let ix = 1; ix < N; ix++) {
-      for (let iy = 1; iy < N; iy++) {
-        const x = minx + (maxx - minx) * ix / N
-        const y = miny + (maxy - miny) * iy / N
-        if (!pointInRing([x, y], ring)) continue
-        let d = Infinity
-        for (let i = 0, n = ring.length; i < n; i++) {
-          const j = (i + 1) % n
-          const dd = segDistSq(x, y, ring[i][0], ring[i][1], ring[j][0], ring[j][1])
-          if (dd < d) d = dd
-        }
-        if (d > bestD) { bestD = d; best = { x, y } }
-      }
-    }
-    return best ?? (ac ? { x: ac.x, y: ac.y } : null)
+    return ac ? { x: ac.x, y: ac.y } : null
   }
 
   // v7.1.14: utvidet med 303 (saltvann/bukt/sund/fjord). For padlekart er
@@ -2182,6 +2144,7 @@ export function buildSvg(elements, bbox, options = {}) {
       let areaM2 = 0
       let centroid = null
       let outerRingSvg = null
+      let hullSvg = []
 
       if (el.type === 'merged-water' && el._mergedRings && el._mergedRings.length) {
         // Bruk største outer-ring (første polygon, første ring) som proxy
@@ -2191,6 +2154,7 @@ export function buildSvg(elements, bbox, options = {}) {
         areaM2 = ac.areaM2
         centroid = { x: ac.x, y: ac.y }
         outerRingSvg = ring
+        hullSvg = el._mergedRings[0].slice(1)
       } else if (el.type === 'way' && el.geometry) {
         areaM2 = polygonAreaM2(el.geometry)
         centroid = polygonCentroid(el.geometry)
@@ -2218,6 +2182,8 @@ export function buildSvg(elements, bbox, options = {}) {
         areaM2 = largestArea
         centroid = { x: largest.x, y: largest.y }
         outerRingSvg = largestRing
+        hullSvg = assembleRelationRings(el.members, 'inner').map(ring =>
+          ring.map(g => { const p = project(g.lat, g.lon); return [p.x, p.y] }))
       } else {
         continue
       }
@@ -2231,9 +2197,17 @@ export function buildSvg(elements, bbox, options = {}) {
                      centroid.y >= 0 && centroid.y <= heightM
       if (!inView) {
         const clipped = outerRingSvg ? clipRingToBounds(outerRingSvg) : []
-        const pt = clipped.length ? interiorLabelPoint(clipped) : null
+        const pt = clipped.length ? interiorLabelPoint(clipped, hullSvg) : null
         if (!pt) continue
         centroid = pt
+      } else if (outerRingSvg && (areaM2 >= BASSENG_MIN_M2 ||
+                 !iVann([centroid.x, centroid.y], outerRingSvg, hullSvg))) {
+        // Tyngdepunktet til en hesteskoformet innsjø, eller en med en stor øy,
+        // ligger på LAND. Navnet sto da i bebyggelsen mellom armene, og
+        // høyden ble lest av bakken der (Dikemarkvannene, v9.0.47).
+        const clipped = clipRingToBounds(outerRingSvg)
+        const pt = clipped.length ? interiorLabelPoint(clipped, hullSvg) : null
+        if (pt) centroid = pt
       }
 
       // Saltvann har lavere areal-terskel siden et lite "Pollen" eller
@@ -2265,6 +2239,23 @@ export function buildSvg(elements, bbox, options = {}) {
     }
   }
 
+  // Delbasseng-navn (vannMerge.delvannNavn): navnet er OSMs, flata kildens.
+  for (const el of elements) {
+    if (el.type !== 'node' || el.tags?.['lende:delvann'] !== 'yes') continue
+    const p = project(el.lat, el.lon)
+    if (p.x < 0 || p.x > widthM || p.y < 0 || p.y > heightM) continue
+    let elev = null
+    if (sampleDem) {
+      const v = sampleDem(p.x, p.y)
+      if (v != null && Number.isFinite(v)) elev = Math.round(v)
+    }
+    lakeLabels.push({
+      x: p.x, y: p.y, name: el.tags.name, elev,
+      areaM2: Number(el.tags['lende:arealM2']) || MIN_AREA,
+      maksDyp: null, kurveNr: null,
+    })
+  }
+
   // ── Områdenavn (v8.10.9) ──────────────────────────────────────────────
   // Navn på hytter, myrer, husmannsplasser, gløtter, sletter osv — alt
   // navngitt polygon-areal som IKKE er vannflate eller fjelltopp (de er
@@ -2285,6 +2276,7 @@ export function buildSvg(elements, bbox, options = {}) {
     const name = el.tags?.name?.trim()
     if (!name) continue
     const tags = el.tags
+    if (tags['lende:delvann']) continue
     // Vannflater og bekker labels håndteres av lakeLabels/waterwayLabels
     const isWater = tags.natural === 'water' || !!tags.water ||
                     tags.natural === 'bay' || tags.natural === 'strait' ||

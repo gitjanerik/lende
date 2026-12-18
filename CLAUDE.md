@@ -3042,6 +3042,24 @@ Kravet var én akse, og et kant-hakk i et ark bygd bit for bit ble meldt som
 «hull etter en avbrutt utvidelse» ved hver åpning. Avbrutte utvidelser fanges
 av bokføringen (`ventendeFliser`).
 
+## OSM-worker og forhåndshenting (v9.0.50)
+
+`fetchOsm` går gjennom `lib/osmFlisKlient.js`: en langlivet worker henter,
+parser og slår sammen flisene og svarer med JSON-TEKST for utsnittet (flisene
+dekker mer enn kartet, så én `JSON.parse` av det sammenslåtte er billigere enn
+en struktur-klone). Tre ting er lette å «rydde» bort:
+1. **Bare en worker som ikke STARTER gir reserve på hovedtråden.** En feil fra
+   hentingen kastes videre, så `fetchOsm` går til Overpass og ikke til flisene
+   en gang til.
+2. **Pågående nedlastinger deles** (`underveis` i `osmFlisFetcher`,
+   `demUnderveis` i `demTileCache`) og eies av FØRSTE kallers signal. Skjemaet
+   avbryter derfor ikke forhåndshentingen når bygget starter
+   (`stoppForhaand({ slipp: true })`) — bygget venter på de samme filene.
+3. **Forhåndshentingen (`forhaandshentKartdata`) regner bboksen som bygget**,
+   uten tetthets-kapping. Den varmer ikke standardsenteret, og ikke med
+   `saveData`. Høydekurvene spores av `lib/hoydekurveSpor.js` (v9.0.49), som
+   skal gi d3-contours ringer eksakt — testen krever dyp likhet.
+
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 
 Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over

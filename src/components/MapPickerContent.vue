@@ -14,7 +14,8 @@ import { useSpeechInput } from '../composables/useSpeechInput.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
 import { bboxFromCenter, PRINT_ASPECT } from '../lib/mapBuilder.js'
-import { buildMapFromCenter } from '../lib/createMapFlow.js'
+import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { varmKartNett } from '../lib/varmNett.js'
 import { minEquidistanceForWidthKm, EQUIDISTANSE_VALG, EQUIDISTANSE_M, breddeHintFor } from '../lib/equidistanceRules.js'
 import { probeDensityCached } from '../lib/densityProbe.js'
 import { tetthetsBeslutning, tetthetsBegrunnelse, BREDDE_MIN_KM, BREDDE_MAKS_KM } from '../lib/mapDensityRules.js'
@@ -406,8 +407,43 @@ const sizeHeightKm = computed(() => (halfKm.value * 2 * effectiveAspect.value).t
 const buildState = ref('idle')
 const buildError = ref(null)
 const buildProgress = ref('')
+const bygger = computed(() => buildState.value !== 'idle' && buildState.value !== 'error')
+
+// Når utsnittet har stått stille et par sekunder, hentes OSM-flisene og
+// probe-DEM-et inn i cachene bygget leser fra. Standardsenteret varmes ikke —
+// det er der skjemaet åpner, ikke noe brukeren har valgt.
+const FORHAAND_RO_MS = 2000
+let forhaandTimer = null
+let forhaandStopp = null
+// `slipp`: bygget har startet og deler de pågående hentingene (se `underveis`
+// i osmFlisFetcher og demTileCache) — da skal de få gå ferdig.
+function stoppForhaand({ slipp = false } = {}) {
+  clearTimeout(forhaandTimer)
+  if (!slipp) forhaandStopp?.abort()
+  forhaandStopp = null
+}
+function planleggForhaand() {
+  stoppForhaand()
+  if (bygger.value || navigator.connection?.saveData || navigator.onLine === false) return
+  const c = center.value
+  if (c.lat === DEFAULT_CENTER.lat && c.lon === DEFAULT_CENTER.lon) return
+  forhaandTimer = setTimeout(() => {
+    forhaandStopp = new AbortController()
+    forhaandshentKartdata({
+      center: { lat: c.lat, lon: c.lon },
+      halfKm: halfKm.value,
+      aspect: effectiveAspect.value,
+      signal: forhaandStopp.signal,
+    }).catch(() => {})
+  }, FORHAAND_RO_MS)
+}
+watch([() => center.value.lat, () => center.value.lon, halfKm, effectiveAspect], () => planleggForhaand())
+onMounted(varmKartNett)
+onBeforeUnmount(() => stoppForhaand())
 
 async function generateMap() {
+  stoppForhaand({ slipp: true })
+
   // v9.1.x: Hvis mottakeren har huket av «Installer kartappen» i del-kart-
   // banneret, trigg install-prompten først (best-effort). Vi venter på
   // brukerens valg og bygger kartet uansett utfall — på iOS/uten støtte er
@@ -490,11 +526,32 @@ function measurePreview() {
   if (r) previewSize.value = { w: r.width, h: r.height }
 }
 
+// Flis-zoomen er trinnvis, så rammen i flisenes egne piksler er alt fra halve
+// til dobbel previewbredde (14,5 km på z11 er 380 px — bredere enn hele
+// previewen på en telefon, og rammen lå da utenfor bildet). Flislaget skaleres
+// derfor så rammen alltid fyller RAMME_ANDEL av previewen.
+const RAMME_ANDEL = 0.86
+const rammeRaaPx = computed(() => {
+  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value)
+  const widthM = halfKm.value * 2 * 1000
+  return { w: widthM / mPerPx, h: widthM * effectiveAspect.value / mPerPx }
+})
+const previewSkala = computed(() => {
+  const { w, h } = previewSize.value
+  if (!w) return 1
+  const storst = Math.max(rammeRaaPx.value.w, rammeRaaPx.value.h)
+  return Math.max(0.4, Math.min(2.5, RAMME_ANDEL * Math.min(w, h) / storst))
+})
+const flislagPx = computed(() => ({
+  w: previewSize.value.w / previewSkala.value,
+  h: previewSize.value.h / previewSkala.value,
+}))
+
 const tiles = computed(() => {
   if (!previewSize.value.w) return []
   return tileMosaic(
     center.value.lat, center.value.lon,
-    previewZoom.value, previewSize.value
+    previewZoom.value, flislagPx.value
   )
 })
 
@@ -507,12 +564,9 @@ function onTopoTileError(e) {
 // Pixel-størrelse av bbox-overlegget innen preview-en
 const bboxOverlayPx = computed(() => {
   if (!previewSize.value.w) return { w: 0, h: 0 }
-  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value)
-  const widthM = halfKm.value * 2 * 1000
-  const heightM = widthM * effectiveAspect.value   // N/S-strekk = portrett-rammen
   return {
-    w: widthM / mPerPx,
-    h: heightM / mPerPx,
+    w: rammeRaaPx.value.w * previewSkala.value,
+    h: rammeRaaPx.value.h * previewSkala.value,
   }
 })
 
@@ -528,7 +582,7 @@ function panShiftToCenter(dxPx, dyPx) {
   // Når kartet flyttes høyre med dxPx skal sentrum-punktet flyttes
   // VENSTRE i geografisk rom (kartet under flyttes til venstre).
   // I tile-rom: y øker nedover = lat synker.
-  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value)
+  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value) / previewSkala.value
   const dLat = (dyPx * mPerPx) / 111111
   const dLon = -(dxPx * mPerPx) / (111111 * Math.cos(center.value.lat * Math.PI / 180))
   return { dLat, dLon }
@@ -890,10 +944,10 @@ onMounted(() => {
          `touch-none` (fang gesten) ellers. v6.5.28: låsen er `previewLaast`,
          altså delt kart ELLER bryteren av — så standard-tilstanden er den som
          lar siden rulle. Touch-/wheel-handlerne early-returner på det samme.
-         `mx-[50px]` gir dessuten en fingerbred renne på hver side som ALLTID
-         ruller siden, også med bryteren på. -->
+         v9.0.47: previewen går ut til seksjonens kanter (rennene på 50 px er
+         borte, på bestilling) — med bryteren på ruller man siden fra
+         seksjonene over og under. -->
     <div ref="previewRef"
-         style="margin-inline: clamp(0px, (100% - 160px) / 2, 50px)"
          class="aspect-square rounded-xl bg-surface-2 border border-ink/10 overflow-hidden
                 relative"
          :class="previewLaast
@@ -910,11 +964,13 @@ onMounted(() => {
          @wheel="onPreviewWheel">
       <!-- `max-w-none` er IKKE pynt: Tailwinds preflight setter
            `img { max-width: 100% }`, og flisene er absolutt plassert 256 px fra
-           hverandre. Er containeren smalere enn 256 — 204 px på en 360 px-telefon
-           etter modalens p-3, seksjonens px-4 og previewens mx-[50px] — klemmes
+           hverandre. Er containeren smalere enn 256 klemmes
            HVER flis inn til containerbredden mens posisjonene blir stående, så
            det står en svart renne mellom hver flisekolonne. Høyden er inline og
            uberørt, derfor er båndene loddrette og bare loddrette. -->
+      <div class="absolute left-1/2 top-1/2 pointer-events-none"
+           :style="{ width: flislagPx.w + 'px', height: flislagPx.h + 'px',
+                     transform: `translate(-50%, -50%) scale(${previewSkala})` }">
       <!-- OSM-underlag: dekker globalt (også Sverige) så grensenære utsnitt
            ikke blir blanke der Kartverket-topo mangler. -->
       <img v-for="t in tiles" :key="'osm-' + t.url"
@@ -930,6 +986,7 @@ onMounted(() => {
            class="absolute max-w-none pointer-events-none select-none"
            :style="{ left: t.leftPx + 'px', top: t.topPx + 'px', width: '256px', height: '256px' }"
            draggable="false" @error="onTopoTileError" />
+      </div>
 
       <!-- Netto-frame fast i sentrum (portrett — følger skjerm-formatet så
            kartet fyller fullskjerm). Brukeren drar kartet UNDER rammen for å
@@ -1072,13 +1129,12 @@ onMounted(() => {
   <div v-show="!tastaturOppe" data-bygg-bar
        class="p-4 pb-4 bg-surface/95 backdrop-blur border-t border-ink/10"
        :class="uiTextScale <= 1.25 ? 'sticky bottom-0 z-30' : ''">
-    <button @click="generateMap" :disabled="buildState !== 'idle' && buildState !== 'error'"
+    <button @click="generateMap" :disabled="bygger" :aria-busy="bygger"
             class="w-full py-4 rounded-xl text-on-aksent font-semibold flex items-center justify-center gap-2
                    active:scale-[0.99] transition disabled:opacity-60
                    bg-aksent-500 hover:bg-aksent-400">
-      <div v-if="buildState !== 'idle' && buildState !== 'error'"
+      <div v-if="bygger"
            class="w-4 h-4 border-2 border-on-aksent/30 border-t-on-aksent rounded-full animate-spin"/>
-      <span v-if="buildState !== 'idle' && buildState !== 'error'">{{ buildProgress }}</span>
       <template v-else>
         <!-- v9.1.x: når mottakeren har huket av install i del-kart-banneret
              bytter CTA-en til «Installer som app og lag kart» med last-ned-ikon. -->
@@ -1087,9 +1143,17 @@ onMounted(() => {
           <path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/>
           <rect x="3" y="17" width="18" height="4" rx="1"/>
         </svg>
-        <span>{{ installRequested ? t('picker.makeMapInstall') : t('picker.makeMap') }}</span>
       </template>
+      <span>{{ installRequested ? t('picker.makeMapInstall') : t('picker.makeMap') }}</span>
     </button>
+    <!-- Fremdriften står UNDER knappen, som en strek og én linje tekst.
+         Knappens egen tekst står fast: en etikett som bytter seg ut med
+         «Kystnært kart — henter DEM …» brøt over to linjer og flyttet baren. -->
+    <div v-if="bygger" data-bygg-status class="mt-2.5">
+      <div class="bygg-strek h-1 rounded-full bg-ink/10 overflow-hidden" aria-hidden="true"></div>
+      <p role="status" aria-live="polite"
+         class="mt-1.5 text-[11px] leading-snug text-ink-3 text-center truncate">{{ buildProgress }}</p>
+    </div>
     <div v-if="buildError"
          class="mt-3 px-3 py-2 rounded-lg bg-slate-500/20 border border-slate-300/30
                 text-slate-100 text-[11px]">
@@ -1108,6 +1172,19 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.bygg-strek { position: relative; }
+.bygg-strek::after {
+  content: ''; position: absolute; inset-block: 0; left: 0; width: 40%;
+  border-radius: inherit; background: color-mix(in oklab, var(--color-ink) 60%, transparent);
+  animation: bygg-strek 1.4s ease-in-out infinite;
+}
+@keyframes bygg-strek {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bygg-strek::after { animation: none; width: 100%; opacity: 0.6; }
+}
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 

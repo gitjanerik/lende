@@ -23,6 +23,7 @@
 
 import { isOsmWaterSalty, isFlowingWaterArea } from './symbolizer.js'
 import { pointInRing } from './marineTopology.js'
+import { bassengPunkt } from './vannEtikett.js'
 
 // Areal-vektet sentroid (lon/lat) for en ring av {lat,lon}- eller [lon,lat]-
 // punkter. Faller til punkt-gjennomsnitt for degenererte ringer.
@@ -186,6 +187,67 @@ export function filterOsmWaterElements(elements, flags = {}) {
   })
 }
 
+const normNavn = (t) => String(t?.name ?? t?.navn ?? '').trim().toLowerCase()
+
+const ringArealM2 = (pts) => {
+  if (!Array.isArray(pts) || pts.length < 3) return 0
+  const k = Math.cos(pts[0].lat * Math.PI / 180) * 111320
+  let a = 0
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length]
+    a += (p.lon * q.lat - q.lon * p.lat)
+  }
+  return Math.abs(a) / 2 * k * 111320
+}
+
+/**
+ * Navn på DELBASSENG. Kilden kan levere flere navngitte vann som én flate med
+ * ett navn: NVE har Verkensvannet, Ulvenvannet og Svinesjøen på Dikemark som
+ * én innsjø («Verkensvannet», 0,96 km²). OSM-flatene undertrykkes riktig — men
+ * navnene deres gikk med. De reddes her som rene navnepunkter
+ * (`lende:delvann`), som mapBuilder tegner som vann-navn med høyde.
+ * Flata er fortsatt kildens; bare navnet er OSMs.
+ */
+export function delvannNavn(osm, beholdt, kilder) {
+  const igjen = new Set(beholdt)
+  const kildeRinger = []
+  for (const k of kilder ?? []) {
+    const navn = normNavn(k.tags)
+    for (const ring of ytreRinger([k])) kildeRinger.push({ ring, navn })
+  }
+  if (!kildeRinger.length) return []
+  const ut = []
+  const sett = new Set()
+  for (const el of osm ?? []) {
+    if (igjen.has(el) || el.type === 'node') continue
+    const tags = el.tags ?? {}
+    const navn = normNavn(tags)
+    if (!navn || sett.has(navn)) continue
+    const erInnsjo = (tags.natural === 'water' || !!tags.water) &&
+                     !isOsmWaterSalty(tags) && !isFlowingWaterArea(tags)
+    if (!erInnsjo) continue
+    const p = elementRepPoint(el)
+    if (!p) continue
+    const kilde = kildeRinger.find(k => pointInRing(p[0], p[1], k.ring))
+    if (!kilde || kilde.navn === navn) continue
+    sett.add(navn)
+    const ytre = el.geometry ??
+      el.members?.filter(m => m.role === 'outer' || !m.role)
+        .sort((a, b) => (b.geometry?.length ?? 0) - (a.geometry?.length ?? 0))[0]?.geometry
+    // Midt i bassenget, ikke i tyngdepunktet. Lengdegradene skaleres så
+    // avstandene er like i begge akser.
+    const k = Math.cos(p[1] * Math.PI / 180)
+    const bp = ytre?.length >= 3 ? bassengPunkt(ytre.map(g => [g.lon * k, g.lat])) : null
+    const sted = bp ? [bp.x / k, bp.y] : p
+    ut.push({
+      type: 'node', id: `delvann-${el.id}`, lon: sted[0], lat: sted[1],
+      tags: { 'lende:delvann': 'yes', name: String(tags.name ?? tags.navn).trim(),
+              'lende:arealM2': String(Math.round(ringArealM2(ytre))) },
+    })
+  }
+  return ut
+}
+
 /**
  * Slå sammen OSM-vann med de autoritative kildene. ÉN funksjon for begge
  * pipelinene — appen og headless skal produsere samme vann av samme data.
@@ -219,6 +281,7 @@ export function slaaSammenVann({ osm = [], n50Water = [], nveLakes = [], n50Rive
     n50WaterRings,
     n50ElvRings,
   })
+  ut.push(...delvannNavn(osm, ut, [...n50Water, ...nveLakes]))
   if (n50Water.length) ut.push(...n50Water)
   // NVE-innsjøer som N50 alt dekker droppes (N50 har de korrekte øy-hullene).
   const nveBeholdt = n50WaterRings.length

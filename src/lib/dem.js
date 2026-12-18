@@ -12,7 +12,7 @@
 //
 // For ekte DTM 1m fra Kartverket: bruk demFetcher.js (krever serverside)
 
-import { contours as d3Contours } from 'd3-contour'
+import { isolinjer } from './hoydekurveSpor.js'
 import { simplifyDP, chaikin, polylineLength } from './pathUtils.js'
 import { zhangSuenSkeletonize, vectorizeSkeleton } from './skeleton.js'
 
@@ -281,13 +281,9 @@ export function buildContours(dem, intervalM = 20, indexEvery = 5, options = {})
     thresholds.push(e)
   }
 
-  // d3-contour indekserer bare med [] og leser .length, så den tar en
-  // Float32Array direkte — kommentaren her sa lenge at den «krever Array», og
-  // kopien kostet et helt rutenett per pass. `data` er dessuten alt void-fylt
-  // (fillNoData over), så noData-mappingen kopien gjorde var en no-op.
-  const polys = d3Contours()
-    .size([cols, rows])
-    .thresholds(thresholds)(data)
+  // `isolinjer` gir d3-contours ringer uten ett fullt pass per nivå (v9.0.49).
+  // `data` er alt void-fylt (fillNoData over).
+  const polys = isolinjer(data, cols, rows, thresholds)
 
   // Konverter MultiPolygon → polylines (kun ytre konturlinjer)
   const features = []
@@ -451,13 +447,21 @@ export function detectSummits(dem, { windowM = 250, minProminenceM = 15, maxCoun
  * @returns {Array}
  */
 export function detectCliffs(dem, slopeDegThreshold = 45, minLengthM = 10) {
-  const slope = computeSlope(dem)
-  const { cols, rows, transform } = dem
+  const { data, cols, rows, transform, noData } = dem
 
-  // Threshold til binær
-  let mask = new Uint8Array(slope.data.length)
-  for (let i = 0; i < slope.data.length; i++) {
-    mask[i] = slope.data[i] >= slopeDegThreshold ? 1 : 0
+  // Terskelen settes rett på gradienten: helning ≥ θ ⇔ |∇z|² ≥ tan²θ. Da
+  // slipper hver celle en atan og en hypot (computeSlope), som var en
+  // tredjedel av stup-passet.
+  let mask = new Uint8Array(data.length)
+  const tan = Math.tan(slopeDegThreshold * Math.PI / 180)
+  const grense = tan * tan * 4 * transform.pixelWidth * transform.pixelWidth
+  for (let y = 1; y < rows - 1; y++) {
+    for (let i = y * cols + 1, slutt = y * cols + cols - 1; i < slutt; i++) {
+      if (data[i] === noData) continue
+      const dx = data[i + 1] - data[i - 1]
+      const dy = data[i + cols] - data[i - cols]
+      if (dx * dx + dy * dy >= grense) mask[i] = 1
+    }
   }
 
   // Morphological close (dilate → erode) for å bro små diskontinuiteter

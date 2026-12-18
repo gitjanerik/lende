@@ -46,6 +46,30 @@ describe('hentOsmFraFliser', () => {
     expect(kall.find(u => u.includes('1196_104'))).toContain('?t=2026-11-13T21%3A22%3A20Z')
   })
 
+  it('to samtidige hentinger laster hver fil ned én gang', async () => {
+    const kall = settNett({
+      'manifest.json': manifest,
+      '1196_104.json.gz': { elements: [vei], delte: ['relation/9'] },
+      'delt/relation_9.json.gz': sjo,
+    })
+    const [a, b] = await Promise.all([
+      hentOsmFraFliser(bbox, { base: BASE }),
+      hentOsmFraFliser(bbox, { base: BASE }),
+    ])
+    expect(a.elements).toEqual(b.elements)
+    expect(kall.filter(u => u.includes('1196_104'))).toHaveLength(1)
+  })
+
+  it('den som venter på en annens nedlasting kan avbryte uten å stoppe den', async () => {
+    settNett({ 'manifest.json': manifest, '1196_104.json.gz': { elements: [vei] } })
+    const stopp = new AbortController()
+    const forste = hentOsmFraFliser(bbox, { base: BASE })
+    const andre = hentOsmFraFliser(bbox, { base: BASE, signal: stopp.signal })
+    stopp.abort()
+    await expect(andre).rejects.toThrow()
+    expect((await forste).elements).toHaveLength(1)
+  })
+
   it('en flis som ikke finnes er tom, ikke en feil', async () => {
     settNett({ 'manifest.json': manifest })
     expect((await hentOsmFraFliser(bbox, { base: BASE })).elements).toEqual([])

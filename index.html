@@ -13,6 +13,11 @@
          appen. Kartet har sin egen gest-håndtering og påvirkes ikke. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0e1116" />
+    <!-- Håndtrykkene et kartbygg trenger. `crossorigin` fordi fetch() bruker
+         en egen forbindelsespool for CORS uten legitimasjon. -->
+    <link rel="preconnect" href="https://lende-proxy.jepedersen73.workers.dev" crossorigin />
+    <link rel="preconnect" href="https://wcs.geonorge.no" crossorigin />
+    <link rel="preconnect" href="https://kart.nve.no" crossorigin />
     <!-- Chromium «Auto Dark Theme» (Edge Android: «Dark mode for nettsteder»,
          Chrome Android: auto-mørking) tvangs-inverterer mørke farger på sider
          som ikke deklarerer fargeskjema — svarte stedsnavn og stiplede stier i
