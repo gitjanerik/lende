@@ -1,3 +1,8 @@
+## 2026-12-18 — v9.0.45: «Lagret» samler stier, steder, spor og stjerner
+
+Snarveien «Stier» heter nå «Lagret» og er arkivet for alt man har lagret i kartet: ett ark med fanene Stier, Steder, Spor og Stjerner, hver med antallet. Steder-fana viser stedsmerkene med navn, høyde og retning til nærmeste stedsnavn; et trykk viser merket i kartet, og menyen gir navn eller sletter med Angre. Stjerner-fana viser de stjernemerkede kulturminnene på samme måte, og et trykk på stjerna fjerner den (også med Angre). «Spor» og «Merk» er rene handlinger — opptak og plassering — med en lenke til lista under Lagret. Stifinner heter «Rute» i dokka, så den ikke forveksles med lagrede stier.
+
+---
 ## 2026-12-17 — v9.0.44: ta med stier, stedsmerker og stjerner i fila
 
 Eksport-fana har fått «Ta med i fila», et valg per kart som gjelder alle utgangene: SVG, PNG, PDF, utskrift, den nye «Lagre .gpx» og offline-fila (også nedlastingen i «Mine kart»). Lagrede stier og stjernemerkede kulturminner er med som standard, stedsmerker og GPS-spor er av til man haker dem på, og hver sti kan velges for seg. I bildefilene tegnes stiene på nytt i print-mm — fiolett med nummer ved starten og en tegnforklaring øverst til venstre — stedsmerkene som røde dråper med navn, og stjernene beholder ringen uten puls. GPX-fila har punktene som waypoints og stiene og sporene som hvert sitt spor. Offline-fila bærer en liste over hva som er tatt med, og importen slipper inn nøyaktig det; en fil uten lista kan fortsatt ikke smugle inn stedsmerker eller spor. Vite er løftet til 8.3.7 i samme slengen: en ny rådgivning (GHSA-p4f5-76q4-ffq7, kritisk) stoppet `npm audit --omit=dev` i CI.

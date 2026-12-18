@@ -66,6 +66,20 @@ export function useMapAnnotations(mapId) {
     isDirty.value = true
   }
 
+  function giNavn(id, label) {
+    annotations.value = annotations.value.map((a) => (a.id === id ? { ...a, label: label ?? '' } : a))
+    isDirty.value = true
+  }
+
+  // Angre etter sletting: tilbake på samme plass, så nummereringen står.
+  function gjenopprett(a, indeks) {
+    if (!a || annotations.value.some((x) => x.id === a.id)) return
+    const liste = [...annotations.value]
+    liste.splice(Math.min(Math.max(indeks ?? liste.length, 0), liste.length), 0, a)
+    annotations.value = liste
+    isDirty.value = true
+  }
+
   function clearAll() {
     annotations.value = []
     isDirty.value = true
@@ -73,6 +87,6 @@ export function useMapAnnotations(mapId) {
 
   return {
     annotations, isAnnotateMode, selectedSymbol, isDirty,
-    load, persist, addPoint, remove, clearAll,
+    load, persist, addPoint, remove, giNavn, gjenopprett, clearAll,
   }
 }

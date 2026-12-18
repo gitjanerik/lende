@@ -1,13 +1,13 @@
 <script setup>
-// «Lagrede stier» øverst i arket «Stier og spor» (v9.0.43). Stiene er planen,
-// sporene dagboka — derfor står stiene først. Øyet viser/skjuler, et trykk på
-// raden følger stien, og ⋯ gir Gi nytt navn · Last ned GPX · Slett.
+// Stier-fana i «Lagret» (v9.0.43, fane fra v9.0.45). Øyet viser/skjuler, et
+// trykk på raden følger stien, og ⋯ gir Gi nytt navn · Last ned GPX · Slett.
 import { ref, watch, nextTick } from 'vue'
 import { STI_FARGE } from '../../composables/useLagredeStier.js'
 
 const props = defineProps({
   stier: { type: Array, required: true },
   fulgtId: { type: String, default: null },
+  tomTekst: { type: String, default: '' },
 })
 const emit = defineEmits(['velg', 'veksle', 'slett', 'navn', 'gpx'])
 const redigerId = defineModel('redigerId', { default: null })
@@ -52,13 +52,8 @@ function tall(s) {
 </script>
 
 <template>
-  <section class="mb-4" aria-labelledby="lagrede-stier-tittel" data-lagrede-stier>
-    <h3 id="lagrede-stier-tittel" class="text-ink-3 text-[11px] uppercase tracking-wide mb-2">
-      Lagrede stier<span v-if="stier.length"> ({{ stier.length }})</span>
-    </h3>
-    <p v-if="!stier.length" class="text-[12px] text-ink-3 leading-snug">
-      Ingen lagrede stier. Finn en med Sti eller Runde og trykk Lagre.
-    </p>
+  <section aria-label="Lagrede stier" data-lagrede-stier>
+    <p v-if="!stier.length" class="text-[12px] text-ink-3 leading-snug">{{ tomTekst }}</p>
     <ul v-else class="space-y-1.5">
       <li v-for="s in stier" :key="s.id"
           class="relative rounded-md bg-ink/5 border border-ink/10 flex items-center"

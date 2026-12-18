@@ -5,7 +5,7 @@ defineProps({
   toast: { type: Object, default: null },   // { tekst, handling, kjor }
   uiTextScale: { type: Number, default: 1 },
   stilBand: { type: Object, default: () => ({}) },
-  // Står et ark oppe (f.eks. «Stier og spor», der man sletter), legges toasten
+  // Står et ark oppe (f.eks. «Lagret», der man sletter), legges toasten
   // øverst — nederst ville arket dekket den.
   topp: { type: Boolean, default: false },
 })

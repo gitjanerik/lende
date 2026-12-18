@@ -174,6 +174,6 @@ export function useLagredeStier({ mapId, svgHostRef, scale, pxToUserUnits, stifi
   return {
     stier, fulgtId, fulgt, redigerId, toast,
     kanLagre, load, persist, lagre, slett, giNavn, veksleSynlig, finnLagret,
-    lukkToast, render,
+    visToast, lukkToast, render,
   }
 }

@@ -26,6 +26,7 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
   const stjerner = ref([])
   let skala = 1
   const antall = computed(() => stjerneAntall(stjerner.value))
+  const tegnet = ref(0)
 
   const kartId = () => (typeof mapId === 'function' ? mapId() : mapId?.value ?? mapId)
   // Vardåsen og de andre innebygde kartene har ingen record i IndexedDB, så en
@@ -152,6 +153,8 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
         settRingSkala(ring)
       }
     }
+    // «Lagret» leser navnene av markørene, og lagene bygges asynkront.
+    tegnet.value++
   }
 
   // Attributtet og ikke CSS-`transform`: det skalerer i markørens eget
@@ -196,5 +199,5 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
     return m ? { nokkel, x: +m[1], y: +m[2] } : null
   }
 
-  return { stjerner, antall, kanLagre, load, erStjernet, veksle, merkAlle, settZoom, forsteIKartet }
+  return { stjerner, antall, tegnet, kanLagre, load, erStjernet, veksle, merkAlle, settZoom, forsteIKartet }
 }
