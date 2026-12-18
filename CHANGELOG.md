@@ -1,3 +1,8 @@
+## 2026-12-18 — v9.0.46: trykk i kartet åpner «Lagret» på det du trykket på
+
+Et trykk på et stedsmerke, en lagret sti eller et stjernemerket kulturminne i kartet åpner nå «Lagret» på riktig fane, med raden rullet fram og markert. Stedsmerkene og stiene ligger i lag uten trefflate, så treffet regnes: pinnene i skjermrom som de andre markørene (22 px), stiene som avstand til streken. Kulturminnets eget ark nås fra raden med ⓘ. Stier-fana har fått «Skjul alle / Vis alle på kartet» ved siden av øyet per sti, og valget lagres i kartet. En sti man lagrer på nytt mens den er skjult, blir synlig igjen.
+
+---
 ## 2026-12-18 — v9.0.45: «Lagret» samler stier, steder, spor og stjerner
 
 Snarveien «Stier» heter nå «Lagret» og er arkivet for alt man har lagret i kartet: ett ark med fanene Stier, Steder, Spor og Stjerner, hver med antallet. Steder-fana viser stedsmerkene med navn, høyde og retning til nærmeste stedsnavn; et trykk viser merket i kartet, og menyen gir navn eller sletter med Angre. Stjerner-fana viser de stjernemerkede kulturminnene på samme måte, og et trykk på stjerna fjerner den (også med Angre). «Spor» og «Merk» er rene handlinger — opptak og plassering — med en lenke til lista under Lagret. Stifinner heter «Rute» i dokka, så den ikke forveksles med lagrede stier.

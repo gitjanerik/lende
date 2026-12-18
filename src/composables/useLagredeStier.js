@@ -63,7 +63,10 @@ export function useLagredeStier({ mapId, svgHostRef, scale, pxToUserUnits, stifi
   async function lagre(rute, opts, { onGiNavn } = {}) {
     if (!kanLagre() || !rute?.coordinates?.length) return null
     const finnes = finnLagret(rute)
-    if (finnes) return finnes
+    if (finnes) {
+      if (finnes.synlig === false) await veksleSynlig(finnes.id)
+      return finnes
+    }
     const ny = lagSti(rute, opts)
     stier.value = [...stier.value, ny]
     await persist()
@@ -104,6 +107,11 @@ export function useLagredeStier({ mapId, svgHostRef, scale, pxToUserUnits, stifi
 
   async function veksleSynlig(id) {
     stier.value = stier.value.map((s) => (s.id === id ? { ...s, synlig: s.synlig === false } : s))
+    await persist()
+  }
+
+  async function settAlleSynlig(synlig) {
+    stier.value = stier.value.map((s) => ({ ...s, synlig }))
     await persist()
   }
 
@@ -173,7 +181,7 @@ export function useLagredeStier({ mapId, svgHostRef, scale, pxToUserUnits, stifi
 
   return {
     stier, fulgtId, fulgt, redigerId, toast,
-    kanLagre, load, persist, lagre, slett, giNavn, veksleSynlig, finnLagret,
+    kanLagre, load, persist, lagre, slett, giNavn, veksleSynlig, settAlleSynlig, finnLagret,
     visToast, lukkToast, render,
   }
 }

@@ -3,10 +3,12 @@
 // ⋯ gir Gi navn · Slett. Raden er formet som en lagret sti, med dråpa der
 // stien har øyet.
 import { ref, watch, nextTick } from 'vue'
+import { useFokusRad } from '../../composables/useFokusRad.js'
 
 const props = defineProps({
   rader: { type: Array, required: true },   // stedsmerkeRader()
   tomTekst: { type: String, default: '' },
+  fokusId: { type: String, default: null },
 })
 const emit = defineEmits(['vis', 'slett', 'navn'])
 
@@ -14,6 +16,8 @@ const menyId = ref(null)
 const redigerId = ref(null)
 const utkast = ref('')
 const feltRef = ref(null)
+const rot = ref(null)
+useFokusRad(() => props.fokusId, rot)
 
 watch(redigerId, async (id) => {
   if (!id) return
@@ -34,11 +38,12 @@ function lagreNavn(id) {
 </script>
 
 <template>
-  <section data-lagrede-steder aria-label="Stedsmerker">
+  <section ref="rot" data-lagrede-steder aria-label="Stedsmerker">
     <p v-if="!rader.length" class="text-[12px] text-ink-3 leading-snug">{{ tomTekst }}</p>
     <ul v-else class="space-y-1.5">
-      <li v-for="r in rader" :key="r.id"
-          class="relative rounded-md bg-ink/5 border border-ink/10 flex items-center">
+      <li v-for="r in rader" :key="r.id" :data-rad-id="r.id"
+          class="relative rounded-md bg-ink/5 border border-ink/10 flex items-center"
+          :class="r.id === fokusId ? 'ring-2 ring-aksent-400' : ''">
         <span class="w-11 h-11 shrink-0 flex items-center justify-center" aria-hidden="true">
           <svg viewBox="0 0 24 24" class="w-4 h-4">
             <path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22z" fill="#dc2626"/>

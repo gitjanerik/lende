@@ -2952,6 +2952,12 @@ mål, via) ved siden av. Tre ting er lette å «rydde» bort:
    etikett er «Rute», så den ikke leses som «Stier». Stjerne-fana slår på
    kulturminne-lagene: navn og posisjon finnes bare på DOM-markørene
    (`useStjerneminner.tegnet` sier når de er tegnet).
+4. **Et trykk i kartet åpner Lagret med raden i fokus (v9.0.46)**
+   (`apneLagret(fane, null, fokusId)`, `useFokusRad`). Stedsmerkene og stiene
+   har `pointer-events: none`; treffet regnes i `onMapClick` (pinnene med
+   `naermesteMarkor`, stiene med `stiNaerPunkt`). Et STJERNEMERKET kulturminne
+   går også hit, og ⓘ i raden åpner kulturminnets ark — et ikke-merket åpner
+   arket direkte som før.
 3. **«Mine kart» leser tellerne fra meta-storet** (`antallStier`,
    `antallStedsmerker` i `projectMetaEntry`). Meta uten feltene bygges om én
    gang i `listMaps`. Stiene følger med i `.lendekart` (ikke i

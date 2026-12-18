@@ -69,29 +69,26 @@ describe('MapView-koblingen', () => {
     new URL('../views/MapView.vue', import.meta.url), 'utf-8')
 
   it('slår opp den nærmeste markøren når figuren ble bommet', () => {
-    expect(kilde).toContain("import { naermesteMarkor } from '../lib/markorTreff.js'")
-    expect(kilde).toContain('const naer = markorNaerTapp(e.clientX, e.clientY)')
+    expect(kilde).toContain("import { naermesteMarkor, MARKOR_TREFF_PX } from '../lib/markorTreff.js'")
+    expect(kilde).toContain('e.target?.closest?.(MARKOR_VELGERE) ?? markorNaerTapp(e.clientX, e.clientY)')
   })
 
   it('dekker alle tre markørtypene, ellers åpner et nærtreff feil panel', () => {
     for (const attr of ['data-kulturminne-id', 'data-fredet-id', 'data-hydro-station-id']) {
       expect(kilde).toContain(`[${attr}]`)
-      expect(kilde).toContain(`naer?.hasAttribute('${attr}')`)
     }
+    expect(kilde).toContain("el.getAttribute('data-kulturminne-id')")
+    expect(kilde).toContain("el.getAttribute('data-fredet-id')")
+    expect(kilde).toContain('else openHydroDetailFromEl(el)')
   })
 
-  it('står bak samme port som de eksakte treffene', () => {
+  it('står bak samme port som måling, annotering og Stifinner', () => {
     // Nærtreffet må ikke kunne stjele et tapp fra måling, annotering eller
-    // Stifinneren. Porten er den samme linja de tre eksakte treffene står bak,
-    // så nærtreffet MÅ komme etter den og før blokka lukkes.
+    // Stifinneren. Det eksakte treffet går foran nærtreffet i samme uttrykk.
     const port = kilde.indexOf(
       'if (!measureMode.value && !annot.isAnnotateMode.value && !sti.blocking.value) {')
-    const naer = kilde.indexOf('const naer = markorNaerTapp(')
-    const eksakt = kilde.indexOf("e.target?.closest?.('[data-kulturminne-id]')")
+    const treff = kilde.indexOf('e.target?.closest?.(MARKOR_VELGERE) ?? markorNaerTapp(')
     expect(port).toBeGreaterThan(-1)
-    expect(naer).toBeGreaterThan(port)
-    // Og etter de eksakte treffene: en figur man traff skal aldri tape mot en
-    // nabo som tilfeldigvis ligger nærmere sentrum av trefflata.
-    expect(naer).toBeGreaterThan(eksakt)
+    expect(treff).toBeGreaterThan(port)
   })
 })

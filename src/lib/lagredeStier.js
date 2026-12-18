@@ -142,3 +142,24 @@ export function tynnProfil(samples, stegM = PROFIL_STEG_M) {
   }
   return ut
 }
+
+function avstandTilSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay
+  const l2 = dx * dx + dy * dy
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/** Den synlige stien nærmest (x, y) innen `tolM` meter, eller null. `utenom` er en id som ikke tegnes (den som følges). */
+export function stiNaerPunkt(stier, x, y, tolM, { utenom = null } = {}) {
+  let best = null, bestD = tolM
+  for (const s of stier ?? []) {
+    if (s.synlig === false || s.id === utenom) continue
+    const c = s.coordinates ?? []
+    for (let i = 1; i < c.length; i++) {
+      const d = avstandTilSegment(x, y, c[i - 1][0], c[i - 1][1], c[i][0], c[i][1])
+      if (d <= bestD) { bestD = d; best = s }
+    }
+  }
+  return best
+}
