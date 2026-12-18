@@ -3060,6 +3060,23 @@ en struktur-klone). Tre ting er lette å «rydde» bort:
    `saveData`. Høydekurvene spores av `lib/hoydekurveSpor.js` (v9.0.49), som
    skal gi d3-contours ringer eksakt — testen krever dyp likhet.
 
+## Varming av nabofliser (v9.0.51)
+
+`useMapExtend.varmNaboer` henter OSM-fliser og probe-DEM for flisene en
+lende-pil ville bygd (`forhaandshentKartdata({ utmBbox })`), når en arkkant står
+i bildet og kartet har ligget i ro (`lib/naboVarming.js`, ren). Tre ting er
+lette å «rydde» bort:
+1. **Ingenting BYGGES.** Autofliser ble vurdert en tredje gang (des. 2026) og
+   lagt bort: farten er der nå, men arkene blir store uten bestilling, og
+   minnet på telefonen er grensa. Pilene er fortsatt eneste vei til en flis.
+2. **Offline-porten i `extendMap` slipper gjennom fliser i `varmet`** (økta,
+   OSM og DEM begge inne). OSM-manifestet leses da fra `lende-osm`-cachen.
+   Utsnittet mangler det som hentes live (NVE-innsjøer, Sjøkart, kyst-DEM i
+   5/10 m), og toasten sier det — det lagres som en vanlig flis.
+3. **N50-flisene varmes ikke.** De er store nok til at naboflisa nesten alltid
+   deler dem med arket (service worker-cachen); å hente dem her ville vært en
+   dekoding på hovedtråden uten et trykk.
+
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 
 Strekbredder er mm i et rom av bakke-meter og vokser derfor med zoomen. Over

@@ -27,15 +27,34 @@ let manifestHentet = 0
 
 export function nullstillOsmManifest() { manifestLover = null; manifestHentet = 0 }
 
+// Uten nett (eller med proxyen nede) leses forrige manifest fra cachen: flisene
+// det peker på ligger der under samme nøkkel, så et utsnitt som er varmet kan
+// fortsatt bygges. Et manifest i feil versjon er ikke en nettfeil og kastes.
+async function hentManifestFraNett(base, signal) {
+  const url = `${base}/manifest.json`
+  const cache = await aapneCache()
+  let res
+  try {
+    res = await fetch(url, { signal, cache: 'no-cache' })
+  } catch (e) {
+    if (signal?.aborted) throw e
+    res = null
+  }
+  if (res?.ok) cache?.put(url, res.clone()).catch(() => {})
+  else {
+    const lagret = await cache?.match(url).catch(() => null)
+    if (!lagret) throw new Error(res ? `OSM-manifest: HTTP ${res.status}` : 'OSM-manifest: ingen forbindelse')
+    res = lagret
+  }
+  const m = await res.json()
+  if (m.versjon !== OSM_FLIS_VERSJON) throw new Error(`OSM-fliser v${m.versjon}, klienten leser v${OSM_FLIS_VERSJON}`)
+  return m
+}
+
 async function hentManifest(base, signal) {
   if (manifestLover && Date.now() - manifestHentet < MANIFEST_MAKS_ALDER_MS) return manifestLover
   manifestHentet = Date.now()
-  manifestLover = fetch(`${base}/manifest.json`, { signal, cache: 'no-cache' }).then(async (res) => {
-    if (!res.ok) throw new Error(`OSM-manifest: HTTP ${res.status}`)
-    const m = await res.json()
-    if (m.versjon !== OSM_FLIS_VERSJON) throw new Error(`OSM-fliser v${m.versjon}, klienten leser v${OSM_FLIS_VERSJON}`)
-    return m
-  })
+  manifestLover = hentManifestFraNett(base, signal)
   manifestLover.catch(() => { manifestLover = null })
   return manifestLover
 }

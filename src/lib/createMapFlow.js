@@ -238,13 +238,14 @@ export function demProbeOpplosning(overstyring = undefined) {
  * Varm cachene for et utsnitt brukeren ser ut til å ha bestemt seg for: OSM-
  * flisene til `lende-osm` og probe-DEM-et til flis-cachen. Bboksen regnes som
  * i `buildMapFromCenter` uten tetthets-kapping — kappes bredden likevel, ligger
- * det kappede utsnittet inne i det som alt er hentet. Feiler aldri.
+ * det kappede utsnittet inne i det som alt er hentet. Feiler aldri; svarer
+ * med hva som faktisk ligger i cache etterpå.
  */
-export async function forhaandshentKartdata({ center, halfKm, aspect, signal }) {
-  const mapAspect = aspect ?? viewportAspect()
+export async function forhaandshentKartdata({ center, halfKm, aspect, utmBbox: gittUtmBbox = null, signal }) {
   const resolutionM = demProbeOpplosning()
-  const utmBbox = snapUtmBboxToGrid(
-    utm32BboxFromWgs84(bboxFromCenter(center.lat, center.lon, halfKm, mapAspect)), resolutionM)
+  // En naboflis kommer med ferdig, rutenett-snappet bboks (som i bygget).
+  const utmBbox = gittUtmBbox ?? snapUtmBboxToGrid(
+    utm32BboxFromWgs84(bboxFromCenter(center.lat, center.lon, halfKm, aspect ?? viewportAspect())), resolutionM)
   const hjorner = [
     utm32ToWgs84(utmBbox.minE, utmBbox.minN), utm32ToWgs84(utmBbox.maxE, utmBbox.minN),
     utm32ToWgs84(utmBbox.minE, utmBbox.maxN), utm32ToWgs84(utmBbox.maxE, utmBbox.maxN),
@@ -253,10 +254,14 @@ export async function forhaandshentKartdata({ center, halfKm, aspect, signal }) 
     south: Math.min(...hjorner.map(c => c.lat)), north: Math.max(...hjorner.map(c => c.lat)),
     west: Math.min(...hjorner.map(c => c.lon)), east: Math.max(...hjorner.map(c => c.lon)),
   }
-  await Promise.allSettled([
+  const [osm, dem] = await Promise.allSettled([
     varmOsm(bbox, { signal }),
     fetchDEMWithCache(utmBbox, { resolutionM, signal, rejectSynthetic: true }),
   ])
+  return {
+    osm: osm.status === 'fulfilled' && osm.value === true,
+    dem: dem.status === 'fulfilled' && !!dem.value,
+  }
 }
 
 /**

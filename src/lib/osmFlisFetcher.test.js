@@ -87,6 +87,33 @@ describe('hentOsmFraFliser', () => {
   })
 })
 
+describe('uten nett', () => {
+  afterEach(() => { delete globalThis.caches })
+
+  it('leser manifest og fliser fra cachen når nettet er borte', async () => {
+    const lager = new Map()
+    globalThis.caches = { open: async () => ({
+      match: async (url) => lager.get(String(url))?.clone() ?? null,
+      put: async (url, res) => { lager.set(String(url), res) },
+      keys: async () => [...lager.keys()].map(url => ({ url })),
+      delete: async (k) => lager.delete(k.url),
+    }) }
+    settNett({ 'manifest.json': manifest, '1196_104.json.gz': { elements: [vei] } })
+    await hentOsmFraFliser(bbox, { base: BASE })
+    nullstillOsmManifest()
+    globalThis.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    const ut = await hentOsmFraFliser(bbox, { base: BASE })
+    expect(ut.elements).toHaveLength(1)
+    expect(ut.meta.osmTid).toBe(manifest.osmTid)
+  })
+
+  it('kaster uten lagret manifest', async () => {
+    globalThis.caches = { open: async () => ({ match: async () => null, put: async () => {} }) }
+    globalThis.fetch = vi.fn(async () => { throw new TypeError('Failed to fetch') })
+    await expect(hentOsmFraFliser(bbox, { base: BASE })).rejects.toThrow(/manifest/)
+  })
+})
+
 describe('fetchOsm', () => {
   it('bare fliser kaster når flisene ikke kan leses', async () => {
     settNett({})
