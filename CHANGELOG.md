@@ -1,3 +1,8 @@
+## 2026-12-18 — v9.0.48: innsjønavn midt i bassenget, og navn på delbasseng
+
+Navnet og høyden på en innsjø står nå der det er mest vann på alle kanter (`lib/vannEtikett.js`), ikke i tyngdepunktet — for innsjøer over 20 000 m², og alltid når tyngdepunktet ligger på land. Målt mot NVE: «Verkensvannet» på Dikemark er ÉN flate på 0,96 km² som også dekker Ulvenvannet og Svinesjøen, og etiketten lander nå i det vestre bassenget, 200 m fra land. OSM-vann som undertrykkes av en kilde-flate med et annet navn, gir fra seg navnet som et eget punkt (`delvannNavn` i `vannMerge.js`), så delbassengene får navn og høyde.
+
+---
 ## 2026-12-18 — v9.0.47: større forhåndsvisning, fast knappetekst og vann-navn i vannet
 
 Forhåndsvisningen i «Nytt turkart» går nå ut til kantene av skjemaet, fortsatt kvadratisk, og flislaget skaleres så utsnittsrammen alltid fyller det meste av bildet — ved store bredder lå rammen utenfor. «Lag turkart» beholder teksten sin mens kartet bygges; fremdriften står som en løpende strek og én linje under knappen. Navn og høyde på en innsjø flyttes inn i vannet når tyngdepunktet ligger på land eller på en øy (Dikemarkvannene: «Verkensvannet» sto i bebyggelsen mellom armene, og høyden ble lest av bakken der). Tegnforklaringen nevner ikke lenger v5.23.0 under Bygninger.
