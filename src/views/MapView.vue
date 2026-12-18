@@ -58,7 +58,7 @@ import { useDraggableDrawer } from '../composables/useDraggableDrawer.js'
 import { useResizablePanel } from '../composables/useResizablePanel.js'
 import { useMapAnnotations, ANNOTATION_SYMBOLS } from '../composables/useMapAnnotations.js'
 import { useStjerneminner, stjerneFokus } from '../composables/useStjerneminner.js'
-import { KILDE_BRUKER, minneNokkel, lagForNokkel } from '../lib/stjerneminner.js'
+import { KILDE_BRUKER, KILDE_FREDET, minneNokkel, lagForNokkel } from '../lib/stjerneminner.js'
 import { useStifinner } from '../composables/useStifinner.js'
 import { findByName } from '../composables/useMapSearch.js'
 import { useNominatim } from '../composables/useNominatim.js'
@@ -95,7 +95,7 @@ import { kartdataTekst } from '../lib/kartStorrelse.js'
 import { useGestPerf } from '../composables/useGestPerf.js'
 import { useGpsSpor } from '../composables/useGpsSpor.js'
 import { useLagredeStier, arkBestilling } from '../composables/useLagredeStier.js'
-import { stierForChat, autoStiNavn } from '../lib/lagredeStier.js'
+import { stierForChat, autoStiNavn, stiNaerPunkt } from '../lib/lagredeStier.js'
 import { downloadRouteGpx, downloadKartGpx } from '../lib/gpxExport.js'
 import { lesTaMed, lagreTaMed, valgteStier, erStedsmerke, normaliserTaMed } from '../lib/taMed.js'
 import { useSymbolRenderers } from '../composables/useSymbolRenderers.js'
@@ -135,6 +135,10 @@ import FlisIkon from '../components/FlisIkon.vue'
 import DrawerLayersTab from '../components/drawer/DrawerLayersTab.vue'
 import DrawerStyleTab from '../components/drawer/DrawerStyleTab.vue'
 import DrawerAnnotateTab from '../components/drawer/DrawerAnnotateTab.vue'
+import LagretFaner from '../components/drawer/LagretFaner.vue'
+import DrawerStedsmerkerListe from '../components/drawer/DrawerStedsmerkerListe.vue'
+import DrawerStjernerListe from '../components/drawer/DrawerStjernerListe.vue'
+import { LAGRET_FANER, startFane, stedsmerkeRader, stjerneRader } from '../lib/lagret.js'
 import DrawerMeasureTab from '../components/drawer/DrawerMeasureTab.vue'
 import DrawerTracksTab from '../components/drawer/DrawerTracksTab.vue'
 import DrawerExportTab from '../components/drawer/DrawerExportTab.vue'
@@ -160,7 +164,7 @@ import { countAutoTiles, flisTakForAreal } from '../lib/tileCache.js'
 import { renameMap, onKartSlettet } from '../lib/mapStorage.js'
 import { useAppMenu } from '../composables/useAppMenu.js'
 import { svgToWgs84, wgs84ToSvg, nordavvikForMeta, sannNordRotasjonForMeta, punktSkalaForMeta } from '../lib/utm.js'
-import { naermesteMarkor } from '../lib/markorTreff.js'
+import { naermesteMarkor, MARKOR_TREFF_PX } from '../lib/markorTreff.js'
 import { utNoZoomForMPerPx, UTNO_DEFAULT_ZOOM, buildUtNoUrl } from '../lib/utNoLink.js'
 import { gmapsUrl } from '../lib/externalMapLinks.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
@@ -577,9 +581,15 @@ function funksjonDrawer(expandedHeight = 0.45) {
 const maalingDrawer = funksjonDrawer(0.3)
 const sporingDrawer = funksjonDrawer()
 const annoteringDrawer = funksjonDrawer()
+const lagretDrawer = funksjonDrawer()
 const maalingOpen = ref(false)
 const sporingOpen = ref(false)
 const annoteringOpen = ref(false)
+const lagretOpen = ref(false)
+const lagretFane = ref('stier')
+// { fane, id } — raden et trykk i kartet åpnet arket for (v9.0.46).
+const lagretFokus = ref(null)
+watch(lagretOpen, (apen) => { if (!apen) lagretFokus.value = null })
 // Ett sted å lukke alle fra: hver modus-inngang må rydde de andre, og en liste
 // med tre kall per kallsted blir to kall neste gang noen legger til en.
 // SORTERINGEN STÅR IKKE I LISTA LENGER (v7.7.0): den er ikke et ark, den er en
@@ -587,6 +597,7 @@ const annoteringOpen = ref(false)
 function lukkFunksjonsSkuffer() {
   maalingOpen.value = false
   sporingOpen.value = false
+  lagretOpen.value = false
   avsluttAnnotering()
 }
 // Å lukke annoterings-arket avslutter OGSÅ plasserings-modusen (v6.6.3).
@@ -911,8 +922,8 @@ function provArkBestilling() {
   const b = arkBestilling.value
   if (!b || b.id !== mapId.value || stjerneFokusKlarFor !== mapId.value) return
   arkBestilling.value = null
-  if (b.ark === 'stier') apneStierArk()
-  else if (b.ark === 'stedsmerker') onShortcutAnnotering()
+  if (b.ark === 'stier') apneLagret('stier')
+  else if (b.ark === 'stedsmerker') apneLagret('steder')
 }
 watch(arkBestilling, () => provArkBestilling())
 
@@ -1885,14 +1896,7 @@ async function onLagreSti() {
       startSted: stedVed(sti.start.value),
       maalSted: loop ? null : stedVed(sti.destination.value),
     }),
-  }, { onGiNavn: (id) => apneStierArk(id) })
-}
-function apneStierArk(redigerId = null) {
-  closeDrawer()
-  lukkFunksjonsSkuffer()
-  sporingDrawer.reset()
-  sporingOpen.value = true
-  lagredeStier.redigerId.value = redigerId
+  }, { onGiNavn: (id) => apneLagret('stier', id) })
 }
 function onVelgSti(id) {
   const s = lagredeStier.stier.value.find((x) => x.id === id)
@@ -1902,7 +1906,7 @@ function onVelgSti(id) {
     start: s.oppskrift?.start, maal: s.oppskrift?.maal, via: s.oppskrift?.via,
   })
   lagredeStier.fulgtId.value = id
-  sporingOpen.value = false
+  lagretOpen.value = false
   renderRoutes()
   visHeleRuta()
 }
@@ -1917,6 +1921,117 @@ function onGpxSti(id) {
       const ele = dem ? sampleElevation(dem, x, y) : NaN
       return [lon, lat, ele]
     }),
+  })
+}
+
+// ── «LAGRET» (v9.0.45) ──────────────────────────────────────────────────────
+// Arkivet: stier, stedsmerker, spor og stjerner i ett ark med faner. Snarveiene
+// som LAGER dem (Rute, Runde, Merk, Spor) åpner sine egne ark. Fanene og radene
+// er rene (lib/lagret.js); her er limet mot kartet.
+const lagretAntall = computed(() => ({
+  stier: lagredeStier.stier.value.length,
+  steder: stedsmerkerIKartet.value.length,
+  spor: tracker.tracks.value.length,
+  stjerner: stjerne.antall.value,
+}))
+const lagretTom = Object.fromEntries(LAGRET_FANER.map((f) => [f.id, f.tom]))
+function apneLagret(fane = null, redigerId = null, fokusId = null) {
+  closeDrawer()
+  lukkFunksjonsSkuffer()
+  lagretDrawer.reset()
+  lagretFane.value = startFane(lagretAntall.value, fane)
+  lagretOpen.value = true
+  lagredeStier.redigerId.value = redigerId
+  lagretFokus.value = fokusId ? { fane: lagretFane.value, id: fokusId } : null
+}
+const lagretFokusId = computed(() =>
+  (lagretFokus.value?.fane === lagretFane.value ? lagretFokus.value.id : null))
+// Stjerne-radene leser navnene av markørene, så lagene merkene hører til slås
+// på når fana åpnes (samme grep som stjerna i «Mine kart»).
+watch([lagretOpen, lagretFane], ([apen, fane]) => {
+  if (!apen || fane !== 'stjerner') return
+  for (const n of stjerne.stjerner.value) {
+    const lag = lagForNokkel(n)
+    if (lag && !visibleLayers.value.has(lag)) toggleLayer(lag)
+  }
+})
+
+const stedsmerkeListe = computed(() => {
+  const dem = storedDem.value
+  return stedsmerkeRader(stedsmerkerIKartet.value, {
+    hoydeVed: dem ? (x, y) => sampleElevation(dem, x, y) : null,
+    naermeste: (x, y) => findNearestPlace(mapSearch.index.value, x, y),
+  })
+})
+const stjerneListe = computed(() => {
+  void stjerne.tegnet.value
+  return stjerneRader(stjerne.stjerner.value, stjerneOppslag)
+})
+
+// «Vis i kartet»: arket legges ned så punktet ikke står bak det.
+const VIS_UTSNITT_M = 500
+function visPunktIKartet(x, y) {
+  const w = wrapperRef.value, m = meta.value
+  if (!m || !Number.isFinite(x) || !Number.isFinite(y)) return
+  lagretDrawer.setMinimized(true)
+  const fit = w?.clientWidth ? Math.min(w.clientWidth / m.widthM, w.clientHeight / m.heightM) : 0
+  const naer = fit ? Math.min(w.clientWidth, w.clientHeight) / VIS_UTSNITT_M / fit : 0
+  panToSettled(x, y, {
+    vbWidth: m.widthM, vbHeight: m.heightM,
+    targetScale: Math.max(scale.value, zoomNearThreshold.value, naer),
+  })
+}
+function onVisStedsmerke(id) {
+  const r = stedsmerkeListe.value.find((x) => x.id === id)
+  if (r) visPunktIKartet(r.x, r.y)
+}
+function onVisStjerne(nokkel) {
+  const r = stjerneListe.value.find((x) => x.nokkel === nokkel)
+  if (r?.iKartet) visPunktIKartet(r.x, r.y)
+}
+async function onNavnStedsmerke(id, navn) {
+  annot.giNavn(id, navn)
+  await annot.persist()
+}
+async function onSlettStedsmerke(id) {
+  const liste = annot.annotations.value
+  const indeks = liste.findIndex((a) => a.id === id)
+  if (indeks < 0) return
+  const merke = liste[indeks]
+  const navn = stedsmerkeListe.value.find((r) => r.id === id)?.navn ?? 'Stedsmerke'
+  annot.remove(id)
+  await annot.persist()
+  lagredeStier.visToast({
+    tekst: `Slettet «${navn}»`, handling: 'Angre',
+    kjor: async () => {
+      lagredeStier.lukkToast()
+      annot.gjenopprett(merke, indeks)
+      await annot.persist()
+    },
+  })
+}
+function stjerneElement(nokkel) {
+  const svg = svgHostRef.value?.querySelector('svg')
+  const [kilde, ...rest] = String(nokkel).split(':')
+  const attr = kilde === 'f' ? 'data-fredet-id' : 'data-kulturminne-id'
+  return svg?.querySelector(`[${attr}="${CSS.escape(rest.join(':'))}"]`) ?? null
+}
+function onInfoStjerne(nokkel) {
+  const el = stjerneElement(nokkel)
+  if (!el) return
+  lagretOpen.value = false
+  if (el.hasAttribute('data-fredet-id')) openFredetDetailFromEl(el)
+  else openKulturminneDetail(el)
+}
+async function onFjernStjerne(nokkel) {
+  const navn = stjerneListe.value.find((r) => r.nokkel === nokkel)?.navn ?? 'Kulturminne'
+  await stjerne.veksle(nokkel)
+  lagredeStier.visToast({
+    tekst: `Fjernet stjerna på «${navn}»`, handling: 'Angre',
+    kjor: async () => {
+      lagredeStier.lukkToast()
+      if (!stjerne.erStjernet(nokkel)) await stjerne.veksle(nokkel)
+    },
   })
 }
 
@@ -1944,19 +2059,15 @@ function eksportInnhold() {
 // Stjernemerkene har ingen egen posisjon: de peker på et kulturminne, og
 // posisjonen står bare på markøren i kartet. Merker i et lag som ikke er
 // lastet kommer derfor ikke med.
+function stjerneOppslag(nokkel) {
+  const el = stjerneElement(nokkel)
+  const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(el?.getAttribute('transform') || '')
+  if (!m) return null
+  return { x: +m[1], y: +m[2], navn: el.getAttribute('data-navn') || el.getAttribute('data-tittel') || '' }
+}
 function stjernePunkter() {
-  const svg = svgHostRef.value?.querySelector('svg')
-  if (!svg) return []
-  const ut = []
-  for (const nokkel of stjerne.stjerner.value) {
-    const [kilde, ...rest] = nokkel.split(':')
-    const attr = kilde === 'f' ? 'data-fredet-id' : 'data-kulturminne-id'
-    const el = svg.querySelector(`[${attr}="${CSS.escape(rest.join(':'))}"]`)
-    const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(el?.getAttribute('transform') || '')
-    if (!m) continue
-    ut.push({ x: +m[1], y: +m[2], navn: el.getAttribute('data-navn') || el.getAttribute('data-tittel') || 'Kulturminne' })
-  }
-  return ut
+  return stjerne.stjerner.value.map(stjerneOppslag).filter(Boolean)
+    .map((p) => ({ ...p, navn: p.navn || 'Kulturminne' }))
 }
 
 const kanGpx = computed(() => {
@@ -2313,6 +2424,7 @@ const bunnArk = () => [
   { open: maalingOpen, drawer: maalingDrawer },
   { open: sporingOpen, drawer: sporingDrawer },
   { open: annoteringOpen, drawer: annoteringDrawer },
+  { open: lagretOpen, drawer: lagretDrawer },
 ]
 const bunnFloat = useFloatAboveSheets(
   bunnArk,
@@ -2694,7 +2806,7 @@ const SNARVEI_HANDLING = {
   'tre-d': () => onShortcut3d(),
   annotering: () => onShortcutAnnotering(),
   sporing: () => onShortcutSporing(),
-  stier: () => apneStierArk(),
+  stier: () => apneLagret(),
   info: () => onShortcutInfo(),
   // DEN ENE SNARVEIEN SOM IKKE ÅPNER EN FUNKSJON (v7.6.0). Skillet mellom
   // funksjon og innstilling står fortsatt — skuffen bærer bare innstillinger —
@@ -2771,7 +2883,7 @@ const snarveiApen = ref(false)
 // tar plassen; på desktop er Valg et sidepanel og kolliderer ikke.
 const arkOverDokka = computed(() =>
   contextMenuOpen.value || kulturminneOpen.value || hydroOpen.value
-  || maalingOpen.value || sporingOpen.value || annoteringOpen.value
+  || maalingOpen.value || sporingOpen.value || annoteringOpen.value || lagretOpen.value
   || (showControls.value && !isDesktop.value) || !!expandedTrack.value)
 const dokkSynlig = computed(() =>
   !sti.active.value && !measureMode.value && !searchOpen.value
@@ -2851,7 +2963,7 @@ const snarveiRadRef = ref(null)
 const apneArk = computed(() => [
   showControls.value, contextMenuOpen.value, kulturminneOpen.value,
   hydroOpen.value, maalingOpen.value, sporingOpen.value, annoteringOpen.value,
-  visTegnforklaring.value, !!expandedTrack.value,
+  lagretOpen.value, visTegnforklaring.value, !!expandedTrack.value,
 ])
 watch(apneArk, (na, for_) => {
   if (na.some((v, i) => v && !for_[i])) snarveiRadRef.value?.leggSammen()
@@ -3284,6 +3396,40 @@ function markorNaerTapp(clientX, clientY) {
   return naermesteMarkor(clientX, clientY, kandidater)?.el ?? null
 }
 
+// Et stjernemerket kulturminne åpner «Lagret» med raden i fokus (v9.0.46);
+// kulturminnets eget ark nås derfra med ⓘ.
+function apneMarkor(el) {
+  const km = el.getAttribute('data-kulturminne-id')
+  const fm = el.getAttribute('data-fredet-id')
+  const nokkel = km != null ? minneNokkel(KILDE_BRUKER, km)
+    : fm != null ? minneNokkel(KILDE_FREDET, fm) : null
+  if (nokkel && stjerne.erStjernet(nokkel)) { apneLagret('stjerner', null, nokkel); return }
+  if (km != null) openKulturminneDetail(el)
+  else if (fm != null) openFredetDetailFromEl(el)
+  else openHydroDetailFromEl(el)
+}
+
+// Stedsmerkene og de lagrede stiene ligger i lag med `pointer-events: none`,
+// så treffet regnes: pinnene i skjermrom som markørene, stiene som avstand
+// fra streken i kartets meter.
+function stedsmerkeVedTapp(cx, cy) {
+  const svg = svgHostRef.value?.querySelector('svg')
+  if (!svg) return null
+  const kandidater = []
+  for (const el of svg.querySelectorAll(':scope > #annotation-layer [data-annot-id]')) {
+    const r = el.getBoundingClientRect()
+    if (r.width || r.height) kandidater.push({ el, x: r.left + r.width / 2, y: r.top + r.height / 2 })
+  }
+  return naermesteMarkor(cx, cy, kandidater)?.el.getAttribute('data-annot-id') ?? null
+}
+function stiVedTapp(cx, cy) {
+  if (!lagredeStier.stier.value.length) return null
+  const p = clientToSvg(cx, cy)
+  if (!p) return null
+  return stiNaerPunkt(lagredeStier.stier.value, p.x, p.y, pxToUserUnits(MARKOR_TREFF_PX),
+    { utenom: lagredeStier.fulgtId.value })
+}
+
 // Klikk på kart i annoteringsmodus → plasser symbol
 function onMapClick(e) {
   // Annotering deferres mens et ferskt kart fyller inn detaljer eller bygges
@@ -3293,19 +3439,15 @@ function onMapClick(e) {
   // Kulturminne-ikon tappet → åpne detalj-skuff (uavhengig av verktøy, men ikke
   // mens et aktivt plasserings-/måle-/stifinner-verktøy eier tappet).
   if (!measureMode.value && !annot.isAnnotateMode.value && !sti.blocking.value) {
-    const kmHit = e.target?.closest?.('[data-kulturminne-id]')
-    if (kmHit) { openKulturminneDetail(kmHit); return }
-    const fmHit = e.target?.closest?.('[data-fredet-id]')
-    if (fmHit) { openFredetDetailFromEl(fmHit); return }
-    const hydroHit = e.target?.closest?.('[data-hydro-station-id]')
-    if (hydroHit) { openHydroDetailFromEl(hydroHit); return }
+    const merke = stedsmerkeVedTapp(e.clientX, e.clientY)
+    if (merke) { apneLagret('steder', null, merke); return }
     // Bommet figuren: ta den nærmeste markøren innen 22 px, så trefflaten er
     // 44 px selv om symbolet er 3 mm. Se lib/markorTreff.js for hvorfor flaten
     // måles i skjermrom og ikke tegnes inn i SVG-en.
-    const naer = markorNaerTapp(e.clientX, e.clientY)
-    if (naer?.hasAttribute('data-kulturminne-id')) { openKulturminneDetail(naer); return }
-    if (naer?.hasAttribute('data-fredet-id')) { openFredetDetailFromEl(naer); return }
-    if (naer?.hasAttribute('data-hydro-station-id')) { openHydroDetailFromEl(naer); return }
+    const markor = e.target?.closest?.(MARKOR_VELGERE) ?? markorNaerTapp(e.clientX, e.clientY)
+    if (markor) { apneMarkor(markor); return }
+    const lagretSti = stiVedTapp(e.clientX, e.clientY)
+    if (lagretSti) { apneLagret('stier', null, lagretSti.id); return }
   }
   // Stifinner eier tap-eventet mens den er interaktiv (blocking): startpunkt
   // velges via det faste midt-siktet (bekreft-knapp), og rute-tapp håndteres
@@ -3932,7 +4074,7 @@ onUnmounted(() => {
       @chat="openChat" />
 
     <HandlingsToast :toast="lagredeStier.toast.value" :ui-text-scale="overleggSkala"
-                    :stil-band="snarveiRadStyle" :topp="sporingOpen"
+                    :stil-band="snarveiRadStyle" :topp="sporingOpen || lagretOpen"
                     @lukk="lagredeStier.lukkToast()" />
 
     <!-- Status/feil-overlays: lasting, last-feil, posisjons-status,
@@ -4259,16 +4401,10 @@ onUnmounted(() => {
         :clear-measure="clearMeasure" />
     </FunksjonDrawer>
 
-    <FunksjonDrawer :open="sporingOpen" :drawer="sporingDrawer" etikett="Stier og spor"
+    <FunksjonDrawer :open="sporingOpen" :drawer="sporingDrawer" etikett="Sporing"
                     :ui-text-scale="uiTextScale"
                     @lukk="sporingOpen = false">
-      <DrawerStierSeksjon
-        :stier="lagredeStier.stier.value" :fulgt-id="lagredeStier.fulgtId.value"
-        v-model:rediger-id="lagredeStier.redigerId.value"
-        @velg="onVelgSti" @veksle="lagredeStier.veksleSynlig"
-        @slett="lagredeStier.slett" @navn="lagredeStier.giNavn" @gpx="onGpxSti" />
-      <h3 class="text-ink-3 text-[11px] uppercase tracking-wide mb-2">GPS-spor</h3>
-      <DrawerTracksTab
+      <DrawerTracksTab visning="opptak"
         :tracker="tracker" :user-pos="userPos" :live-track-stats="liveTrackStats"
         :on-toggle-recording="onToggleRecording" :on-export-track-gpx="onExportTrackGpx"
         :on-delete-track="onDeleteTrack" :profile-for="profileFor"
@@ -4276,12 +4412,53 @@ onUnmounted(() => {
         :gps-debug-line="gpsDebugLine" :copy-gps-coords="copyGpsCoords"
         :copy-state="copyState" :show-gps-tip="showGpsTip"
         :dismiss-gps-tip="dismissGpsTip" :punkt-skala="punktSkala" />
+      <button v-if="lagretAntall.spor" type="button" data-til-lagret="spor"
+              class="w-full min-h-11 rounded-lg bg-ink/5 border border-ink/10 text-[12px] text-ink-2 active:bg-ink/10"
+              @click="apneLagret('spor')">
+        Sporene dine ({{ lagretAntall.spor }}) ligger under Lagret
+      </button>
     </FunksjonDrawer>
 
     <FunksjonDrawer :open="annoteringOpen" :drawer="annoteringDrawer" etikett="Stedsmerker"
                     :ui-text-scale="uiTextScale"
                     @lukk="avsluttAnnotering">
-      <DrawerAnnotateTab :annot="annot" :select-symbol="selectSymbol" />
+      <DrawerAnnotateTab :annot="annot" :select-symbol="selectSymbol"
+                         :antall="lagretAntall.steder" @til-lagret="apneLagret('steder')" />
+    </FunksjonDrawer>
+
+    <FunksjonDrawer :open="lagretOpen" :drawer="lagretDrawer" etikett="Lagret"
+                    :ui-text-scale="uiTextScale"
+                    @lukk="lagretOpen = false">
+      <template #under>
+        <LagretFaner v-model:fane="lagretFane" :antall="lagretAntall" />
+      </template>
+      <div role="tabpanel" :id="`lagret-panel-${lagretFane}`"
+           :aria-labelledby="`lagret-fane-${lagretFane}`">
+        <DrawerStierSeksjon v-if="lagretFane === 'stier'"
+          :stier="lagredeStier.stier.value" :fulgt-id="lagredeStier.fulgtId.value"
+          :tom-tekst="lagretTom.stier"
+          v-model:rediger-id="lagredeStier.redigerId.value" :fokus-id="lagretFokusId"
+          @alle="lagredeStier.settAlleSynlig"
+          @velg="onVelgSti" @veksle="lagredeStier.veksleSynlig"
+          @slett="lagredeStier.slett" @navn="lagredeStier.giNavn" @gpx="onGpxSti" />
+        <DrawerStedsmerkerListe v-else-if="lagretFane === 'steder'"
+          :rader="stedsmerkeListe" :tom-tekst="lagretTom.steder" :fokus-id="lagretFokusId"
+          @vis="onVisStedsmerke" @slett="onSlettStedsmerke" @navn="onNavnStedsmerke" />
+        <template v-else-if="lagretFane === 'spor'">
+          <p v-if="!lagretAntall.spor" class="text-[12px] text-ink-3 leading-snug">{{ lagretTom.spor }}</p>
+          <DrawerTracksTab v-else visning="liste"
+            :tracker="tracker" :user-pos="userPos" :live-track-stats="liveTrackStats"
+            :on-toggle-recording="onToggleRecording" :on-export-track-gpx="onExportTrackGpx"
+            :on-delete-track="onDeleteTrack" :profile-for="profileFor"
+            v-model:expanded-track-id="expandedTrackId"
+            :gps-debug-line="gpsDebugLine" :copy-gps-coords="copyGpsCoords"
+            :copy-state="copyState" :show-gps-tip="false"
+            :dismiss-gps-tip="dismissGpsTip" :punkt-skala="punktSkala" />
+        </template>
+        <DrawerStjernerListe v-else
+          :rader="stjerneListe" :tom-tekst="lagretTom.stjerner" :fokus-id="lagretFokusId"
+          @vis="onVisStjerne" @fjern="onFjernStjerne" @info="onInfoStjerne" />
+      </div>
     </FunksjonDrawer>
 
     <KulturminneSheet

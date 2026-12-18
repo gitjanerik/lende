@@ -91,22 +91,25 @@ export const SNARVEI_MIN_H = 44
 // det den LENGSTE etiketten som setter kolonnebredden for ALLE cellene — ett
 // «Annotering» gjorde hver av de ni så bred som det ordet, og halverte antallet
 // som fikk plass på en telefon. Etikettene er derfor kortformer man leser i et
-// øyekast (GPS, Sti, Mål, Merk, Spor), mens `aria` bærer det fulle navnet for
+// øyekast (GPS, Rute, Mål, Merk, Spor), mens `aria` bærer det fulle navnet for
 // skjermleseren — der finnes ingen kolonnebredde å spare, og «Merk» alene sier
 // ingenting uten ikonet ved siden av. Legger du til en snarvei: hold etiketten
 // på fem tegn eller under, ellers betaler alle de andre for den.
 export const SNARVEIER = [
   { id: 'posisjon',   label: 'GPS',   aria: 'Posisjon' },
-  { id: 'stifinner',  label: 'Sti',   aria: 'Stifinner' },
+  // «RUTE» OG IKKE «STI» FRA v9.0.45: ved siden av «Lagret» (før «Stier») leste
+  // de to som samme ting. Stifinneren lager en rute; en lagret rute er en sti.
+  { id: 'stifinner',  label: 'Rute',  aria: 'Stifinner' },
   { id: 'runde',      label: 'Runde', aria: 'Gå en runde' },
   { id: 'maaling',    label: 'Mål',   aria: 'Måling' },
   { id: 'tre-d',      label: '3D',    aria: 'Se kartet i 3D' },
   { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
   { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },
-  // LAGREDE STIER (v9.0.43) åpner det SAMME arket som «Spor» — «Stier og spor»
-  // — men uten å starte et opptak, som Spor-snarveien gjør. Én egen knapp
-  // fordi «se stiene mine» og «ta opp et spor» er to ulike ærender.
-  { id: 'stier',      label: 'Stier', aria: 'Lagrede stier', kunEgne: true },
+  // «LAGRET» (v9.0.45) er ARKIVET: ett ark med fanene Stier · Steder · Spor ·
+  // Stjerner. Rute, Runde, Merk og Spor LAGER ting; denne viser dem. Id-en er
+  // fortsatt `stier` (v9.0.43), så lagrede rekkefølger står. Seks tegn er det
+  // ene bestilte unntaket fra femtegnsregelen over.
+  { id: 'stier',      label: 'Lagret', aria: 'Lagret i kartet', kunEgne: true },
   { id: 'info',       label: 'Info',  aria: 'Informasjon om stedet' },
   // NATT ER EN VEKSEL, OG DEN VISER HANDLINGEN OG IKKE TILSTANDEN (v7.8.6):
   // står kartet lyst heter den «Natt» med en måne, står det mørkt heter den

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  autoStiNavn, lagSti, sammeSti, stierForChat, tynnProfil, innholdsTall, stiAntallTittel,
+  autoStiNavn, lagSti, sammeSti, stierForChat, tynnProfil, innholdsTall, stiAntallTittel, stiNaerPunkt,
 } from './lagredeStier.js'
 
 const NAA = new Date(2026, 11, 17).getTime()
@@ -80,5 +80,23 @@ describe('innholdsTall og titler', () => {
     expect(innholdsTall({})).toEqual({ antallStier: 0, antallStedsmerker: 0 })
     expect(stiAntallTittel(1)).toBe('1 lagret sti')
     expect(stiAntallTittel(3)).toBe('3 lagrede stier')
+  })
+})
+
+describe('stiNaerPunkt', () => {
+  const a = { id: 'a', coordinates: [[0, 0], [100, 0]] }
+  const b = { id: 'b', coordinates: [[0, 30], [100, 30]] }
+  it('tar den nærmeste innen toleransen, målt mot segmentet og ikke punktene', () => {
+    expect(stiNaerPunkt([a, b], 50, 8, 20)?.id).toBe('a')
+    expect(stiNaerPunkt([a, b], 50, 22, 20)?.id).toBe('b')
+    expect(stiNaerPunkt([a, b], 50, 60, 20)).toBeNull()
+  })
+  it('ser ikke skjulte stier eller den som følges', () => {
+    expect(stiNaerPunkt([{ ...a, synlig: false }, b], 50, 8, 25)?.id).toBe('b')
+    expect(stiNaerPunkt([a, b], 50, 8, 25, { utenom: 'a' })?.id).toBe('b')
+  })
+  it('måler forbi endene til endepunktet', () => {
+    expect(stiNaerPunkt([a], 110, 0, 20)?.id).toBe('a')
+    expect(stiNaerPunkt([a], 130, 0, 20)).toBeNull()
   })
 })

@@ -1,20 +1,25 @@
 <script setup>
-// «Lagrede stier» øverst i arket «Stier og spor» (v9.0.43). Stiene er planen,
-// sporene dagboka — derfor står stiene først. Øyet viser/skjuler, et trykk på
-// raden følger stien, og ⋯ gir Gi nytt navn · Last ned GPX · Slett.
-import { ref, watch, nextTick } from 'vue'
+// Stier-fana i «Lagret» (v9.0.43, fane fra v9.0.45). Øyet viser/skjuler, et
+// trykk på raden følger stien, og ⋯ gir Gi nytt navn · Last ned GPX · Slett.
+import { ref, computed, watch, nextTick } from 'vue'
 import { STI_FARGE } from '../../composables/useLagredeStier.js'
+import { useFokusRad } from '../../composables/useFokusRad.js'
 
 const props = defineProps({
   stier: { type: Array, required: true },
   fulgtId: { type: String, default: null },
+  tomTekst: { type: String, default: '' },
+  fokusId: { type: String, default: null },
 })
-const emit = defineEmits(['velg', 'veksle', 'slett', 'navn', 'gpx'])
+const emit = defineEmits(['velg', 'veksle', 'slett', 'navn', 'gpx', 'alle'])
 const redigerId = defineModel('redigerId', { default: null })
 
 const menyId = ref(null)
 const utkast = ref('')
 const feltRef = ref(null)
+const rot = ref(null)
+useFokusRad(() => props.fokusId, rot)
+const noenSynlige = computed(() => props.stier.some((s) => s.synlig !== false))
 
 watch(redigerId, async (id) => {
   if (!id) return
@@ -52,17 +57,18 @@ function tall(s) {
 </script>
 
 <template>
-  <section class="mb-4" aria-labelledby="lagrede-stier-tittel" data-lagrede-stier>
-    <h3 id="lagrede-stier-tittel" class="text-ink-3 text-[11px] uppercase tracking-wide mb-2">
-      Lagrede stier<span v-if="stier.length"> ({{ stier.length }})</span>
-    </h3>
-    <p v-if="!stier.length" class="text-[12px] text-ink-3 leading-snug">
-      Ingen lagrede stier. Finn en med Sti eller Runde og trykk Lagre.
-    </p>
-    <ul v-else class="space-y-1.5">
-      <li v-for="s in stier" :key="s.id"
+  <section ref="rot" aria-label="Lagrede stier" data-lagrede-stier>
+    <p v-if="!stier.length" class="text-[12px] text-ink-3 leading-snug">{{ tomTekst }}</p>
+    <div v-else class="flex justify-end mb-1.5">
+      <button type="button" data-stier-alle @click="emit('alle', !noenSynlige)"
+              class="min-h-9 px-3 rounded-full border border-ink/15 text-[12px] text-ink-2 active:bg-ink/10">
+        {{ noenSynlige ? 'Skjul alle på kartet' : 'Vis alle på kartet' }}
+      </button>
+    </div>
+    <ul v-if="stier.length" class="space-y-1.5">
+      <li v-for="s in stier" :key="s.id" :data-rad-id="s.id"
           class="relative rounded-md bg-ink/5 border border-ink/10 flex items-center"
-          :class="s.id === fulgtId ? 'border-ink/30 bg-ink/10' : ''">
+          :class="[s.id === fulgtId ? 'border-ink/30 bg-ink/10' : '', s.id === fokusId ? 'ring-2 ring-aksent-400' : '']">
         <button type="button" @click="emit('veksle', s.id)"
                 :aria-pressed="s.synlig !== false"
                 :aria-label="`${s.synlig !== false ? 'Skjul' : 'Vis'} «${s.navn}» på kartet`"

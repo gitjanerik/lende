@@ -35,8 +35,11 @@ describe('katalogen', () => {
     // «Annotering» gjorde hver celle så bred som det ordet og halverte antallet
     // som fikk plass på en telefon; kortformene er det som kjøpte plassen
     // tilbake da navnene sluttet å være skjult sammenlagt.
-    for (const s of SNARVEIER) expect(s.label.length).toBeLessThanOrEqual(5)
+    // «Lagret» (v9.0.45) er det ene bestilte unntaket på seks tegn.
+    for (const s of SNARVEIER) expect(s.label.length).toBeLessThanOrEqual(s.id === 'stier' ? 6 : 5)
     expect(SNARVEIER.find(s => s.id === 'posisjon').label).toBe('GPS')
+    expect(SNARVEIER.find(s => s.id === 'stifinner').label).toBe('Rute')
+    expect(SNARVEIER.find(s => s.id === 'stier').label).toBe('Lagret')
     expect(SNARVEIER.find(s => s.id === 'annotering').label).toBe('Merk')
   })
   it('lar `aria` bære det fulle navnet der etiketten er en kortform', () => {

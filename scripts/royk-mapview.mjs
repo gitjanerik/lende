@@ -3228,12 +3228,13 @@ const SJEKKER = [
     },
   },
   {
-    // Lagrede stier (v9.0.43). Sjekken seeder et eget kart med én lagret sti —
-    // demokartene er innebygde og kan ikke lagre — og måler hele løkka: stien
-    // tegnes, «Stier»-snarveien lister den UTEN å starte et opptak, et trykk
-    // følger den (følge-pillen bærer navnet), og slett gir en Angre som virker.
-    navn: 'lagrede stier: tegnes, listes, følges, eksporteres, slettes med angre',
-    domene: 'useLagredeStier+TaMedValg',
+    // Lagrede stier (v9.0.43) og «Lagret»-arket (v9.0.45). Sjekken seeder et
+    // eget kart med én lagret sti og ett stedsmerke — demokartene er innebygde
+    // og kan ikke lagre — og måler hele løkka: stien tegnes, «Lagret» lister den
+    // UTEN å starte et opptak, et trykk følger den (følge-pillen bærer navnet),
+    // slett gir en Angre som virker, og Steder-fana gjør det samme for merket.
+    navn: 'lagret: stier og steder listes, følges, eksporteres, slettes med angre',
+    domene: 'useLagredeStier+TaMedValg+Lagret',
     async kjør(page) {
       const ID = 'royk-stier'
       const db = (fn, arg) => evalMedTak(page, async ([id, kode, a]) => {
@@ -3261,7 +3262,8 @@ const SJEKKER = [
         const post = {
           id, navn: 'Stier-sjekken', svg, opprettet: Date.now(),
           bbox: { south: 59.79, north: 59.84, west: 10.37, east: 10.46 },
-          equidistanceM: 20, isAuto: false, partial: false, annotations: [], tracks: [], stier: [sti],
+          equidistanceM: 20, isAuto: false, partial: false, tracks: [], stier: [sti],
+          annotations: [{ id: 'aroyk', type: 'point', isomCode: '999', x: cx, y: cy + 150, label: 'Røykmerket', opprettet: Date.now() }],
         }
         const d = await new Promise((ok, nei) => {
           const r = indexedDB.open('lende-maps', 3)
@@ -3272,7 +3274,7 @@ const SJEKKER = [
           const t = d.transaction(['maps', 'meta'], 'readwrite')
           t.objectStore('maps').put(post)
           const { svg: _s, annotations: _a, tracks: _t, stier: _st, ...lett } = post
-          t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length, antallStier: 1, antallStedsmerker: 0 })
+          t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length, antallStier: 1, antallStedsmerker: 1 })
           t.oncomplete = ok
           t.onerror = () => nei(t.error)
         })
@@ -3295,10 +3297,10 @@ const SJEKKER = [
 
         await klikkSnarvei(page, 'stier')
         await page.waitForTimeout(500)
-        if (!/Røykstien/.test(await radTekst() ?? '')) throw new Error('«Stier» viser ikke den lagrede stien')
+        if (!/Røykstien/.test(await radTekst() ?? '')) throw new Error('«Lagret» viser ikke den lagrede stien')
         const opptak = await page.evaluate(() =>
           [...document.querySelectorAll('button')].some((b) => b.offsetParent && /^Stopp opptak$/.test(b.innerText.trim())))
-        if (opptak) throw new Error('«Stier»-snarveien startet et GPS-opptak')
+        if (opptak) throw new Error('«Lagret»-snarveien startet et GPS-opptak')
 
         await page.locator('[data-lagrede-stier] button[aria-label^="Følg «Røykstien»"]').click()
         await page.waitForTimeout(600)
@@ -3344,8 +3346,62 @@ const SJEKKER = [
         if (!/Røykstien/.test(await radTekst() ?? '')) throw new Error('Angre fikk ikke stien tilbake')
         const lagret = await db("const t = d.transaction('maps'); return await new Promise((ok) => { const r = t.objectStore('maps').get(id); r.onsuccess = () => ok(r.result?.stier?.length ?? -1) })")
         if (lagret !== 1) throw new Error(`IndexedDB har ${lagret} stier etter angre, ventet 1`)
-        await lukkFunksjonsSkuff(page, 'Stier og spor')
-        return 'tegnet, listet, fulgt, eksportert (SVG + GPX), slettet og angret'
+
+        const steder = () => page.evaluate(() => document.querySelector('[data-lagrede-steder]')?.innerText ?? null)
+        await page.locator('[data-lagret-fane="steder"]').click()
+        await page.waitForTimeout(300)
+        if (!/Røykmerket/.test(await steder() ?? '')) throw new Error('Steder-fana viser ikke stedsmerket')
+        await page.locator('[data-lagrede-steder] button[aria-label^="Flere valg for «Røykmerket»"]').click()
+        await klikkTekst(page, /^Slett$/)
+        await page.waitForTimeout(400)
+        if (/Røykmerket/.test(await steder() ?? '')) throw new Error('stedsmerket står igjen etter sletting')
+        await page.locator('[data-handlings-toast] button', { hasText: 'Angre' }).click()
+        await page.waitForTimeout(500)
+        if (!/Røykmerket/.test(await steder() ?? '')) throw new Error('Angre fikk ikke stedsmerket tilbake')
+        await page.locator('[data-lagret-fane="stjerner"]').click()
+        await page.waitForTimeout(300)
+        const stjerner = await page.evaluate(() => document.querySelector('#lagret-panel-stjerner')?.innerText ?? '')
+        if (!/stjernemerkede|Kulturminne/i.test(stjerner)) throw new Error('Stjerner-fana viser verken liste eller tom-tekst')
+        await lukkFunksjonsSkuff(page, 'Lagret')
+
+        // Et trykk på merket eller stien i kartet åpner Lagret med raden i fokus.
+        const fokusert = (liste, id) => page.evaluate(([l, i]) =>
+          !!document.querySelector(`[${l}] [data-rad-id="${i}"].ring-2`), [liste, id])
+        const pinne = await page.evaluate(() => {
+          const r = document.querySelector('svg.isom-map > #annotation-layer [data-annot-id="aroyk"]')?.getBoundingClientRect()
+          return r ? [r.left + r.width / 2, r.top + r.height / 2] : null
+        })
+        if (!pinne) throw new Error('stedsmerket er ikke tegnet i kartet')
+        await page.mouse.click(pinne[0], pinne[1])
+        await page.waitForTimeout(600)
+        if (!await fokusert('data-lagrede-steder', 'aroyk')) throw new Error('trykk på stedsmerket åpnet ikke Lagret med raden i fokus')
+        await lukkFunksjonsSkuff(page, 'Lagret')
+        const midt = await page.evaluate(() => {
+          const p = document.querySelector('#lagrede-stier-layer [data-sti-id="sroyk"] path')
+          if (!p) return null
+          const q = p.getPointAtLength(p.getTotalLength() * 0.25)
+          const m = p.getScreenCTM()
+          return [m.a * q.x + m.c * q.y + m.e, m.b * q.x + m.d * q.y + m.f]
+        })
+        if (!midt) throw new Error('stien er ikke tegnet etter angre')
+        await page.mouse.click(midt[0], midt[1])
+        await page.waitForTimeout(600)
+        if (!await fokusert('data-lagrede-stier', 'sroyk')) throw new Error('trykk på stien åpnet ikke Lagret med raden i fokus')
+
+        await page.locator('[data-stier-alle]').click()
+        await page.waitForTimeout(400)
+        if (await page.evaluate(() => !!document.querySelector('#lagrede-stier-layer [data-sti-id]'))) {
+          throw new Error('«Skjul alle» lot stien stå på kartet')
+        }
+        const synlig = await db("const t = d.transaction('maps'); return await new Promise((ok) => { const r = t.objectStore('maps').get(id); r.onsuccess = () => ok(r.result?.stier?.[0]?.synlig) })")
+        if (synlig !== false) throw new Error('skjulingen ble ikke lagret i kartet')
+        await page.locator('[data-stier-alle]').click()
+        await page.waitForTimeout(400)
+        if (!await page.evaluate(() => !!document.querySelector('#lagrede-stier-layer [data-sti-id]'))) {
+          throw new Error('«Vis alle» fikk ikke stien tilbake')
+        }
+        await lukkFunksjonsSkuff(page, 'Lagret')
+        return 'stier og steder listet, fulgt, eksportert, slettet og angret; trykk i kartet fokuserer raden; skjul/vis alle lagres'
       } finally {
         await db("await new Promise((ok) => { const t = d.transaction(['maps', 'meta'], 'readwrite'); t.objectStore('maps').delete(id); t.objectStore('meta').delete(id); t.oncomplete = ok; t.onerror = ok })").catch(() => {})
         await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })

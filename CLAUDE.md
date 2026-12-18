@@ -2944,8 +2944,20 @@ mål, via) ved siden av. Tre ting er lette å «rydde» bort:
 1. **Å følge en lagret sti går gjennom Stifinner** (`sti.brukLagret`), ikke en
    egen modus — da virker følge-pillen, delingen, 3D og chattens `aktivTur` av
    seg selv. `fulgtId` sier hvilken som følges, og nulles når følge-modusen går.
-2. **«Stier»-snarveien og «Spor» åpner SAMME ark** («Stier og spor»), men
-   «Spor» starter et opptak (`startSporing`) og «Stier» gjør det ikke.
+2. **«Lagret» er ARKIVET, «Merk» og «Spor» er HANDLINGER (v9.0.45).**
+   Snarveien har fortsatt id `stier` (lagrede rekkefølger), men heter «Lagret»
+   og åpner ett ark med fire faner: Stier, Steder, Spor, Stjerner
+   (`lib/lagret.js`, ren; `apneLagret(fane)` i MapView). «Spor» starter bare et
+   opptak, «Merk» plasserer bare et stedsmerke — lista bor i Lagret. Stifinners
+   etikett er «Rute», så den ikke leses som «Stier». Stjerne-fana slår på
+   kulturminne-lagene: navn og posisjon finnes bare på DOM-markørene
+   (`useStjerneminner.tegnet` sier når de er tegnet).
+4. **Et trykk i kartet åpner Lagret med raden i fokus (v9.0.46)**
+   (`apneLagret(fane, null, fokusId)`, `useFokusRad`). Stedsmerkene og stiene
+   har `pointer-events: none`; treffet regnes i `onMapClick` (pinnene med
+   `naermesteMarkor`, stiene med `stiNaerPunkt`). Et STJERNEMERKET kulturminne
+   går også hit, og ⓘ i raden åpner kulturminnets ark — et ikke-merket åpner
+   arket direkte som før.
 3. **«Mine kart» leser tellerne fra meta-storet** (`antallStier`,
    `antallStedsmerker` i `projectMetaEntry`). Meta uten feltene bygges om én
    gang i `listMaps`. Stiene følger med i `.lendekart` (ikke i

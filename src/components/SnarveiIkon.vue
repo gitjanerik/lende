@@ -34,8 +34,7 @@ defineProps({
       <circle cx="12" cy="12" r="8"/>
     </template>
     <template v-else-if="id === 'stier'">
-      <circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/>
-      <path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>
+      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
     </template>
     <template v-else-if="id === 'sok'">
       <circle cx="11" cy="11" r="7"/>

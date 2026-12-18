@@ -22,6 +22,8 @@ defineProps({
   // v7.9.6: rutemeter per bakkemeter for arket. Sporene er lagret i SVG-rom,
   // altså rutemeter, og uten denne leser lista 0,77 % for langt i Øst-Finnmark.
   punktSkala: { type: Number, default: 1 },
+  // v9.0.45: «Spor» viser opptaket, «Lagret» lista. 'alt' er begge.
+  visning: { type: String, default: 'alt' },
 })
 const expandedTrackId = defineModel('expandedTrackId', { default: null })
 
@@ -44,7 +46,7 @@ function formatDuration(ms) {
 
 <template>
   <div>
-  <div class="space-y-2 mb-3">
+  <div v-if="visning !== 'liste'" class="space-y-2 mb-3">
     <button @click="onToggleRecording"
             class="w-full px-3 py-2.5 rounded-lg border text-[12px] active:scale-[0.98] flex items-center justify-between gap-2"
             :class="tracker.isRecording.value
@@ -84,10 +86,10 @@ function formatDuration(ms) {
   </div>
 
   <!-- Liste over lagrede spor + det aktive sporet. -->
-  <div v-if="tracker.tracks.value.length"
+  <div v-if="visning === 'alt' && tracker.tracks.value.length"
        class="text-ink-3 text-[11px] uppercase tracking-wide mb-2">Mine spor</div>
-  <div v-if="tracker.tracks.value.length"
-       class="space-y-1.5 mb-3 max-h-56 overflow-y-auto pr-1">
+  <div v-if="visning !== 'opptak' && tracker.tracks.value.length" data-lagrede-spor
+       class="space-y-1.5 mb-3 pr-1" :class="visning === 'alt' ? 'max-h-56 overflow-y-auto' : ''">
     <div v-for="tr in tracker.tracks.value" :key="tr.id"
          class="px-2.5 py-1.5 rounded-md bg-ink/5 border border-ink/10">
       <div class="flex items-center gap-2">
@@ -175,7 +177,7 @@ function formatDuration(ms) {
 
   <!-- GPS-posisjon-readout (synlig kun når GPS er på): rå koordinater for din
        nåværende posisjon, med knapp for å kopiere dem som Google Maps-lenke. -->
-  <div v-if="userPos.isWatching" class="mb-2">
+  <div v-if="visning !== 'liste' && userPos.isWatching" class="mb-2">
     <div class="text-ink-4 text-[10px] uppercase tracking-wide mb-1 px-0.5">
       Din GPS-posisjon
     </div>
@@ -200,7 +202,7 @@ function formatDuration(ms) {
   </div>
 
   <!-- Førstegangs-tips om Android «Presis posisjon». -->
-  <div v-if="showGpsTip"
+  <div v-if="visning !== 'liste' && showGpsTip"
        class="relative text-[11px] leading-snug bg-orange-500/15 border border-orange-400/40
               text-orange-50/95 rounded-lg px-3 py-2.5 mb-2 pr-8">
     <button @click="dismissGpsTip"
