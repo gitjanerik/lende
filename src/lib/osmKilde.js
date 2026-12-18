@@ -8,7 +8,7 @@
 // skal be om 'overpass' eksplisitt.
 
 import { fetchOverpass } from './mapBuilder.js'
-import { hentOsmFraFliser } from './osmFlisFetcher.js'
+import { hentOsm } from './osmFlisKlient.js'
 
 // Lenger enn en normal flis-henting (et 8 km-kart i Oslo er ~10 MB gzip), men
 // kort nok til at Overpass fortsatt rekker fristen for N50-arket når flisene
@@ -26,7 +26,7 @@ export async function fetchOsm(bbox, { signal, onProgress, kilde = 'auto', flisB
   if (kilde === 'overpass') return merk(await fetchOverpass(bbox, { signal, onProgress }), 'overpass')
   try {
     onProgress?.('Henter kartdata …')
-    return await hentOsmFraFliser(bbox, { signal: medFrist(signal, FLIS_FRIST_MS), base: flisBase })
+    return await hentOsm(bbox, { signal: medFrist(signal, FLIS_FRIST_MS), base: flisBase })
   } catch (e) {
     if (kilde === 'fliser' || signal?.aborted) throw e
     console.warn(`[OSM] fliser utilgjengelige (${e?.message ?? e}) — henter fra Overpass`)

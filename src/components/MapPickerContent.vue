@@ -14,7 +14,8 @@ import { useSpeechInput } from '../composables/useSpeechInput.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
 import { bboxFromCenter, PRINT_ASPECT } from '../lib/mapBuilder.js'
-import { buildMapFromCenter } from '../lib/createMapFlow.js'
+import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { varmKartNett } from '../lib/varmNett.js'
 import { minEquidistanceForWidthKm, EQUIDISTANSE_VALG, EQUIDISTANSE_M, breddeHintFor } from '../lib/equidistanceRules.js'
 import { probeDensityCached } from '../lib/densityProbe.js'
 import { tetthetsBeslutning, tetthetsBegrunnelse, BREDDE_MIN_KM, BREDDE_MAKS_KM } from '../lib/mapDensityRules.js'
@@ -408,7 +409,41 @@ const buildError = ref(null)
 const buildProgress = ref('')
 const bygger = computed(() => buildState.value !== 'idle' && buildState.value !== 'error')
 
+// Når utsnittet har stått stille et par sekunder, hentes OSM-flisene og
+// probe-DEM-et inn i cachene bygget leser fra. Standardsenteret varmes ikke —
+// det er der skjemaet åpner, ikke noe brukeren har valgt.
+const FORHAAND_RO_MS = 2000
+let forhaandTimer = null
+let forhaandStopp = null
+// `slipp`: bygget har startet og deler de pågående hentingene (se `underveis`
+// i osmFlisFetcher og demTileCache) — da skal de få gå ferdig.
+function stoppForhaand({ slipp = false } = {}) {
+  clearTimeout(forhaandTimer)
+  if (!slipp) forhaandStopp?.abort()
+  forhaandStopp = null
+}
+function planleggForhaand() {
+  stoppForhaand()
+  if (bygger.value || navigator.connection?.saveData || navigator.onLine === false) return
+  const c = center.value
+  if (c.lat === DEFAULT_CENTER.lat && c.lon === DEFAULT_CENTER.lon) return
+  forhaandTimer = setTimeout(() => {
+    forhaandStopp = new AbortController()
+    forhaandshentKartdata({
+      center: { lat: c.lat, lon: c.lon },
+      halfKm: halfKm.value,
+      aspect: effectiveAspect.value,
+      signal: forhaandStopp.signal,
+    }).catch(() => {})
+  }, FORHAAND_RO_MS)
+}
+watch([() => center.value.lat, () => center.value.lon, halfKm, effectiveAspect], () => planleggForhaand())
+onMounted(varmKartNett)
+onBeforeUnmount(() => stoppForhaand())
+
 async function generateMap() {
+  stoppForhaand({ slipp: true })
+
   // v9.1.x: Hvis mottakeren har huket av «Installer kartappen» i del-kart-
   // banneret, trigg install-prompten først (best-effort). Vi venter på
   // brukerens valg og bygger kartet uansett utfall — på iOS/uten støtte er

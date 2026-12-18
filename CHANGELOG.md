@@ -1,3 +1,8 @@
+## 2026-12-18 — v9.0.50: OSM-parsing i worker, forhåndshenting fra skjemaet og varme forbindelser
+
+OSM-flisene hentes, pakkes ut, parses og slås sammen i en egen worker (`lib/osmFlis.worker.js` via `lib/osmFlisKlient.js`), og svaret kommer tilbake som JSON-tekst for det sammenslåtte utsnittet. Flisene dekker mer enn kartet, så hovedtråden parser 31 MB i stedet for 71 MB for Oslo 8 km — målt på server 1,25 s → 0,4 s på hovedtråden. Uten Worker (headless, MCP) går hentingen som før. I «Nytt turkart» hentes OSM-flisene og probe-DEM-et inn i cachene når utsnittet har stått stille i to sekunder (`forhaandshentKartdata`), ikke for standardsenteret og ikke med datasparing på; bygget som følger deler pågående nedlastinger i stedet for å starte dem på nytt. `index.html` har `preconnect` mot proxyen, Kartverket og NVE, og når menyen eller skjemaet åpnes fornyes håndtrykkene og OSM-manifestet hentes (`lib/varmNett.js`). Workeren og cachen er prøvd i Chromium mot etterlignede fliser; gevinsten av forhåndshentingen og `preconnect` er ikke målt på telefon.
+
+---
 ## 2026-12-18 — v9.0.49: raskere høydekurver og stupkanter
 
 Høydekurvene spores nå av vår egen `lib/hoydekurveSpor.js` i stedet for d3-contour: rutenettet leses én gang og hver celle legges under de nivåene den faktisk krysser, der d3 leste hele rutenettet på nytt for hvert nivå. Ringene er de samme — en test krever dyp likhet mot d3, og tre ekte ark (Rondane 8 og 16 km, Dikemark) er byte-identiske med før. Stupkantene tynnes (Zhang-Suen) bare over de bratte pikslene, og bratthets-terskelen leses rett av gradienten uten `atan` per celle. Målt på server: kurver 1,77 → 0,56 s og stup 0,98 → 0,39 s på Rondane 8 km; 2,6 → 0,77 s for kurvene på 16 km. Relieff-båndene og DEM-sjøen bruker fortsatt d3-contour.

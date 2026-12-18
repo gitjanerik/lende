@@ -231,7 +231,32 @@ async function evictIfNeeded(db) {
  * draperer et EKTE kart over terrenget — fantasi-kjegla rendret som
  * konsentriske kurve-ringer rundt utsnitt-senteret.
  */
-export async function fetchDEMWithCache(snappedUtmBbox, { resolutionM, signal, rejectSynthetic = false } = {}) {
+export async function fetchDEMWithCache(snappedUtmBbox, opts = {}) {
+  // Samme utsnitt i samme oppløsning hentes ÉN gang om to kallere ber om det
+  // samtidig (forhåndshentingen fra skjemaet og bygget som følger). Den som
+  // venter henter selv om den første feiler, gir null eller blir avbrutt.
+  const b = snappedUtmBbox
+  const nokkel = `${opts.resolutionM}:${b.minE}:${b.minN}:${b.maxE}:${b.maxN}`
+  const forste = demUnderveis.get(nokkel)
+  if (forste) {
+    const dem = await Promise.race([
+      forste.catch(() => null),
+      new Promise((_, reject) => {
+        if (opts.signal?.aborted) reject(opts.signal.reason)
+        opts.signal?.addEventListener('abort', () => reject(opts.signal.reason), { once: true })
+      }),
+    ])
+    if (dem && !dem.source?.startsWith('synthetic')) return dem
+    return hentDemMedCache(snappedUtmBbox, opts)
+  }
+  const lover = hentDemMedCache(snappedUtmBbox, opts).finally(() => demUnderveis.delete(nokkel))
+  demUnderveis.set(nokkel, lover)
+  return lover
+}
+
+const demUnderveis = new Map()
+
+async function hentDemMedCache(snappedUtmBbox, { resolutionM, signal, rejectSynthetic = false } = {}) {
   const res = resolutionM
   try {
     const tiles = tilesCovering(snappedUtmBbox, TILE_M)

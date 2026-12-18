@@ -17,6 +17,7 @@
 
 import { probeCoastline, bboxFromCenter, viewportAspect } from './mapBuilder.js'
 import { fetchOsm } from './osmKilde.js'
+import { varmOsm } from './osmFlisKlient.js'
 import { APP_VERSION } from '../version.js'
 import { apneByggeOkt } from './buildSvgClient.js'
 import { fetchN50Water } from './n50Fetcher.js'
@@ -231,6 +232,31 @@ function withHardTimeout(promise, ms, fallback, label) {
 export function demProbeOpplosning(overstyring = undefined) {
   if (Number.isFinite(overstyring) && overstyring > 0) return overstyring
   return 20
+}
+
+/**
+ * Varm cachene for et utsnitt brukeren ser ut til å ha bestemt seg for: OSM-
+ * flisene til `lende-osm` og probe-DEM-et til flis-cachen. Bboksen regnes som
+ * i `buildMapFromCenter` uten tetthets-kapping — kappes bredden likevel, ligger
+ * det kappede utsnittet inne i det som alt er hentet. Feiler aldri.
+ */
+export async function forhaandshentKartdata({ center, halfKm, aspect, signal }) {
+  const mapAspect = aspect ?? viewportAspect()
+  const resolutionM = demProbeOpplosning()
+  const utmBbox = snapUtmBboxToGrid(
+    utm32BboxFromWgs84(bboxFromCenter(center.lat, center.lon, halfKm, mapAspect)), resolutionM)
+  const hjorner = [
+    utm32ToWgs84(utmBbox.minE, utmBbox.minN), utm32ToWgs84(utmBbox.maxE, utmBbox.minN),
+    utm32ToWgs84(utmBbox.minE, utmBbox.maxN), utm32ToWgs84(utmBbox.maxE, utmBbox.maxN),
+  ]
+  const bbox = {
+    south: Math.min(...hjorner.map(c => c.lat)), north: Math.max(...hjorner.map(c => c.lat)),
+    west: Math.min(...hjorner.map(c => c.lon)), east: Math.max(...hjorner.map(c => c.lon)),
+  }
+  await Promise.allSettled([
+    varmOsm(bbox, { signal }),
+    fetchDEMWithCache(utmBbox, { resolutionM, signal, rejectSynthetic: true }),
+  ])
 }
 
 /**

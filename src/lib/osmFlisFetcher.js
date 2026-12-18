@@ -46,8 +46,7 @@ export function hentOsmManifest({ signal, base = OSM_FLIS_URL } = {}) {
 }
 
 /** Pakk ut en gzip-kropp. Har nettleseren alt pakket den ut, er den JSON. */
-async function lesJson(res) {
-  const buf = new Uint8Array(await res.arrayBuffer())
+async function lesJson(buf) {
   if (buf[0] !== 0x1f || buf[1] !== 0x8b) return JSON.parse(new TextDecoder().decode(buf))
   const strom = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))
   return JSON.parse(await new Response(strom).text())
@@ -72,6 +71,38 @@ async function hentFil(url, { signal, cache }) {
   return res
 }
 
+// Pågående nedlastinger, per URL. Forhåndshentingen fra skjemaet og bygget som
+// følger ber om de samme filene; den som kommer sist venter på den første i
+// stedet for å laste ned en gang til. Hentingen eies av den FØRSTE kallerens
+// signal — den andre kan bare slutte å vente.
+const underveis = new Map()
+
+function ventMedAvbrudd(lover, signal) {
+  if (!signal) return lover
+  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException('Avbrutt', 'AbortError'))
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException('Avbrutt', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    lover.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
+/** Filas bytes, eller null når den ikke finnes (404). */
+function hentBytes(url, sti, { signal, cache }) {
+  let lover = underveis.get(url)
+  if (!lover) {
+    lover = (async () => {
+      const res = await hentFil(url, { signal, cache })
+      if (res.status === 404) return null
+      if (!res.ok) throw new Error(`OSM-flis ${sti}: HTTP ${res.status}`)
+      return new Uint8Array(await res.arrayBuffer())
+    })().finally(() => underveis.delete(url))
+    underveis.set(url, lover)
+    lover.catch(() => {})
+  }
+  return ventMedAvbrudd(lover, signal)
+}
+
 /**
  * OSM for bboksen fra flisene, i Overpass-form. `meta` sier hvor svaret kom
  * fra og hvor gammelt det er.
@@ -81,10 +112,8 @@ export async function hentOsmFraFliser(bbox, { signal, base = OSM_FLIS_URL } = {
   const nokkel = encodeURIComponent(manifest.osmTid ?? manifest.bakt)
   const cache = await aapneCache()
   const les = async (sti) => {
-    const res = await hentFil(`${base}/${sti}?t=${nokkel}`, { signal, cache })
-    if (res.status === 404) return null
-    if (!res.ok) throw new Error(`OSM-flis ${sti}: HTTP ${res.status}`)
-    return lesJson(res)
+    const buf = await hentBytes(`${base}/${sti}?t=${nokkel}`, sti, { signal, cache })
+    return buf && lesJson(buf)
   }
   const fliser = await Promise.all(flisNoklerForBbox(bbox).map(k => les(`${k}.json.gz`)))
   const ider = delteIder(fliser)

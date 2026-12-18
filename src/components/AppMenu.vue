@@ -1,4 +1,5 @@
 <script setup>
+import { varmKartNett } from '../lib/varmNett.js'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppMenu } from '../composables/useAppMenu.js'
@@ -71,7 +72,7 @@ const maps = ref([])
 async function loadCounts() {
   try { maps.value = (await listMaps()).filter((m) => !m.isAuto) } catch { maps.value = [] }
 }
-watch(menuOpen, (open) => { if (open) void loadCounts() }, { immediate: true })
+watch(menuOpen, (open) => { if (open) { void loadCounts(); varmKartNett() } }, { immediate: true })
 const mineKartMeta = computed(() => mapsSummary(maps.value))
 
 // ── «Nytt turkart» ───────────────────────────────────────────────────────────
