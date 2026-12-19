@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.56: Kartnavnet står nederst i søkepanelet
+
+Søkefeltet og X-en står nå øverst i søkepanelet, så panelet åpner med fokus på søket. Kartnavnet har flyttet til bunnen av panelet med ledeteksten «Lagret kart» (var «Turkart»), litt mindre skrift og en egen, svakt lysere flate med kraftigere kant mot treffene over. Blyanten for å gi kartet nytt navn følger med. Røyk-sjekken måler rekkefølgen i panelet i stedet for piksel-avstander, så den holder også ved 200 % tekst.
+
+---
+
 ## 2026-12-19 — v9.0.55: Søket slår sammen navnevarianter og tåler skrivefeil
 
 Søket i kartet viste «Svarteputt» og «Svartputten» som to rader, fordi det bare fjernet treff med nøyaktig samme navn. Nå blir to vann innen 200 m med nesten samme navn (samme start, samme tall, liten redigeringsavstand) én rad med det offisielle N50/NVE-navnet og «Også kalt …» under, og søk på begge skrivemåtene finner den. Navnesøket tåler skrivefeil (én–to bokstaver i lengre ord), å/ø/æ skrevet som a/o/a og navn uten bindestrek. Treffene rangeres eksakt → starten av navnet → starten av et ord → inni → nesten likt, og nærmeste først innen hvert nivå. Navngitte vann viser «Tjern»/«Innsjø»/«Elv» og arealet i stedet for bare «Vann».
