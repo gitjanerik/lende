@@ -758,4 +758,23 @@ describe('søketips og lag-listene (kultur, nve, natur)', () => {
     expect(filterIndex(idx, 'kultur').map(r => r.name).sort()).toEqual(['Gravhaug', 'Kirkeruin'])
     expect(filterIndex(idx, 'nve').map(r => r.name)).toEqual(['Fiskum'])
   })
+
+  it('verneområder fra Naturbase kommer i natur-lista, uten å doble navn arket har', () => {
+    const { document } = parseHTML(`<svg>
+      <text data-label="naturreservat-navn">Sandungen naturreservat</text>
+    </svg>`)
+    const svg = document.querySelector('svg')
+    const meta = { bbox: { south: 59.9, west: 10.6, north: 60.1, east: 10.9 }, widthM: 16000, heightM: 22000, minE: 590000, minN: 6640000 }
+    const idx = buildLagSearchIndex(svg, [], meta, [
+      { id: 'VV1', navn: 'Oslomarka', verneform: 'landskapsvernområde', punkt: [10.7, 60] },
+      { id: 'VV2', navn: 'Sandungen', verneform: 'Naturreservat', punkt: [10.75, 60.05] },
+      { id: 'VV3', navn: 'Kjerkeberget naturreservat', verneform: 'Naturreservat', punkt: [10.8, 60.02] },
+    ])
+    expect(idx.map(r => [r.name, r.label])).toEqual([
+      ['Oslomarka landskapsvernområde', 'Landskapsvernområde'],
+      ['Kjerkeberget naturreservat', 'Naturreservat'],
+    ])
+    expect(filterIndex(idx, 'natur')).toHaveLength(2)
+    expect(tilgjengeligeTips(idx).map(t => t.ord)).toContain('natur')
+  })
 })
