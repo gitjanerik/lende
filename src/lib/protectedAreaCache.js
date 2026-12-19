@@ -202,6 +202,12 @@ export function fredetKulturminneBboxKey(bbox) {
   return `fredet:enk:bbox:${q(bbox.south)},${q(bbox.west)},${q(bbox.north)},${q(bbox.east)}`
 }
 
+/** Nøkkel for verneområdene (alle verneformer) i en kvantisert bbox. */
+export function vernBboxKey(bbox) {
+  const q = (v) => Number(v).toFixed(3)
+  return `vern:bbox:${q(bbox.south)},${q(bbox.west)},${q(bbox.north)},${q(bbox.east)}`
+}
+
 /** Nøkkel for NVE-stasjonslista pr kvantisert bbox (~100 m, som kulturminnene). */
 export function hydroBboxKey(bbox) {
   const q = (v) => Number(v).toFixed(3)

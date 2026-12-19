@@ -47,6 +47,8 @@
 import { ref, onUnmounted } from 'vue'
 import { useMapSearch, tilgjengeligeTips, velgTips } from './useMapSearch.js'
 import { loadNasjonalparker } from '../lib/nasjonalparkData.js'
+import { hentVerneomraderIBbox } from '../lib/verneFetcher.js'
+import { wgs84BboxFromMeta } from '../lib/utm.js'
 
 const TIPS_NOKKEL = 'lende-sok-tips-sist'
 import { useSearchKeyboard } from './useSearchKeyboard.js'
@@ -145,12 +147,27 @@ export function useKartSok({
     sokTips.value = null
     sokTipsAlle.value = []
     if (!svg) return
-    mapSearch.rebuildLag(svg, [], meta.value)
-    loadNasjonalparker().then((parker) => {
+    const m = meta.value
+    mapSearch.rebuildLag(svg, [], m)
+    let bbox = null
+    try { bbox = m?.widthM ? wgs84BboxFromMeta(m) : null } catch { bbox = null }
+    let parker = []
+    loadNasjonalparker().then((p) => {
       if (gen !== lagGen || !searchOpen.value) return
-      if (parker.length) mapSearch.rebuildLag(svg, parker, meta.value)
+      parker = p
+      if (parker.length) mapSearch.rebuildLag(svg, parker, m)
     }).catch(() => {}).finally(() => {
-      if (gen === lagGen && searchOpen.value) velgSokTips()
+      if (gen !== lagGen || !searchOpen.value) return
+      velgSokTips()
+      // Naturbase kan bruke sekunder. Tipset venter ikke på den; lista og
+      // «Flere søkeord» får verneområdene når de kommer.
+      if (!bbox) return
+      hentVerneomraderIBbox(bbox).then((verneomrader) => {
+        if (gen !== lagGen || !searchOpen.value || !verneomrader.length) return
+        mapSearch.rebuildLag(svg, parker, m, verneomrader)
+        sokTipsAlle.value = tilgjengeligeTips(arkIndex.value)
+        if (!sokTips.value) velgSokTips()
+      }).catch(() => {})
     })
   }
 

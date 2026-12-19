@@ -108,7 +108,7 @@ export const SOK_TIPS = [
   { kategori: 'topp', ord: 'topp', tekst: 'for kartets ti høyeste punkter' },
   { kategori: 'kultur', ord: 'kultur', tekst: 'for å liste kulturminnene i kartet' },
   { kategori: 'nve', ord: 'nve', tekst: 'for NVEs målestasjoner for vannføring og vannstand' },
-  { kategori: 'natur', ord: 'natur', tekst: 'for naturreservater, nasjonalparker og andre verneområder' },
+  { kategori: 'natur', ord: 'natur', tekst: 'for naturreservater, landskapsvernområder, nasjonalparker og andre verneområder' },
 ]
 
 export function tilgjengeligeTips(index) {
@@ -135,6 +135,13 @@ export function verneformFor(navn) {
   if (/biotop|plantefred|dyrefred|fuglefred/.test(n)) return 'Biotopvern'
   if (n.includes('naturminne')) return 'Naturminne'
   return 'Naturreservat'
+}
+
+// Naturbase skriver verneformen med liten forbokstav («landskapsvernområde»).
+export function verneformTittel(verneform) {
+  const v = String(verneform ?? '').trim()
+  if (!v) return 'Verneområde'
+  return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase()
 }
 
 // Spesial-søkeord for «kartets høyeste punkter». Eksakt-match (etter folding)
@@ -743,8 +750,14 @@ function markorPosisjon(svgEl, g) {
  * @param {Array} parker   hele park-datasettet (loadNasjonalparker), med ringer
  * @param {object} meta    kartets meta (bbox, widthM, heightM, projeksjon)
  */
-export function buildLagSearchIndex(svgEl, parker = [], meta = null) {
+export function buildLagSearchIndex(svgEl, parker = [], meta = null, verneomrader = []) {
   const out = []
+  // Verneområder som alt står som navn i arket (OSM) eller som nasjonalpark
+  // fra datasettet, skal ikke stå to ganger.
+  const sett = new Set()
+  for (const t of svgEl?.querySelectorAll?.('text[data-label="naturreservat-navn"]') ?? []) {
+    sett.add(foldName((t.getAttribute('data-name-full') ?? t.textContent ?? '').trim()))
+  }
   const marker = (sel, navnFor, label, kategori) => {
     for (const g of svgEl?.querySelectorAll?.(sel) ?? []) {
       if (g.closest('#ghost-tiles')) continue
@@ -764,7 +777,21 @@ export function buildLagSearchIndex(svgEl, parker = [], meta = null) {
       const pos = parkPunkt(park, meta)
       if (!pos) continue
       const navn = /nasjonalpark/i.test(park.navn) ? park.navn : `${park.navn} nasjonalpark`
+      sett.add(foldName(navn))
       pushRaw(out, navn, 'natur', pos, null, { categories: ['natur'], label: 'Nasjonalpark', idPrefix: 'lag-' })
+    }
+  }
+  if (meta?.bbox && meta.widthM) {
+    for (const v of verneomrader ?? []) {
+      if (!v?.navn || !v.punkt) continue
+      const form = verneformTittel(v.verneform)
+      const navn = foldName(v.navn).includes(foldName(form).slice(0, 8)) ? v.navn : `${v.navn} ${form.toLowerCase()}`
+      const nokkel = foldName(navn)
+      if (sett.has(nokkel)) continue
+      sett.add(nokkel)
+      const pos = wgs84ToSvg(v.punkt[1], v.punkt[0], meta)
+      if (!pos) continue
+      pushRaw(out, navn, 'natur', pos, null, { categories: ['natur'], label: form, idPrefix: 'lag-' })
     }
   }
   return out
@@ -1202,8 +1229,8 @@ export function useMapSearch({ senter } = {}) {
     return naboIndex.value.length
   }
 
-  function rebuildLag(svgEl, parker, meta) {
-    lagIndex.value = buildLagSearchIndex(svgEl, parker, meta)
+  function rebuildLag(svgEl, parker, meta, verneomrader) {
+    lagIndex.value = buildLagSearchIndex(svgEl, parker, meta, verneomrader)
     return lagIndex.value.length
   }
 

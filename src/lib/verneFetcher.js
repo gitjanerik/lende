@@ -1,3 +1,5 @@
+import { cacheGet, cacheSet, vernBboxKey, TTL } from './protectedAreaCache.js'
+
 // Naturbase verneområder — autoritativ metadata for et punkt fra
 // Miljødirektoratet «vern»-tjenesten.
 //
@@ -259,4 +261,129 @@ export async function fetchProtectedArea(lat, lon, opts = {}) {
 export async function fetchProtectedAreaRings(lat, lon, opts = {}) {
   const area = await fetchProtectedArea(lat, lon, { timeoutMs: 20000, ...opts, withGeometry: true })
   return area?.rings ?? null
+}
+
+/**
+ * Et punkt i verneområdet som også ligger i kartet: kartets midte når området
+ * dekker den, ellers det grensepunktet inne i kartet som er nærmest midten.
+ * null når ingen del av ringene er inne i kartet.
+ *
+ * @param {Array<Array<[number, number]>>} rings  [[lon, lat], …]
+ * @param {{ south: number, west: number, north: number, east: number }} bbox
+ * @returns {[number, number] | null}  [lon, lat]
+ */
+export function punktIOmradet(rings, bbox) {
+  if (!rings?.length || !bbox) return null
+  const midt = [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2]
+  let inne = false
+  for (const ring of rings) if (punktIRing(ring, midt)) inne = !inne
+  if (inne) return midt
+  let best = null, bestD = Infinity
+  for (const ring of rings) {
+    for (const [lon, lat] of ring) {
+      if (lon < bbox.west || lon > bbox.east || lat < bbox.south || lat > bbox.north) continue
+      const d = (lon - midt[0]) ** 2 + (lat - midt[1]) ** 2
+      if (d < bestD) { bestD = d; best = [lon, lat] }
+    }
+  }
+  return best
+}
+
+function punktIRing(ring, [x, y]) {
+  let inne = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inne = !inne
+  }
+  return inne
+}
+
+export function buildEnvelopeIdentifyUrl(base, bbox) {
+  const env = `${bbox.west},${bbox.south},${bbox.east},${bbox.north}`
+  const params = new URLSearchParams({
+    f: 'json',
+    geometry: env,
+    geometryType: 'esriGeometryEnvelope',
+    sr: '4326',
+    layers: 'all',
+    tolerance: '0',
+    mapExtent: env,
+    imageDisplay: '800,800,96',
+    returnGeometry: 'true',
+    // ~50 m. Geometrien trengs bare til å finne et punkt inne i kartet, og et
+    // landskapsvernområde med full detalj er megabyte.
+    maxAllowableOffset: '0.0005',
+    geometryPrecision: '5',
+  })
+  return `${base}/identify?${params}`
+}
+
+/**
+ * Alle verneområder (alle verneformer) i kartets utsnitt, med et punkt inne i
+ * kartet hver. Foreslått vern og lag uten verneform (Ramsar,
+ * restriksjonssoner) tas ikke med.
+ *
+ * @returns {Array<{ id: string, navn: string, verneform: string, punkt: [number, number] }>}
+ */
+export function pickVerneomraderFromIdentify(json, bbox) {
+  const ut = []
+  const sett = new Set()
+  for (const r of json?.results ?? []) {
+    if (/foresl/i.test(String(r?.layerName ?? ''))) continue
+    const area = extractAreaFromAttributes(r?.attributes)
+    if (!area?.verneform) continue
+    const nokkel = area.id ?? `${area.navn}|${area.verneform}`
+    if (sett.has(nokkel)) continue
+    const punkt = punktIOmradet(extractRings(r?.geometry), bbox)
+    if (!punkt) continue
+    sett.add(nokkel)
+    ut.push({ id: area.id, navn: area.navn, verneform: area.verneform, punkt })
+  }
+  return ut
+}
+
+/**
+ * Hent verneområdene i en WGS84-bbox fra Naturbase. Feiler aldri hardt:
+ * returnerer null når tjenesten ikke svarer (så kalleren ikke cacher et tomt
+ * svar som om det var «ingen verneområder her»).
+ */
+export async function fetchVerneomraderIBbox(bbox, opts = {}) {
+  if (!bbox) return null
+  const { signal, timeoutMs = 20000 } = opts
+  const ctrl = new AbortController()
+  const onAbort = () => ctrl.abort()
+  if (signal) {
+    if (signal.aborted) return null
+    signal.addEventListener('abort', onAbort, { once: true })
+  }
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  try {
+    const res = await fetch(buildEnvelopeIdentifyUrl(VERN_ENDPOINT, bbox), { signal: ctrl.signal })
+    if (!res.ok) {
+      console.warn(`[Naturbase] Verneområder i utsnittet ga HTTP ${res.status}`)
+      return null
+    }
+    const json = await res.json()
+    if (json?.error) {
+      console.warn(`[Naturbase] Verneområder i utsnittet ga tjeneste-feil: ${json.error?.message ?? json.error?.code}`)
+      return null
+    }
+    return pickVerneomraderFromIdentify(json, bbox)
+  } catch (e) {
+    if (!signal?.aborted) console.warn(`[Naturbase] Verneområder i utsnittet feilet: ${e?.message ?? e}`)
+    return null
+  } finally {
+    clearTimeout(timer)
+    if (signal) signal.removeEventListener('abort', onAbort)
+  }
+}
+
+/** Cache først, så Naturbase. Et svar som feilet caches ikke. */
+export async function hentVerneomraderIBbox(bbox, opts = {}) {
+  const key = vernBboxKey(bbox)
+  const cached = await cacheGet(key).catch(() => null)
+  if (Array.isArray(cached)) return cached
+  const omrader = await fetchVerneomraderIBbox(bbox, opts)
+  if (omrader) cacheSet(key, omrader, TTL.vern)
+  return omrader ?? []
 }

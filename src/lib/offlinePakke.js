@@ -14,8 +14,9 @@
 import {
   cacheGet, cacheSet, ttlForKey, TTL,
   kulturminneBboxKey, kulturminneIdKey, fredetKulturminneBboxKey,
-  hydroBboxKey, hydroLatestKey,
+  hydroBboxKey, hydroLatestKey, vernBboxKey,
 } from './protectedAreaCache.js'
+import { fetchVerneomraderIBbox } from './verneFetcher.js'
 import { wgs84BboxFromMeta } from './utm.js'
 import { fetchKulturminnerMedStatus, fetchKulturminneById } from './kulturminneFetcher.js'
 import { fetchFredaKulturminner } from './kulturminneWfs.js'
@@ -136,6 +137,19 @@ export async function samleOfflineData({ meta, svg = '', onProgress = () => {}, 
       } else {
         stasjoner = await fetchStationsForBbox(bbox, { apiKey, signal })
         if (stasjoner.length) husk(key, stasjoner, TTL.hydro)
+      }
+    } catch { /* kilden er valgfri */ }
+  }
+
+  // 4b. Verneområder i utsnittet (søkets «natur»-liste).
+  if (!avbrutt()) {
+    try {
+      const key = vernBboxKey(bbox)
+      const cached = await cacheGet(key)
+      if (Array.isArray(cached)) leggTil(key, cached)
+      else {
+        const omrader = await fetchVerneomraderIBbox(bbox, { signal })
+        if (omrader) husk(key, omrader, TTL.vern)
       }
     } catch { /* kilden er valgfri */ }
   }

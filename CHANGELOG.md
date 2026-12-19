@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.58: Landskapsvernområder i natur-lista
+
+«natur» i søket tar nå med alle verneområdene Naturbase har i kartets utsnitt — landskapsvernområder, naturreservater, biotopvern, marine verneområder og naturminner — med verneformen som undertekst. Landskapsvernområdene manglet fordi kartet bare tegner naturreservat-navnene fra OSM. Områdene hentes når søket åpnes (cache i 30 dager, tipset venter ikke på dem), et område som alt står som navn i kartet eller som nasjonalpark listes ikke to ganger, og treffet legges midt i kartet når området dekker det, ellers på grensa nærmest midten. Foreslått vern er ikke med. Lista følger også med i en delt `.lendekart`-fil, så den virker offline.
+
+---
+
 ## 2026-12-19 — v9.0.57: Søketips, «Flere søkeord» og lister for kulturminner, NVE og natur
 
 Søkepanelet viser nå ett søketips når det åpnes, et nytt hver gang, og «Flere søkeord» lister alle søkeordene kartet har innhold for — et tips om en liste som ville vært tom vises aldri. Tre nye lister: «kultur» (kulturminner og fredede kulturminner på kartet), «nve» (NVEs målestasjoner) og «natur» (naturreservater, biotopvern og nasjonalparker); lag-markørene leses når søket åpnes, så et lag som er slått på siden sist kommer med. Kartnavnet nederst heter «Dette kartet» og vises bare mens søkefeltet er tomt, så det verken hopper med trefflista eller tar plass fra tastaturet. Forklaringen på utledede parkeringsnavn står én gang under lista i stedet for på hver rad.
