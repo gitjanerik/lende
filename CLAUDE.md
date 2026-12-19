@@ -965,7 +965,9 @@ man måtte gjennom «Innstillinger» for å måle en avstand.
 **Skuffen er nå BARE innstillinger** — Kartlag, Kartstil, Stemning, Format,
 Eksport, Utvikler, i den rekkefølgen (grovest valg først). **Alt man GJØR er en
 snarvei**, katalogisert i `lib/snarveier.js`: Posisjon, Stifinner, Runde, Måling,
-3D, Stedsmerker (id `annotering`), Sporing, Info. (Fra v9.0.0 står snarveiene i DOKKA i bunnen av
+3D, Stedsmerker (id `annotering`), Sporing, Lagret, Natt, Info (id `hjelp`,
+tegnforklaringen med «Om Lende» øverst — Info-snarveien til punkt-arket er
+borte fra v9.0.52), Valg og Chat. (Fra v9.0.0 står snarveiene i DOKKA i bunnen av
 kartet — se avsnittet over.) Legger du til noe nytt, er spørsmålet hvilken av
 de to det er — ikke hvilken fane som har plass.
 

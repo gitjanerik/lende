@@ -7,12 +7,8 @@ import AnnotationIcon from '../AnnotationIcon.vue'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
 import VaerIkon from '../VaerIkon.vue'
 import { formatDistanceM, bearingToCompass } from '../../lib/mapContext.js'
-import { hasAiToken } from '../../lib/lendeAi.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 
-// Chat-avsnittet i oppdagbarhets-tipset vises kun for inviterte (samme
-// token-gate som LendeChatFab) — uinviterte skal ikke se funksjonen.
-const harChat = hasAiToken()
 // Faktaark og Wikipedia herfra følger hovedmenyens bryter for eksterne
 // lenker — se useEksterneLenker.
 const { eksternTarget } = useEksterneLenker()
@@ -78,9 +74,6 @@ const props = defineProps({
   onApneEksterntKart: { type: Function, required: true },
   chatAktiv: { type: Boolean, default: false },
   onChat: { type: Function, default: null },
-  showInfoTip: { type: Boolean, default: false },
-  infoTipMinimized: { type: Boolean, default: false },
-  toggleInfoTip: { type: Function, required: true },
 })
 // «+ N valg»: lokal tilstand, lukket hver gang arket åpnes på nytt. Et åpent
 // nærhetsvarsel-panel bor inne i lista, så det holder den åpen.
@@ -100,14 +93,6 @@ const FLIS = 'flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border t
 const FLIS_HVILE = 'bg-ink/5 border-ink/10 text-ink-2'
 const FLIS_IKON = 'w-7 h-7 flex items-center justify-center shrink-0 [&>svg]:w-5 [&>svg]:h-5'
 const FLIS_TEKST = 'text-[11px] text-center leading-snug'
-
-// `<details>` eier sin egen `open`, mens tilstanden bor i MapView (og i
-// localStorage). Handleren synker DEM og ikke seg selv: den kaller bare når de
-// to er uenige, så en re-render som setter `open` på nytt ikke slår tilbake i
-// en løkke.
-function onTipsToggle(e) {
-  if (e.target.open === props.infoTipMinimized) props.toggleInfoTip()
-}
 
 // Himmelretningen vinden kommer FRA. Gjenbruker bearingToCompass (16 norske
 // retninger) — samme tabell som «Fra deg»-raden, så nord-nordøst heter det samme
@@ -497,71 +482,6 @@ function formatDistance(m) {
         </button>
       </div>
 
-      </div>
-
-      <!-- Blått oppdagbarhets-tips: vises kun når arket åpnes via Info-snarveien
-           (ikke ved faktisk long-press).
-
-           MINIMERES, LUKKES IKKE (v6.3.12). Det hadde en X som gjorde tipset borte
-           for ALLTID, og Info-snarveien er den eneste veien hit — så et trykk i
-           farta var en avgjørelse man ikke kunne angre. Nå legges det sammen til
-           én linje, og valget huskes i localStorage. Hele stripa er knappen, ikke
-           bare pila: et sammenlagt tips på én linje er et lite mål, og det er
-           ingenting annet å trykke på der. -->
-      <div v-if="showInfoTip" class="px-4 pt-3">
-        <!-- Tipset er den lengste teksten i arket og skal følge
-             tekststørrelse-valget som resten (v6.5.32). Zoomen ligger på
-             KORTET og ikke på `px-4`-wrapperen: polstringen utenfor er margen
-             mot skjermkanten, og den skal stå stille når teksten vokser.
-
-             `<details>` og ikke knapp + `v-if` (v6.5.78): dette er en ekte
-             disclosure — stripa står over innholdet sitt, og innholdet er ren
-             tekst. Da gjør nettleseren jobben: tastatur, utvidet/sammenlagt
-             annonsert av seg selv, og — det som faktisk er nytt — Ctrl+F
-             finner teksten og ÅPNER tipset for å vise treffet. Markøren må
-             skjules i to nettlesere (`list-none` for standarden, `::-webkit-
-             details-marker` for WebKit); glipper den ene, står det en trekant
-             foran «Tips» i akkurat den nettleseren. -->
-        <details class="group rounded-lg bg-sky-500/15 border border-sky-400/40 text-sky-100/95
-                        text-[12px] leading-snug" :style="{ zoom: uiTextScale }"
-                 :open="!infoTipMinimized" @toggle="onTipsToggle">
-          <summary class="flex items-center gap-2.5 px-3 py-2 cursor-pointer select-none
-                          list-none [&::-webkit-details-marker]:hidden active:scale-[0.99]
-                          focus-visible:outline-2 focus-visible:outline-offset-2
-                          focus-visible:outline-sky-300 rounded-lg">
-            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-sky-300" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                 aria-hidden="true">
-              <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>
-              <line x1="12" y1="8" x2="12" y2="8"/>
-            </svg>
-            <span class="flex-1 min-w-0 font-semibold">Tips</span>
-            <!-- Pila peker NED når tipset er sammenlagt (trykk for å åpne) og OPP
-                 når det står åpent — samme retning som i skuffene ellers. -->
-            <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-sky-100/70 transition-transform
-                        group-open:rotate-180" fill="none" stroke="currentColor"
-                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9"/>
-            </svg>
-          </summary>
-          <div class="px-3 pb-2.5 pl-[2.375rem]">
-            <p>
-              Du kan trykke-og-holde et par sekunder i kartet for å åpne infopanelet
-              du ser her. Ett trykk på tomt kart rydder bort knappene, og ett til
-              henter dem tilbake. Vil du finjustere strek eller relieff, drar du
-              håndtaket på snarveiene nederst helt opp — eller trykker på knappen «Stil».
-            </p>
-            <!-- Kun for inviterte (chat-token i localStorage) — uinviterte skal
-                 ikke se at funksjonen finnes, som for FAB-en. -->
-            <p v-if="harChat" class="mt-2.5">
-              <span class="font-semibold">Chat:</span> du har tilgang til Lende-chat —
-              trykk på Lende-knappen nede til høyre og spør med egne ord. «Hvor mange km sti er det
-              her?», «gå en tur fra parkeringa til toppen» eller «lag et kart over
-              Sirikjerke» — den finner stedene i kartet, tegner ruta og regner ut
-              lengde, stigning og gangtid for deg.
-            </p>
-          </div>
-        </details>
       </div>
 
       <!-- Tekst-info-blokk: skaleres av tekststørrelse-kontrollen (zoom). -->

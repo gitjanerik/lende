@@ -26,7 +26,7 @@ describe('katalogen', () => {
     // fordi et spørsmål til Lende er noe man skriver når man har stoppet.
     expect(STANDARD_REKKEFOLGE).toEqual(
       ['posisjon', 'stifinner', 'runde', 'maaling', 'tre-d', 'annotering',
-       'sporing', 'stier', 'info', 'natt', 'hjelp', 'innstillinger', 'chat'])
+       'sporing', 'stier', 'natt', 'hjelp', 'innstillinger', 'chat'])
     expect(STANDARD_REKKEFOLGE.at(-1)).toBe('chat')
     expect(STANDARD_REKKEFOLGE).not.toContain('sok')
   })
@@ -41,6 +41,8 @@ describe('katalogen', () => {
     expect(SNARVEIER.find(s => s.id === 'stifinner').label).toBe('Rute')
     expect(SNARVEIER.find(s => s.id === 'stier').label).toBe('Lagret')
     expect(SNARVEIER.find(s => s.id === 'annotering').label).toBe('Merk')
+    expect(SNARVEIER.find(s => s.id === 'hjelp').label).toBe('Info')
+    expect(SNARVEIER.find(s => s.id === 'chat').label).toBe('Chat')
   })
   it('lar `aria` bære det fulle navnet der etiketten er en kortform', () => {
     // Det er ikke to navn på samme ting: «Merk» leses sammen med ikonet, mens
@@ -79,19 +81,19 @@ describe('normaliserRekkefolge', () => {
   it('beholder brukerens rekkefølge', () => {
     // Målt RELATIVT og ikke på indeks: en ny katalog-id kan lande MELLOM to
     // lagrede (se testen under), og det er ikke en omsortering av brukerens
-    // valg. Det som må holde, er at «info» fortsatt kommer før «tre-d».
-    const ut = normaliserRekkefolge(['info', 'tre-d'])
-    expect(ut[0]).toBe('info')
-    expect(ut.indexOf('info')).toBeLessThan(ut.indexOf('tre-d'))
+    // valg. Det som må holde, er at «natt» fortsatt kommer før «tre-d».
+    const ut = normaliserRekkefolge(['natt', 'tre-d'])
+    expect(ut[0]).toBe('natt')
+    expect(ut.indexOf('natt')).toBeLessThan(ut.indexOf('tre-d'))
   })
   it('dropper ukjente ider og dubletter', () => {
-    const ut = normaliserRekkefolge(['info', 'finnesikke', 'info'])
-    expect(ut.filter(id => id === 'info')).toHaveLength(1)
+    const ut = normaliserRekkefolge(['natt', 'finnesikke', 'natt'])
+    expect(ut.filter(id => id === 'natt')).toHaveLength(1)
     expect(ut).not.toContain('finnesikke')
   })
   it('legger nye funksjoner bakerst, ikke først', () => {
-    const ut = normaliserRekkefolge(['info'])
-    expect(ut[0]).toBe('info')
+    const ut = normaliserRekkefolge(['natt'])
+    expect(ut[0]).toBe('natt')
     expect(ut).toHaveLength(STANDARD_REKKEFOLGE.length)
   })
   it('setter en ny id ved NABOEN sin, ikke bakerst (v7.8.6)', () => {
@@ -104,7 +106,7 @@ describe('normaliserRekkefolge', () => {
     // hele resten av katalogen dyttet inn foran seg.
     const lagret = STANDARD_REKKEFOLGE.filter(id => id !== 'natt')
     const ut = normaliserRekkefolge(lagret)
-    expect(ut.indexOf('natt')).toBe(ut.indexOf('info') + 1)
+    expect(ut.indexOf('natt')).toBe(ut.indexOf('stier') + 1)
     expect(ut.indexOf('natt')).toBe(ut.indexOf('hjelp') - 1)
     expect(ut).toEqual(STANDARD_REKKEFOLGE)
   })
@@ -127,6 +129,11 @@ describe('normaliserRekkefolge', () => {
     const ut = normaliserRekkefolge(lagret)
     expect(ut.indexOf('chat')).toBe(ut.indexOf('innstillinger') + 1)
     expect(ut).toEqual(STANDARD_REKKEFOLGE)
+  })
+  it('dropper den slettede «info»-id-en fra en lagret rekkefølge (v9.0.52)', () => {
+    const ut = normaliserRekkefolge(['info', 'natt', 'hjelp'])
+    expect(ut).not.toContain('info')
+    expect(ut.slice(0, 2)).toEqual(['natt', 'hjelp'])
   })
   it('tåler søppel', () => {
     expect(normaliserRekkefolge(null)).toEqual(STANDARD_REKKEFOLGE)

@@ -16,7 +16,8 @@ defineProps({
        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <polygon v-if="id === 'stifinner'" points="3 11 22 2 13 21 11 13 3 11"/>
     <template v-else-if="id === 'runde'">
-      <path d="M3 12a9 9 0 1 0 9-9"/><polyline points="3 4 3 9 8 9"/>
+      <!-- Pila står i åpningen og peker mot kl. 12, dreid så den sitter midt på buen (v9.0.52). -->
+      <path d="M12 3.5a8.5 8.5 0 1 1-6 2.5"/><polyline points="1.65 7.16 6 6 7.16 10.35"/>
     </template>
     <template v-else-if="id === 'maaling'">
       <circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/>
@@ -27,7 +28,10 @@ defineProps({
       <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
     </template>
     <template v-else-if="id === 'annotering'">
-      <path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>
+      <!-- Stempel (v9.0.52): buet håndtak over en stempelplate, og avtrykket under. -->
+      <path d="M10 12V9.6a3.5 3.5 0 1 1 4 0V12"/>
+      <rect x="5" y="12" width="14" height="5" rx="1"/>
+      <path d="M7 21h10"/>
     </template>
     <template v-else-if="id === 'sporing'">
       <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
@@ -105,17 +109,8 @@ defineProps({
       <circle cx="12" cy="12" r="4"/>
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
     </template>
-    <!-- HJELP (v7.8.13): sirkel med spørsmålstegn. Samme ring som «Info», og
-         det er med vilje — de to står ved siden av hverandre og svarer på hver
-         sin halvdel av samme spørsmål. Krøllen er tegnet og ikke satt som
-         tekst: en <text> ville arvet appens fontstack og blitt et annet tegn på
-         hver plattform, mens strekbredden her følger de andre ikonene. -->
+    <!-- «hjelp» heter Info fra v9.0.52 og har i-en; spørsmålstegnet er borte. -->
     <template v-else-if="id === 'hjelp'">
-      <circle cx="12" cy="12" r="9"/>
-      <path d="M9.3 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.7 2.3-2.7 4"/>
-      <circle cx="12" cy="17.2" r="0.6" fill="currentColor"/>
-    </template>
-    <template v-else-if="id === 'info'">
       <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>
       <circle cx="12" cy="8" r="0.6" fill="currentColor"/>
     </template>

@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.52: Ryddigere snarveier — Chat, Info og nye ikoner
+
+Snarveien «Lende» heter «Chat», og «Hjelp» heter «Info» med i-ikon. Info-panelet har fått en «Om Lende»-knapp øverst, over tegnforklaringen. Den gamle Info-snarveien (punkt-arket på kartets senter) er fjernet — et hold i kartet gjør det samme — og med den long-press-tipset, som bare kunne nås derfra. En lagret rekkefølge mister id-en `info` av seg selv. «Runde» har fått pila snudd så den peker mot kl. 12, og «Merk» har et stempel i stedet for blyanten.
+
+---
+
 ## 2026-12-18 — v9.0.51: naboflisene varmes før piltrykket
 
 Står en arkkant i bildet og kartet har ligget i ro i halvannet sekund, eller holder man på en lende-pil, hentes OSM-flisene og probe-høydedataene for flisene pila ville bygd. Ingenting bygges før trykket; pilene er fortsatt eneste vei til en ny flis, og bygget som følger deler nedlastingene som alt pågår. Varmingen tar høyst fire fliser per runde, bare kardinale kanter (hjørner bare når man holder på pila), ikke i oversikt, ikke uten nett og ikke med datasparing på. Fliser som er varmet i økta kan nå bygges uten nett: OSM-manifestet leses fra cachen når nettet er borte, og offline-porten slipper gjennom et trykk der hver flis er varmet. Et slikt utsnitt mangler det som hentes live (NVE-innsjøer, Sjøkart, fin kyst-DEM), og toasten sier det. Automatisk bygging av nabofliser er vurdert på nytt og lagt bort igjen: arkene blir store uten at noen har bedt om dem, og minnet på telefonen er grensa.
