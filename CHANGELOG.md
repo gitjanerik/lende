@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.59: Søketipset med «Tips:» og «Flere søkeord» som lenke
+
+Søketipset starter med «Tips:» i fet skrift, og «Flere søkeord» er en lenke i slutten av tipset i stedet for en egen knapp under det. Den utfoldede lista har overskriften «Søkeord:» og en «Færre»-lenke under. Panelet blir lavere, og tipset leses som én setning.
+
+---
+
 ## 2026-12-19 — v9.0.58: Landskapsvernområder i natur-lista
 
 «natur» i søket tar nå med alle verneområdene Naturbase har i kartets utsnitt — landskapsvernområder, naturreservater, biotopvern, marine verneområder og naturminner — med verneformen som undertekst. Landskapsvernområdene manglet fordi kartet bare tegner naturreservat-navnene fra OSM. Områdene hentes når søket åpnes (cache i 30 dager, tipset venter ikke på dem), et område som alt står som navn i kartet eller som nasjonalpark listes ikke to ganger, og treffet legges midt i kartet når området dekker det, ellers på grensa nærmest midten. Foreslått vern er ikke med. Lista følger også med i en delt `.lendekart`-fil, så den virker offline.
