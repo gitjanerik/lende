@@ -22,8 +22,9 @@ import { bunnRelieff } from './innsjoDykk.js'
 const GRUNT = new Color(0.86, 0.95, 1.0)
 const DYPT = new Color(0.34, 0.52, 0.76)
 const VANN = 0x2f7fc4
-// Flata sett nedenfra: lys, men tynn nok til at fjellet over skimtes gjennom.
-const VANN_UNDER = 0xbfe4ff
+// Flata sett nedenfra: et lyst tak, men tynt nok til at fjellet over leses
+// gjennom. Det er flata som sier hvor opp er.
+const VANN_UNDER = 0xdaf6f2
 const STRAND = 0xe8f6ff
 // Dykke-ringen er like stor på skjermen uansett avstand, som trykk-ringene i
 // himmelen: en affordanse måles i piksler.
@@ -103,6 +104,7 @@ export function buildInnsjoVolum({ bunn, dem, coords, innsjo, faktor, dykkPunkt 
     }
   }
   let flateMat = null
+  let strandMat = null
   if (idx.length) {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
@@ -129,6 +131,7 @@ export function buildInnsjoVolum({ bunn, dem, coords, innsjo, faktor, dykkPunkt 
   }
   if (strand.length) {
     const l = linjer(strand, { color: STRAND, linewidth: 2, opacity: 0.9 })
+    strandMat = l.mat
     group.add(l.obj); geometries.push(l.geo); lineMats.push(l.mat)
   }
 
@@ -182,9 +185,18 @@ export function buildInnsjoVolum({ bunn, dem, coords, innsjo, faktor, dykkPunkt 
     setResolution(w, h) { for (const m of lineMats) m.resolution.set(w, h) },
     /** Flata sett nedenfra eller ovenfra. */
     settUnderside(paa) {
-      if (!flateMat) return
-      flateMat.color.setHex(paa ? VANN_UNDER : VANN)
-      flateMat.opacity = paa ? 0.22 : 0.3
+      if (flateMat) {
+        flateMat.color.setHex(paa ? VANN_UNDER : VANN)
+        flateMat.opacity = paa ? 0.34 : 0.3
+      }
+      // Under vann er strandlinja det som skiller vann fra land, så den står
+      // utenfor disen og tydeligere enn ovenfra.
+      if (strandMat) {
+        strandMat.fog = !paa
+        strandMat.linewidth = paa ? 3 : 2
+        strandMat.opacity = paa ? 1 : 0.9
+        strandMat.needsUpdate = true
+      }
     },
     /** Hold ringen RING_PX bred på skjermen; skjul den under et dykk. */
     oppdaterRing(camera, hoydePx, synlig, tidS = 0) {

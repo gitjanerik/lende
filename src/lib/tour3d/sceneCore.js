@@ -191,6 +191,31 @@ export async function createSceneCore(container, {
   let skyggeGrunn = 0.30
   skyskygge.uniforms.uSolRetning.value.copy(clouds.solRetning)
   skyskygge.festTil(terrain.material)
+  // Under vann regnes disen bare av den delen av sikt-linja som går gjennom
+  // VANNET: land over flata står klart, så strandlinja og fjellet rundt leses.
+  // Hektes på etter skyskyggen, som eier `vVerden`.
+  const vannDis = { uVannY: { value: 0 }, uVannPaa: { value: 0 } }
+  {
+    const skyggeHook = terrain.material.onBeforeCompile
+    terrain.material.onBeforeCompile = (shader, r) => {
+      skyggeHook(shader, r)
+      Object.assign(shader.uniforms, vannDis)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform float uVannY;
+          uniform float uVannPaa;`)
+        .replace('#include <fog_fragment>', `#ifdef USE_FOG
+          {
+            float dybde = vFogDepth;
+            if (uVannPaa > 0.5 && vVerden.y > uVannY) {
+              dybde *= clamp((uVannY - cameraPosition.y) / max(vVerden.y - cameraPosition.y, 0.001), 0.0, 1.0);
+            }
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(fogNear, fogFar, dybde));
+          }
+          #endif`)
+    }
+    terrain.material.needsUpdate = true
+  }
 
   // Globene — bygges lazily ved første trykk på et legeme (se aapneGlobe).
   //
@@ -721,6 +746,9 @@ export async function createSceneCore(container, {
           lyn.slukk()
         }
         underVann = t
+        vannDis.uVannPaa.value = 1
+        vannDis.uVannY.value = t.flateY ?? 0
+        nightSky.group.visible = false
         scene.fog.color.setHex(t.farge)
         scene.background.setHex(t.farge)
         scene.fog.near = t.near
@@ -731,6 +759,8 @@ export async function createSceneCore(container, {
       }
       if (!underVann) return
       underVann = null
+      vannDis.uVannPaa.value = 0
+      nightSky.group.visible = nightOn
       scene.fog.near = foerVann.near
       scene.fog.far = foerVann.far
       nedbor.group.visible = foerVann.nedbor

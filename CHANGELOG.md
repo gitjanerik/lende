@@ -1,3 +1,15 @@
+## 2026-12-19 — v9.0.62: NVE-raden i 3D kan lukkes
+
+Raden med NVE-målinger i innsjø-visningen har fått samme X som værraden og nordlyset. Et trykk tar den bort for resten av økta i 3D.
+
+---
+
+## 2026-12-19 — v9.0.61: Dykket i 3D er lysere, og vannlinja står tydelig
+
+Under vann var alt mørkeblått, og land og flate forsvant i disen. Vannet har nå en lysere, grønnblå tone, sikten er lengre, og mørke-overlegget er senket fra 0,3 til 0,12. Disen på terrenget regnes bare av den delen av sikt-linja som går gjennom vannet, så land over flata står klart når man ser opp. Strandlinja tegnes utenfor disen og tykkere sett nedenfra, flata er et lysere tak, og stjernehimmelen skjules under vann.
+
+---
+
 ## 2026-12-19 — v9.0.60: Søketipset tilbake som i v9.0.58
 
 Endringen i v9.0.59 er tatt tilbake etter ønske: tipset står uten «Tips:»-prefiks, og «Flere søkeord» er igjen en egen knapp under tipset.

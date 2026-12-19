@@ -630,7 +630,7 @@ export async function create3dScene(container, {
     if (under) {
       const d = ekteDybde({ camY: camera.position.y, flateY, coords, faktor: innsjoPlan.faktor })
       const { near, far } = undervannsDis(d, flateY - camera.position.y)
-      core.setUnderVann({ farge: undervannsFarge(d), near, far })
+      core.setUnderVann({ farge: undervannsFarge(d), near, far, flateY })
     } else if (varUnder) {
       core.setUnderVann(null)
     }

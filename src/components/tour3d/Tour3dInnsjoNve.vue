@@ -7,6 +7,7 @@ const props = defineProps({
   // { navn, sildreUrl, iVannet, vannTemp, vannforing, vannstand, luftTemp, luftKilde, tid }
   data: { type: Object, required: true },
 })
+const emit = defineEmits(['lukk'])
 
 const tall = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 1 })
 const heltall = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 0 })
@@ -34,8 +35,9 @@ const klokke = computed(() => {
 
 <template>
   <section v-if="kolonner.length" data-innsjo-nve
-           class="rounded-2xl bg-black/72 backdrop-blur max-w-full overflow-hidden text-white"
+           class="flex items-stretch rounded-2xl bg-black/72 backdrop-blur max-w-full overflow-hidden text-white"
            :aria-label="`Målinger fra NVE-stasjonen ${data.navn}`">
+    <div class="min-w-0">
     <div class="flex items-baseline gap-2 px-3 pt-1.5">
       <span class="text-[0.6875rem] font-semibold truncate min-w-0">{{ data.navn }}</span>
       <a :href="data.sildreUrl" target="_blank" rel="noopener"
@@ -49,6 +51,19 @@ const klokke = computed(() => {
         <span class="text-[0.5625rem] text-white/72 leading-none">{{ c.etikett }}</span>
         <span class="text-sm font-semibold tabular-nums leading-tight">{{ c.verdi }}</span>
       </div>
+    </div>
+    </div>
+    <!-- Samme X som værraden og nordlyset: 44 px trykkmål, raden går bort for
+         resten av økta i 3D. -->
+    <div class="shrink-0 flex items-center pl-1 pr-1">
+      <button @click="emit('lukk')" aria-label="Skjul NVE-målingene"
+              class="w-11 h-11 shrink-0 flex items-center justify-center text-white/70
+                     active:scale-90 transition-transform">
+        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
     </div>
   </section>
 </template>
