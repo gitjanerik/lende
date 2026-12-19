@@ -45,7 +45,10 @@
 //      gang de er parset.
 
 import { ref, onUnmounted } from 'vue'
-import { useMapSearch } from './useMapSearch.js'
+import { useMapSearch, tilgjengeligeTips, velgTips } from './useMapSearch.js'
+import { loadNasjonalparker } from '../lib/nasjonalparkData.js'
+
+const TIPS_NOKKEL = 'lende-sok-tips-sist'
 import { useSearchKeyboard } from './useSearchKeyboard.js'
 import { logPerf } from '../lib/perfLog.js'
 
@@ -121,9 +124,40 @@ export function useKartSok({
     return antall
   }
 
+  // Lagene (kulturminner, målestasjoner, nasjonalparker) leses ved hver
+  // åpning: markørene tegnes etter at kartet er lastet, og et lag som er slått
+  // på siden sist skal kunne finnes. Tipset velges av det som FINNES i kartet.
+  const sokTips = ref(null)
+  const sokTipsAlle = ref([])
+  let lagGen = 0
+  function velgSokTips() {
+    let sist = null
+    try { sist = localStorage.getItem(TIPS_NOKKEL) } catch { /* privat modus */ }
+    const alle = tilgjengeligeTips(arkIndex.value)
+    const tips = velgTips(alle, sist)
+    sokTips.value = tips
+    sokTipsAlle.value = alle
+    if (tips) try { localStorage.setItem(TIPS_NOKKEL, tips.ord) } catch { /* privat modus */ }
+  }
+  function oppdaterLagOgTips() {
+    const svg = svgHostRef.value?.querySelector('svg')
+    const gen = ++lagGen
+    sokTips.value = null
+    sokTipsAlle.value = []
+    if (!svg) return
+    mapSearch.rebuildLag(svg, [], meta.value)
+    loadNasjonalparker().then((parker) => {
+      if (gen !== lagGen || !searchOpen.value) return
+      if (parker.length) mapSearch.rebuildLag(svg, parker, meta.value)
+    }).catch(() => {}).finally(() => {
+      if (gen === lagGen && searchOpen.value) velgSokTips()
+    })
+  }
+
   function openSearch() {
     searchOpen.value = true
     hooks.closeDrawer()
+    oppdaterLagOgTips()
     // Nabo-indeksen kan ha kommet til siden sist (brukeren har bygd ut arket),
     // så den bygges ved hver åpning — ikke ved kart-lasting.
     rebuildNaboIndeks()
@@ -214,7 +248,7 @@ export function useKartSok({
 
   return {
     mapSearch, searchQuery, searchResults, searchIndex, arkIndex,
-    searchOpen, highlightedFeature, sokSenter,
+    searchOpen, highlightedFeature, sokSenter, sokTips, sokTipsAlle,
     openSearch, closeSearch, clearHighlight, rebuildNaboIndeks,
     panToSettled, stopPanSettle, selectSearchResult,
     searchActiveIndex, onSearchKeydown,

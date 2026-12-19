@@ -1477,7 +1477,7 @@ const showSymbolPalette = ref(false)
 // globalt treff bygger et nytt kart, og det er bygge-domenet.
 const {
   mapSearch, searchQuery, searchResults, searchIndex, arkIndex,
-  searchOpen, highlightedFeature,
+  searchOpen, highlightedFeature, sokTips, sokTipsAlle,
   openSearch, closeSearch, clearHighlight,
   panToSettled, stopPanSettle, selectSearchResult,
   searchActiveIndex, onSearchKeydown,
@@ -3785,6 +3785,8 @@ onUnmounted(() => {
       :ui-text-scale="uiTextScale"
       :kart-navn="mapTitle"
       :kan-gi-navn="canRenameMap"
+      :tips="sokTips"
+      :alle-tips="sokTipsAlle"
       @gi-navn="closeSearch(); openRename()"
       @keydown="onSearchKeydown"
       @close="closeSearch"
