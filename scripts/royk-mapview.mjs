@@ -8255,11 +8255,11 @@ const SJEKKER = [
     // FEM TING MÅLES, og sjekken seeder sitt eget kart fordi demokartene er
     // BUILTIN — der kan navnet ikke endres, så blyanten finnes ikke:
     //   • topprada bærer IKKE navnet, hverken åpen eller lukket;
-    //   • søkepanelet viser HELE navnet, over søkefeltet;
+    //   • søkefeltet står øverst, og HELE navnet nederst i panelet;
     //   • navnet og blyanten holder seg innenfor panelet OGSÅ ved 200 %;
     //   • blyanten åpner rename-arket (og søket viker for det);
     //   • rename-arket har A-knappen, og innholdet vokser mens X-en står.
-    navn: 'kartnavnet står øverst i søkepanelet, og rename-arket følger tekststørrelsen',
+    navn: 'kartnavnet står nederst i søkepanelet, og rename-arket følger tekststørrelsen',
     domene: 'MapSearchOverlay (kartnavn) + RenameMapDialog',
     async kjør(page) {
       const ID = 'royk-kartnavn'
@@ -8305,6 +8305,8 @@ const SJEKKER = [
           return {
             iTopprada: !!document.querySelector('[data-topprad] [data-kartnavn]'),
             panel: boks(rad?.parentElement),
+            sokForst: !!rad?.parentElement?.firstElementChild?.hasAttribute('data-sok-rad'),
+            navnSist: rad?.parentElement?.lastElementChild === rad,
             navn: boks(navn),
             tekst: navn?.textContent.trim() ?? '',
             klippet: navn ? navn.scrollWidth > navn.clientWidth + 1 : null,
@@ -8341,7 +8343,9 @@ const SJEKKER = [
           if (!m.navn || !m.felt || !m.panel) throw new Error(`${hva}: fant ikke navneraden i søkepanelet`)
           if (m.tekst !== NAVN) throw new Error(`${hva}: panelet viser «${m.tekst}», ikke hele navnet`)
           if (m.klippet) throw new Error(`${hva}: navnet er klippet i panelet`)
-          if (m.navn.b > m.felt.t) throw new Error(`${hva}: navnet står ikke OVER søkefeltet`)
+          if (m.navn.t < m.felt.b) throw new Error(`${hva}: navnet står ikke UNDER søkefeltet`)
+          if (!m.sokForst) throw new Error(`${hva}: søkefeltet står ikke øverst i panelet`)
+          if (!m.navnSist) throw new Error(`${hva}: navnet står ikke nederst i panelet`)
           if (!m.blyant) throw new Error(`${hva}: rediger-knappen mangler`)
           if (m.blyant.h > m.panel.h + 1 || m.navn.v < m.panel.v - 1) {
             throw new Error(`${hva}: navneraden renner ut av panelet`)
@@ -8418,7 +8422,7 @@ const SJEKKER = [
             + `${ark.feltHoyde} px) — ligger zoomen på kroppen?`)
         }
 
-        return `navnet øverst i søkepanelet, ${ved100.navn.y} → ${ved200.navn.y} px `
+        return `navnet nederst i søkepanelet, ${ved100.navn.y} → ${ved200.navn.y} px `
           + `høyt og innenfor panelet ved 200 %; rename-arket ${felt100} → ${ark.feltHoyde} px `
           + `med A-knappen i ${ark.aHoyde} px`
       } finally {
