@@ -486,6 +486,30 @@
           "linejoin": "round"
         }
       },
+      "517": {
+        "label": "Fotballbane",
+        "$comment": "Lende-utvidelse: fotballbane (OSM leisure=pitch + sport=soccer/football), skilt ut av 513 som eget lag («Fotball- og skøytebaner», default PÅ). Gressgrønn flate med mørkere grønn kant — mettere enn vegetasjonsgrønt, så banen leses som en anlagt flate og ikke som eng.",
+        "fill": {
+          "color": "#a3d17f"
+        },
+        "stroke": {
+          "color": "#4e8a2d",
+          "widthMm": 0.14,
+          "linejoin": "round"
+        }
+      },
+      "518": {
+        "label": "Skøytebane",
+        "$comment": "Lende-utvidelse: skøytebane/ishall-flate (OSM leisure=ice_rink, eller pitch/track med sport=ice_skating/ice_hockey/bandy/speed_skating). Islys blå flate med blågrå kant — lysere og kaldere enn vann, så den ikke leses som et tjern.",
+        "fill": {
+          "color": "#e2f0f7"
+        },
+        "stroke": {
+          "color": "#5f8fb0",
+          "widthMm": 0.14,
+          "linejoin": "round"
+        }
+      },
       "514": {
         "label": "Flyplass",
         "$comment": "Norge-spesifikk ISOM-utvidelse for flyplass-areal (OSM aeroway=aerodrome/apron/runway/taxiway/helipad). Dempet, nøytral grå fyll — konvensjonen for paret/asfaltert flyplass-flate på topografiske kart — med litt mørkere grå omriss så flaten leses tydelig under stier/konturer/veier. Eget toggle-lag; rendres som bunn-areal sammen med idrettsanlegg/slalombakke.",
@@ -3119,6 +3143,22 @@
             "color": "#ae9347"
           }
         },
+        "517": {
+          "fill": {
+            "color": "#2f4b2a"
+          },
+          "stroke": {
+            "color": "#7fb36a"
+          }
+        },
+        "518": {
+          "fill": {
+            "color": "#2b4250"
+          },
+          "stroke": {
+            "color": "#8fb9d4"
+          }
+        },
         "514": {
           "fill": {
             "color": "#4f5357"
@@ -3490,6 +3530,22 @@
           }
         },
         "513": {
+          "fill": {
+            "color": "#f4dcab"
+          },
+          "stroke": {
+            "color": "#615d56"
+          }
+        },
+        "517": {
+          "fill": {
+            "color": "#f4dcab"
+          },
+          "stroke": {
+            "color": "#615d56"
+          }
+        },
+        "518": {
           "fill": {
             "color": "#f4dcab"
           },
@@ -3873,6 +3929,22 @@
             "color": "#a1a4ac"
           }
         },
+        "517": {
+          "fill": {
+            "color": "#172552"
+          },
+          "stroke": {
+            "color": "#a1a4ac"
+          }
+        },
+        "518": {
+          "fill": {
+            "color": "#172552"
+          },
+          "stroke": {
+            "color": "#a1a4ac"
+          }
+        },
         "514": {
           "fill": {
             "color": "#26292f"
@@ -4242,6 +4314,22 @@
           }
         },
         "513": {
+          "fill": {
+            "color": "#003439"
+          },
+          "stroke": {
+            "color": "#9ca7a8"
+          }
+        },
+        "517": {
+          "fill": {
+            "color": "#003439"
+          },
+          "stroke": {
+            "color": "#9ca7a8"
+          }
+        },
+        "518": {
           "fill": {
             "color": "#003439"
           },
@@ -4625,6 +4713,22 @@
             "color": "#aba39d"
           }
         },
+        "517": {
+          "fill": {
+            "color": "#4a2300"
+          },
+          "stroke": {
+            "color": "#aba39d"
+          }
+        },
+        "518": {
+          "fill": {
+            "color": "#4a2300"
+          },
+          "stroke": {
+            "color": "#aba39d"
+          }
+        },
         "514": {
           "fill": {
             "color": "#342e29"
@@ -5001,6 +5105,22 @@
             "color": "#a0a7a0"
           }
         },
+        "517": {
+          "fill": {
+            "color": "#073614"
+          },
+          "stroke": {
+            "color": "#a0a7a0"
+          }
+        },
+        "518": {
+          "fill": {
+            "color": "#073614"
+          },
+          "stroke": {
+            "color": "#a0a7a0"
+          }
+        },
         "514": {
           "fill": {
             "color": "#282d29"
@@ -5370,6 +5490,22 @@
           }
         },
         "513": {
+          "fill": {
+            "color": "#110d1f"
+          },
+          "stroke": {
+            "color": "#3a3941"
+          }
+        },
+        "517": {
+          "fill": {
+            "color": "#110d1f"
+          },
+          "stroke": {
+            "color": "#3a3941"
+          }
+        },
+        "518": {
           "fill": {
             "color": "#110d1f"
           },

@@ -37,6 +37,9 @@ export const LAYERS = [
   // fra ALL_LAYER_KEYS. En ny nøkkel som ikke står i DEFAULT_OFF_LAYERS er
   // dermed på overalt uten flere kallesteder.
   { key: 'kirkegard',  label: 'Kirkegård' },
+  // Fotball- og skøytebaner (517/518), skilt ut av «Idrettsanlegg» som eget
+  // lag. Default PÅ: banen er et landemerke, anlegget rundt er det ikke.
+  { key: 'baner',      label: 'Fotball- og skøytebaner' },
   { key: 'parkering',  label: 'Parkering' },
   { key: 'holdeplass', label: 'Holdeplass' },
   { key: 'bro',        label: 'Bro' },
@@ -131,6 +134,7 @@ export function kategoriForIsomKode(code) {
     case '511':                                  return 'heistrase'
     case '512':                                  return 'slalombakke'
     case '513':                                  return 'idrettsanlegg'
+    case '517': case '518':                     return 'baner'
     case '514':                                  return 'flyplass'
     case '516':                                  return 'kirkegard'
     case '515':                                  return 'tog'

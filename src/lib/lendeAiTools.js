@@ -1862,6 +1862,7 @@ const LAG_SYNONYMER = [
   [/^(ski(løyp|spor)|lysløyp|løyp|langrenn)/, 'lysloype'],
   [/^(ski)?heis|^skitrekk|^stolheis/, 'heistrase'],
   [/^(slal[aå]m|alpin|skibakke)/, 'slalombakke'],
+  [/^(fotball|kunstgress|skøyte|ishockey|isbane)/, 'baner'],
 ]
 
 export function losLagNokler(onsker, lag) {

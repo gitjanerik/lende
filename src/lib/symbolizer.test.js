@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import isomCatalog from './isomCatalog.json'
 import { buildPointSymbolDef, buildPatternDef, isOsmWaterSalty, isFlowingWaterArea, classifyToIsom, isTrailheadParking, buildIsomCss, isNationalPark, nationalParkFacts } from './symbolizer.js'
+import { kategoriForIsomKode } from './mapLayerCatalog.js'
 
 describe('isTrailheadParking — offentlig utfartsparkering vs. privat', () => {
   it('utfart-/tur-/friluft-navn markeres som utfartsparkering uansett access', () => {
@@ -122,6 +123,29 @@ describe('classifyToIsom — kirkegård (516)', () => {
     // den blir 521 her og får korset sitt (532) av mapBuilders egne
     // kirke-pass, ikke av klassifiseringen.
     expect(classifyToIsom({ type: 'way', tags: { building: 'church' } }).code).toBe('521')
+  })
+})
+
+describe('classifyToIsom — fotball- og skøytebaner (517/518)', () => {
+  const k = (tags, type = 'way') => classifyToIsom({ type, tags })?.code
+  it('fotballbane → 517, også i semikolon-liste', () => {
+    expect(k({ leisure: 'pitch', sport: 'soccer' })).toBe('517')
+    expect(k({ leisure: 'pitch', sport: 'football' })).toBe('517')
+    expect(k({ leisure: 'pitch', sport: 'athletics;soccer' })).toBe('517')
+  })
+  it('skøytebane → 518, og isen vinner over fotball', () => {
+    expect(k({ leisure: 'ice_rink' })).toBe('518')
+    expect(k({ leisure: 'pitch', sport: 'ice_hockey' })).toBe('518')
+    expect(k({ leisure: 'track', sport: 'speed_skating' })).toBe('518')
+    expect(k({ leisure: 'pitch', sport: 'soccer;bandy' })).toBe('518')
+  })
+  it('andre baner og noder blir ikke med', () => {
+    expect(k({ leisure: 'pitch', sport: 'tennis' })).toBe('513')
+    expect(k({ leisure: 'pitch', sport: 'soccer' }, 'node')).not.toBe('517')
+  })
+  it('lagene heter «baner»', () => {
+    expect(kategoriForIsomKode('517')).toBe('baner')
+    expect(kategoriForIsomKode('518')).toBe('baner')
   })
 })
 

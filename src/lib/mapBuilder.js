@@ -150,7 +150,7 @@ export function buildOverpassQuery(bbox, { timeoutS = 90, includeBuildings = tru
   relation["natural"="glacier"];
   node["natural"="glacier"]["name"];
 ${includeBuildings ? '  way["building"];' : ''}
-  way["leisure"~"^(park|pitch|playground|stadium|sports_centre|track|horse_racing)$"];
+  way["leisure"~"^(park|pitch|playground|stadium|sports_centre|track|horse_racing|ice_rink)$"];
   way["landuse"="cemetery"];
   way["amenity"="grave_yard"];
   relation["landuse"="cemetery"];
@@ -161,7 +161,7 @@ ${includeBuildings ? '  way["building"];' : ''}
   way["building"="stadium"];
   way["sport"="ski_jumping"];
   node["sport"="ski_jumping"];
-  relation["leisure"~"^(stadium|sports_centre|track|horse_racing|pitch)$"];
+  relation["leisure"~"^(stadium|sports_centre|track|horse_racing|pitch|ice_rink)$"];
   relation["landuse"="recreation_ground"];
   way["leisure"="nature_reserve"]["name"];
   way["boundary"="protected_area"]["protect_class"~"^(1|1a|1b|4)$"]["name"];
@@ -670,9 +670,11 @@ function unionByName(elements, project) {
 // 513 (idrettsanlegg: stadion/idrettsbane/travbane/hoppbakke/arena) rendres
 // samme sted — et bunn-areal med anleggets «baneform» som stier/konturer/
 // veier legger seg lesbart oppå. Eget toggle-lag («Idrettsanlegg»).
+// 517/518 (fotball- og skøytebane) rett etter 513, så banen ligger oppå
+// idrettsparken den står i.
 // 516 (kirkegård/gravplass) rendres i samme bunn-lag: den er en areal-feature
 // som vegetasjon, og stier, veier og konturer skal legge seg lesbart oppå.
-const GROUND_CODES = ['401', '403', '404', '406', '407', '408', '409', '410', '210', '512', '513', '514', '516']
+const GROUND_CODES = ['401', '403', '404', '406', '407', '408', '409', '410', '210', '512', '513', '517', '518', '514', '516']
 // Vann-stack: dybdeareal (Sjøkart 307, diskrete blå-bånd pr dybde) først,
 // så myr-pattern, så ISOM 303/301/302 (mer mettete blå overstyrer for navn-
 // gitte vann), så bekker.
@@ -785,7 +787,7 @@ export function clusterLandingssteder(placed, minSepM = 40) {
   return placed.filter((q, i) => q.code !== '550' || keep.has(i))
 }
 
-const POLYGON_CODES = new Set(['001', '401', '403', '404', '406', '407', '408', '409', '410', '210', '301', '302', '303', '307', '308', '309', '512', '513', '514', '516', '520', '521', '522', '551', '552', '556'])
+const POLYGON_CODES = new Set(['001', '401', '403', '404', '406', '407', '408', '409', '410', '210', '301', '302', '303', '307', '308', '309', '512', '513', '517', '518', '514', '516', '520', '521', '522', '551', '552', '556'])
 const LINE_CODES = new Set(['561', '304', '305', '501', '502', '503', '504', '505', '506', '507', '510', '511', '515', '525', '528', '201', '203', '101', '102', '103', '104'])
 
 /**

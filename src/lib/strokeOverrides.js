@@ -20,7 +20,7 @@ export const STROKE_GROUPS = Object.freeze([
   { id: 'stup',     label: 'Stup',                 codes: ['201', '203'] },
   { id: 'verne',    label: 'Naturreservat-omriss', codes: ['520'] },
   { id: 'bygg',     label: 'Store bygninger',      codes: ['521'] },
-  { id: 'bane',     label: 'Idrettsbaner',         codes: ['513'] },
+  { id: 'bane',     label: 'Idrettsbaner',         codes: ['513', '517', '518'] },
   { id: 'batrute',  label: 'Båtruter',              codes: ['561'] },
 ])
 

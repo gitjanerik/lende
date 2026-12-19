@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.63: Fotball- og skøytebaner som eget kartlag
+
+Fotballbaner (`leisure=pitch` + `sport=soccer/football`) og skøytebaner (`leisure=ice_rink`, eller bane med `sport=ice_skating/ice_hockey/bandy/speed_skating`) er skilt ut av «Idrettsanlegg» som eget lag, «Fotball- og skøytebaner», default PÅ i alle kartstiler og med teller i Detaljer-fana. Banen er et landemerke man orienterer etter, mens resten av anlegget er dekkende flate som de fleste stilene skjuler. Fotballbanen tegnes gressgrønn med mørkere kant, skøytebanen islys blå. Nye koder 517/518 ligger rett over 513 i bunn-laget. `ice_rink` er lagt til OSM-utvalget og kommer med i de bakte flisene ved neste månedlige bake; kart må bygges på nytt for å få laget.
+
+---
+
 ## 2026-12-19 — v9.0.62: NVE-raden i 3D kan lukkes
 
 Raden med NVE-målinger i innsjø-visningen har fått samme X som værraden og nordlyset. Et trykk tar den bort for resten av økta i 3D.
