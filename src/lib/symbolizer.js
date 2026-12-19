@@ -469,6 +469,22 @@ export function classifyToIsom(el) {
   if (el.type !== 'node' && (t.landuse === 'cemetery' || t.amenity === 'grave_yard')) {
     return { code: '516', cat: 'manmade' }
   }
+  // Fotball- og skøytebaner (517/518) skilles ut av idrettsanlegget som eget
+  // lag, default PÅ: banen er et landemerke man orienterer etter, mens resten
+  // av anlegget (parkering, haller, idrettspark-flata) er dekkende flate.
+  // Sjekkes FØR 513, ellers svelger leisure=pitch dem. `sport` kan være
+  // semikolon-liste («soccer;bandy»): skøyte vinner, fordi isen er det som
+  // ligger der om vinteren og fotballbanen er det den er resten av året.
+  {
+    const sporter = String(t.sport ?? '').split(';').map((x) => x.trim())
+    const erIs = sporter.some((x) => /^(ice_skating|ice_hockey|skating|speed_skating|bandy)$/.test(x))
+    if (el.type !== 'node' && (t.leisure === 'ice_rink' || ((t.leisure === 'pitch' || t.leisure === 'track') && erIs))) {
+      return { code: '518', cat: 'manmade' }
+    }
+    if (el.type !== 'node' && t.leisure === 'pitch' && sporter.some((x) => x === 'soccer' || x === 'football')) {
+      return { code: '517', cat: 'manmade' }
+    }
+  }
   // Idrettsanlegg (Norge-spesifikk ISOM-utvidelse 513): stadion, idrettspark,
   // idrettsbane, travbane, friidrettsbane, hoppbakke, arena. Markeres med
   // anleggets faktiske form («baneform») i en distinkt farge. Eget toggle-lag
