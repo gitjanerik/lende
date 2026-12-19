@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.55: Søket slår sammen navnevarianter og tåler skrivefeil
+
+Søket i kartet viste «Svarteputt» og «Svartputten» som to rader, fordi det bare fjernet treff med nøyaktig samme navn. Nå blir to vann innen 200 m med nesten samme navn (samme start, samme tall, liten redigeringsavstand) én rad med det offisielle N50/NVE-navnet og «Også kalt …» under, og søk på begge skrivemåtene finner den. Navnesøket tåler skrivefeil (én–to bokstaver i lengre ord), å/ø/æ skrevet som a/o/a og navn uten bindestrek. Treffene rangeres eksakt → starten av navnet → starten av et ord → inni → nesten likt, og nærmeste først innen hvert nivå. Navngitte vann viser «Tjern»/«Innsjø»/«Elv» og arealet i stedet for bare «Vann».
+
+---
+
 ## 2026-12-19 — v9.0.54: Svarteputt får ett navn, ikke to
 
 NVE har tjernet ved Dikemark som «Svarteputt», OSM som «Svartputten», og delbasseng-regelen fra v9.0.47 leste OSM-navnet som et eget delbasseng i NVE-flata — så begge navnene sto oppå hverandre. Et OSM-vann som dekker mer enn 70 % av kilde-flata er nå samme innsjø med en annen skrivemåte, ikke et delbasseng, og bare kildens navn vises. Dikemarkvannene (der OSM-vannene er 1–40 % av NVE-flata) er urørt.

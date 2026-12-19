@@ -308,6 +308,8 @@ function pushRaw(out, name, kind, pos, el, extra = {}) {
     // Rennende vann tegnet som flate (elv/kanal) — blå flate som en innsjø,
     // men ikke et vann i norsk forstand. Se isFlowingWaterArea i symbolizer.
     elv: extra.elv ?? false,
+    iso: extra.iso ?? null,
+    kilde: extra.kilde ?? null,
   })
 }
 
@@ -483,7 +485,9 @@ export function buildSearchIndex(svgEl) {
     // omtrent det minste vannet i kartet (v4.8.10-feilen).
     const areaM2 = categories?.includes('vann') ? namedPolygonAreaM2(p) : null
     const elv = categories?.includes('vann') && p.getAttribute?.('data-vanntype') === 'elv'
-    pushRaw(out, name, 'omrade', pos, p, { categories, areaM2, elv })
+    pushRaw(out, name, 'omrade', pos, p, {
+      categories, areaM2, elv, iso, kilde: p.getAttribute?.('data-src') ?? null,
+    })
   }
 
   // 3) Unavngitte ferskvann-polygoner (ISOM 301 + 302). Mapbuilder slår
@@ -651,6 +655,8 @@ export function buildSearchIndex(svgEl) {
       if (r.areaM2 != null && existing.areaM2 == null) existing.areaM2 = r.areaM2
       // Elv-flagget bor på polygonet, navnet på labelen — samme fletting.
       if (r.elv && !existing.elv) existing.elv = true
+      if (r.iso && !existing.iso) existing.iso = r.iso
+      if (r.kilde && !existing.kilde) existing.kilde = r.kilde
       continue
     }
     seen.set(key, r)
@@ -768,6 +774,160 @@ function medAvstand(r, senter) {
   return { ...r, avstandM: d, avstand: avstandKort(d) }
 }
 
+// ── Tolerant navnesøk og navnevarianter ──────────────────────────────────
+//
+// `losForm` er en grovere folding enn `foldName`: mellomrom og bindestrek
+// faller bort, og å/ø/æ kan skrives som a/o/a. «ramsasen» treffer da
+// «Rams-åsen» uten at noen må vite hvordan navnet er skrevet.
+export function losForm(folded) {
+  return String(folded ?? '')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/aa/g, 'a')
+    .replace(/oe/g, 'o')
+    .replace(/ae/g, 'a')
+}
+
+export function redigeringsavstand(a, b, tak = Infinity) {
+  if (a === b) return 0
+  if (Math.abs(a.length - b.length) > tak) return tak + 1
+  let forrige = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const rad = [i]
+    let min = i
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(forrige[j] + 1, rad[j - 1] + 1,
+        forrige[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+      rad.push(v)
+      if (v < min) min = v
+    }
+    if (min > tak) return tak + 1
+    forrige = rad
+  }
+  return forrige[b.length]
+}
+
+function skrivefeilTak(lengde) {
+  if (lengde >= 8) return 2
+  if (lengde >= 5) return 1
+  return 0
+}
+
+/**
+ * Hvor godt et navn treffer søket: 0 eksakt, 1 starten av navnet, 2 starten
+ * av et ord, 3 inni navnet, 4 nesten likt (skrivefeil). null = ikke treff.
+ * Navnevarianter (`aliaser`) teller som navnet selv.
+ */
+function navneTreff(r, q, ql) {
+  let best = null
+  for (const folded of [r.folded, ...(r.aliasFolded ?? [])]) {
+    const t = treffEttNavn(folded, q, ql)
+    if (t != null && (best == null || t < best)) best = t
+  }
+  return best
+}
+
+function treffEttNavn(folded, q, ql) {
+  if (folded === q) return 0
+  if (folded.startsWith(q)) return 1
+  const idx = folded.indexOf(q)
+  if (idx > 0 && /[^a-z0-9]/.test(folded[idx - 1])) return 2
+  if (idx >= 0) return 3
+  const los = losForm(folded)
+  if (!ql) return null
+  if (los.startsWith(ql)) return 1
+  if (los.includes(ql)) return 3
+  const tak = skrivefeilTak(ql.length)
+  if (!tak) return null
+  for (const ord of [los, ...folded.split(/[^a-z0-9]+/).map(losForm)]) {
+    if (!ord) continue
+    // Mot hele ordet («svarteputen» → «svarteputt») og mot starten av det,
+    // så et halvskrevet ord med en skrivefeil også treffer.
+    if (redigeringsavstand(ql, ord, tak) <= tak) return 4
+    if (ql.length >= 6 && ord.length > ql.length && redigeringsavstand(ql, ord.slice(0, ql.length), tak) <= tak) return 4
+  }
+  return null
+}
+
+// To vann-treff nærmere enn dette, med nesten samme navn, er ett vann med to
+// skrivemåter (Svarteputt i N50, Svartputten i OSM). To ulike vann med nesten
+// like navn ligger sjelden så tett — og må dessuten starte likt.
+export const VARIANT_RADIUS_M = 200
+
+function erNavngittVann(r) {
+  return r.kind !== 'vann-omrade' && !!r.categories?.includes('vann')
+}
+
+export function erNavnevariant(a, b) {
+  const la = losForm(a.folded), lb = losForm(b.folded)
+  if (la === lb) return true
+  // «Tjern 1» og «Tjern 2» er to tjern, ikke to skrivemåter.
+  if ((la.match(/\d+/g) ?? []).join() !== (lb.match(/\d+/g) ?? []).join()) return false
+  if (la.slice(0, 3) !== lb.slice(0, 3)) return false
+  const tak = Math.min(3, Math.max(1, Math.floor(Math.min(la.length, lb.length) * 0.3)))
+  return redigeringsavstand(la, lb, tak) <= tak
+}
+
+// Det offisielle navnet vinner: N50/NVE (Kartverket) foran OSM, så aktiv flis
+// foran naboflis (rikere oppføring), så det største arealet.
+function variantRang(r) {
+  return (r.kilde === 'n50' || r.kilde === 'nve' ? 0 : 4) +
+         (String(r.id).startsWith('nabo-') ? 2 : 0) +
+         (r.areaM2 != null ? 0 : 1)
+}
+
+/**
+ * Slå sammen navnevarianter av samme vann til ÉN oppføring med `aliaser`.
+ * Ren, og memoisert per indeks-array: indeksen er den samme mellom tastetrykk.
+ */
+const variantCache = new WeakMap()
+export function medNavnevarianter(index) {
+  if (!Array.isArray(index)) return []
+  const lagret = variantCache.get(index)
+  if (lagret) return lagret
+  const vann = index.filter(erNavngittVann)
+  const r2 = VARIANT_RADIUS_M ** 2
+  const fjernet = new Set()
+  const hoved = new Map()
+  for (let i = 0; i < vann.length; i++) {
+    const a = vann[i]
+    if (fjernet.has(a)) continue
+    const gruppe = [a]
+    for (let j = i + 1; j < vann.length; j++) {
+      const b = vann[j]
+      if (fjernet.has(b) || b.folded === a.folded) continue
+      if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 > r2) continue
+      if (!gruppe.some(g => erNavnevariant(g, b))) continue
+      gruppe.push(b)
+    }
+    if (gruppe.length < 2) continue
+    gruppe.sort((x, y) => variantRang(x) - variantRang(y))
+    const [forst, ...andre] = gruppe
+    for (const g of andre) fjernet.add(g)
+    const navn = [...new Set(andre.map(g => g.name).filter(n => foldName(n) !== forst.folded))]
+    hoved.set(forst, {
+      ...forst,
+      areaM2: forst.areaM2 ?? andre.find(g => g.areaM2 != null)?.areaM2 ?? null,
+      iso: forst.iso ?? andre.find(g => g.iso)?.iso ?? null,
+      aliaser: navn,
+      aliasFolded: navn.map(foldName),
+    })
+  }
+  const ut = fjernet.size || hoved.size
+    ? index.filter(r => !fjernet.has(r)).map(r => hoved.get(r) ?? r)
+    : index
+  variantCache.set(index, ut)
+  return ut
+}
+
+// Typen på raden: «Tjern»/«Innsjø»/«Elv» der flata er kjent, ellers kindens
+// merkelapp. Arealet står ved siden av for navngitte vann.
+function visning(r) {
+  if (!erNavngittVann(r)) return r
+  const type = r.elv ? 'Elv' : r.iso === '302' ? 'Tjern' : r.iso === '301' ? 'Innsjø' : r.label
+  const areal = r.elv ? '' : formatAreaShort(r.areaM2)
+  return { ...r, label: type, areal: areal.replace(/^~/, '').replace('.', ',') }
+}
+
 /**
  * Filtrer indeksen mot et søk. Returnerer maks `limit` treff.
  *
@@ -818,37 +978,36 @@ export function filterIndex(index, query, limit = 60, senter = null) {
   const effLimit = categoryTag != null ? Infinity : limit
   const out = []
   const seenIds = new Set()
-  for (const r of index) {
+  const ql = losForm(q)
+  for (const r of medNavnevarianter(index)) {
     // Kontur-deriverte høydepunkter er KUN for «topp»-fallbacken — de skal
     // aldri dukke opp i vanlig navne-/kategori-søk (de har syntetiske navn).
     if (r.kind === 'hoydepunkt') continue
-    const idx = r.folded.indexOf(q)
-    const nameMatch = idx >= 0
     const catMatch = categoryTag != null && r.categories && r.categories.includes(categoryTag)
-    if (!nameMatch && !catMatch) continue
+    let treff = catMatch ? 0 : navneTreff(r, q, ql)
+    if (treff == null) continue
     if (seenIds.has(r.id)) continue
     seenIds.add(r.id)
-    out.push(r)
+    out.push({ r, treff })
   }
-  // To-trinns sortering:
-  //   1. Navngitte først, alfabetisk (norsk collation — æøå sist).
-  //   2. Unavngitte vann-polygoner nederst, sortert etter areal desc
-  //      (største vann øverst i den gruppen). De har syntetiske «Innsjø/
-  //      Tjern uten navn (~X ha)»-navn som blander seg i alfabetisk
-  //      rekkefølge på en ulesbar måte — derfor er de skilt ut.
-  const ut = out.map(r => medAvstand(r, senter))
+  // Navngitte først, så de unavngitte vannene etter areal. Blant de
+  // navngitte: beste treff (eksakt, starten av navnet, starten av et ord,
+  // inni, nesten-likt), så nærmest, så alfabetisk.
+  const ut = out.map(({ r, treff }) => ({ ...visning(medAvstand(r, senter)), treff }))
   ut.sort((a, b) => {
     const aUnnamed = a.kind === 'vann-omrade' ? 1 : 0
     const bUnnamed = b.kind === 'vann-omrade' ? 1 : 0
     if (aUnnamed !== bUnnamed) return aUnnamed - bUnnamed
     if (aUnnamed) {
-      // Begge er unavngitte vann — sorter etter areal desc. Den står også når
-      // avstanden er kjent: et navnløst tjern velges på størrelse, ikke på navn.
+      // Et navnløst tjern velges på størrelse, ikke på navn eller avstand.
       const aArea = a.areaM2 ?? 0
       const bArea = b.areaM2 ?? 0
       if (aArea !== bArea) return bArea - aArea
-    } else if (a.avstandM != null && b.avstandM != null && a.avstandM !== b.avstandM) {
-      return a.avstandM - b.avstandM
+    } else {
+      if (a.treff !== b.treff) return a.treff - b.treff
+      if (a.avstandM != null && b.avstandM != null && a.avstandM !== b.avstandM) {
+        return a.avstandM - b.avstandM
+      }
     }
     return a.name.localeCompare(b.name, 'no')
   })

@@ -142,8 +142,12 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
                  avgjør hvilket «Vann» man vil ha. Det betyr det samme enten
                  kartet er én flis eller trettiseks, og lista er sortert på det. -->
             <div class="text-[10px] text-ink-4 uppercase tracking-wide">
-              {{ r.label }}<span v-if="r.ele != null"> · {{ r.ele }} moh</span><span
+              {{ r.label }}<span v-if="r.areal"> · <span class="normal-case">{{ r.areal }}</span></span><span
+                v-if="r.ele != null"> · {{ r.ele }} moh</span><span
                 v-if="r.avstand"> · {{ r.avstand }}</span>
+            </div>
+            <div v-if="r.aliaser?.length" class="text-[11px] text-ink-3 truncate">
+              Også kalt {{ r.aliaser.join(', ') }}
             </div>
             <div v-if="r.kind === 'parkering'" class="text-[10px] text-ink-4 leading-tight mt-0.5">
               * Navnet er utledet fra nærmeste sted, ikke et offisielt navn

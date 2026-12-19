@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseHTML } from 'linkedom'
 import {
-  filterIndex, foldName, elementPosition, dedupeHeightPoints, readPeakLabel,
+  filterIndex, medNavnevarianter, erNavnevariant, foldName, elementPosition, dedupeHeightPoints, readPeakLabel,
   buildSearchIndex, avstandKort,
 } from './useMapSearch.js'
 
@@ -317,8 +317,9 @@ describe('useMapSearch', () => {
         // sorteres på høyde i topp-modus — her er det rein alfabetisk liste.
         const results = filterIndex(idx, 'top')
         expect(results.map(r => r.name)).toContain('Storetoppen')
-        // Ikke høyde-sortert:
-        expect(results[0].name).toBe('Lavtoppen')   // alfabetisk først
+        // Ikke høyde-sortert: navn som STARTER med søket først, så alfabetisk.
+        expect(results[0].name).toBe('Topp')
+        expect(results[1].name).toBe('Lavtoppen')
       })
 
       it('faller tilbake til kontur-høydepunkter når kartet mangler ekte topper', () => {
@@ -663,5 +664,56 @@ describe('avstandKort', () => {
     expect(avstandKort(null)).toBe('')
     expect(avstandKort(NaN)).toBe('')
     expect(avstandKort(undefined)).toBe('')
+  })
+})
+
+describe('søk som tåler skrivemåter, og navnevarianter av samme vann', () => {
+  const e = (id, name, x, y, ekstra = {}) => ({
+    id, name, folded: foldName(name), kind: 'omrade', label: 'Vann', x, y,
+    categories: ['vann'], areaM2: 27000, iso: '302', ...ekstra,
+  })
+
+  it('Svarteputt (N50) og Svartputten (OSM) blir én rad med begge navnene', () => {
+    const idx = [e('a', 'Svartputten', 0, 0, { kilde: 'osm' }), e('b', 'Svarteputt', 10, 8, { kilde: 'n50' })]
+    const ut = filterIndex(idx, 'svart')
+    expect(ut.map(r => r.name)).toEqual(['Svarteputt'])
+    expect(ut[0].aliaser).toEqual(['Svartputten'])
+    expect(filterIndex(idx, 'svartputten').map(r => r.name)).toEqual(['Svarteputt'])
+  })
+
+  it('ulike vann slås ikke sammen: langt fra hverandre, ulik start eller ulikt tall', () => {
+    const idx = [
+      e('a', 'Holmevannet', 0, 0), e('b', 'Holmenvannet', 5000, 0),
+      e('c', 'Nordvannet', 0, 100), e('d', 'Sørvannet', 0, 150),
+      e('f', 'Tjern 1', 300, 300), e('g', 'Tjern 2', 310, 300),
+    ]
+    expect(medNavnevarianter(idx)).toHaveLength(6)
+    expect(erNavnevariant(idx[0], idx[1])).toBe(true)
+  })
+
+  it('treffer skrivefeil, å skrevet som a og navn uten bindestrek', () => {
+    const idx = [e('a', 'Svarteputt', 0, 0), e('b', 'Rams-åsen', 0, 0, { categories: null })]
+    expect(filterIndex(idx, 'svarteputen').map(r => r.name)).toEqual(['Svarteputt'])
+    expect(filterIndex(idx, 'ramsasen').map(r => r.name)).toEqual(['Rams-åsen'])
+    expect(filterIndex(idx, 'xyz')).toEqual([])
+  })
+
+  it('rangerer eksakt > starten > ordstart > inni, før avstand', () => {
+    const idx = [
+      e('a', 'Storvannet', 0, 0), e('b', 'Vannet', 900, 0), e('c', 'Lille Vannkollen', 10, 0),
+      e('d', 'Grunnvannet', 5, 0),
+    ]
+    const ut = filterIndex(idx, 'vannet', 60, { x: 0, y: 0 })
+    expect(ut.map(r => r.name)).toEqual(['Vannet', 'Storvannet', 'Grunnvannet'])
+    expect(filterIndex(idx, 'vannk', 60, { x: 0, y: 0 }).map(r => r.name)).toEqual(['Lille Vannkollen'])
+  })
+
+  it('raden sier Tjern/Innsjø og arealet', () => {
+    const [r] = filterIndex([e('a', 'Svarteputt', 0, 0)], 'svarte')
+    expect(r.label).toBe('Tjern')
+    expect(r.areal).toBe('3 ha')
+    const [s] = filterIndex([e('b', 'Storen', 0, 0, { iso: '301', areaM2: 1_500_000 })], 'storen')
+    expect(s.label).toBe('Innsjø')
+    expect(s.areal).toBe('1,5 km²')
   })
 })
