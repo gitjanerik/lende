@@ -2735,16 +2735,6 @@ function onShortcutAnnotering() {
 function onShortcut3d() {
   openExplore3d()
 }
-// Info om stedet: åpne kontekst/info-arket på kartets senter (supplement til
-// long-press). openContextMenuAt tar skjerm-koordinater.
-function onShortcutInfo() {
-  const el = wrapperRef.value
-  if (!el) return
-  const r = el.getBoundingClientRect()
-  infoTipRequested.value = true
-  openContextMenuAt(r.left + r.width / 2, r.top + r.height / 2)
-}
-
 // ── Snarvei-rekkefølgen ───────────────────────────────────────────────────
 // Brukerens egen sortering, persistert. Den betyr noe: raden viser så mange
 // funksjoner som får plass på skjermen og legger resten bak nedtrekket, så
@@ -2807,7 +2797,6 @@ const SNARVEI_HANDLING = {
   annotering: () => onShortcutAnnotering(),
   sporing: () => onShortcutSporing(),
   stier: () => apneLagret(),
-  info: () => onShortcutInfo(),
   // DEN ENE SNARVEIEN SOM IKKE ÅPNER EN FUNKSJON (v7.6.0). Skillet mellom
   // funksjon og innstilling står fortsatt — skuffen bærer bare innstillinger —
   // men VEIEN dit er nå raden og ikke et tannhjul i topprada. `openDrawer`
@@ -3009,42 +2998,11 @@ function onSnarveiFlytt(synligNy) {
   settSnarveiRekkefolge(flettSynligRekkefolge(snarveiRekkefolge.value, synligNy))
 }
 
-// Long-press er lite oppdagbart. Vis et blått tips øverst i info-arket når det
-// åpnes via Info-snarveien — men IKKE ved faktisk long-press (da kan brukeren
-// det allerede). infoTipRequested settes kun av snarveien og nullstilles så
-// snart en kart-gest (mulig long-press) starter.
-//
-// TIPSET KAN MINIMERES, IKKE LUKKES (v6.3.12). Det var dismissible, og et trykk
-// på X-en gjorde det borte for alltid — også for den som bare ville ha det unna
-// akkurat da. Nå legges det sammen til én linje, og tilstanden huskes: den som
-// har lest det ser en tynn stripe, og den som vil lese igjen har den ett trykk
-// unna. Snarveien er dessuten den ENESTE veien til tipset, så «for alltid» var
-// nettopp den avgjørelsen brukeren ikke kunne angre.
-const INFO_TIP_MIN_KEY = 'lende-info-tips-minimert'
-// Den gamle nøkkelen betydde «avvist». Den leses fortsatt som «start sammenlagt»
-// (og skrives aldri mer): den som allerede har lukket tipset skal ikke få det i
-// ansiktet igjen fordi vi endret mening om knappen.
-const INFO_TIP_GAMMEL_KEY = 'lende-info-longpress-tip-seen'
-const infoTipMinimized = ref(false)
-try {
-  const lagret = localStorage.getItem(INFO_TIP_MIN_KEY)
-  infoTipMinimized.value = lagret !== null
-    ? lagret === '1'
-    : localStorage.getItem(INFO_TIP_GAMMEL_KEY) === '1'
-} catch { /* privat modus — tipset står åpent, og det er den trygge siden */ }
-const infoTipRequested = ref(false)
-const showInfoTip = computed(() => infoTipRequested.value && contextMenuOpen.value)
-function toggleInfoTip() {
-  infoTipMinimized.value = !infoTipMinimized.value
-  try { localStorage.setItem(INFO_TIP_MIN_KEY, infoTipMinimized.value ? '1' : '0') } catch {}
-}
 function onMapPointerDownLongPress(e) {
   merkTappStart(e)
-  infoTipRequested.value = false
   onPointerDownLongPress(e)
 }
 function onMapContextMenuEvent(e) {
-  infoTipRequested.value = false
   onContextMenuEvent(e)
 }
 function onRemoveVia(i) {
@@ -4540,15 +4498,30 @@ onUnmounted(() => {
       :on-place-annotation-from-context="onPlaceAnnotationFromContext"
       :on-apne-eksternt-kart="onApneEksterntKart"
       :chat-aktiv="lendeChatEnabled"
-      :on-chat="openChat"
-      :show-info-tip="showInfoTip"
-      :info-tip-minimized="infoTipMinimized"
-      :toggle-info-tip="toggleInfoTip" />
+      :on-chat="openChat" />
 
-    <!-- Tegnforklaring (v7.8.13): «Hjelp»-snarveien. Samme skall og samme
-         innhold som hovedmenyen hadde, nå over kartet det gjelder. -->
-    <AppModal :open="visTegnforklaring" title="Tegnforklaring"
+    <!-- Info-snarveien (id `hjelp`): tegnforklaringen, med veien til «Om Lende»
+         øverst — panelet er stedet man slår opp i når man lurer på noe. -->
+    <AppModal :open="visTegnforklaring" title="Info"
               @close="visTegnforklaring = false">
+      <div class="px-4 pt-4">
+        <button type="button" data-info-om
+                class="w-full min-h-11 px-4 py-2.5 rounded-xl flex items-center gap-3 text-left
+                       bg-ink/5 border border-ink/10 text-ink active:scale-[0.99] transition
+                       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aksent-400"
+                @click="visTegnforklaring = false; router.push({ name: 'om' })">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0 text-ink-3" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>
+            <circle cx="12" cy="8" r="0.6" fill="currentColor"/>
+          </svg>
+          <span class="flex-1 min-w-0 font-semibold">Om Lende</span>
+          <svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0 text-ink-4" fill="none" stroke="currentColor"
+               stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 6 15 12 9 18"/>
+          </svg>
+        </button>
+      </div>
       <LegendContent />
     </AppModal>
 

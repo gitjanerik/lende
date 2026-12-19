@@ -110,7 +110,6 @@ export const SNARVEIER = [
   // fortsatt `stier` (v9.0.43), så lagrede rekkefølger står. Seks tegn er det
   // ene bestilte unntaket fra femtegnsregelen over.
   { id: 'stier',      label: 'Lagret', aria: 'Lagret i kartet', kunEgne: true },
-  { id: 'info',       label: 'Info',  aria: 'Informasjon om stedet' },
   // NATT ER EN VEKSEL, OG DEN VISER HANDLINGEN OG IKKE TILSTANDEN (v7.8.6):
   // står kartet lyst heter den «Natt» med en måne, står det mørkt heter den
   // «Dag» med en sol. Derfor bærer den ingen `aktiv`/`aria-pressed` — ordet og
@@ -123,7 +122,11 @@ export const SNARVEIER = [
   // den forklarer ikke er synlig, og fire trykk unna symbolet man lurer på.
   // NEST SIST, rett foran «Valg», av samme grunn som «Valg» er sist: det er noe
   // man slår opp i når man har stoppet, ikke noe man rekker etter mens man går.
-  { id: 'hjelp',      label: 'Hjelp', aria: 'Tegnforklaring' },
+  //
+  // «INFO» FRA v9.0.52: Info-snarveien (punkt-arket på kartets senter) er
+  // borte — long-press gjør det samme — og navnet gikk hit. Id-en står, så
+  // lagrede rekkefølger beholder plassen. Panelet har «Om Lende» øverst.
+  { id: 'hjelp',      label: 'Info',  aria: 'Info og tegnforklaring' },
   { id: 'innstillinger', label: 'Valg', aria: 'Valg' },
   // LENDE-CHATTEN ER EN SNARVEI IGJEN (v7.8.17), og den er den ENESTE som
   // ikke finnes for alle: `kunChat` er samme port som Lende-FAB-en hadde —
@@ -134,7 +137,9 @@ export const SNARVEIER = [
   // spørsmål til Lende er det samme slaget: man skriver ikke en setning mens
   // man går. Knappen nede til høyre er borte med den, og kompassnåla har rykket
   // ned i hjørnet den etterlot (KompassKnapp.vue).
-  { id: 'chat',       label: 'Lende', aria: 'Spør Lende om kartet', kunChat: true },
+  // Etiketten er «Chat» fra v9.0.52: «Lende» er appens navn og sa ikke hva
+  // knappen gjør.
+  { id: 'chat',       label: 'Chat',  aria: 'Spør Lende om kartet', kunChat: true },
 ]
 
 export const STANDARD_REKKEFOLGE = SNARVEIER.map(s => s.id)

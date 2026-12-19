@@ -494,47 +494,6 @@ const SJEKKER = [
     },
   },
   {
-    // v6.5.78: Tips-stripa i punkt-arket er en ekte <details>. Vue eier
-    // tilstanden (den bor i localStorage), <details> eier sin egen `open` — og
-    // to eiere av samme sannhet er nettopp der en toggle-løkke oppstår. Sjekken
-    // TRYKKER på stripa og krever at begge sidene snudde, og at det bare skjedde
-    // én gang.
-    navn: 'Tips-stripa i punkt-arket åpner og lukker som en disclosure',
-    domene: 'ContextMenuSheet',
-    async kjør(page) {
-      await page.evaluate(() => localStorage.removeItem('lende-info-tips-minimert'))
-      await klikkSnarvei(page, 'info')
-      await page.waitForTimeout(500)
-      const tips = page.locator('details:has(summary span:text-is("Tips"))').first()
-      if (!(await tips.count())) throw new Error('Tips-stripa kom ikke fram i punkt-arket')
-      const les = () => page.evaluate(() => {
-        const d = [...document.querySelectorAll('details')]
-          .find((el) => el.querySelector('summary')?.textContent.trim() === 'Tips')
-        return { open: !!d?.open, lagret: localStorage.getItem('lende-info-tips-minimert') }
-      })
-      const feil = []
-      const før = await les()
-      if (!før.open) feil.push('stripa sto sammenlagt uten at noe var lagret')
-      await tips.locator('summary').click()
-      await page.waitForTimeout(200)
-      const etter = await les()
-      if (etter.open) feil.push('trykket lukket ikke stripa')
-      if (etter.lagret !== '1') feil.push(`Vue-tilstanden fulgte ikke med (lagret=${etter.lagret})`)
-      await tips.locator('summary').click()
-      await page.waitForTimeout(200)
-      const igjen = await les()
-      if (!igjen.open) feil.push('trykk nummer to åpnet ikke igjen')
-      if (igjen.lagret !== '0') feil.push(`lagret verdi ble ikke satt tilbake (${igjen.lagret})`)
-
-      // NØYTRAL TILSTAND: lukk arket og fjern nøkkelen igjen.
-      await page.locator('button[aria-label="Lukk"]').first().click()
-      await page.waitForTimeout(300)
-      await page.evaluate(() => localStorage.removeItem('lende-info-tips-minimert'))
-      if (feil.length) throw new Error(feil.join(' | '))
-      return 'åpner, lukker og holder Vue-tilstanden i takt'
-    },
-  },
-  {
     // v5.23.0: kartstil-velgeren er den ENE kontrollen som setter hele
     // uttrykket. Sjekken TRYKKER på den (ikke bare leter etter markup) og
     // verifiserer at BÅDE paletten og lagene flyttet seg — en knapp som bare
@@ -1608,7 +1567,7 @@ const SJEKKER = [
     //   • at tema-velgeren står på KARTETS tema og ikke på «light». Sjekken
     //     slår på «Natt» først, nettopp fordi det er den stillingen der en
     //     fastlåst lys tegnforklaring forklarer noe annet enn det man ser.
-    navn: 'Hjelp-snarveien åpner tegnforklaringen i kartets eget tema',
+    navn: 'Info-snarveien åpner tegnforklaringen i kartets eget tema',
     domene: 'MapView (SNARVEI_HANDLING.hjelp) + LegendContent',
     async kjør(page) {
       await lukkDrawer(page)
@@ -1622,6 +1581,9 @@ const SJEKKER = [
       await klikkSnarvei(page, 'hjelp')
       const velger = page.locator('select[aria-label="Tema for tegnforklaringen"]')
       if (!(await velger.count())) throw new Error('tegnforklaringen åpnet ikke')
+      if (!(await page.locator('[data-info-om]').count())) {
+        throw new Error('Info-panelet mangler «Om Lende»-knappen øverst')
+      }
       const valgt = await velger.inputValue()
       if (valgt !== 'dark') {
         throw new Error(`tegnforklaringen sto på «${valgt}» mens kartet var mørkt`)
@@ -2416,10 +2378,11 @@ const SJEKKER = [
       // (v7.8.21) og det samme punktet havnet på kartet under. En sjekk som
       // sikter på noe den ikke kan se, måler noe annet enn den tror.
       //
-      // «Info» ligger i rad én og åpner et ark vi kan se; drar vi fra den og
-      // arket likevel dukker opp, har slop-en sviktet. Posisjonen VERIFISERES
-      // mot gitterets klippekant, så feilen ikke kan komme tilbake i stillhet.
-      const ID = 'info'
+      // «Mål» ligger i rad én og åpner et ark vi kan se (Info-snarveien er
+      // borte fra v9.0.52); drar vi fra den og arket likevel dukker opp, har
+      // slop-en sviktet. Posisjonen VERIFISERES mot gitterets klippekant, så
+      // feilen ikke kan komme tilbake i stillhet.
+      const ID = 'maaling'
       const boks = await page.locator(`[data-snarvei-id="${ID}"]`).boundingBox()
       if (!boks) throw new Error(`fant ingen «${ID}»-snarvei å dra fra`)
       const klipp = await page.locator('.snarvei-rad').boundingBox()
@@ -2444,6 +2407,8 @@ const SJEKKER = [
       const arkÅpent = () => page.evaluate(() =>
         [...document.querySelectorAll('.drawer-shell')].some((e) => e.offsetParent))
       const lukkArk = async () => {
+        const avslutt = page.locator('[aria-label="Avslutt måling"]')
+        if (await avslutt.count()) { await avslutt.first().click(); await page.waitForTimeout(300) }
         await page.keyboard.press('Escape').catch(() => {})
         await page.waitForTimeout(400)
         if (await arkÅpent()) {
@@ -3074,7 +3039,7 @@ const SJEKKER = [
         }
       })
 
-      await klikkSnarvei(page, 'info')
+      await apnePunktArk(page)
       await page.waitForTimeout(700)
       await page.waitForFunction(() => {
         const b = [...document.querySelectorAll('button')]
@@ -7983,7 +7948,7 @@ const SJEKKER = [
 
         // Punkt-arket skal åpne MED innhold i liggende, der maksimert er den
         // eneste stillingen.
-        await klikkSnarvei(p2, 'info')
+        await apnePunktArk(p2)
         await p2.waitForTimeout(500)
         const punkt = await p2.evaluate(() => {
           const lukk = [...document.querySelectorAll('button')].find((b) =>
@@ -9320,6 +9285,20 @@ async function lukkSnarveiRad(page) {
 // ID OG IKKE ETIKETT (v7.6.0): etikettene er kortformer nå («Mål», «Merk»,
 // «Spor», «GPS»), og de er valgt for å spare kolonnebredde — ikke for å være
 // stabile testankere. `data-snarvei-id` er kontrakten.
+// PUNKT-ARKET PÅ KARTETS SENTER. Info-snarveien gjorde dette fram til v9.0.52;
+// nå går vi samme vei som et hold i kartet: `contextmenu` på kart-SVG-en.
+async function apnePunktArk(page) {
+  await page.evaluate(() => {
+    const mål = document.querySelector('svg.isom-map')
+    const r = mål.getBoundingClientRect()
+    mål.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true, cancelable: true,
+      clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+    }))
+  })
+  await page.waitForTimeout(400)
+}
+
 async function klikkSnarvei(page, id) {
   await apneSnarveiRad(page)
   const knapp = page.locator(`[data-snarvei-id="${id}"]`)
