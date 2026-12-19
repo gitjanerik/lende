@@ -8,14 +8,16 @@
 
 import { terrainFloorY } from './cameraRigs.js'
 
-// Mørket mettes ved 150 m, og taket er lavt med vilje: man dykker for å se
-// formen på bunnen og berget som reiser seg, og ekte vann er svart lenge før
-// 288 m (Tyrifjorden) og 514 m (Hornindalsvatnet).
+// Mørket mettes ved 150 m, og taket er lavt med vilje (v9.0.61: 0,3 → 0,12):
+// man dykker for å se vannet, formen på bunnen og berget som reiser seg. Ekte
+// vann er svart lenge før 288 m (Tyrifjorden), men da ser man ingenting.
 export const MORKE_METNING_M = 150
-export const MORKE_TAK = 0.3
+export const MORKE_TAK = 0.12
 
-const GRUNN_FARGE = [0x4f, 0x9f, 0xdc]
-const DYP_FARGE = [0x1d, 0x56, 0x84]
+// Grønnblått, som en norsk innsjø — ikke havblått. Det dype er fortsatt lyst
+// nok til at fjellet over flata leses mot det.
+const GRUNN_FARGE = [0x6a, 0xc0, 0xc8]
+const DYP_FARGE = [0x2c, 0x7a, 0x92]
 
 /** 0–1: hvor «dypt» det kjennes ut ved d meter (logaritmisk, mettet). */
 export function dybdeGrad(d) {
@@ -23,7 +25,7 @@ export function dybdeGrad(d) {
   return Math.min(1, Math.log1p(d) / Math.log1p(MORKE_METNING_M))
 }
 
-/** Mørke-overleggets alfa ved d meter. 5 m ≈ 0,11, 30 m ≈ 0,21, 150 m+ = 0,3. */
+/** Mørke-overleggets alfa ved d meter. 5 m ≈ 0,04, 30 m ≈ 0,08, 150 m+ = 0,12. */
 export function undervannsMorke(d) {
   return MORKE_TAK * dybdeGrad(d)
 }
@@ -44,8 +46,8 @@ export function undervannsFarge(d) {
  */
 export function undervannsDis(d, avstandTilFlate) {
   const k = dybdeGrad(d)
-  const sideveis = 700 - 450 * k
-  return { near: 4, far: Math.max(sideveis, 2.5 * Math.max(0, avstandTilFlate) + 300) }
+  const sideveis = 1100 - 500 * k
+  return { near: 10, far: Math.max(sideveis, 2.5 * Math.max(0, avstandTilFlate) + 400) }
 }
 
 // Lyset kommer fra nordvest i 45°, som relieffet på kartet.

@@ -17,8 +17,8 @@ const bunn = {
 describe('mørket', () => {
   it('er null i overflata og mettes ved taket, ikke svart', () => {
     expect(undervannsMorke(0)).toBe(0)
-    expect(undervannsMorke(5)).toBeCloseTo(0.107, 2)
-    expect(undervannsMorke(30)).toBeCloseTo(0.206, 2)
+    expect(undervannsMorke(5)).toBeCloseTo(0.043, 2)
+    expect(undervannsMorke(30)).toBeCloseTo(0.082, 2)
     expect(undervannsMorke(288)).toBe(MORKE_TAK)
     expect(undervannsMorke(514)).toBe(MORKE_TAK)
     expect(MORKE_TAK).toBeLessThan(0.7)
@@ -31,14 +31,14 @@ describe('mørket', () => {
     }
   })
   it('fargen går fra grunn til dyp blå', () => {
-    expect(undervannsFarge(0)).toBe(0x4f9fdc)
-    expect(undervannsFarge(1000)).toBe(0x1d5684)
+    expect(undervannsFarge(0)).toBe(0x6ac0c8)
+    expect(undervannsFarge(1000)).toBe(0x2c7a92)
   })
   it('disen lar flata skimtes uansett dybde', () => {
     const { far } = undervannsDis(288, 600)
     expect(far).toBeGreaterThan(600)
-    expect(undervannsDis(0, 0).far).toBe(700)
-    expect(undervannsDis(150, 0).far).toBe(300)
+    expect(undervannsDis(0, 0).far).toBe(1100)
+    expect(undervannsDis(150, 0).far).toBe(600)
   })
 })
 

@@ -376,6 +376,10 @@ gjennom flata i første bilde. (2) Disen, bakgrunnen og himmelens synlighet eies
 ville et værbytte ha skrudd disen tilbake midt i dykket. (3) Mørket er et
 CSS-overlegg i Viewer3D og ikke en lysmodell, med tak på `MORKE_TAK`. Ekte vann
 er svart lenge før 288 m, men da ser man ingenting.
+**Disen på terrenget regner bare VANN-strekningen (v9.0.61):** `vannDis` i
+sceneCore bytter ut `fog_fragment` og ganger dybden med andelen av sikt-linja
+under flata, så land over vannet står klart sett nedenfra. Strandlinja er
+utenfor disen under vann, og natthimmelen skjules der.
 Bunnen må skyggelegges av relieffet (`bunnRelieff`, v8.0.25). Terrenget er
 `MeshBasicMaterial` uten lys, så med bare dybdetoning er bunnen en jevn gradient
 uten form. Dykketuren (`dykkeTur` + `bratteVegg`) er steg i den samme
