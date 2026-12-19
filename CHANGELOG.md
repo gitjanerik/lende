@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.60: Søketipset tilbake som i v9.0.58
+
+Endringen i v9.0.59 er tatt tilbake etter ønske: tipset står uten «Tips:»-prefiks, og «Flere søkeord» er igjen en egen knapp under tipset.
+
+---
+
 ## 2026-12-19 — v9.0.59: Søketipset med «Tips:» og «Flere søkeord» som lenke
 
 Søketipset starter med «Tips:» i fet skrift, og «Flere søkeord» er en lenke i slutten av tipset i stedet for en egen knapp under det. Den utfoldede lista har overskriften «Søkeord:» og en «Færre»-lenke under. Panelet blir lavere, og tipset leses som én setning.
