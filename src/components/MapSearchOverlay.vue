@@ -99,25 +99,29 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
            :style="{ zoom: uiTextScale }">
         <div v-if="!query && tips" data-sok-tips class="px-4 py-4 text-[12px] text-ink-4 leading-relaxed">
           <p v-if="!visAlleTips">
+            <strong class="font-semibold text-ink-2">Tips:</strong>
             Skriv <button type="button" @click="emit('update:query', tips.ord)"
                           class="font-semibold text-ink-2 underline decoration-ink/30 underline-offset-2
                                  active:text-ink">{{ tips.ord }}</button> {{ tips.tekst }}.
+            <button v-if="alleTips.length > 1" type="button" data-sok-tips-flere
+                    :aria-expanded="false" @click="visAlleTips = true"
+                    class="underline decoration-ink/30 underline-offset-2 text-ink-3 active:text-ink">Flere søkeord</button>
           </p>
-          <ul v-else data-sok-tips-alle class="space-y-1.5">
-            <li v-for="t in alleTips" :key="t.ord" class="flex gap-2">
-              <span aria-hidden="true">•</span>
-              <span>
-                <button type="button" @click="emit('update:query', t.ord)"
-                        class="font-semibold text-ink-2 underline decoration-ink/30 underline-offset-2
-                               active:text-ink">{{ t.ord }}</button> {{ t.tekst }}
-              </span>
-            </li>
-          </ul>
-          <button v-if="alleTips.length > 1" type="button" data-sok-tips-flere
-                  :aria-expanded="visAlleTips" @click="visAlleTips = !visAlleTips"
-                  class="mt-2 -ml-1 px-1 py-1 text-[11px] font-semibold text-ink-3 active:text-ink">
-            {{ visAlleTips ? 'Færre' : 'Flere søkeord' }}
-          </button>
+          <template v-else>
+            <p class="mb-1.5"><strong class="font-semibold text-ink-2">Søkeord:</strong></p>
+            <ul data-sok-tips-alle class="space-y-1.5">
+              <li v-for="t in alleTips" :key="t.ord" class="flex gap-2">
+                <span aria-hidden="true">•</span>
+                <span>
+                  <button type="button" @click="emit('update:query', t.ord)"
+                          class="font-semibold text-ink-2 underline decoration-ink/30 underline-offset-2
+                                 active:text-ink">{{ t.ord }}</button> {{ t.tekst }}
+                </span>
+              </li>
+            </ul>
+            <button type="button" data-sok-tips-flere :aria-expanded="true" @click="visAlleTips = false"
+                    class="mt-2 underline decoration-ink/30 underline-offset-2 text-ink-3 active:text-ink">Færre</button>
+          </template>
         </div>
         <!-- Overskrift for kart-treffene, symmetrisk med «Andre steder i
              Norge:» under — gjør det tydelig at dette er treff INNE i det
