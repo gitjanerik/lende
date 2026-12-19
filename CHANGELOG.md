@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.57: Søketips, «Flere søkeord» og lister for kulturminner, NVE og natur
+
+Søkepanelet viser nå ett søketips når det åpnes, et nytt hver gang, og «Flere søkeord» lister alle søkeordene kartet har innhold for — et tips om en liste som ville vært tom vises aldri. Tre nye lister: «kultur» (kulturminner og fredede kulturminner på kartet), «nve» (NVEs målestasjoner) og «natur» (naturreservater, biotopvern og nasjonalparker); lag-markørene leses når søket åpnes, så et lag som er slått på siden sist kommer med. Kartnavnet nederst heter «Dette kartet» og vises bare mens søkefeltet er tomt, så det verken hopper med trefflista eller tar plass fra tastaturet. Forklaringen på utledede parkeringsnavn står én gang under lista i stedet for på hver rad.
+
+---
+
 ## 2026-12-19 — v9.0.56: Kartnavnet står nederst i søkepanelet
 
 Søkefeltet og X-en står nå øverst i søkepanelet, så panelet åpner med fokus på søket. Kartnavnet har flyttet til bunnen av panelet med ledeteksten «Lagret kart» (var «Turkart»), litt mindre skrift og en egen, svakt lysere flate med kraftigere kant mot treffene over. Blyanten for å gi kartet nytt navn følger med. Røyk-sjekken måler rekkefølgen i panelet i stedet for piksel-avstander, så den holder også ved 200 % tekst.

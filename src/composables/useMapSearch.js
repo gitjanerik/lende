@@ -1,5 +1,7 @@
 import { ref, computed, shallowRef } from 'vue'
 import { lesSpokelsesNavn, readPeakLabel, NUMERIC_RE } from '../lib/kartNavn.js'
+import { parkCoversBbox } from '../lib/nasjonalparkData.js'
+import { wgs84ToSvg } from '../lib/utm.js'
 
 // readPeakLabel bodde her til v5.19.x. Den flyttet til lib/kartNavn.js fordi
 // spøkelses-lesingen trenger den også, og re-eksporteres for de som allerede
@@ -79,6 +81,60 @@ const CATEGORY_ALIASES = {
   'parkering': 'parkering',
   'utfartsparkering': 'parkering',
   'utfart':  'parkering',
+  'kultur': 'kultur',
+  'kulturminne': 'kultur',
+  'kulturminner': 'kultur',
+  'nve': 'nve',
+  'maalestasjon': 'nve',
+  'maalestasjoner': 'nve',
+  'vannstasjon': 'nve',
+  'vannstasjoner': 'nve',
+  'natur': 'natur',
+  'naturvern': 'natur',
+  'verneomraade': 'natur',
+  'verneomraader': 'natur',
+  'naturreservat': 'natur',
+  'nasjonalpark': 'natur',
+}
+
+/**
+ * Søketipsene når panelet åpnes. Ett vises om gangen, og bare for en liste som
+ * faktisk har innhold i kartet — et tips om målestasjoner i et kart uten dem
+ * er et løfte som gir en tom liste.
+ */
+export const SOK_TIPS = [
+  { kategori: 'vann', ord: 'vann', tekst: 'for å se alle innsjøer og tjern i kartet' },
+  { kategori: 'parkering', ord: 'parkering', tekst: 'for å liste utfartsparkeringene' },
+  { kategori: 'topp', ord: 'topp', tekst: 'for kartets ti høyeste punkter' },
+  { kategori: 'kultur', ord: 'kultur', tekst: 'for å liste kulturminnene i kartet' },
+  { kategori: 'nve', ord: 'nve', tekst: 'for NVEs målestasjoner for vannføring og vannstand' },
+  { kategori: 'natur', ord: 'natur', tekst: 'for naturreservater, nasjonalparker og andre verneområder' },
+]
+
+export function tilgjengeligeTips(index) {
+  const har = new Set()
+  for (const r of index ?? []) {
+    for (const k of r.categories ?? []) har.add(k)
+    if (r.kind === 'peak' || r.kind === 'hoydepunkt') har.add('topp')
+  }
+  return SOK_TIPS.filter(t => har.has(t.kategori))
+}
+
+/** Et tilfeldig tips, men ikke det samme som sist når det finnes andre. */
+export function velgTips(tips, sist, tilfeldig = Math.random) {
+  if (!tips?.length) return null
+  const kandidater = tips.length > 1 ? tips.filter(t => t.ord !== sist) : tips
+  return kandidater[Math.floor(tilfeldig() * kandidater.length)] ?? kandidater[0]
+}
+
+// «Snøheim naturreservat» → «Naturreservat». Navnet bærer verneformen i OSM.
+export function verneformFor(navn) {
+  const n = foldName(navn)
+  if (n.includes('nasjonalpark')) return 'Nasjonalpark'
+  if (n.includes('landskapsvern')) return 'Landskapsvernområde'
+  if (/biotop|plantefred|dyrefred|fuglefred/.test(n)) return 'Biotopvern'
+  if (n.includes('naturminne')) return 'Naturminne'
+  return 'Naturreservat'
 }
 
 // Spesial-søkeord for «kartets høyeste punkter». Eksakt-match (etter folding)
@@ -298,7 +354,7 @@ function pushRaw(out, name, kind, pos, el, extra = {}) {
     name,
     folded: foldName(name),
     kind,
-    label: labelFor(kind),
+    label: extra.label ?? labelFor(kind),
     x: pos.x,
     y: pos.y,
     el,
@@ -451,6 +507,10 @@ export function buildSearchIndex(svgEl) {
     // selv om søkeordet ikke står i navnet.
     let categories = null
     if (kind === 'vann-navn') categories = ['vann']
+    if (kind === 'naturreservat-navn') {
+      pushRaw(out, name, kind, pos, t, { categories: ['natur'], label: verneformFor(name) })
+      continue
+    }
     pushRaw(out, name, kind, pos, t, { categories })
   }
 
@@ -664,6 +724,76 @@ export function buildSearchIndex(svgEl) {
   return Array.from(seen.values())
 }
 
+// Markørene i de runtime-tegnede lagene står i `translate(x,y)` på gruppa.
+function markorPosisjon(svgEl, g) {
+  const own = parseTranslate(g.getAttribute('transform'))
+  if (!own) return null
+  const [dx, dy] = ancestorTranslate(g, svgEl)
+  return { x: own[0] + dx, y: own[1] + dy }
+}
+
+/**
+ * Søkeindeks for LAGENE som ikke er navn i arket: kulturminner (innbakte og
+ * fredede), NVEs målestasjoner og nasjonalparker. De to første er markører som
+ * tegnes etter at kartet er lastet, så indeksen leses når søket ÅPNES — det
+ * som vises da, er det man finner. Nasjonalparkene tegnes aldri; punktet er
+ * kartets midte når parken dekker den, ellers et grensepunkt inne i arket.
+ *
+ * @param {Element} svgEl aktiv flis' `<svg>`
+ * @param {Array} parker   hele park-datasettet (loadNasjonalparker), med ringer
+ * @param {object} meta    kartets meta (bbox, widthM, heightM, projeksjon)
+ */
+export function buildLagSearchIndex(svgEl, parker = [], meta = null) {
+  const out = []
+  const marker = (sel, navnFor, label, kategori) => {
+    for (const g of svgEl?.querySelectorAll?.(sel) ?? []) {
+      if (g.closest('#ghost-tiles')) continue
+      const pos = markorPosisjon(svgEl, g)
+      if (!pos) continue
+      pushRaw(out, navnFor(g), kategori, pos, null, { categories: [kategori], label, idPrefix: 'lag-' })
+    }
+  }
+  marker('[data-kulturminne-id]', g => g.getAttribute('data-tittel') || 'Kulturminne', 'Kulturminne', 'kultur')
+  marker('[data-fredet-id]',
+    g => g.getAttribute('data-navn') || g.getAttribute('data-kategori-label') || 'Fredet kulturminne',
+    'Fredet kulturminne', 'kultur')
+  marker('[data-hydro-station-id]', g => g.getAttribute('data-navn') || 'Målestasjon', 'Målestasjon', 'nve')
+  if (meta?.bbox && meta.widthM && parker?.length) {
+    for (const park of parker) {
+      if (!parkCoversBbox(park, meta.bbox)) continue
+      const pos = parkPunkt(park, meta)
+      if (!pos) continue
+      const navn = /nasjonalpark/i.test(park.navn) ? park.navn : `${park.navn} nasjonalpark`
+      pushRaw(out, navn, 'natur', pos, null, { categories: ['natur'], label: 'Nasjonalpark', idPrefix: 'lag-' })
+    }
+  }
+  return out
+}
+
+function parkPunkt(park, meta) {
+  const { bbox } = meta
+  const midt = [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2]
+  if (park.rings.some(r => punktIRing(r, midt))) return wgs84ToSvg(midt[1], midt[0], meta)
+  let best = null, bestD = Infinity
+  for (const ring of park.rings) {
+    for (const [lon, lat] of ring) {
+      if (lon < bbox.west || lon > bbox.east || lat < bbox.south || lat > bbox.north) continue
+      const d = (lon - midt[0]) ** 2 + (lat - midt[1]) ** 2
+      if (d < bestD) { bestD = d; best = [lon, lat] }
+    }
+  }
+  return best ? wgs84ToSvg(best[1], best[0], meta) : null
+}
+
+function punktIRing(ring, [x, y]) {
+  let inne = false
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j]
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inne = !inne
+  }
+  return inne
+}
+
 /**
  * Søkeindeks for NABOFLISENE — resten av arket brukeren har bygd rundt seg.
  *
@@ -697,6 +827,9 @@ export function buildNaboSearchIndexFraNavn(navn) {
       extra.ele = n.ele
     } else if (kind === 'vann-navn') {
       extra.categories = ['vann']
+    } else if (kind === 'naturreservat-navn') {
+      extra.categories = ['natur']
+      extra.label = verneformFor(n.name)
     }
     pushRaw(out, n.name, kind, { x: n.x, y: n.y }, null, extra)
   }
@@ -1049,6 +1182,7 @@ export function useMapSearch({ senter } = {}) {
   // muterer enkeltelementer — sparer Vue for deep-tracking.
   const index = shallowRef([])       // aktiv flis — også navn-LOD-ens budsjett
   const naboIndex = shallowRef([])   // resten av arket — kun søk
+  const lagIndex = shallowRef([])    // kulturminner, målestasjoner, nasjonalparker
   const query = ref('')
 
   function rebuild(svgEl) {
@@ -1068,14 +1202,25 @@ export function useMapSearch({ senter } = {}) {
     return naboIndex.value.length
   }
 
+  function rebuildLag(svgEl, parker, meta) {
+    lagIndex.value = buildLagSearchIndex(svgEl, parker, meta)
+    return lagIndex.value.length
+  }
+
   function clear() {
     query.value = ''
   }
 
   // Det søket faktisk filtrerer mot. Naboflisene er IKKE i `index` — se
   // notatet øverst i fila om hvorfor de to må holdes fra hverandre.
-  const arkIndex = computed(() => slaaSammenArkIndeks(index.value, naboIndex.value))
+  const arkIndex = computed(() => {
+    const ark = slaaSammenArkIndeks(index.value, naboIndex.value)
+    return lagIndex.value.length ? [...ark, ...lagIndex.value] : ark
+  })
   const results = computed(() => filterIndex(arkIndex.value, query.value, 60, senter?.value ?? null))
 
-  return { query, results, index, naboIndex, arkIndex, rebuild, rebuildNabo, rebuildNaboFraNavn, clear }
+  return {
+    query, results, index, naboIndex, lagIndex, arkIndex,
+    rebuild, rebuildNabo, rebuildNaboFraNavn, rebuildLag, clear,
+  }
 }

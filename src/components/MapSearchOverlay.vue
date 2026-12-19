@@ -19,6 +19,10 @@ const props = defineProps({
   kartNavn: { type: String, default: '' },
   /** Innebygde demokart kan ikke døpes om, og får ingen blyant. */
   kanGiNavn: { type: Boolean, default: false },
+  /** Ett søketips om gangen ({ ord, tekst }), bare for lister kartet har. */
+  tips: { type: Object, default: null },
+  /** Alle søkeordene kartet har innhold for — listen bak «Flere». */
+  alleTips: { type: Array, default: () => [] },
 })
 const emit = defineEmits([
   'update:query', 'update:activeIndex',
@@ -26,8 +30,10 @@ const emit = defineEmits([
 ])
 
 const inputRef = ref(null)
+const visAlleTips = ref(false)
 watch(() => props.open, (isOpen) => {
   if (isOpen) nextTick(() => inputRef.value?.focus())
+  visAlleTips.value = false
 })
 
 // Tale-til-tekst for kart-søket. Skjules der nettleseren mangler støtte
@@ -91,11 +97,27 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
       </div>
       <div class="flex-1 overflow-y-auto" id="mapsearch-results" role="listbox"
            :style="{ zoom: uiTextScale }">
-        <div v-if="!query"
-             class="px-4 py-4 text-[11px] text-ink-4 leading-relaxed">
-          Skriv «vann» for å se alle innsjøer i utsnittet.
-          Skriv «parkering» for å liste utfartsparkeringene.
-          Skriv «topp» for kartets ti høyeste punkter.
+        <div v-if="!query && tips" data-sok-tips class="px-4 py-4 text-[12px] text-ink-4 leading-relaxed">
+          <p v-if="!visAlleTips">
+            Skriv <button type="button" @click="emit('update:query', tips.ord)"
+                          class="font-semibold text-ink-2 underline decoration-ink/30 underline-offset-2
+                                 active:text-ink">{{ tips.ord }}</button> {{ tips.tekst }}.
+          </p>
+          <ul v-else data-sok-tips-alle class="space-y-1.5">
+            <li v-for="t in alleTips" :key="t.ord" class="flex gap-2">
+              <span aria-hidden="true">•</span>
+              <span>
+                <button type="button" @click="emit('update:query', t.ord)"
+                        class="font-semibold text-ink-2 underline decoration-ink/30 underline-offset-2
+                               active:text-ink">{{ t.ord }}</button> {{ t.tekst }}
+              </span>
+            </li>
+          </ul>
+          <button v-if="alleTips.length > 1" type="button" data-sok-tips-flere
+                  :aria-expanded="visAlleTips" @click="visAlleTips = !visAlleTips"
+                  class="mt-2 -ml-1 px-1 py-1 text-[11px] font-semibold text-ink-3 active:text-ink">
+            {{ visAlleTips ? 'Færre' : 'Flere søkeord' }}
+          </button>
         </div>
         <!-- Overskrift for kart-treffene, symmetrisk med «Andre steder i
              Norge:» under — gjør det tydelig at dette er treff INNE i det
@@ -128,15 +150,16 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
             <div v-if="r.aliaser?.length" class="text-[11px] text-ink-3 truncate">
               Også kalt {{ r.aliaser.join(', ') }}
             </div>
-            <div v-if="r.kind === 'parkering'" class="text-[10px] text-ink-4 leading-tight mt-0.5">
-              * Navnet er utledet fra nærmeste sted, ikke et offisielt navn
-            </div>
           </div>
           <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 text-ink-4 shrink-0" fill="none"
                stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
         </button>
+        <p v-if="results.some(r => r.kind === 'parkering')" data-parkering-fotnote
+           class="px-4 pt-2 pb-3 text-[10px] text-ink-4 leading-snug">
+          * Navnet på en utfartsparkering er utledet fra nærmeste sted, ikke et offisielt navn.
+        </p>
 
         <!-- Andre steder (Kartverket SSR + OSM) — vises ALLTID under kart-
              treffene, ikke bare ved null treff: at søkeordet også finnes i
@@ -176,13 +199,14 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
         </template>
       </div>
       <!-- KARTNAVNET står NEDERST (v9.0.56), så søkefeltet og X-en er det
-           første man ser. Egen flate og kraftigere kant mot treffene: det er
-           en opplysning om kartet, ikke et treff. Navnet trunkeres ikke. -->
-      <div v-if="kartNavn" data-kartnavn-rad
+           første man ser, og BARE mens feltet er tomt (v9.0.57): mens man
+           skriver, hopper raden med trefflista og tar plass fra tastaturet.
+           Egen flate og kraftigere kant: det er en opplysning, ikke et treff. -->
+      <div v-if="kartNavn && !query" data-kartnavn-rad
            class="shrink-0 pl-4 pr-2 pt-2 pb-2.5 flex items-center gap-2 border-t-2 border-ink/15 bg-ink/5"
            :style="{ zoom: uiTextScale }">
         <div class="flex-1 min-w-0">
-          <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-4 leading-tight">Lagret kart</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-ink-4 leading-tight">Dette kartet</div>
           <div data-kartnavn class="text-[13px] font-semibold text-ink-2 leading-snug break-words">{{ kartNavn }}</div>
         </div>
         <button v-if="kanGiNavn" type="button" @click="emit('giNavn')"

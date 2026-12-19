@@ -8358,6 +8358,23 @@ const SJEKKER = [
         }
         const ved100 = await mål()
         kontroller(ved100, 'ved 100 %')
+        if (!(await page.locator('[data-sok-tips]').count())) {
+          throw new Error('søkepanelet viser ikke et søketips når feltet er tomt')
+        }
+        const flere = page.locator('[data-sok-tips-flere]')
+        if (await flere.count()) {
+          await flere.click()
+          const punkter = await page.locator('[data-sok-tips-alle] li').count()
+          if (punkter < 2) throw new Error(`«Flere søkeord» viste ${punkter} punkt(er)`)
+          await flere.click()
+        }
+        await page.locator('[role="combobox"]').fill('vann')
+        await page.waitForTimeout(200)
+        if (await page.locator('[data-kartnavn-rad]').count()) {
+          throw new Error('kartnavnet står igjen mens man skriver — det skal bare vises med tomt felt')
+        }
+        await page.locator('[role="combobox"]').fill('')
+        await page.locator('[data-kartnavn-rad]').waitFor({ state: 'visible', timeout: 5_000 })
         await page.locator('button[aria-label="Lukk søk"]').click()
 
         await settSkala(2)

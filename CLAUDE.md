@@ -2899,7 +2899,7 @@ fordi du finner et spor. **Det som står igjen, og hvorfor:**
 - **`/rute` og `/ruteplanlegger` som redirect til forsiden**, og boot-hooken
   kjenner bare `lende-last-mode = 'kart'` — en lagret `'rute'` lander på «/».
 
-**KARTNAVNET BOR NEDERST I SØKEPANELET (fra v9.0.56, ledetekst «Lagret kart»)** (`data-kartnavn-rad` i
+**KARTNAVNET BOR NEDERST I SØKEPANELET (fra v9.0.56), «Dette kartet», og vises bare med tomt søkefelt (v9.0.57)** (`data-kartnavn-rad` i
 `MapSearchOverlay`, med blyanten som åpner rename-arket). Det er noe man slår
 opp, ikke noe man leser mens man går, og pilla lå over den delen av kartet man
 oftest ser mot. Søkefeltet har ikke lupe-ikon: knappen man nettopp trykket på

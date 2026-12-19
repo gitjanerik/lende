@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseHTML } from 'linkedom'
 import {
-  filterIndex, medNavnevarianter, erNavnevariant, foldName, elementPosition, dedupeHeightPoints, readPeakLabel,
+  filterIndex, medNavnevarianter, erNavnevariant, tilgjengeligeTips, velgTips, verneformFor, buildLagSearchIndex, foldName, elementPosition, dedupeHeightPoints, readPeakLabel,
   buildSearchIndex, avstandKort,
 } from './useMapSearch.js'
 
@@ -715,5 +715,47 @@ describe('søk som tåler skrivemåter, og navnevarianter av samme vann', () => 
     const [s] = filterIndex([e('b', 'Storen', 0, 0, { iso: '301', areaM2: 1_500_000 })], 'storen')
     expect(s.label).toBe('Innsjø')
     expect(s.areal).toBe('1,5 km²')
+  })
+})
+
+describe('søketips og lag-listene (kultur, nve, natur)', () => {
+  it('tipser bare om lister kartet har innhold for', () => {
+    const idx = [
+      { categories: ['vann'] }, { categories: ['kultur'] }, { kind: 'peak', categories: ['topp'] },
+    ]
+    expect(tilgjengeligeTips(idx).map(t => t.ord)).toEqual(['vann', 'topp', 'kultur'])
+    expect(tilgjengeligeTips([]).length).toBe(0)
+  })
+
+  it('velger et annet tips enn sist når det finnes flere', () => {
+    const tips = [{ ord: 'vann' }, { ord: 'nve' }]
+    expect(velgTips(tips, 'vann', () => 0.99).ord).toBe('nve')
+    expect(velgTips(tips, 'nve', () => 0).ord).toBe('vann')
+    expect(velgTips([{ ord: 'vann' }], 'vann').ord).toBe('vann')
+    expect(velgTips([], null)).toBeNull()
+  })
+
+  it('verneformen leses av navnet', () => {
+    expect(verneformFor('Snøheim naturreservat')).toBe('Naturreservat')
+    expect(verneformFor('Østmarka landskapsvernområde')).toBe('Landskapsvernområde')
+    expect(verneformFor('Kjerringholmen fuglefredningsområde')).toBe('Biotopvern')
+  })
+
+  it('leser kulturminner, fredede og målestasjoner fra markørene, men ikke fra nabofliser', () => {
+    const { document } = parseHTML(`<svg>
+      <g data-kulturminne-id="1" data-tittel="Gravhaug" transform="translate(100,200)"></g>
+      <g id="fredet"><g data-fredet-id="2" data-navn="Kirkeruin" transform="translate(5,6)"></g></g>
+      <g data-hydro-station-id="12.3" data-navn="Fiskum" transform="translate(50,60)"></g>
+      <g id="ghost-tiles"><g data-kulturminne-id="9" data-tittel="Spøkelse" transform="translate(1,1)"></g></g>
+    </svg>`)
+    const svg = document.querySelector('svg')
+    const idx = buildLagSearchIndex(svg)
+    expect(idx.map(r => [r.name, r.label, r.categories[0], r.x, r.y])).toEqual([
+      ['Gravhaug', 'Kulturminne', 'kultur', 100, 200],
+      ['Kirkeruin', 'Fredet kulturminne', 'kultur', 5, 6],
+      ['Fiskum', 'Målestasjon', 'nve', 50, 60],
+    ])
+    expect(filterIndex(idx, 'kultur').map(r => r.name).sort()).toEqual(['Gravhaug', 'Kirkeruin'])
+    expect(filterIndex(idx, 'nve').map(r => r.name)).toEqual(['Fiskum'])
   })
 })
