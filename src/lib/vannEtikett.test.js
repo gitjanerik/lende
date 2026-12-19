@@ -59,6 +59,12 @@ describe('delvannNavn — navn på delbasseng i en kilde-flate med annet navn', 
     expect(delvannNavn([a], [], [kilde])).toEqual([])
   })
 
+  it('samme innsjø med annen skrivemåte er ikke et delbasseng', () => {
+    const k = { ...kilde, tags: { natural: 'water', navn: 'Svarteputt' } }
+    const a = osm(5, 'Svartputten', rekt(10.001, 59.001, 10.099, 59.099))
+    expect(delvannNavn([a], [], [k])).toEqual([])
+  })
+
   it('rører ikke vann som ble beholdt, eller som ligger utenfor kilden', () => {
     const beholdt = osm(3, 'Tjernet', rekt(10.02, 59.02, 10.03, 59.03))
     const utenfor = osm(4, 'Fjerntjern', rekt(11, 59, 11.01, 59.01))

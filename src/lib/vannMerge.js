@@ -200,6 +200,8 @@ const ringArealM2 = (pts) => {
   return Math.abs(a) / 2 * k * 111320
 }
 
+const SAMME_VANN_ANDEL = 0.7
+
 function delvannNode(el, p) {
   const tags = el.tags
   const ytre = el.geometry ??
@@ -230,7 +232,9 @@ export function delvannNavn(osm, beholdt, kilder) {
   const kildeRinger = []
   for (const k of kilder ?? []) {
     const navn = normNavn(k.tags)
-    for (const ring of ytreRinger([k])) kildeRinger.push({ ring, navn })
+    for (const ring of ytreRinger([k])) {
+      kildeRinger.push({ ring, navn, areal: ringArealM2(ring.map(([lon, lat]) => ({ lon, lat }))) })
+    }
   }
   if (!kildeRinger.length) return []
   const ut = []
@@ -254,6 +258,9 @@ export function delvannNavn(osm, beholdt, kilder) {
       if (!hoved.has(kilde)) hoved.set(kilde, node)
       continue
     }
+    // Dekker OSM-vannet nesten hele flata, er det samme innsjø med en annen
+    // skrivemåte (Svarteputt/Svartputten), ikke et delbasseng.
+    if (Number(node.tags['lende:arealM2']) > SAMME_VANN_ANDEL * kilde.areal) continue
     sett.add(navn)
     medDelvann.add(kilde)
     ut.push(node)

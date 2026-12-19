@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.54: Svarteputt får ett navn, ikke to
+
+NVE har tjernet ved Dikemark som «Svarteputt», OSM som «Svartputten», og delbasseng-regelen fra v9.0.47 leste OSM-navnet som et eget delbasseng i NVE-flata — så begge navnene sto oppå hverandre. Et OSM-vann som dekker mer enn 70 % av kilde-flata er nå samme innsjø med en annen skrivemåte, ikke et delbasseng, og bare kildens navn vises. Dikemarkvannene (der OSM-vannene er 1–40 % av NVE-flata) er urørt.
+
+---
+
 ## 2026-12-19 — v9.0.53: Verkensvannet står i sitt eget basseng
 
 NVE leverer Dikemarkvannene som én innsjø med navnet «Verkensvannet», og navnet ble satt i bassengpunktet for hele flata — som havnet i Ulvenvannets del, oppå Ulvenvannet-navnet og med høyden to ganger. Når en kilde-flate har navngitte delbasseng fra OSM, flyttes nå kildens eget navn til OSM-vannet med samme navn (`lende:delvann = hoved` fra `delvannNavn`, brukt av `mapBuilder`), så hvert av de fire navnene står i sin egen del. Flater uten delbasseng er urørt.
