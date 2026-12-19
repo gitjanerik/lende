@@ -915,6 +915,8 @@ const vaer = ref(null)
 let vaerHentet = false
 
 const innsjoNveRaa = ref(null)
+// X-en i NVE-raden, som værradens: gjelder resten av økta i 3D.
+const nveAvvist = ref(false)
 const innsjoNve = computed(() => {
   const r = innsjoNveRaa.value
   if (!r) return null
@@ -1837,10 +1839,10 @@ function branchLabel(opt, i) {
           <Tour3dVaerRad :vaer="vaer" @lukk="vaerAvvist = true"/>
         </div>
       </div>
-      <div v-else-if="phase === 'ready' && innsjoModus && innsjoNve && !walking && !stjernemodus && !dykker"
+      <div v-else-if="phase === 'ready' && innsjoModus && innsjoNve && !nveAvvist && !walking && !stjernemodus && !dykker"
            class="relative z-10 px-3 mt-2">
         <div class="flex justify-center" :style="{ zoom: uiTextScale }">
-          <Tour3dInnsjoNve :data="innsjoNve"/>
+          <Tour3dInnsjoNve :data="innsjoNve" @lukk="nveAvvist = true"/>
         </div>
       </div>
 
