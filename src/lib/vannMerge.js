@@ -200,6 +200,23 @@ const ringArealM2 = (pts) => {
   return Math.abs(a) / 2 * k * 111320
 }
 
+function delvannNode(el, p) {
+  const tags = el.tags
+  const ytre = el.geometry ??
+    el.members?.filter(m => m.role === 'outer' || !m.role)
+      .sort((a, b) => (b.geometry?.length ?? 0) - (a.geometry?.length ?? 0))[0]?.geometry
+  // Midt i bassenget, ikke i tyngdepunktet. Lengdegradene skaleres så
+  // avstandene er like i begge akser.
+  const k = Math.cos(p[1] * Math.PI / 180)
+  const bp = ytre?.length >= 3 ? bassengPunkt(ytre.map(g => [g.lon * k, g.lat])) : null
+  const sted = bp ? [bp.x / k, bp.y] : p
+  return {
+    type: 'node', id: `delvann-${el.id}`, lon: sted[0], lat: sted[1],
+    tags: { 'lende:delvann': 'yes', name: String(tags.name ?? tags.navn).trim(),
+            'lende:arealM2': String(Math.round(ringArealM2(ytre))) },
+  }
+}
+
 /**
  * Navn på DELBASSENG. Kilden kan levere flere navngitte vann som én flate med
  * ett navn: NVE har Verkensvannet, Ulvenvannet og Svinesjøen på Dikemark som
@@ -218,6 +235,8 @@ export function delvannNavn(osm, beholdt, kilder) {
   if (!kildeRinger.length) return []
   const ut = []
   const sett = new Set()
+  const hoved = new Map()
+  const medDelvann = new Set()
   for (const el of osm ?? []) {
     if (igjen.has(el) || el.type === 'node') continue
     const tags = el.tags ?? {}
@@ -229,21 +248,23 @@ export function delvannNavn(osm, beholdt, kilder) {
     const p = elementRepPoint(el)
     if (!p) continue
     const kilde = kildeRinger.find(k => pointInRing(p[0], p[1], k.ring))
-    if (!kilde || kilde.navn === navn) continue
+    if (!kilde) continue
+    const node = delvannNode(el, p)
+    if (kilde.navn === navn) {
+      if (!hoved.has(kilde)) hoved.set(kilde, node)
+      continue
+    }
     sett.add(navn)
-    const ytre = el.geometry ??
-      el.members?.filter(m => m.role === 'outer' || !m.role)
-        .sort((a, b) => (b.geometry?.length ?? 0) - (a.geometry?.length ?? 0))[0]?.geometry
-    // Midt i bassenget, ikke i tyngdepunktet. Lengdegradene skaleres så
-    // avstandene er like i begge akser.
-    const k = Math.cos(p[1] * Math.PI / 180)
-    const bp = ytre?.length >= 3 ? bassengPunkt(ytre.map(g => [g.lon * k, g.lat])) : null
-    const sted = bp ? [bp.x / k, bp.y] : p
-    ut.push({
-      type: 'node', id: `delvann-${el.id}`, lon: sted[0], lat: sted[1],
-      tags: { 'lende:delvann': 'yes', name: String(tags.name ?? tags.navn).trim(),
-              'lende:arealM2': String(Math.round(ringArealM2(ytre))) },
-    })
+    medDelvann.add(kilde)
+    ut.push(node)
+  }
+  // Kildens eget navn står ellers i bassengpunktet for HELE flata, som i et
+  // sammenhengende basseng kan ligge i et av delbassengene (Dikemarkvannene:
+  // «Verkensvannet» oppå «Ulvenvannet»). mapBuilder flytter det hit.
+  for (const [kilde, node] of hoved) {
+    if (!medDelvann.has(kilde)) continue
+    node.tags['lende:delvann'] = 'hoved'
+    ut.push(node)
   }
   return ut
 }

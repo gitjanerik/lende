@@ -46,10 +46,17 @@ describe('delvannNavn — navn på delbasseng i en kilde-flate med annet navn', 
     const a = osm(1, 'Verkensvannet', rekt(10.01, 59.01, 10.03, 59.03))
     const b = osm(2, 'Ulvenvannet', rekt(10.06, 59.06, 10.08, 59.08))
     const ut = delvannNavn([a, b], [], [kilde])
-    expect(ut.map(e => e.tags.name)).toEqual(['Ulvenvannet'])
+    expect(ut.map(e => e.tags.name)).toEqual(['Ulvenvannet', 'Verkensvannet'])
+    expect(ut.map(e => e.tags['lende:delvann'])).toEqual(['yes', 'hoved'])
+    expect(ut[1].lon).toBeLessThan(10.03)
     expect(ut[0].type).toBe('node')
     expect(ut[0].lon).toBeGreaterThan(10.06)
     expect(Number(ut[0].tags['lende:arealM2'])).toBeGreaterThan(1e5)
+  })
+
+  it('kildens eget navn flyttes bare når flata har delbasseng', () => {
+    const a = osm(1, 'Verkensvannet', rekt(10.01, 59.01, 10.03, 59.03))
+    expect(delvannNavn([a], [], [kilde])).toEqual([])
   })
 
   it('rører ikke vann som ble beholdt, eller som ligger utenfor kilden', () => {
