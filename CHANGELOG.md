@@ -1,3 +1,9 @@
+## 2026-12-19 — v9.0.53: Verkensvannet står i sitt eget basseng
+
+NVE leverer Dikemarkvannene som én innsjø med navnet «Verkensvannet», og navnet ble satt i bassengpunktet for hele flata — som havnet i Ulvenvannets del, oppå Ulvenvannet-navnet og med høyden to ganger. Når en kilde-flate har navngitte delbasseng fra OSM, flyttes nå kildens eget navn til OSM-vannet med samme navn (`lende:delvann = hoved` fra `delvannNavn`, brukt av `mapBuilder`), så hvert av de fire navnene står i sin egen del. Flater uten delbasseng er urørt.
+
+---
+
 ## 2026-12-19 — v9.0.52: Ryddigere snarveier — Chat, Info og nye ikoner
 
 Snarveien «Lende» heter «Chat», og «Hjelp» heter «Info» med i-ikon. Info-panelet har fått en «Om Lende»-knapp øverst, over tegnforklaringen. Den gamle Info-snarveien (punkt-arket på kartets senter) er fjernet — et hold i kartet gjør det samme — og med den long-press-tipset, som bare kunne nås derfra. En lagret rekkefølge mister id-en `info` av seg selv. «Runde» har fått pila snudd så den peker mot kl. 12, og «Merk» har et stempel i stedet for blyanten.

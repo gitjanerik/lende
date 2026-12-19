@@ -2054,6 +2054,13 @@ export function buildSvg(elements, bbox, options = {}) {
   // Skipped for saltvann (303 ≈ 0) og myr (308/309).
   const MIN_AREA = 1500
   const lakeLabels = []
+  const hovedPunkt = new Map()
+  for (const el of elements) {
+    if (el.type === 'node' && el.tags?.['lende:delvann'] === 'hoved') {
+      const p = project(el.lat, el.lon)
+      hovedPunkt.set(el.tags.name, [p.x, p.y])
+    }
+  }
 
   // Sample DEM ved et punkt i bbox-relativt koord-rom — samme som
   // `project()` returnerer (x ∈ [0, widthM], y ∈ [0, heightM] med y=0
@@ -2218,6 +2225,8 @@ export function buildSvg(elements, bbox, options = {}) {
       // uten fallback fikk de ingen vann-navn-tekst, og navn-LOD-en toglet i
       // stedet selve polygonet (se applyNameLOD i MapView).
       const name = (el.tags?.name ?? el.tags?.navn ?? '').trim()
+      const hp = name && outerRingSvg && hovedPunkt.get(name)
+      if (hp && iVann(hp, outerRingSvg, hullSvg)) centroid = { x: hp[0], y: hp[1] }
       // Saltvann uten navn er ikke verdt å rendre (brukeren ser jo at
       // det er sjø). Innsjøer uten navn kan likevel ha elev som info.
       if (isSeawater && !name) continue
