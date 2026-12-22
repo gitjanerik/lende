@@ -234,6 +234,22 @@ export class VirtuellArk {
     this.totalt += flis.blader.length
   }
 
+  /** Tar en flis ut av indeksen. Kalleren fjerner flisas rot fra dokumentet. */
+  fjern(id) {
+    const flis = this.fliser.get(id)
+    if (!flis) return false
+    this.fliser.delete(id)
+    for (const b of flis.blader) {
+      if (!b.montert) continue
+      b.montert = false
+      this.montert.delete(b)
+    }
+    this.totalt -= flis.blader.length
+    this.tre.clear()
+    for (const f of this.fliser.values()) this.tre.load(f.blader)
+    return true
+  }
+
   /**
    * @param {Set<string>} synlige  lag-nøkler som er på
    * @param {Iterable<string>} kjente  nøklene vi styrer — andre grupper beholder

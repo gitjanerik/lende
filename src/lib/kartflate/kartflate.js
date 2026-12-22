@@ -1,0 +1,429 @@
+import { VirtuellArk, TRINN } from './virtuellArk.js'
+import { declutter, makeMinZoomOf } from '../labelDeclutter.js'
+import { strekSkala, STROKE_DEFAULT_IDX } from '../strekSkala.js'
+import { strekZoomKomp, tekstZoomKomp, TEKST_GLORIE_PX } from '../zoomKomp.js'
+import { themeVarEntries, allThemeVarNames, erMorktTema } from '../mapSettingsApply.js'
+import isomCatalog from '../isomCatalog.json' with { type: 'json' }
+import { ALL_LAYER_KEYS } from '../mapLayerCatalog.js'
+import { logPerf } from '../perfLog.js'
+import { Kamera } from './kamera.js'
+import { byggFlis, StilSamler, NS } from './flis.js'
+
+export const MELLOM = 1.3
+export const NAER = 2.5
+const NAVNE_BUDSJETT = [60, 130, 250]
+// Det som står montert rundt utsnittet, som andel av utsnittets egen størrelse.
+// Avstanden mellom de to er hysteresen: et blad må forbi UT før det tas ut.
+const INN_MARG = 0.3
+const UT_MARG = 0.6
+// Blader per bilde utenfor skjermen når kartet er i RO. Under en gest monteres
+// alt i ett: hvert bilde med en endring koster en maling over alt som står
+// montert, så få store porsjoner er billigere enn mange små.
+const MAKS_INN = 600
+// Navnene motroteres for hvert bilde under en vri. Selve skrivingen er billig;
+// det som koster er layout og maling etterpå, så budsjettet måles på tida
+// MELLOM bildene. Sprekker det tre ganger på rad, følger navnene arket til
+// gesten er over — som appens `mykRotasjon`.
+const OPP_BUDSJETT_MS = 40
+const MM = 96 / 25.4
+const HELE = [-Infinity, -Infinity, Infinity, Infinity]
+const HENDELSER = ['endring', 'ro', 'trykk', 'montert']
+
+const lengde = (v) => (v ? parseFloat(v) * (v.endsWith('mm') ? MM : 1) || 0 : 0)
+
+function skiltGrader(bakt, g) {
+  const eff = ((bakt + g) % 360 + 540) % 360 - 180
+  return eff > 90 || eff <= -90 ? bakt + 180 : bakt
+}
+
+/**
+ * Kartflata: et virtualisert ark i `lag`, med kamera og gester på `flate`.
+ * Bare det som ligger i utsnittet står i DOM-en. Modulen rører ingenting
+ * utenfor de to elementene den får.
+ *
+ * @param {{
+ *   flate: HTMLElement, lag: HTMLElement, svg: string, id: string,
+ *   alt?: boolean,        monter hele arket (samme tegning uten virtualisering, til måling)
+ *   tema?: string,        temaet arket åpner i
+ *   synligeLag?: Iterable<string>,  lag-nøklene som er på; uten den gjelder arkets egne
+ *   strekIdx?: number,    brukerens strek-trinn (lib/strekSkala.js)
+ *   tekstSkala?: number,  brukerens tekstskala, 1 = som bakt
+ * }} o
+ */
+export function apneKartflate({
+  flate, lag, svg: tekst, id, alt = false, tema = null, synligeLag = null,
+  strekIdx = STROKE_DEFAULT_IDX, tekstSkala = 1,
+}) {
+  const dok = flate.ownerDocument
+  const lyttere = Object.fromEntries(HENDELSER.map((h) => [h, new Set()]))
+  const si = (type, data) => { for (const fn of lyttere[type]) fn(data) }
+
+  const prim = byggFlis(tekst, { id })
+  const tIndeksert = performance.now()
+  const svg = dok.createElementNS(NS, 'svg')
+  svg.setAttribute('class', 'ark')
+  svg.setAttribute('viewBox', `0 0 ${prim.breddeM} ${prim.hoydeM}`)
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+  svg.setAttribute('aria-hidden', 'true')
+  const stil = new StilSamler(svg)
+  const overleggRot = dok.createElementNS(NS, 'g')
+  overleggRot.setAttribute('id', 'user-layer')
+  svg.append(overleggRot)
+
+  const ark = new VirtuellArk()
+  const fliser = []
+  let trinn = TRINN.fjern
+
+  function settTrinnKlasser(flis) {
+    flis.rot.classList.toggle('zoomed-in', trinn >= TRINN.mellom)
+    flis.rot.classList.toggle('zoom-near', trinn === TRINN.naer)
+  }
+
+  function taInn(flis) {
+    stil.taInn(flis)
+    settTrinnKlasser(flis)
+    svg.insertBefore(flis.rot, overleggRot)
+    ark.leggTil(flis)
+    fliser.push(flis)
+  }
+
+  taInn(prim)
+  lag.replaceChildren(svg)
+  const kamera = new Kamera(flate, lag, { breddeM: prim.breddeM, hoydeM: prim.hoydeM })
+
+  // ---------- Zoom-trinn, strek og skrift ----------
+
+  let tekstFaktor = tekstSkala
+  const skrevet = new Map()
+
+  function settVar(navn, verdi) {
+    if (skrevet.get(navn) === verdi) return
+    skrevet.set(navn, verdi)
+    if (verdi == null) svg.style.removeProperty(navn)
+    else svg.style.setProperty(navn, verdi)
+  }
+
+  const trinnAv = (s) => (s >= NAER ? TRINN.naer : s >= MELLOM ? TRINN.mellom : TRINN.fjern)
+
+  function skrivTrinn() {
+    const ny = trinnAv(kamera.s)
+    if (ny !== trinn) {
+      trinn = ny
+      fliser.forEach(settTrinnKlasser)
+    }
+    const k = kamera.pxPerM
+    settVar('--stroke-scale', (strekSkala(strekIdx, prim.breddeM) * strekZoomKomp(k)).toFixed(4))
+    const tk = tekstZoomKomp(k, prim.breddeM)
+    tekstFaktor = tekstSkala * tk
+    settVar('--label-scale', tekstFaktor.toFixed(4))
+    svg.classList.toggle('navn-komp', tk < 1)
+    settVar('--navn-glorie', tk < 1 ? `${(TEKST_GLORIE_PX / k).toFixed(3)}px` : null)
+  }
+
+  // ---------- Navn ----------
+
+  const minZoomOf = makeMinZoomOf(NAER)
+  let vist = new Set()
+  let vistIder = new Set()
+  let navnS = 0
+  let markert = null
+
+  function velgNavn(kandidater) {
+    const k = kamera.pxPerM
+    const liste = []
+    for (const b of kandidater) {
+      const n = b.navn
+      n.venstre ??= n.iGruppe || n.tekstEl.getAttribute('text-anchor') === 'start'
+      const h = n.hoydeM * tekstFaktor * k
+      const halfW = Math.max(8, n.tekst.length * h * (n.etikett === 'omrade-navn' ? 0.42 : 0.29))
+      const [sx, sy] = kamera.tilSkjerm(n.x, n.y)
+      liste.push({
+        id: n.id, blad: b, score: n.score, group: n.gruppe, forced: b === markert,
+        sx: n.venstre ? sx + halfW : sx, sy, halfW, halfH: h * 0.62,
+      })
+    }
+    vistIder = declutter(liste, {
+      scale: kamera.s, minZoomOf, prevShown: vistIder, maxVisible: NAVNE_BUDSJETT[trinn] * 2,
+    })
+    vist = new Set()
+    for (const c of liste) if (vistIder.has(c.id)) vist.add(c.blad)
+    navnS = kamera.s
+    return vist
+  }
+
+  // ---------- Montering ----------
+
+  let indre = null
+  let sist = { montert: 0, totalt: 0 }
+  let sisteValg = null
+  let restBedt = 0
+
+  function margBoks(marg) {
+    const [x0, y0, x1, y1] = kamera.utsnitt()
+    const mx = (x1 - x0) * marg, my = (y1 - y0) * marg
+    return [x0 - mx, y0 - my, x1 + mx, y1 + my]
+  }
+
+  // Den akse-rette boksen rundt et vridd utsnitt er opptil 2,3 ganger skjermen.
+  // Bladets boks legges i skjermrommet og prøves mot skjermen pluss marg.
+  function iVriddUtsnitt(marg) {
+    const c = Math.cos(kamera.r), s = Math.sin(kamera.r), k = kamera.pxPerM
+    const hw = kamera.W * (0.5 + marg), hh = kamera.H * (0.5 + marg)
+    const { cx, cy } = kamera
+    return (b) => {
+      const mx = (b.minX + b.maxX) / 2 - cx, my = (b.minY + b.maxY) / 2 - cy
+      const bw = (b.maxX - b.minX) / 2, bh = (b.maxY - b.minY) / 2
+      const ac = Math.abs(c), as = Math.abs(s)
+      return Math.abs(mx * c - my * s) * k <= hw + (bw * ac + bh * as) * k &&
+        Math.abs(mx * s + my * c) * k <= hh + (bw * as + bh * ac) * k
+    }
+  }
+
+  function oppdater({ ro, marg = INN_MARG }) {
+    indre = alt ? HELE : margBoks(marg)
+    // Under en knipe-zoom står navnevalget stille: boksene endrer størrelse for
+    // hvert bilde, og et nytt valg per bilde ville fått navnene til å blinke.
+    const zoomer = !ro && Math.abs(kamera.s / navnS - 1) > 0.02
+    sisteValg = {
+      indre,
+      ytre: alt ? HELE : margBoks(Math.max(UT_MARG, marg)),
+      navnBoks: margBoks(marg),
+      trinn: ro ? trinn : Math.min(trinn, trinnAv(kamera.s)),
+      maksInn: alt || !ro ? Infinity : MAKS_INN,
+      innenfor: alt || Math.abs(kamera.r) < 0.02 ? null : iVriddUtsnitt(marg),
+    }
+    kjor(zoomer ? () => vist : velgNavn)
+  }
+
+  function kjor(velger) {
+    const { nye, ...resultat } = ark.oppdater({ ...sisteValg, kjerne: kamera.utsnitt(), velgNavn: velger })
+    sist = resultat
+    tattInn(nye)
+    si('montert', sist)
+    cancelAnimationFrame(restBedt)
+    if (sist.rest) restBedt = requestAnimationFrame(() => kjor(() => vist))
+  }
+
+  // ---------- Rotasjon: navn og symboler står opp ----------
+
+  const oppreiste = new Set()
+  let harRotert = false
+  let reistGrader = 0
+  let oppLive = true
+  let oppSprekk = 0
+  let oppSist = 0
+
+  const grader = () => Math.round((kamera.r * 180) / Math.PI * 10) / 10
+
+  function oppreistAv(b) {
+    if (b.opp !== undefined) return b.opp
+    const ut = []
+    const tekstEl = (t) => {
+      if (t.getAttribute('data-label') === 'veinummer') return
+      ut.push({ el: t, type: 'tekst', x: lengde(t.getAttribute('x')), y: lengde(t.getAttribute('y')) })
+    }
+    if (b.el.localName === 'text') tekstEl(b.el)
+    else if (b.el.localName === 'g') {
+      const tr = b.el.getAttribute('transform') ?? ''
+      const flytt = /translate\([^)]+\)/.exec(tr)?.[0] ?? ''
+      if (b.beholder.lag === 'veinummer') {
+        const bakt = Number(/rotate\((-?[\d.]+)/.exec(tr)?.[1] ?? 0)
+        ut.push({ el: b.el, type: 'skilt', flytt, bakt })
+        // Appen snur et skilt som er bakt opp ned, også på et kart som står mot nord.
+        b.oppVedNord = skiltGrader(bakt, 0) !== bakt
+      } else if (b.el.getAttribute('data-upright') === '1') {
+        ut.push({ el: b.el, type: 'gruppe', flytt })
+      } else {
+        for (const t of b.el.querySelectorAll('text')) tekstEl(t)
+      }
+    }
+    return (b.opp = ut.length ? ut : null)
+  }
+
+  function reisBlad(b, g) {
+    for (const o of b.opp) {
+      if (o.type === 'tekst') o.el.setAttribute('transform', `rotate(${-g} ${o.x} ${o.y})`)
+      else if (o.type === 'gruppe') o.el.setAttribute('transform', `${o.flytt} rotate(${-g})`)
+      else o.el.setAttribute('transform', `${o.flytt} rotate(${skiltGrader(o.bakt, g)})`)
+    }
+    b.oppGrader = g
+  }
+
+  function tattInn(nye) {
+    const g = harRotert ? reistGrader : 0
+    for (const b of nye) {
+      if (!oppreistAv(b)) continue
+      oppreiste.add(b)
+      if (b.oppGrader === undefined ? g !== 0 || b.oppVedNord : b.oppGrader !== g) reisBlad(b, g)
+    }
+  }
+
+  // Under en gest reises bare det som står i bildet; resten tas når kartet er i ro.
+  function reisOpp(utsnitt = null) {
+    const g = grader()
+    for (const b of oppreiste) {
+      if (!b.montert) { oppreiste.delete(b); continue }
+      if (b.oppGrader === g || (b.oppGrader === undefined && g === 0 && !b.oppVedNord)) continue
+      if (utsnitt && (b.maxX < utsnitt[0] || b.minX > utsnitt[2] || b.maxY < utsnitt[1] || b.minY > utsnitt[3])) continue
+      reisBlad(b, g)
+    }
+    reistGrader = g
+  }
+
+  function folgRotasjon() {
+    if (Math.abs(kamera.r) > 0.005) harRotert = true
+    if (!harRotert || !oppLive || Math.abs(grader() - reistGrader) < 0.5) return
+    const na = performance.now()
+    const siden = na - oppSist
+    oppSist = na
+    reisOpp(kamera.utsnitt())
+    if (siden < 250) oppSprekk = siden > OPP_BUDSJETT_MS ? oppSprekk + 1 : 0
+    if (oppSprekk >= 3) {
+      oppLive = false
+      logPerf('[perf] kartflate: navnene følger arket til gesten er over (motrotasjonen sprakk bildebudsjettet)')
+    }
+  }
+
+  // ---------- Kobling til kameraet ----------
+
+  kamera.paEndring = () => {
+    folgRotasjon()
+    if (!alt && indre) {
+      const u = kamera.utsnitt()
+      if (u[0] < indre[0] || u[1] < indre[1] || u[2] > indre[2] || u[3] > indre[3]) oppdater({ ro: false })
+    }
+    si('endring')
+  }
+  kamera.paAnker = () => { if (!alt) oppdater({ ro: false }) }
+  kamera.paRo = () => {
+    skrivTrinn()
+    oppdater({ ro: true })
+    oppLive = true
+    oppSprekk = 0
+    if (harRotert) reisOpp()
+    si('ro')
+  }
+  kamera.paTrykk = (p) => {
+    const [x, y] = kamera.tilKart(p.x, p.y)
+    si('trykk', { x, y, skjermX: p.x, skjermY: p.y })
+  }
+
+  const synlige = new Set(synligeLag ?? [])
+  let lagSatt = synligeLag != null
+
+  function settTema(navn) {
+    for (const v of allThemeVarNames()) lag.style.removeProperty(v)
+    for (const [v, verdi] of themeVarEntries(navn)) lag.style.setProperty(v, verdi)
+    flate.style.background = isomCatalog.themes[navn]?.background ?? isomCatalog.background?.color ?? '#fefae0'
+    return erMorktTema(navn)
+  }
+
+  function grenser() {
+    return fliser.reduce((g, f) => [
+      Math.min(g[0], f.boks[0]), Math.min(g[1], f.boks[1]), Math.max(g[2], f.boks[2]), Math.max(g[3], f.boks[3]),
+    ], [Infinity, Infinity, -Infinity, -Infinity])
+  }
+
+  function nyttArk() {
+    if (lagSatt) ark.settLag(synlige, ALL_LAYER_KEYS)
+    kamera.settGrenser(grenser())
+    oppdater({ ro: true })
+  }
+
+  if (tema) settTema(tema)
+  skrivTrinn()
+  if (lagSatt) ark.settLag(synlige, ALL_LAYER_KEYS)
+  // Første bilde monterer bare det som står i utsnittet; margen kommer med
+  // neste `oppdater`.
+  oppdater({ ro: true, marg: 0 })
+
+  return {
+    kamera, ark, fliser, svg, alt,
+    meta: prim.meta,
+    breddeM: prim.breddeM,
+    hoydeM: prim.hoydeM,
+    tider: { indeksert: tIndeksert, montert: performance.now() },
+    marger: { inn: INN_MARG, ut: UT_MARG },
+    tilSkjerm: (x, y) => kamera.tilSkjerm(x, y),
+    tilKart: (px, py) => kamera.tilKart(px, py),
+    get tilstand() { return sist },
+    get trinn() { return trinn },
+
+    /**
+     * Lytter på 'endring' (hvert bilde i en gest), 'ro', 'montert' eller 'trykk'
+     * (med punktet i arkets meter og i flatas piksler). Returnerer avmelding.
+     */
+    pa(type, fn) {
+      lyttere[type].add(fn)
+      return () => lyttere[type].delete(fn)
+    },
+
+    /** Tar utsnittet på nytt, med margen rundt. */
+    oppdater: () => oppdater({ ro: true }),
+
+    /** En naboflis på sin plass i arkets meter (dx, dy fra aktiv flis' hjørne). */
+    leggTilFlis(svgTekst, { id: flisId, dx, dy }) {
+      const flis = byggFlis(svgTekst, { id: flisId, dx, dy })
+      taInn(flis)
+      nyttArk()
+      return flis
+    },
+
+    /** Tar en naboflis ut. Aktiv flis kan ikke fjernes. */
+    fjernFlis(flisId) {
+      const i = fliser.findIndex((f) => f.id === flisId)
+      if (i < 1) return false
+      const [flis] = fliser.splice(i, 1)
+      ark.fjern(flisId)
+      flis.rot.remove()
+      nyttArk()
+      return true
+    },
+
+    /** Lag-nøklene (mapLayerCatalog) som finnes i arket. */
+    lagIArket() {
+      const finnes = new Set(['navn'])
+      for (const f of fliser) for (const b of f.beholdere) if (b.egetLag) finnes.add(b.egetLag)
+      return finnes
+    },
+
+    settLag(nokler) {
+      synlige.clear()
+      for (const n of nokler) synlige.add(n)
+      lagSatt = true
+      ark.settLag(synlige, ALL_LAYER_KEYS)
+      oppdater({ ro: true })
+    },
+
+    /** Setter temaets farger på laget og flata. Svarer om temaet er mørkt. */
+    settTema,
+
+    /** Et eget tegnelag over arket, i arkets meter. Senere lag ligger øverst. */
+    overlegg(navn) {
+      const g = dok.createElementNS(NS, 'g')
+      g.setAttribute('id', navn)
+      overleggRot.append(g)
+      return g
+    },
+
+    /** Alle blader med navn, i hele arket — også de som ikke står i DOM-en. */
+    *navn() {
+      for (const f of fliser) for (const b of f.blader) if (b.navn) yield b
+    },
+
+    /** Tvinger ett navn fram forbi navne-LOD-en; null slipper det igjen. */
+    marker(blad) {
+      if (markert === blad) return
+      markert = blad
+      oppdater({ ro: true })
+    },
+
+    lukk() {
+      cancelAnimationFrame(restBedt)
+      kamera.avslutt()
+      for (const sett of Object.values(lyttere)) sett.clear()
+      lag.replaceChildren()
+      lag.removeAttribute('style')
+    },
+  }
+}

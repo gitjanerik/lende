@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0 LEVERT (v9.0.66).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0 OG 1 LEVERT (v9.0.67).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -54,13 +54,16 @@ bilde, vridning under 1,5° per bilde kastes, fingeren som blir igjen etter et
 knip flytter ikke kartet, og grensene gjelder skjermens midtpunkt med en halv
 flis slakk. Zoom-gulvet er appens: hele arket i flata.
 
-**1. Kartflata som modul.** `beta/kamera.js`, `beta/visning.js` og
-`beta/flis.js` flyttes til `src/lib/kartflate/` bak et lite API: åpne ark,
-legg til og fjern flis, kameraets tilstand, hendelser (trykk, endring, ro),
-omregning mellom skjerm og kart, lag av og på, og et overleggs-lag andre kan
-tegne i. `beta/` blir en tynn side rundt modulen. Ytelses-porten kommer her.
-*Ferdig når* betaen bruker modulen og ingenting i den leser `document` utenfor
-sin egen rot.
+**1. Kartflata som modul — levert i v9.0.67.** `src/lib/kartflate/` har
+indeksen (`virtuellArk.js`), kameraet, flis-byggeren og inngangen
+`apneKartflate`: åpne ark, legg til og fjern flis, kameraets tilstand,
+hendelser (trykk, endring, ro, montert), omregning mellom skjerm og kart, lag
+av og på, tema, og overleggs-lag andre kan tegne i. `beta/visning.js` er sida
+rundt modulen. En test holder `document` og `window` ute av mappa.
+Ytelses-porten står i `royk:beta` og teller med en MutationObserver: et kort
+drag skriver ingenting i arket, et langt drag monterer i høyst fem bilder,
+ingenting står montert utenfor den ytre margen, og DOM-en har bare skjelettet
+og de monterte bladene.
 
 **2. Uttrykket.** Relieff (skarpt og mjukt), tema-bytte i to bilder,
 strek- og tekst-kompensasjon ved dyp zoom, navne-LOD med appens budsjett, og

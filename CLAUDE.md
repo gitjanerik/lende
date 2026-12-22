@@ -3104,11 +3104,18 @@ lette å «rydde» bort:
 
 `beta/` er en egen side (`/lende/beta/`, egen inngang i `vite.config.js`) uten
 Vue og Tailwind. Den åpner de samme kartene fra `lende-maps`, men bare det som
-ligger i utsnittet står i DOM-en. Motoren er `src/lib/virtuellArk.js` (ren,
-testet): arket indekseres i et R-tre, og et blad settes inn igjen på sin
-OPPRINNELIGE søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen.
-`beta/kamera.js` er gestene (pekerhendelser), `beta/visning.js` limet. Betaen er
-et forsøk: ikke 3D, Stifinner, relieff eller ark, og naboflisene er fulle ark.
+ligger i utsnittet står i DOM-en. **Kartflata er en modul fra v9.0.67,
+`src/lib/kartflate/`:** `virtuellArk.js` er indeksen (ren, testet — arket
+indekseres i et R-tre, og et blad settes inn igjen på sin OPPRINNELIGE
+søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen), `kamera.js`
+gestene (pekerhendelser), `flis.js` flis-byggeren, og `kartflate.js` inngangen:
+`apneKartflate({ flate, lag, svg, id })` gir fliser inn og ut, lag, tema,
+hendelser (`endring`, `ro`, `trykk`, `montert`), omregning mellom skjerm og kart
+og `overlegg(navn)` å tegne i. Modulen rører ingenting utenfor de to elementene
+den får (en test holder `document` ute), og mappa er ute av røyk-kartets
+cache-nøkkel, som `tour3d`. `beta/visning.js` er sida rundt: knapper, søk,
+posisjon, linjal. Betaen er et forsøk: ikke 3D, Stifinner, relieff eller ark,
+og naboflisene er fulle ark.
 **Veien videre er `docs/PLAN_V10.md` (vedtatt des. 2026):** kartflata byttes med
 denne i åtte steg, panelene blir stående, og v10.0.0 er byttet.
 **Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
