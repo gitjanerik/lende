@@ -63,6 +63,7 @@ on:
       - 'scripts/royk-n50-ark.mjs'
       - 'scripts/wcsProbe.mjs'
       - 'scripts/royk-beta.mjs'
+      - 'scripts/paritet-beta.mjs'
       - 'beta/**'
       # Kart-cachen (v6.5.24): byggeskriptet er det kartet LAGES av, og
       # nøkkel-skriptet avgjør når det bygges på nytt. Sto ingen av dem her, og
@@ -301,6 +302,15 @@ jobs:
             echo "Kjører mot demo-kartet — ektekart-sjekkene hoppes over."
             npm run royk -- --del=${{ matrix.del }}/3 --bilder=/tmp/royk
           fi
+
+      # Paritet (docs/PLAN_V10.md): appen og kartflata åpner samme kart og skal
+      # tegne det likt i fem utsnitt, målt i piksler. Står her og ikke i `ruter`
+      # fordi røyktesten over har lagt det ekte kartet i dist/ når det finnes;
+      # uten det måles demokartet. Én del er nok.
+      - name: Paritet — appen mot kartflata
+        if: matrix.del == 1
+        timeout-minutes: 5
+        run: npm run paritet:beta -- --ut=/tmp/royk/paritet
 
       # EGET NAVN PR DEL. Tre opplastinger med samme navn er en kollisjon, og
       # da mister man bildene fra nettopp den delen som feilet.

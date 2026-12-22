@@ -57,6 +57,8 @@ npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
 npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett)
 npm run royk:beta  # Betaen (beta/) i Chromium med berøring, mot dist/ — kjør
                    # `npm run build` først
+npm run paritet:beta  # Appen mot kartflata i fem utsnitt, piksel for piksel,
+                   # mot dist/ (`-- --kart=<svg> --ut=<mappe>` for et annet ark)
 npm run navnediff  # Hva forsvant ut av MapView i denne endringen — og hvem overtok
 npm run frie -- <fil>  # Refererer en fersk composable noe den ikke har fått inn?
 npm run vedlikehold    # Sårbarheter, utdaterte pakker og versjonsdrift mellom
@@ -504,7 +506,11 @@ aldri hardt, så «ingen fliser» (offline, 404, kart bygget før baken) ser ut 
 «ingen skog her» — et tema-nivå-bytte ville da gitt nøyaktig det tomme arket
 Turkart finnes for å unngå. `--bg-apen` settes for ALLE temaer, lik den vanlige
 bakgrunnen der det ikke er noe skille: fallbacken i regelen er katalogens
-kremgule, og et mørkt tema uten variabelen ville fått lyst ark. Verdien MÅ være
+kremgule, og et mørkt tema uten variabelen ville fått lyst ark. **`byggVertSvg`
+(`lib/kartVert.js`) MÅ ta `data-areal` med til den monterte SVG-en (v9.0.68):**
+den bygger rota på nytt med bare render-attributtene, så regelen var død på
+AKTIV flis i appen, mens naboflisene — kloner av hele rota — fikk den åpne
+bakgrunnen. Verdien MÅ være
 en ren farge — `--bg: var(--bg-apen, var(--bg, …))` er en syklus, og CSS gjør da
 hele deklarasjonen ugyldig.
 
@@ -3140,8 +3146,27 @@ Fem ting er målt og lette å «rydde» bort:
    etter et knip flytter ikke kartet. Grensene gjelder skjermens MIDTPUNKT med
    en halv flis slakk, og gulvet er appens (`gulv`): en grense på flatas kanter
    dyttet kartet fra fingrene og lot en vridning endre zoomen.
-Pikselparitet mot fullt montert ark (`?alt=1` i adressen) er målt til null
-avvik i fem utsnitt. Service workeren har en egen skall-nøkkel for `beta/`.
+6. **Uttrykket er appens (v9.0.68), og `npm run paritet:beta` måler det.**
+   Appen og kartflata åpner samme kart i samme nettleser, appen flyttes med
+   berøring til fem utsnitt, og bildene sammenliknes piksel for piksel uten
+   navn (tak 1 %; målt 0,02 %). Fire ting holder det likt: relieffet
+   (`relieff.js`, samme bånd-worker og `relieffBlanding` som appen),
+   tema-byttet i to bilder, hvilevinkelen `kamera.nord` (appen hviler i SANN
+   nord, ~1,2° på Vardåsen — nåla og N-tasten måler mot den), og navnebudsjettet
+   fra `lib/navneLod.js`, som appens composables leser de samme tallene fra.
+   Budsjettet gjelder navnene I BILDET; margen velges for seg, bak dem.
+7. **Oversikten monterer ikke det som er for smått til å ses** (`minst` i
+   `VirtueltArk.oppdater`, under `OVERSIKT_S` = 0,5): punktsymboler under 8 px
+   og streker og flater kortere enn 0,75 px. Grunnen er målt med sporing i
+   Chromium: hvert bilde der kartlaget flytter seg kjører et fullt
+   `PaintArtifactCompositor::Update`, og kostnaden følger antall monterte
+   elementer — særlig de med `transform`, og hvert symbol er to. `will-change`,
+   `contain`, `isolation` og `translateZ` er prøvd og endrer ingenting; det
+   eneste som hjelper er å montere mindre. Ni fliser i oversikt: 35 700 → 14 500
+   noder, og 0,09 % av pikslene endret.
+Pikselparitet mot fullt montert ark (`?alt=1` etter ruta, i hash-en) er målt til
+null avvik i fem utsnitt over oversikts-grensa. Service workeren har en egen
+skall-nøkkel for `beta/`.
 
 ## 404-siden (v9.0.65)
 

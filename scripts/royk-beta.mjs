@@ -51,7 +51,7 @@ page.on('pageerror', (e) => jsFeil.push(e.message))
 
 const tilstand = () => page.evaluate(() => {
   const { kamera: k, sist, fliser } = window.__beta
-  return { cx: k.cx, cy: k.cy, s: k.s, r: k.r, montert: sist.montert, totalt: sist.totalt, fliser: fliser.length }
+  return { cx: k.cx, cy: k.cy, s: k.s, r: k.r - k.nord, nord: k.nord, montert: sist.montert, totalt: sist.totalt, fliser: fliser.length }
 })
 const ro = () => page.waitForFunction(() => window.__beta && !window.__beta.kamera.iGest, null, { timeout: 10000 })
 const apne = async (id) => {
@@ -107,11 +107,26 @@ try {
     const meta = JSON.parse(/data-meta='([^']*)'/.exec(ark)[1])
     // Demokartet i repoet er en stubb uten navn. Stedsnavn-gruppene er bakt
     // skjult (`display:none`) i ekte ark, og lag-styringen skal slå dem på.
+    // Bommen og den korte stupkanten er det oversikten skal holde ute.
+    const midtX = meta.widthM * 0.5, midtY = meta.heightM * 0.5
     const medNavn = ark.replace(/<\/svg>\s*$/, `<g data-layer="stedsnavn-major" style="display:none">` +
       `<text x="${meta.widthM * 0.4}" y="${meta.heightM * 0.45}" text-anchor="middle" data-label="stedsnavn" ` +
-      `data-rank="major" data-score="90">Røyksted</text></g></svg>`)
+      `data-rank="major" data-score="90">Røyksted</text></g>` +
+      `<g data-layer="bom" data-iso="526"><g transform="translate(${midtX},${midtY})">` +
+      `<use href="#iso-sym-bom" x="-0.8mm" y="-0.8mm" width="1.6mm" height="1.6mm"/></g></g>` +
+      `<g data-layer="stupkant" data-iso="203"><path d="M${midtX + 40},${midtY}L${midtX + 46},${midtY + 4}"/></g></svg>`)
     const u = meta.utmBbox
     const bw = u.maxE - u.minE, bh = u.maxN - u.minN
+    // Høydemodellen er syntetisk: relieffet skal ikke avhenge av Kartverket.
+    const cols = Math.round(meta.widthM / 10), rows = Math.round(meta.heightM / 10)
+    const hoyder = new Float32Array(cols * rows)
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      hoyder[r * cols + c] = 180 + 90 * Math.sin(c / 23) * Math.cos(r / 31) + 35 * Math.sin((c + r) / 9)
+    }
+    const dem = (minE, maxN) => ({
+      buffer: hoyder.buffer.slice(0), cols, rows, noData: -9999,
+      transform: { originX: minE, originY: maxN, pixelWidth: meta.widthM / cols, pixelHeight: -(meta.heightM / rows) },
+    })
     const db = await new Promise((ok, nei) => {
       const r = indexedDB.open('lende-maps'); r.onsuccess = () => ok(r.result); r.onerror = () => nei(r.error)
     })
@@ -122,12 +137,13 @@ try {
         id: midt ? 'royk-beta' : `royk-beta-${kol}-${rad}`, navn: 'Røyk beta', svg, opprettet: Date.now(),
         bbox: meta.bbox, equidistanceM: 20, isAuto: !midt, partial: false, annotations: [], tracks: [],
         utmBbox: { minE: u.minE + kol * bw, maxE: u.maxE + kol * bw, minN: u.minN + rad * bh, maxN: u.maxN + rad * bh },
+        dem: dem(u.minE + kol * bw, u.maxN + rad * bh),
       }
       await new Promise((ok, nei) => {
         const t = db.transaction(['maps', 'meta'], 'readwrite')
         t.objectStore('maps').put(post)
-        const { svg: _svg, annotations: _a, tracks: _t, ...lett } = post
-        t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length, antallStier: 0, antallStedsmerker: 0 })
+        const { svg: _svg, annotations: _a, tracks: _t, dem: _d, ...lett } = post
+        t.objectStore('meta').put({ ...lett, hasDem: true, sizeBytes: svg.length, antallStier: 0, antallStedsmerker: 0 })
         t.oncomplete = ok; t.onerror = () => nei(t.error)
       })
     }
@@ -160,6 +176,43 @@ try {
   })
   sjekk('monterte blader står i arkets tegnerekkefølge', orden.feil === 0 && orden.utenfor === 0,
     `${orden.feil} ute av rekke, ${orden.utenfor} ikke i DOM-en`)
+
+  // ---------- Relieff ----------
+  const relieff = () => page.evaluate(() => {
+    const noder = [...document.querySelectorAll('.ark [data-layer="hillshade"]')]
+    const n = noder[0]
+    return {
+      antall: noder.length, navn: n?.localName ?? null, stier: n?.querySelectorAll('path').length ?? 0,
+      styrke: n?.getAttribute('opacity') ?? null, href: n?.getAttribute('href')?.slice(0, 16) ?? null,
+      nabo: n?.nextElementSibling?.getAttribute('data-layer') ?? null,
+      montert: window.__beta.flate.relieff.montert,
+    }
+  })
+  await page.waitForSelector('.ark [data-layer="hillshade"] path', { state: 'attached', timeout: 20000 })
+  let rel = await relieff()
+  sjekk('skarpt relieff tegnes som vektorbånd rett under vannet',
+    rel.navn === 'g' && rel.stier >= 1 && rel.stier <= 5 && rel.nabo === 'vann' && rel.styrke === '0.35',
+    `${rel.stier} bånd, styrke ${rel.styrke}, foran «${rel.nabo}»`)
+  sjekk('relieffet står bare på flisene i utsnittet', rel.antall === rel.montert && rel.antall >= 1 && rel.antall < 9,
+    `${rel.antall} av 9 fliser`)
+
+  await page.locator('#kn-lag').tap()
+  await page.waitForSelector('#lag-ark[open]')
+  await page.locator('#relieff-valg').selectOption('mjuk')
+  await page.waitForSelector('.ark image[data-layer="hillshade"]', { state: 'attached' })
+  rel = await relieff()
+  sjekk('mjukt relieff er ett bilde per flis', rel.navn === 'image' && /^data:image\/(webp|png)/.test(rel.href ?? '') &&
+    rel.nabo === 'vann', rel.href)
+  await page.locator('#relieff-styrke').fill('5')
+  rel = await relieff()
+  sjekk('styrken stilles uten å bygge relieffet på nytt', rel.navn === 'image' && rel.styrke === '0.72', `styrke ${rel.styrke}`)
+  await page.locator('#relieff-valg').selectOption('av')
+  rel = await relieff()
+  sjekk('relieffet kan slås av', rel.antall === 0 && await page.locator('#relieff-styrke').isDisabled())
+  await page.locator('#relieff-valg').selectOption('vektor')
+  await page.locator('#relieff-styrke').fill('2')
+  await page.waitForSelector('.ark g[data-layer="hillshade"] path', { state: 'attached' })
+  await page.keyboard.press('Escape')
 
   // ---------- Berøring ----------
   const for1 = await tilstand()
@@ -204,6 +257,26 @@ try {
   })
   sjekk('et knip ut viser hele arket', ute.b <= ute.W && ute.h <= ute.H,
     `arket er ${Math.round(ute.b)} × ${Math.round(ute.h)} px i en flate på ${ute.W} × ${ute.H}`)
+  // Oversikten: hvert bilde der kartlaget flytter seg koster nettleseren et pass
+  // over alt som står montert, så det som er for smått til å ses holdes ute.
+  const smaatt = await page.evaluate(() => {
+    const { ark, kamera: k } = window.__beta
+    const MM = 96 / 25.4
+    const liten = (b) => (b.symbolMm && b.symbolMm * MM * k.s < 8 * 0.85) || b.storM * k.pxPerM < 0.75 * 0.85
+    let montert = 0, ute = 0
+    for (const b of ark.tre.all()) if (liten(b)) b.montert ? montert++ : ute++
+    return { s: k.s, montert, ute }
+  })
+  sjekk('oversikten monterer ikke det som er for smått til å ses', smaatt.s < 0.5 && smaatt.montert === 0 && smaatt.ute >= 2,
+    `zoom ${smaatt.s.toFixed(2)}: ${smaatt.ute} blader holdt ute, ${smaatt.montert} montert`)
+  await page.evaluate(() => { const k = window.__beta.kamera; k.sentrer(k.breddeM / 2, k.hoydeM / 2, 2) })
+  await ro()
+  const tilbake = await page.evaluate(() => {
+    const { ark, kamera: k } = window.__beta
+    const midt = ark.tre.search({ minX: k.breddeM / 2 - 1, minY: k.hoydeM / 2 - 1, maxX: k.breddeM / 2 + 50, maxY: k.hoydeM / 2 + 5 })
+    return { s: k.s, bom: midt.some((b) => b.symbolMm && b.montert), kant: midt.some((b) => b.storM < 10 && b.montert) }
+  })
+  sjekk('det smått kommer tilbake når man zoomer inn', tilbake.bom && tilbake.kant, `zoom ${tilbake.s.toFixed(2)}`)
   await page.evaluate(({ cx, cy, s }) => window.__beta.kamera.sentrer(cx, cy, s), etterKnip)
   await ro()
   t = await tilstand()
@@ -275,12 +348,34 @@ try {
 
   const bakgrunn = () => page.evaluate(() => getComputedStyle(document.getElementById('kartflate')).backgroundColor)
   const lys = await bakgrunn()
-  await page.locator('#tema-valg').selectOption('dark')
+  // Rekkefølgen måles i bilder, ikke i millisekunder: paletten skal stå før
+  // første bilde etter byttet, relieffet i et senere.
+  const bytte = await page.evaluate(async () => {
+    const flate = document.getElementById('kartflate')
+    const fyll = () => document.querySelector('.ark [data-layer="hillshade"] path')?.getAttribute('fill') ?? null
+    const bg0 = getComputedStyle(flate).backgroundColor, f0 = fyll()
+    const valg = document.getElementById('tema-valg')
+    valg.value = 'dark'
+    valg.dispatchEvent(new Event('change', { bubbles: true }))
+    let bgBilde = null, fyllBilde = null
+    for (let i = 0; i < 240 && fyllBilde === null; i++) {
+      if (bgBilde === null && getComputedStyle(flate).backgroundColor !== bg0) bgBilde = i
+      const f = fyll()
+      if (f && f !== f0) fyllBilde = i
+      else await new Promise((ok) => requestAnimationFrame(ok))
+    }
+    return { bgBilde, fyllBilde, f0, f1: fyll() }
+  })
   const mork = await bakgrunn()
   sjekk('stemningen bytter arkets farger', lys !== mork, `${lys} → ${mork}`)
+  sjekk('tema-byttet maler paletten først og relieffet etterpå',
+    bytte.bgBilde === 0 && bytte.fyllBilde >= 2 && bytte.f0 !== bytte.f1,
+    `palett i bilde ${bytte.bgBilde}, relieff i bilde ${bytte.fyllBilde} (${bytte.f0} → ${bytte.f1})`)
   await page.keyboard.press('Escape')
   await page.locator('#kn-tema').tap()
   sjekk('dag/natt-knappen går tilbake til lyst kart', (await bakgrunn()) === lys)
+  await page.waitForFunction((f) => document.querySelector('.ark [data-layer="hillshade"] path')?.getAttribute('fill') === f,
+    bytte.f0)
 
   // ---------- Posisjon ----------
   const senter = await page.evaluate(() => {
@@ -397,7 +492,9 @@ try {
     let fremmede = 0
     for (const f of window.__beta.fliser) for (const beh of f.beholdere) {
       const kjente = new Set(beh.barn.filter((e) => e.fast || e.montert).map((e) => e.el))
-      for (const el of beh.el.children) if (!kjente.has(el)) fremmede++
+      for (const el of beh.el.children) {
+        if (!kjente.has(el) && el.getAttribute('data-layer') !== 'hillshade') fremmede++
+      }
     }
     return { utenfor, fremmede, montert: ark.montert.size, totalt: ark.totalt }
   })

@@ -84,9 +84,10 @@ import {
 } from '../lib/labelDeclutter.js'
 import { elementPosition } from './useMapSearch.js'
 import { nestedSvgOffset } from '../lib/svgNestedOffset.js'
+import { NAVN_RAND_PX } from '../lib/navneLod.js'
 
 const DEBOUNCE_MS = 120
-const MARGIN_PX = 80        // slingringsmonn så navn rett utenfor kanten teller med
+const MARGIN_PX = NAVN_RAND_PX        // slingringsmonn så navn rett utenfor kanten teller med
 
 // Hindringene krymper litt inn mot sin egen midte: raden er en RAMME med
 // gjennomsiktig innmat, så et navn som så vidt stikker under ytterkanten er

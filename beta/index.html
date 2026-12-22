@@ -88,6 +88,18 @@
         <label class="felt" for="tema-valg">Stemning
           <select id="tema-valg"></select>
         </label>
+        <div class="felt-par">
+          <label class="felt" for="relieff-valg">Relieff
+            <select id="relieff-valg">
+              <option value="av">Av</option>
+              <option value="vektor">Skarpt</option>
+              <option value="mjuk">Mjukt</option>
+            </select>
+          </label>
+          <label class="felt" for="relieff-styrke">Styrke
+            <input id="relieff-styrke" type="range" min="1" max="5" step="1">
+          </label>
+        </div>
         <fieldset class="lagvalg">
           <legend>Lag</legend>
           <div class="lagvalg__rutenett" id="lagvalg"></div>

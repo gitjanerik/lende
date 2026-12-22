@@ -220,6 +220,9 @@ a { color: var(--aksent); }
   background: var(--flate-2); color: var(--blekk);
   font: 400 1rem/1.2 inherit; letter-spacing: 0; text-transform: none;
 }
+.felt-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
+.felt input[type="range"] { width: 100%; min-height: 2.75rem; margin: 0; accent-color: var(--aksent); }
+.felt input[type="range"]:disabled { opacity: 0.4; }
 .lagvalg { margin: 0; padding: 0; border: 0; min-width: 0; }
 .lagvalg legend { padding: 0; margin-bottom: 0.5rem; color: var(--dempet); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .lagvalg__rutenett { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.25rem 0.75rem; }

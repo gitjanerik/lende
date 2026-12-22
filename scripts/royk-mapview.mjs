@@ -643,7 +643,11 @@ const SJEKKER = [
       await lukkDrawer(page)
       const tell = () => page.evaluate(() => ({
         lod: document.querySelectorAll('svg.isom-map .name-lod-off').length,
-        geometri: document.querySelectorAll('svg.isom-map path.name-lod-off').length,
+        // Bygg (521) som ligger helt under krommet viker med vilje (useNavnLod,
+        // `helt: true`), så de telles ikke: uten unntaket var sjekken rød hver
+        // gang et hus tilfeldigvis sto under dokka.
+        geometri: document.querySelectorAll(
+          'svg.isom-map path.name-lod-off:not(g[data-layer="bygning"][data-iso="521"] > path)').length,
       }))
       const før = await tell()
       await zoomInn(page, 6)

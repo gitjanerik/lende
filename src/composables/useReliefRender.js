@@ -3,7 +3,7 @@
 // tone-bånd, plassert under første vann-lag. Composablen eier memo-cachene;
 // forelderen eier SVG-verten og relieff-innstillingene (destrukturert inn).
 // Watchene som trigger applyHillshade ligger fortsatt i MapView.
-import { isomCatalog } from '../lib/symbolizer.js'
+import { relieffBlanding } from '../lib/mapSettingsApply.js'
 import { computeHillshade, hillshadeToDataURL } from '../lib/hillshade.js'
 import { byggRelieffBaand, relieffJobbInfo } from '../lib/relieffBandKlient.js'
 
@@ -28,19 +28,9 @@ export function useReliefRender({
   // er megabyte, og den beholder sin ene slot.
   const bandsCache = new Map()
 
-  // Relieff-blend velges per tema: lyse bakgrunner mørkner naturlig med
-  // `multiply`, mens mørke/art-tema (Curves) får `screen` så terrenget lyser
-  // opp bak konturene istedenfor å drukne i multiply-gjørme.
-  function hexLuminance(hex) {
-    const m = /^#?([0-9a-fA-F]{6})$/.exec(hex ?? '')
-    if (!m) return 1
-    const n = parseInt(m[1], 16)
-    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
-    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-  }
+  // Relieff-blend velges per tema (regelen deles med kartflata).
   function reliefBlendMode() {
-    const bg = isomCatalog.themes?.[currentTheme.value]?.background
-    return hexLuminance(bg) < 0.4 ? 'screen' : 'multiply'
+    return relieffBlanding(currentTheme.value)
   }
 
   // Plasser-strategi (v9.3.36): relieffet skal DRAPERE LAND, ikke vann. Sett

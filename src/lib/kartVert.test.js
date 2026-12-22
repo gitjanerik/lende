@@ -41,6 +41,15 @@ describe('byggVertSvg', () => {
     expect(svg.style.overflow).toBe('visible')
   })
 
+  // Regelen `.isom-map[data-areal~="skog"]` i arkets stilark bytter bakgrunnen
+  // til den åpne tonen. Den traff naboflisene, men aldri den aktive.
+  it('tar med data-areal, så arkets åpne bakgrunn også gjelder aktiv flis', () => {
+    const rot = kilde()
+    rot.setAttribute('data-areal', 'skog')
+    expect(byggVertSvg(rot, { doc: maal() }).svg.getAttribute('data-areal')).toBe('skog')
+    expect(byggVertSvg(kilde(), { doc: maal() }).svg.hasAttribute('data-areal')).toBe(false)
+  })
+
   // v8.9.26: uten denne feiler serialisert eksport i Chrome på Android med
   // «Namespace prefix xlink for href on image is not defined».
   it('deklarerer xmlns:xlink på roten', () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   resolveVisibleLayers, buildSettingsCss, applyMapSettings, SETTINGS_STYLE_ID,
-  buildThemeCss, listThemes, THEME_GROUPS,
+  buildThemeCss, listThemes, THEME_GROUPS, relieffBlanding,
 } from './mapSettingsApply.js'
 import {
   LAYERS, ALL_LAYER_KEYS, DEFAULT_VISIBLE_LAYER_KEYS, DEFAULT_OFF_LAYERS,
@@ -354,5 +354,20 @@ describe('applyMapSettings', () => {
     const once = applyMapSettings(SVG, { lag: { kontur: false } })
     expect(applyMapSettings(once, allOn)).toBe(SVG)
     expect(applyMapSettings(SVG, allOn)).toBe(SVG)
+  })
+})
+
+// Appen (useReliefRender) og kartflata spør samme funksjon, så relieffet ikke
+// kan lysne arket i den ene og mørkne det i den andre.
+describe('relieffBlanding', () => {
+  it('lysner et mørkt ark og mørkner et lyst', () => {
+    expect(relieffBlanding('dark')).toBe('screen')
+    expect(relieffBlanding('turkart')).toBe('multiply')
+    expect(relieffBlanding('light')).toBe('multiply')
+  })
+
+  it('faller til multiply for et tema uten lesbar bakgrunn', () => {
+    expect(relieffBlanding('finnes-ikke')).toBe('multiply')
+    expect(relieffBlanding('x', { themes: { x: { background: 'rgb(0,0,0)' } } })).toBe('multiply')
   })
 })
