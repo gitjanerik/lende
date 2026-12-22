@@ -8,6 +8,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 // grafen som service-workeren cacher, så den alltid er tilgjengelig uten nett.
 import MapHomeView from './views/MapHomeView.vue'
 import AboutView from './views/AboutView.vue'
+// Eager av samme grunn: en ukjent adresse uten nett skal ikke bli en tom side.
+import IkkeFunnetView from './views/IkkeFunnetView.vue'
 
 const routes = [
   { path: '/',               name: 'kart-hjem',      component: MapHomeView },
@@ -32,6 +34,9 @@ const routes = [
   // forsiden, ikke på ingenting. Redirecten er ren opprydding og har ingen
   // framtid: den kan fjernes når ingen lenger har `/fritt` liggende.
   { path: '/fritt',          redirect: { name: 'kart-hjem' } },
+  // MÅ stå sist. GitHub Pages svarer med en kopi av index.html på hver ukjent
+  // adresse, så uten denne starter appen og tegner en tom side.
+  { path: '/:sti(.*)*',      name: 'ikke-funnet',    component: IkkeFunnetView },
 ]
 
 const router = createRouter({
