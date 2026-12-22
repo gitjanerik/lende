@@ -59,6 +59,11 @@ export function byggVertSvg(sourceRoot, { doc = document } = {}) {
   // xlink for href on image is not defined" i Chrome (Android).
   svg.setAttribute('xmlns:xlink', XLINK_NS)
   svg.setAttribute('class', 'isom-map')
+  // Arkets eget stilark leser `data-areal` (åpen bakgrunn når arket bærer ekte
+  // N50-skog). Uten attributtet sto aktiv flis med skog-bakgrunn mens
+  // naboflisene, som er kloner av hele rota, fikk den åpne.
+  const areal = sourceRoot.getAttribute('data-areal')
+  if (areal) svg.setAttribute('data-areal', areal)
   svg.setAttribute('width', '100%')
   svg.setAttribute('height', '100%')
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')

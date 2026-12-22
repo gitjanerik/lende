@@ -1,7 +1,7 @@
 {
   "name": "lende",
   "private": true,
-  "version": "9.0.67",
+  "version": "9.0.68",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "royk:ruter": "node scripts/ruter-royk.mjs",
     "royk:n50ark": "node scripts/royk-n50-ark.mjs",
     "royk:beta": "node scripts/royk-beta.mjs",
+    "paritet:beta": "node scripts/paritet-beta.mjs",
     "boot:workers": "node scripts/worker-boot.mjs",
     "probe:lenker": "node scripts/probe-himmellenker.mjs",
     "probe:nordlys": "node scripts/probe-nordlys.mjs",

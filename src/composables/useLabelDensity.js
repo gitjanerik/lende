@@ -1,4 +1,5 @@
 import { ref, computed, watch } from 'vue'
+import { DENSITY_PRESETS, DEFAULT_DENSITY } from '../lib/navneLod.js'
 
 // Navnetetthet — brukervalg under Innstillinger. Styrer tetthets-budsjettets
 // rutenett-kvote: celle-størrelse (px) + maks navn K per celle per klassegruppe.
@@ -16,12 +17,7 @@ const APPLYALL_KEY = 'lende-name-density-all'    // '1' | '0'
 const BYMAP_KEY = 'lende-name-density-bymap'     // { [mapId]: presetId }
 
 // cellPx/K kalibrert for 1:10 000 (CD-handoff §4.3).
-export const DENSITY_PRESETS = Object.freeze([
-  { id: 'lav',     label: 'Lav',     cellPx: 320, K: 1 },
-  { id: 'middels', label: 'Middels', cellPx: 240, K: 2 },
-  { id: 'hoy',     label: 'Høy',     cellPx: 175, K: 3 },
-])
-export const DEFAULT_DENSITY = 'middels'
+export { DENSITY_PRESETS, DEFAULT_DENSITY }
 
 const isValid = (id) => DENSITY_PRESETS.some((p) => p.id === id)
 

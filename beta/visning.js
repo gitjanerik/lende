@@ -9,6 +9,9 @@ import { wgs84ToSvg, punktSkalaForMeta } from '../src/lib/utm.js'
 import { beregnMaalestokk } from '../src/lib/maalestokk.js'
 import { logPerf } from '../src/lib/perfLog.js'
 import { gpsFeilTekst } from '../src/lib/gpsFeil.js'
+import { unpackDem } from '../src/lib/demSampling.js'
+import { fetchDEM } from '../src/lib/demFetcher.js'
+import { RELIEF_STEPS, RELIEF_DEFAULT_IDX } from '../src/lib/relieffStyrke.js'
 import { apneKartflate, NAER } from '../src/lib/kartflate/kartflate.js'
 import { NS } from '../src/lib/kartflate/flis.js'
 
@@ -21,6 +24,8 @@ const TEMA_NOKKEL = 'lende-beta-tema'
 const APP_TEMA_NOKKEL = 'lende-map-theme'
 const STREK_NOKKEL = 'lende-mapview-stroke-step'
 const TEKST_NOKKEL = 'lende-mapview-label-scale'
+const RELIEFF_NOKKEL = 'lende-beta-relieff'
+const APP_RELIEFF = { paa: 'lende-relief-enabled', stil: 'lende-relief-mode', trinn: 'lende-mapview-relief-step' }
 
 const NAVNETYPE = {
   stedsnavn: 'Sted', 'vann-navn': 'Vann', peak: 'Topp', 'omrade-navn': 'Område',
@@ -39,6 +44,28 @@ const ledig = () => new Promise((ok) => (window.requestIdleCallback ?? setTimeou
 
 function les(nokkel) {
   try { return localStorage.getItem(nokkel) } catch { return null }
+}
+
+// Betaens eget valg, ellers det appen står på.
+function lesRelieff() {
+  let lagret = null
+  try { lagret = JSON.parse(les(RELIEFF_NOKKEL) || 'null') } catch { /* ugyldig */ }
+  const trinnApp = parseInt(les(APP_RELIEFF.trinn), 10)
+  const trinn = lagret?.trinn ?? (trinnApp >= 0 && trinnApp < RELIEF_STEPS.length ? trinnApp : RELIEF_DEFAULT_IDX)
+  const stil = lagret?.stil ?? (les(APP_RELIEFF.paa) === '0' ? 'av' : les(APP_RELIEFF.stil) === 'mjuk' ? 'mjuk' : 'vektor')
+  return {
+    stil: ['av', 'vektor', 'mjuk'].includes(stil) ? stil : 'vektor',
+    trinn: Math.min(RELIEF_STEPS.length - 1, Math.max(1, trinn | 0)),
+  }
+}
+
+const relieffValg = ({ stil, trinn }) => ({
+  paa: stil !== 'av', stil: stil === 'mjuk' ? 'mjuk' : 'vektor', styrke: RELIEF_STEPS[trinn],
+})
+
+function pakkUt(dem) {
+  if (!dem) return null
+  try { return unpackDem(dem) } catch { return null }
 }
 
 function rektAv(u) {
@@ -79,13 +106,17 @@ export async function apneKart(id, { alt = false } = {}) {
   const synlige = new Set(DEFAULT_VISIBLE_LAYER_KEYS)
   const lagretStrek = parseInt(les(STREK_NOKKEL), 10)
   const lagretTekst = parseInt(les(TEKST_NOKKEL), 10)
+  const relieff = lesRelieff()
 
   const flate = apneKartflate({
     flate: $('kartflate'), lag: $('kartlag'), svg: post.svg, id, alt, tema, synligeLag: synlige,
     strekIdx: lagretStrek >= 0 && lagretStrek < STROKE_STEPS.length ? lagretStrek : STROKE_DEFAULT_IDX,
     tekstSkala: Math.abs(lagretTekst) <= 100 ? Math.pow(2, lagretTekst / 100) : 1,
+    dem: pakkUt(post.dem), relieff: relieffValg(relieff),
   })
+  const harDem = !!post.dem
   post.svg = null
+  post.dem = null
   const { kamera, fliser } = flate
   const sokLag = flate.overlegg('sok-lag')
   const gpsLag = flate.overlegg('gps-lag')
@@ -101,8 +132,9 @@ export async function apneKart(id, { alt = false } = {}) {
 
   function skrivNal() {
     const nal = $('kn-nord')
-    nal.hidden = Math.abs(kamera.r) <= 0.005
-    nal.firstElementChild.style.transform = `rotate(${kamera.r.toFixed(4)}rad)`
+    const vridd = kamera.r - kamera.nord
+    nal.hidden = Math.abs(vridd) <= 0.005
+    nal.firstElementChild.style.transform = `rotate(${vridd.toFixed(4)}rad)`
   }
 
   // ---------- Linjal, tema og lag ----------
@@ -138,6 +170,26 @@ export async function apneKart(id, { alt = false } = {}) {
     flate.settTema(ny)
     visTema(ny)
     try { localStorage.setItem(TEMA_NOKKEL, ny) } catch { /* privat modus */ }
+  }
+
+  function settRelieff(nytt) {
+    Object.assign(relieff, nytt)
+    flate.settRelieff(relieffValg(relieff))
+    $('relieff-styrke').disabled = relieff.stil === 'av'
+    try { localStorage.setItem(RELIEFF_NOKKEL, JSON.stringify(relieff)) } catch { /* privat modus */ }
+  }
+
+  // Demokartet har ikke høydemodellen lagret. Den hentes fra Kartverket når
+  // relieffet først trengs, som i appen.
+  let demBedt = harDem
+  async function hentDem() {
+    const u = flate.meta.utmBbox
+    if (demBedt || relieff.stil === 'av' || !u) return
+    demBedt = true
+    try {
+      const dem = await fetchDEM({ minE: u.minE, maxE: u.maxE, minN: u.minN, maxN: u.maxN }, { resolutionM: 10, signal: stopp.signal })
+      if (!lukket && dem && !dem.source?.startsWith('synthetic')) flate.settDem(id, dem)
+    } catch { /* uten nett tegnes kartet uten relieff */ }
   }
 
   function fyllLagvalg() {
@@ -322,7 +374,7 @@ export async function apneKart(id, { alt = false } = {}) {
 
   pa($('kn-inn'), 'click', () => kamera.zoomSteg(1.6))
   pa($('kn-ut'), 'click', () => kamera.zoomSteg(1 / 1.6))
-  pa($('kn-nord'), 'click', () => kamera.roterTil(0))
+  pa($('kn-nord'), 'click', () => kamera.roterTil(kamera.nord))
   pa($('kn-gps'), 'click', gpsKnapp)
   pa($('kn-tema'), 'click', () => settTema(erMorktTema(tema) ? lystTema : 'dark'))
   pa($('kn-lag'), 'click', () => { fyllLagvalg(); $('lag-ark').showModal() })
@@ -333,6 +385,8 @@ export async function apneKart(id, { alt = false } = {}) {
     flate.settLag(synlige)
   })
   pa($('tema-valg'), 'change', (e) => settTema(e.target.value))
+  pa($('relieff-valg'), 'change', (e) => { settRelieff({ stil: e.target.value }); hentDem() })
+  pa($('relieff-styrke'), 'change', (e) => settRelieff({ trinn: Number(e.target.value) }))
   pa($('sok-felt'), 'input', (e) => visTreff(sok(e.target.value)))
   pa($('sok-felt'), 'focus', (e) => visTreff(sok(e.target.value)))
   pa($('sok'), 'submit', (e) => {
@@ -362,6 +416,10 @@ export async function apneKart(id, { alt = false } = {}) {
   // ---------- Første bilde ----------
 
   visTema(tema)
+  $('relieff-valg').value = relieff.stil
+  $('relieff-styrke').value = String(relieff.trinn)
+  $('relieff-styrke').max = String(RELIEF_STEPS.length - 1)
+  $('relieff-styrke').disabled = relieff.stil === 'av'
   skrivMaaler()
   skrivLinjal()
   $('laster').hidden = true
@@ -405,7 +463,7 @@ export async function apneKart(id, { alt = false } = {}) {
         if (lukket || !nabo?.svg) continue
         const { dx, dy } = tileOffset(aktiv, r)
         const t = performance.now()
-        flate.leggTilFlis(nabo.svg, { id: m.id, dx, dy })
+        flate.leggTilFlis(nabo.svg, { id: m.id, dx, dy, dem: pakkUt(nabo.dem) })
         sokIndeks = null
         logPerf(`[perf] beta naboflis ${m.id}: ${ms(performance.now() - t)} ms`)
       } catch (feil) {
@@ -418,6 +476,7 @@ export async function apneKart(id, { alt = false } = {}) {
     await ledig()
     if (lukket) return
     if (!kamera.iGest) flate.oppdater()
+    hentDem()
     await lastNaboer()
   })()
 

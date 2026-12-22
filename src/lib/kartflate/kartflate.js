@@ -2,16 +2,21 @@ import { VirtuellArk, TRINN } from './virtuellArk.js'
 import { declutter, makeMinZoomOf } from '../labelDeclutter.js'
 import { strekSkala, STROKE_DEFAULT_IDX } from '../strekSkala.js'
 import { strekZoomKomp, tekstZoomKomp, TEKST_GLORIE_PX } from '../zoomKomp.js'
-import { themeVarEntries, allThemeVarNames, erMorktTema } from '../mapSettingsApply.js'
+import { themeVarEntries, allThemeVarNames, erMorktTema, relieffBlanding } from '../mapSettingsApply.js'
 import isomCatalog from '../isomCatalog.json' with { type: 'json' }
 import { ALL_LAYER_KEYS } from '../mapLayerCatalog.js'
 import { logPerf } from '../perfLog.js'
+import { sannNordRotasjonForMeta } from '../utm.js'
+import { etterMaling } from '../etterMaling.js'
+import { LOD_DEFAULTS, NAVN_RAND_PX, DENSITY_PRESETS, DEFAULT_DENSITY } from '../navneLod.js'
 import { Kamera } from './kamera.js'
 import { byggFlis, StilSamler, NS } from './flis.js'
+import { lagRelieff } from './relieff.js'
 
 export const MELLOM = 1.3
-export const NAER = 2.5
-const NAVNE_BUDSJETT = [60, 130, 250]
+export const NAER = LOD_DEFAULTS.near
+const NAVNE_BUDSJETT = [LOD_DEFAULTS.budgetFar, LOD_DEFAULTS.budgetMid, LOD_DEFAULTS.budgetNear]
+const TETTHET = DENSITY_PRESETS.find((p) => p.id === DEFAULT_DENSITY)
 // Det som står montert rundt utsnittet, som andel av utsnittets egen størrelse.
 // Avstanden mellom de to er hysteresen: et blad må forbi UT før det tas ut.
 const INN_MARG = 0.3
@@ -26,8 +31,16 @@ const MAKS_INN = 600
 // gesten er over — som appens `mykRotasjon`.
 const OPP_BUDSJETT_MS = 40
 const MM = 96 / 25.4
+// Oversikten: under denne zoomen (mer enn to flisbredder i bildet, altså bare
+// på en mosaikk) monteres ikke punktsymboler under SYMBOL_PX, og heller ikke
+// streker og flater som er kortere enn STREK_PX på skjermen. Hvert bilde der
+// kartlaget flytter seg koster nettleseren et pass over alt som står montert,
+// også når DOM-en står stille, og i oversikten står alt i bildet.
+const OVERSIKT_S = 0.5
+const OVERSIKT_SYMBOL_PX = 8
+const OVERSIKT_STREK_PX = 0.75
 const HELE = [-Infinity, -Infinity, Infinity, Infinity]
-const HENDELSER = ['endring', 'ro', 'trykk', 'montert']
+const HENDELSER = ['endring', 'ro', 'trykk', 'montert', 'relieff']
 
 const lengde = (v) => (v ? parseFloat(v) * (v.endsWith('mm') ? MM : 1) || 0 : 0)
 
@@ -48,12 +61,16 @@ function skiltGrader(bakt, g) {
  *   synligeLag?: Iterable<string>,  lag-nøklene som er på; uten den gjelder arkets egne
  *   strekIdx?: number,    brukerens strek-trinn (lib/strekSkala.js)
  *   tekstSkala?: number,  brukerens tekstskala, 1 = som bakt
+ *   dem?: object,         arkets høydemodell (utpakket); uten den tegnes ikke relieff
+ *   navn?: { budsjett?: number[], cellPx?: number, K?: number },  navne-LOD, appens tall som standard
+ *   relieff?: { paa?: boolean, stil?: 'vektor'|'mjuk', styrke?: number },
  * }} o
  */
 export function apneKartflate({
   flate, lag, svg: tekst, id, alt = false, tema = null, synligeLag = null,
-  strekIdx = STROKE_DEFAULT_IDX, tekstSkala = 1,
+  strekIdx = STROKE_DEFAULT_IDX, tekstSkala = 1, dem = null, relieff: relieffValg = null, navn: navneValg = {},
 }) {
+  const navneLod = { budsjett: NAVNE_BUDSJETT, cellPx: TETTHET.cellPx, K: TETTHET.K, ...navneValg }
   const dok = flate.ownerDocument
   const lyttere = Object.fromEntries(HENDELSER.map((h) => [h, new Set()]))
   const si = (type, data) => { for (const fn of lyttere[type]) fn(data) }
@@ -73,6 +90,14 @@ export function apneKartflate({
   const ark = new VirtuellArk()
   const fliser = []
   let trinn = TRINN.fjern
+  let temaNavn = tema
+  const relieff = lagRelieff({
+    blanding: () => relieffBlanding(temaNavn),
+    meld: (info) => si('relieff', info),
+  })
+  // Skyggen regnes først når første bilde er malt.
+  let relieffKlar = false
+  let avbrytRelieff = () => {}
 
   function settTrinnKlasser(flis) {
     flis.rot.classList.toggle('zoomed-in', trinn >= TRINN.mellom)
@@ -89,7 +114,11 @@ export function apneKartflate({
 
   taInn(prim)
   lag.replaceChildren(svg)
-  const kamera = new Kamera(flate, lag, { breddeM: prim.breddeM, hoydeM: prim.hoydeM })
+  // Rutenettet peker mot kartnord. Arket hviler i sann nord, som i appen.
+  const kamera = new Kamera(flate, lag, {
+    breddeM: prim.breddeM, hoydeM: prim.hoydeM,
+    nord: (sannNordRotasjonForMeta({ ...prim.meta, widthM: prim.breddeM, heightM: prim.hoydeM }) * Math.PI) / 180,
+  })
 
   // ---------- Zoom-trinn, strek og skrift ----------
 
@@ -128,25 +157,42 @@ export function apneKartflate({
   let navnS = 0
   let markert = null
 
+  // Budsjettet gjelder navnene på skjermen, som i appen. Navnene i margen
+  // rundt velges for seg, bak de som alt står, så de er klare når man drar.
   function velgNavn(kandidater) {
     const k = kamera.pxPerM
-    const liste = []
+    const liste = [], rand = []
+    const W = kamera.W + NAVN_RAND_PX, H = kamera.H + NAVN_RAND_PX
     for (const b of kandidater) {
       const n = b.navn
       n.venstre ??= n.iGruppe || n.tekstEl.getAttribute('text-anchor') === 'start'
       const h = n.hoydeM * tekstFaktor * k
       const halfW = Math.max(8, n.tekst.length * h * (n.etikett === 'omrade-navn' ? 0.42 : 0.29))
       const [sx, sy] = kamera.tilSkjerm(n.x, n.y)
-      liste.push({
+      const inne = sx >= -NAVN_RAND_PX && sx <= W && sy >= -NAVN_RAND_PX && sy <= H
+      ;(inne ? liste : rand).push({
         id: n.id, blad: b, score: n.score, group: n.gruppe, forced: b === markert,
         sx: n.venstre ? sx + halfW : sx, sy, halfW, halfH: h * 0.62,
       })
     }
-    vistIder = declutter(liste, {
-      scale: kamera.s, minZoomOf, prevShown: vistIder, maxVisible: NAVNE_BUDSJETT[trinn] * 2,
-    })
+    const valg = {
+      scale: kamera.s, minZoomOf, prevShown: vistIder, maxVisible: navneLod.budsjett[trinn],
+      cellPx: navneLod.cellPx, K: navneLod.K,
+    }
+    const inne = declutter(liste, valg)
+    const hindringer = []
+    for (const c of liste) {
+      if (inne.has(c.id) && !c.forced) hindringer.push({ minX: c.sx - c.halfW, minY: c.sy - c.halfH, maxX: c.sx + c.halfW, maxY: c.sy + c.halfH })
+    }
+    const ute = declutter(rand, { ...valg, hindringer })
+    vistIder = inne
     vist = new Set()
-    for (const c of liste) if (vistIder.has(c.id)) vist.add(c.blad)
+    for (const c of liste) if (inne.has(c.id)) vist.add(c.blad)
+    for (const c of rand) {
+      if (!ute.has(c.id)) continue
+      vistIder.add(c.id)
+      vist.add(c.blad)
+    }
     navnS = kamera.s
     return vist
   }
@@ -191,8 +237,20 @@ export function apneKartflate({
       trinn: ro ? trinn : Math.min(trinn, trinnAv(kamera.s)),
       maksInn: alt || !ro ? Infinity : MAKS_INN,
       innenfor: alt || Math.abs(kamera.r) < 0.02 ? null : iVriddUtsnitt(marg),
+      minst: !alt && kamera.s < OVERSIKT_S
+        ? { symbolMm: OVERSIKT_SYMBOL_PX / (MM * kamera.s), storM: OVERSIKT_STREK_PX / kamera.pxPerM }
+        : undefined,
     }
     kjor(zoomer ? () => vist : velgNavn)
+    if (relieffKlar) relieff.folg(sisteValg, { bygg: ro })
+  }
+
+  function relieffEtterMaling() {
+    avbrytRelieff()
+    avbrytRelieff = etterMaling(() => {
+      relieffKlar = true
+      if (sisteValg) relieff.folg(sisteValg)
+    })
   }
 
   function kjor(velger) {
@@ -311,10 +369,14 @@ export function apneKartflate({
   const synlige = new Set(synligeLag ?? [])
   let lagSatt = synligeLag != null
 
+  // Paletten settes med en gang; relieffet tones om etter at bildet er malt.
   function settTema(navn) {
     for (const v of allThemeVarNames()) lag.style.removeProperty(v)
     for (const [v, verdi] of themeVarEntries(navn)) lag.style.setProperty(v, verdi)
     flate.style.background = isomCatalog.themes[navn]?.background ?? isomCatalog.background?.color ?? '#fefae0'
+    const bytter = relieffBlanding(navn) !== relieffBlanding(temaNavn)
+    temaNavn = navn
+    if (bytter && relieffKlar) relieffEtterMaling()
     return erMorktTema(navn)
   }
 
@@ -333,9 +395,12 @@ export function apneKartflate({
   if (tema) settTema(tema)
   skrivTrinn()
   if (lagSatt) ark.settLag(synlige, ALL_LAYER_KEYS)
+  if (relieffValg) relieff.sett(relieffValg)
+  if (dem) relieff.settDem(prim, dem)
   // Første bilde monterer bare det som står i utsnittet; margen kommer med
   // neste `oppdater`.
   oppdater({ ro: true, marg: 0 })
+  relieffEtterMaling()
 
   return {
     kamera, ark, fliser, svg, alt,
@@ -362,12 +427,29 @@ export function apneKartflate({
     oppdater: () => oppdater({ ro: true }),
 
     /** En naboflis på sin plass i arkets meter (dx, dy fra aktiv flis' hjørne). */
-    leggTilFlis(svgTekst, { id: flisId, dx, dy }) {
+    leggTilFlis(svgTekst, { id: flisId, dx, dy, dem: flisDem = null }) {
       const flis = byggFlis(svgTekst, { id: flisId, dx, dy })
       taInn(flis)
+      if (flisDem) relieff.settDem(flis, flisDem)
       nyttArk()
       return flis
     },
+
+    /** Høydemodellen til en flis som alt står i arket (hentet i ettertid). */
+    settDem(flisId, flisDem) {
+      const flis = fliser.find((f) => f.id === flisId)
+      if (!flis) return false
+      relieff.settDem(flis, flisDem)
+      if (relieffKlar && sisteValg) relieff.folg(sisteValg)
+      return true
+    },
+
+    /** Relieffet av og på, stilen ('vektor' eller 'mjuk') og styrken (0–1). */
+    settRelieff(nytt) {
+      relieff.sett(nytt)
+    },
+
+    get relieff() { return { ...relieff.valg, montert: relieff.montert } },
 
     /** Tar en naboflis ut. Aktiv flis kan ikke fjernes. */
     fjernFlis(flisId) {
@@ -375,6 +457,7 @@ export function apneKartflate({
       if (i < 1) return false
       const [flis] = fliser.splice(i, 1)
       ark.fjern(flisId)
+      relieff.fjern(flisId)
       flis.rot.remove()
       nyttArk()
       return true
@@ -420,6 +503,7 @@ export function apneKartflate({
 
     lukk() {
       cancelAnimationFrame(restBedt)
+      avbrytRelieff()
       kamera.avslutt()
       for (const sett of Object.values(lyttere)) sett.clear()
       lag.replaceChildren()

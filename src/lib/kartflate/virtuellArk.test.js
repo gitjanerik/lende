@@ -219,6 +219,44 @@ describe('VirtuellArk', () => {
     expect(rot.querySelector('#topp text').classList.contains('name-lod-off')).toBe(false)
   })
 
+  // Oversikten: et punktsymbol er to transform-noder for nettleseren, og hver
+  // av dem koster for hvert bilde kartlaget flytter seg.
+  it('holder punktsymboler under `minst.symbolMm` ute, og slipper dem inn igjen', () => {
+    const { a, rot } = ark(`<g data-layer="bom">
+      <g id="liten" transform="translate(100,100)"><use href="#s" x="-0.8mm" y="-0.8mm" width="1.6mm" height="1.6mm"/></g>
+      <g id="stor" transform="translate(300,300)"><use href="#s" x="-3.6mm" y="-3.6mm" width="7.2mm" height="7.2mm"/></g>
+      <g id="skilt" transform="translate(500,500)"><rect width="9" height="9"/><text>E18</text></g></g>`)
+    const lag = () => rekkefolge(rot.querySelector('[data-layer="bom"]'))
+    a.oppdater({ indre: HELE, minst: { symbolMm: 4 } })
+    expect(lag()).toEqual(['stor', 'skilt'])
+    a.oppdater({ indre: HELE })
+    expect(lag()).toEqual(['liten', 'stor', 'skilt'])
+  })
+
+  it('holder streker kortere enn `minst.storM` ute, men ikke det den ikke kan måle', () => {
+    const { a, rot } = ark(`<g data-layer="stupkant">
+      <path id="kort" d="M100,100L130,120"/>
+      <path id="lang" d="M100,100L900,120"/>
+      <path id="kurve" d="M0,0C1,1 2,2 3,3"/></g>`)
+    a.oppdater({ indre: HELE, minst: { storM: 50 } })
+    expect(rekkefolge(rot.querySelector('[data-layer="stupkant"]'))).toEqual(['lang', 'kurve'])
+  })
+
+  // Uten slakken ville et symbol rett på grensa blinket for hver piksel
+  // fingrene flytter seg under en knip.
+  it('lar det som står montert stå til det er godt under grensa', () => {
+    const { a, rot } = ark('<g data-layer="stupkant"><path id="p" d="M0,0L100,0"/></g>')
+    const inne = () => rekkefolge(rot.querySelector('[data-layer="stupkant"]')).length === 1
+    a.oppdater({ indre: HELE, minst: { storM: 110 } })
+    expect(inne()).toBe(false)
+    a.oppdater({ indre: HELE, minst: { storM: 90 } })
+    expect(inne()).toBe(true)
+    a.oppdater({ indre: HELE, minst: { storM: 110 } })
+    expect(inne()).toBe(true)
+    a.oppdater({ indre: HELE, minst: { storM: 130 } })
+    expect(inne()).toBe(false)
+  })
+
   it('tar en flis ut av indeksen uten å røre de andre', () => {
     const { a, rot } = ark('<g data-layer="sti"><path id="egen" d="M0,0L9,9"/></g>')
     const nabo = flis('<g data-layer="sti"><path id="nabo" d="M0,0L9,9"/></g>')

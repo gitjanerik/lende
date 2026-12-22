@@ -25,6 +25,7 @@ import { useStrokeTuning } from './useStrokeTuning.js'
 import { useTrailColors } from './useTrailColors.js'
 import { useReliefSettings } from './useReliefSettings.js'
 import { STROKE_STEPS, STROKE_DEFAULT_IDX, strokeSizeBase } from '../lib/strekSkala.js'
+import { RELIEF_STEPS, RELIEF_DEFAULT_IDX, RELIEF_BANDS } from '../lib/relieffStyrke.js'
 
 // Delt med MapView: maks-fliser-slideren leser samme trinn-modell fra
 // localStorage, men hører til mosaikk-lagringen og ikke til knottene.
@@ -73,11 +74,7 @@ export function useKartKnotter({
   //    ved zoom. Et 10 km-kart får derfor hele skalaen skjøvet tynnere enn et
   //    1 km-kart, mens hint-boblen viser den faktiske effektive ×-verdien.
   // Strek-hakkene og kartstørrelse-basisen bor i lib/strekSkala.js (v6.5.0).
-  // v11.0.44: default-relieff senket fra 0.42 → 0.35 (idx 3 → 2). Flåten av
-  // kart-eksperter (orientering + tilgjengelighet) fant at sterkt relieff drukner
-  // brune koter i skyggesidene der landform-detalj bor. idx 2 = 0.35 ≈ «35 %».
-  const RELIEF_STEPS = [0, 0.18, 0.35, 0.48, 0.60, 0.72]
-  const RELIEF_DEFAULT_IDX = 2
+  // Relieff-trinnene bor i lib/relieffStyrke.js, delt med kartflata.
   // Ferske kart får minst dette relieff-nivået («litt relieff») hvis relieffet er
   // skrudd HELT av (idx 0) — så et globalt persistert «av» ikke gjør alle nye
   // kart blast. Et bevisst lavt nivå (idx 1 = 0.18) respekteres.
@@ -96,7 +93,6 @@ export function useKartKnotter({
   // og FAB-en); Innstillinger-fanen binder de GLOBALE. Relieff-FAB-panelet
   // (long-press) redigerer per-kart-verdiene. 'vektor' (default) = diskrete
   // tone-bånd som rene SVG-polygoner; 'mjuk' = myk gradient-PNG (<image>).
-  const RELIEF_BANDS = 5
   const reliefSettings = useReliefSettings()
   const reliefEnabled = reliefSettings.reliefEnabled
   const reliefMode = reliefSettings.reliefMode

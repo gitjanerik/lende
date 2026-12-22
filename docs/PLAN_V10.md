@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0 OG 1 LEVERT (v9.0.67).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0–2 LEVERT (v9.0.68).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -65,10 +65,15 @@ drag skriver ingenting i arket, et langt drag monterer i høyst fem bilder,
 ingenting står montert utenfor den ytre margen, og DOM-en har bare skjelettet
 og de monterte bladene.
 
-**2. Uttrykket.** Relieff (skarpt og mjukt), tema-bytte i to bilder,
-strek- og tekst-kompensasjon ved dyp zoom, navne-LOD med appens budsjett, og
-en oversikts-LOD for langt utzoomet (se «Kjent» under).
-*Ferdig når* et ark ser likt ut i appen og betaen i fem utsnitt, målt i piksler.
+**2. Uttrykket — levert i v9.0.68.** Relieff (skarpt som vektorbånd fra
+appens worker, mjukt som ett bilde per flis), tema-bytte i to bilder, strek- og
+tekst-kompensasjon ved dyp zoom, navne-LOD med appens budsjett
+(`lib/navneLod.js`, delt), hvile i sann nord, og en oversikts-LOD.
+`npm run paritet:beta` åpner samme kart i appen og kartflata, flytter appen med
+berøring til fem utsnitt og sammenlikner piksel for piksel: største avvik uten
+navn er 0,02 % (tak 1 %). Navnene måles for seg — to regler velger dem, og
+avviket der er 0,1–1,2 %. Pariteten fant en feil i APPEN: den åpne bakgrunnen
+på ark med N50-skog (`data-areal`) nådde aldri aktiv flis. Den er rettet.
 
 **3. Mosaikken.** Naboflisene i samme indeks, de åtte lende-pilene,
 «Fyll hullene» og «Gjør arket firkantet», taket på 32 × 32 km og
@@ -108,10 +113,13 @@ om, kart-seksjonene i `CLAUDE.md` ryddes, og røyk-sjekkene i
 
 ## Kjent, ikke løst
 
-- **Langt utzoomet på et stort ark er tungt.** Målt på 3 × 3 fliser à 8 km:
-  36 000 av 41 000 noder står i DOM-en, og hver gest blokkerer 2–4 s med CPU
-  4×. Det var slik også før steg 0. Kurver i 20 m ekvidistanse er under én
-  piksel fra hverandre der, så en oversikts-LOD (steg 2) kan la dem ligge.
+- **Langt utzoomet på et stort ark er tyngre enn nært.** Årsaken er målt
+  (steg 2): Chromium går gjennom alt som står montert i hvert bilde der
+  kartlaget flytter seg, og i oversikten er alt i bildet. Oversikts-LOD-en tar
+  ut det som er under en piksel — 35 700 → 14 500 noder på 3 × 3 fliser — og et
+  bilde under panorering gikk fra 62 til 43 ms med CPU 4×. Det er fortsatt ikke
+  60 bilder i sekundet der. Neste trinn, om det trengs: slå høydekurvene
+  sammen til færre, lengre paths i oversikten.
 - **Vridning på et stort ark** blokkerer fortsatt (5,5 s målt på 3 × 3).
   Navnenes motrotasjon har et budsjett, men layout og maling etterpå har ikke.
 

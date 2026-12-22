@@ -370,3 +370,20 @@ export function erMorktTema(temaKey, catalog = isomCatalogDefault) {
   const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)
   return lum < 128
 }
+
+/**
+ * Hvordan relieffet legges på temaet: lyse ark mørkner med `multiply`, mørke
+ * lyser opp med `screen`. Terskelen er lavere enn i `erMorktTema` med vilje:
+ * et middels mørkt ark tåler fortsatt skygge.
+ *
+ * @param {string} temaKey
+ * @param {object} [catalog]
+ * @returns {'multiply'|'screen'}
+ */
+export function relieffBlanding(temaKey, catalog = isomCatalogDefault) {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(catalog.themes?.[temaKey]?.background ?? '')
+  if (!m) return 'multiply'
+  const n = parseInt(m[1], 16)
+  const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255
+  return lum < 0.4 ? 'screen' : 'multiply'
+}

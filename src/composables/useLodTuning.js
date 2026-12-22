@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { LOD_DEFAULTS } from '../lib/navneLod.js'
 
 // Live-justerbare detalj-LOD-knotter (Utvikler-fanen). Lar oss finne sweet-spoten
 // for zoom-trappingen empirisk på ekte kart uten å pushe ny kode for hvert forsøk.
@@ -10,7 +11,7 @@ import { ref, watch } from 'vue'
 //
 // Modul-nivå refs ⇒ delt singleton, overlever MapView-remount, persisteres.
 const KEY = 'lende-lod-tuning'
-export const LOD_DEFAULTS = Object.freeze({ near: 2.5, budgetFar: 60, budgetMid: 130, budgetNear: 250 })
+export { LOD_DEFAULTS }
 
 function loadSaved() {
   try {

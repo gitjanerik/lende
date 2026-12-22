@@ -24,7 +24,8 @@ const kortesteVinkel = (a) => Math.atan2(Math.sin(a), Math.cos(a))
  * (montering, zoom-trinn, strek) skjer i `paRo`.
  */
 export class Kamera {
-  constructor(flate, lag, { breddeM, hoydeM }) {
+  // `nord` er arkets hvilevinkel: vridningen som setter sann nord opp.
+  constructor(flate, lag, { breddeM, hoydeM, nord = 0 }) {
     this.flate = flate
     this.lag = lag
     this.breddeM = breddeM
@@ -33,7 +34,8 @@ export class Kamera {
     this.cx = breddeM / 2
     this.cy = hoydeM / 2
     this.s = 1
-    this.r = 0
+    this.nord = nord
+    this.r = nord
     this.paStart = () => {}
     this.paEndring = () => {}
     this.paRo = () => {}
@@ -434,7 +436,7 @@ export class Kamera {
     if (pil) this.#skyv(pil[0], pil[1])
     else if (e.key === '+' || e.key === '=') { e.preventDefault(); return this.zoomSteg(1.5) }
     else if (e.key === '-') { e.preventDefault(); return this.zoomSteg(1 / 1.5) }
-    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); return this.roterTil(0) }
+    else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); return this.roterTil(this.nord) }
     else return
     e.preventDefault()
     this.#start()

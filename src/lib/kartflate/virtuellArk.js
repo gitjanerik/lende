@@ -14,6 +14,25 @@ const TRANSLATE = /translate\(\s*(-?[\d.eE+-]+)[\s,]+(-?[\d.eE+-]+)/
 const TRINN_REGEL = /\.isom-map:not\(\.(zoom-near|zoomed-in)\)\s+([^{}]+?)\s*\{\s*display:\s*none;?\s*\}/g
 const SKRIFT_REGEL = /\.isom-map \[data-label(?:="([^"]+)")?\](?:\[data-rank="([^"]+)"\])?\s*\{[^}]*?font-size:\s*calc\(([\d.]+)mm/g
 const MM_TIL_ENHET = 96 / 25.4
+// Det som står montert, står til det er godt under grensa, så det ikke blinker
+// når zoomen står og vipper på den.
+const SMAATT_HYSTERESE = 0.85
+const STREKER = new Set(['path', 'line'])
+
+// Størrelsen i print-mm på et punktsymbol: en gruppe som bare plasserer `<use>`.
+// Hvert slikt symbol er to transform-noder for nettleseren, og hver transform-
+// node koster ved HVER flytting av kartlaget, også når DOM-en står stille.
+function symbolMm(el) {
+  if (el.localName !== 'g' || !el.children.length) return 0
+  let mm = 0
+  for (const c of el.children) {
+    if (c.localName !== 'use') return 0
+    const b = c.getAttribute('width') ?? '', h = c.getAttribute('height') ?? ''
+    if (!b.endsWith('mm') || !h.endsWith('mm')) return 0
+    mm = Math.max(mm, parseFloat(b) || 0, parseFloat(h) || 0)
+  }
+  return mm
+}
 
 const UTENFOR_FLISA = new Set(['defs', 'style', 'title', 'desc', 'metadata'])
 const TALL_ETIKETTER = new Set(['kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall', 'veinummer'])
@@ -198,6 +217,8 @@ export function indekserFlis(rot, { id = '', dx = 0, dy = 0, breddeM, hoydeM, sk
         navn: navnAv(c, skrift),
         montert: false, gen: 0,
       }
+      if (!blad.navn) blad.symbolMm = symbolMm(c)
+      if (STREKER.has(c.localName)) blad.storM = Math.max(b[2] - b[0], b[3] - b[1])
       if (blad.navn) {
         blad.navn.id = `${id}:${blader.length}`
         blad.navn.x = (blad.minX + blad.maxX) / 2
@@ -269,7 +290,10 @@ export class VirtuellArk {
     }
   }
 
-  #synlig(b, trinn) {
+  #synlig(b, trinn, { symbolMm = 0, storM = 0 } = {}) {
+    const slakk = b.montert ? SMAATT_HYSTERESE : 1
+    if (b.symbolMm && b.symbolMm < symbolMm * slakk) return false
+    if (b.storM < storM * slakk) return false
     return b.trinn <= trinn && !b.beholder.skjult && !(b.etikett && this.utenEtiketter)
   }
 
@@ -282,15 +306,18 @@ export class VirtuellArk {
    *   indre: number[], ytre?: number[], navnBoks?: number[], trinn?: number,
    *   velgNavn?: (kandidater: object[]) => Set<object>,
    *   kjerne?: number[], maksInn?: number, innenfor?: (blad: object) => boolean,
+   *   minst?: { symbolMm?: number, storM?: number },
    * }} o  bokser som [minX, minY, maxX, maxY] i arkets meter. Med `maksInn`
    *   monteres høyst så mange blader utenfor `kjerne` per kall; `rest` sier hvor
    *   mange som står igjen, og kalleren tar dem i et senere bilde. `innenfor`
    *   snevrer inn `indre` til noe annet enn en akse-rett boks (et vridd utsnitt).
+   *   `minst` holder smått ute av DOM-en i oversikten: punktsymboler under
+   *   `symbolMm` print-mm, og streker og flater kortere enn `storM` meter.
    * @returns {{ inn: number, ut: number, rest: number, nye: object[], montert: number, totalt: number }}
    */
   oppdater({
     indre, ytre = indre, navnBoks = indre, trinn = TRINN.naer, velgNavn = null, kjerne = indre, maksInn = Infinity,
-    innenfor = null,
+    innenfor = null, minst = undefined,
   }) {
     const gen = ++this.gen
     const iBoks = this.tre.search({ minX: indre[0], minY: indre[1], maxX: indre[2], maxY: indre[3] })
@@ -300,7 +327,7 @@ export class VirtuellArk {
     if (velgNavn) {
       const kandidater = []
       for (const b of treff) {
-        if (b.navn && this.#synlig(b, trinn) && overlapper(b, navnBoks)) kandidater.push(b)
+        if (b.navn && this.#synlig(b, trinn, minst) && overlapper(b, navnBoks)) kandidater.push(b)
       }
       vist = velgNavn(kandidater)
     }
@@ -308,7 +335,7 @@ export class VirtuellArk {
     const nye = []
     const venter = []
     for (const b of treff) {
-      if (!this.#synlig(b, trinn)) continue
+      if (!this.#synlig(b, trinn, minst)) continue
       if (b.navn && vist) {
         const pa = vist.has(b)
         if (b.navn.iGruppe) b.navn.tekstEl.classList.toggle('name-lod-off', !pa)
@@ -333,7 +360,7 @@ export class VirtuellArk {
     let antallUt = 0
     for (const b of this.montert) {
       if (b.gen === gen) continue
-      const beholdes = this.#synlig(b, trinn) && overlapper(b, ytre) && !(b.navn && vist && !b.navn.iGruppe)
+      const beholdes = this.#synlig(b, trinn, minst) && overlapper(b, ytre) && !(b.navn && vist && !b.navn.iGruppe)
       if (beholdes) continue
       b.el.remove()
       b.montert = false
@@ -347,12 +374,15 @@ export class VirtuellArk {
     for (const [beh, liste] of inn) {
       liste.sort((a, b) => b.rekke - a.rekke)
       const barn = beh.barn
+      // `foran` og `hale` er noder kartflata selv har satt inn (relieffet):
+      // rett foran en gruppe, eller sist i den.
       let p = barn.length - 1
-      let neste = null
+      let neste = beh.hale ?? null
       for (const b of liste) {
         for (; p > b.rekke; p--) {
           const e = barn[p]
-          if (e.fast || e.montert) neste = e.el
+          if (e.fast) neste = e.foran ?? e.el
+          else if (e.montert) neste = e.el
         }
         beh.el.insertBefore(b.el, neste)
         b.montert = true
