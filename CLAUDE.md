@@ -1580,6 +1580,9 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   syntetisk DEM og skriver et kart likevel. `harEkteDem` (samme fil som
   nøkkelen) avviser det både fersk bygd og fra cachen; ellers feiler
   relieff-sjekkene på en tredjeparts nedetid, og cachen bærer feilen videre.
+  `royk:n50ark` hopper over av samme grunn (`scripts/wcsProbe.mjs`), men bare
+  på 5xx, tidsavbrudd eller brutt forbindelse fra HVERT endepunkt: 4xx og 200
+  betyr at tjenesten svarer, og da er en rød test vår.
 
   **OG DEN MÅ FYLLES FRA MASTER, ellers er hele cachen pynt (v6.5.26).** Et
   kjørende workflow henter bare caches fra SIN EGEN gren eller fra

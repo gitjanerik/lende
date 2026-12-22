@@ -61,6 +61,7 @@ on:
       - 'scripts/navnediff.mjs'
       - 'scripts/ruter-royk.mjs'
       - 'scripts/royk-n50-ark.mjs'
+      - 'scripts/wcsProbe.mjs'
       - 'scripts/royk-beta.mjs'
       - 'beta/**'
       # Kart-cachen (v6.5.24): byggeskriptet er det kartet LAGES av, og
