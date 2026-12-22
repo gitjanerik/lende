@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { erKartKilde, nokkelFra, laasDigest, NOKKEL_VERSJON } from './kartcache-nokkel.mjs'
+import { readFileSync } from 'node:fs'
+import { erKartKilde, nokkelFra, laasDigest, harEkteDem, NOKKEL_VERSJON } from './kartcache-nokkel.mjs'
 
 // Nøkkelen avgjør om røyktesten kjører mot et FERSKT kart eller et lagret. Går
 // den til feil side, går det galt begge veier: for smal, og de sju
@@ -104,5 +105,41 @@ describe('laasDigest — avhengighetene teller, appens egen versjon gjør ikke',
   it('slår gjennom i nøkkelen', () => {
     const rader = ['100644 aaa1 0\tsrc/lib/mapBuilder.js']
     expect(nokkelFra(rader, 'abc')).not.toBe(nokkelFra(rader, 'def'))
+  })
+})
+
+// WCS-en var nede under én CI-kjøring (des. 2026): byggeskriptet falt til
+// syntetisk DEM, kartet ble lagt i cachen som «ekte», og relieff-sjekkene feilet
+// på et ark uten høydedata.
+describe('harEkteDem', () => {
+  const ark = (meta) => `<?xml version="1.0"?>\n<svg class="isom-map" data-meta='${JSON.stringify(meta)}'><g/></svg>`
+
+  it('godtar et ark bygd på Kartverkets høydemodell', () => {
+    expect(harEkteDem(ark({ widthM: 4917, demSource: 'NHM_DTM_25832 (UTM 32 native)' }))).toBe(true)
+  })
+
+  it('avviser begge de syntetiske modellene', () => {
+    expect(harEkteDem(ark({ demSource: 'synthetic (generic)' }))).toBe(false)
+    expect(harEkteDem(ark({ demSource: 'synthetic (vardasen)' }))).toBe(false)
+  })
+
+  it('avviser et ark uten DEM, og et uten feltet', () => {
+    expect(harEkteDem(ark({ demSource: null }))).toBe(false)
+    expect(harEkteDem(ark({ widthM: 4917 }))).toBe(false)
+  })
+
+  it('leser bare rot-taggen, ikke resten av arket', () => {
+    const lurt = `<svg class="isom-map" data-meta='{"demSource":"synthetic (generic)"}'><text>"demSource":"NHM_DTM_25832"</text></svg>`
+    expect(harEkteDem(lurt)).toBe(false)
+  })
+
+  it('tåler tull uten å kaste', () => {
+    expect(harEkteDem('')).toBe(false)
+    expect(harEkteDem(undefined)).toBe(false)
+    expect(harEkteDem('ikke et kart')).toBe(false)
+  })
+
+  it('kjenner det sporede demo-kartet som syntetisk', () => {
+    expect(harEkteDem(readFileSync('public/maps/vardasen.svg', 'utf8'))).toBe(false)
   })
 })

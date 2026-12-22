@@ -1575,6 +1575,12 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   kart-pipelinen, bygges kartet på nytt av seg selv; trenger du en fersk bake
   uten å røre en kildefil, bump `NOKKEL_VERSJON`.
 
+  **ET KART MED SYNTETISK DEM ER IKKE «DET EKTE KARTET» (v9.0.65).**
+  Byggeskriptet kaster ikke når Kartverkets WCS er nede — det faller til
+  syntetisk DEM og skriver et kart likevel. `harEkteDem` (samme fil som
+  nøkkelen) avviser det både fersk bygd og fra cachen; ellers feiler
+  relieff-sjekkene på en tredjeparts nedetid, og cachen bærer feilen videre.
+
   **OG DEN MÅ FYLLES FRA MASTER, ellers er hele cachen pynt (v6.5.26).** Et
   kjørende workflow henter bare caches fra SIN EGEN gren eller fra
   standardgrena. Kjørte røyktesten bare på `pull_request` — som den gjorde i to

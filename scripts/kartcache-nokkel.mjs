@@ -112,6 +112,26 @@ export function nokkelFra(linjer, laas = '') {
   return `royk-vardasen-v${NOKKEL_VERSJON}-${rader.length}-${sum}`
 }
 
+/**
+ * Har arket en EKTE høydemodell? Byggeskriptet faller til en syntetisk når
+ * Kartverkets WCS er nede — riktig for deployen, som heller vil ha et kart uten
+ * relieff enn ingen side. Men et slikt ark er ikke «det ekte kartet»: det har
+ * ikke noe lagret DEM, så relieff-sjekkene feiler på noe som ikke er kodens
+ * feil, og lagt i cachen følger det nøkkelen lenge etter at WCS er oppe igjen.
+ * Regelen er POSITIV med vilje: mangler feltet, vet vi ikke, og da er svaret nei.
+ *
+ * @param {string} svgTekst
+ */
+export function harEkteDem(svgTekst) {
+  const start = svgTekst ? svgTekst.indexOf('<svg') : -1
+  if (start < 0) return false
+  // `<` og `>` er escapet i data-meta, så første `>` avslutter rot-taggen.
+  const slutt = svgTekst.indexOf('>', start)
+  const hode = slutt < 0 ? svgTekst.slice(start) : svgTekst.slice(start, slutt)
+  const m = /"demSource":"([^"]*)"/.exec(hode)
+  return !!m && m[1] !== '' && !m[1].startsWith('synthetic')
+}
+
 const kjørtDirekte = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())
 if (kjørtDirekte) {
   const ut = execFileSync('git', ['ls-files', '-s', '--', 'scripts', 'src/lib'],
