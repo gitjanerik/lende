@@ -3,7 +3,7 @@ import { parseHTML } from 'linkedom'
 import {
   boksFraD, elementBoks, trinnRegler, skriftTabell, indekserFlis, VirtuellArk, TRINN,
 } from './virtuellArk.js'
-import { buildIsomCss } from './symbolizer.js'
+import { buildIsomCss } from '../symbolizer.js'
 
 const NS = 'http://www.w3.org/2000/svg'
 
@@ -217,5 +217,17 @@ describe('VirtuellArk', () => {
     a.oppdater({ indre: HELE, velgNavn: (k) => new Set(k) })
     expect(rekkefolge(rot.querySelector('[data-layer="navn"]'))).toEqual(['topp', 'sted'])
     expect(rot.querySelector('#topp text').classList.contains('name-lod-off')).toBe(false)
+  })
+
+  it('tar en flis ut av indeksen uten å røre de andre', () => {
+    const { a, rot } = ark('<g data-layer="sti"><path id="egen" d="M0,0L9,9"/></g>')
+    const nabo = flis('<g data-layer="sti"><path id="nabo" d="M0,0L9,9"/></g>')
+    a.leggTil(indekserFlis(nabo, { id: 'b', dx: 4000, breddeM: 4000, hoydeM: 4000 }))
+    const alt = [0, 0, 8000, 4000]
+    expect(a.oppdater({ indre: alt })).toMatchObject({ montert: 2, totalt: 2 })
+    expect(a.fjern('b')).toBe(true)
+    expect(a.fjern('b')).toBe(false)
+    expect(a.oppdater({ indre: alt })).toMatchObject({ inn: 0, montert: 1, totalt: 1 })
+    expect(rekkefolge(rot.querySelector('[data-layer="sti"]'))).toEqual(['egen'])
   })
 })

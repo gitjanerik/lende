@@ -1,5 +1,5 @@
-import { indekserFlis } from '../src/lib/virtuellArk.js'
-import { arkSkriftSkala } from '../src/lib/zoomKomp.js'
+import { indekserFlis } from './virtuellArk.js'
+import { arkSkriftSkala } from '../zoomKomp.js'
 
 export const NS = 'http://www.w3.org/2000/svg'
 
@@ -58,9 +58,10 @@ function regler(css) {
  */
 export class StilSamler {
   constructor(svg) {
-    this.defs = document.createElementNS(NS, 'defs')
-    this.ekstra = document.createElementNS(NS, 'style')
-    this.hoved = document.createElementNS(NS, 'style')
+    const lag = (navn) => svg.ownerDocument.createElementNS(NS, navn)
+    this.defs = lag('defs')
+    this.ekstra = lag('style')
+    this.hoved = lag('style')
     this.ider = new Set()
     this.forsteCss = null
     this.regelSett = null

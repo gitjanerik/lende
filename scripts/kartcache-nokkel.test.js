@@ -27,6 +27,12 @@ describe('erKartKilde', () => {
     expect(erKartKilde('src/lib/tour3d/scene3d.js')).toBe(false)
   })
 
+  it('holder kartflata ute — den viser kartet, den lager det ikke', () => {
+    expect(erKartKilde('src/lib/kartflate/kartflate.js')).toBe(false)
+    expect(erKartKilde('src/lib/kartflate/virtuellArk.js')).toBe(false)
+    expect(erKartKilde('src/lib/kartFlate.js')).toBe(true)
+  })
+
   it('holder tester, komponenter og views ute', () => {
     expect(erKartKilde('src/lib/mapBuilder.test.js')).toBe(false)
     expect(erKartKilde('src/views/MapView.vue')).toBe(false)

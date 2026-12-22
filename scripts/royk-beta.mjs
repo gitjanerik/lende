@@ -319,6 +319,107 @@ try {
     Math.abs(hjorne.bredde - 3) < 0.01 && hjorne.fliser >= 1 && hjorne.fliser < hjorne.alle,
     `${hjorne.fliser} av ${hjorne.alle} fliser har noder i DOM-en`)
 
+  // ---------- Ytelses-porten ----------
+  // Porten teller noder og DOM-skrivinger, ikke millisekunder: et tall i ms er
+  // en påstand om runnerens fart. Skrivingene telles med en MutationObserver
+  // på arket, bilde for bilde, mens en finger drar.
+  await page.evaluate(() => {
+    const k = window.__beta.kamera
+    const [x0, y0, x1, y1] = k.grenser
+    k.sentrer((x0 + x1) / 2, (y0 + y1) / 2, 2.6)
+  })
+  await sov(100)
+  await ro()
+  const maal = (start) => page.evaluate((pa) => {
+    if (pa) {
+      const m = (window.__maal = { bilder: 0, medBarn: 0, barn: 0, attr: 0, obs: null, raf: 0 })
+      let barn = 0
+      const tell = (poster) => {
+        for (const p of poster) {
+          if (p.type === 'childList') barn += p.addedNodes.length + p.removedNodes.length
+          else m.attr++
+        }
+      }
+      m.obs = new MutationObserver(tell)
+      m.obs.observe(document.querySelector('svg.ark'), { subtree: true, childList: true, attributes: true })
+      const tikk = () => {
+        tell(m.obs.takeRecords())
+        m.bilder++
+        if (barn) m.medBarn++
+        m.barn += barn
+        barn = 0
+        m.raf = requestAnimationFrame(tikk)
+      }
+      m.raf = requestAnimationFrame(tikk)
+      return null
+    }
+    const m = window.__maal
+    cancelAnimationFrame(m.raf)
+    m.obs.disconnect()
+    return { bilder: m.bilder, medBarn: m.medBarn, barn: m.barn, attr: m.attr }
+  }, start)
+  // Monteringen av margen porsjoneres over flere bilder når kartet er i ro,
+  // og skal ikke telles som en skriving under draget som kommer etter.
+  const stille = () => page.waitForFunction(() => !window.__beta.kamera.iGest && !window.__beta.sist.rest, null, { timeout: 10000 })
+  const dra = async (fra, til, steg) => {
+    await stille()
+    await beror('touchStart', [fra])
+    await maal(true)
+    for (let i = 1; i <= steg; i++) {
+      const t = i / steg
+      await beror('touchMove', [[fra[0] + (til[0] - fra[0]) * t, fra[1] + (til[1] - fra[1]) * t]])
+      await sov(16)
+    }
+    const m = await maal(false)
+    await beror('touchEnd', [])
+    await sov(60)
+    await ro()
+    return m
+  }
+
+  const kort = await dra([230, 460], [180, 460], 20)
+  sjekk('et kort drag skriver ingenting i arket', kort.barn === 0 && kort.attr === 0 && kort.bilder > 5,
+    `${kort.barn} noder og ${kort.attr} attributter på ${kort.bilder} bilder`)
+
+  const langt = await dra([390, 460], [20, 460], 40)
+  sjekk('et langt drag monterer i få, store porsjoner', langt.barn > 0 && langt.medBarn <= 5 && langt.bilder > 15,
+    `${langt.barn} noder i ${langt.medBarn} av ${langt.bilder} bilder, ${langt.attr} attributter`)
+
+  for (const [fra, til] of [[[390, 300], [20, 600]], [[20, 600], [390, 300]], [[200, 800], [200, 150]]]) await dra(fra, til, 12)
+  const rest = await page.evaluate(() => {
+    const { ark, kamera: k, flate } = window.__beta
+    const [x0, y0, x1, y1] = k.utsnitt()
+    const mx = (x1 - x0) * flate.marger.ut + 1, my = (y1 - y0) * flate.marger.ut + 1
+    let utenfor = 0
+    for (const b of ark.montert) {
+      if (b.maxX < x0 - mx || b.minX > x1 + mx || b.maxY < y0 - my || b.minY > y1 + my) utenfor++
+    }
+    let fremmede = 0
+    for (const f of window.__beta.fliser) for (const beh of f.beholdere) {
+      const kjente = new Set(beh.barn.filter((e) => e.fast || e.montert).map((e) => e.el))
+      for (const el of beh.el.children) if (!kjente.has(el)) fremmede++
+    }
+    return { utenfor, fremmede, montert: ark.montert.size, totalt: ark.totalt }
+  })
+  sjekk('ingenting står montert utenfor margen etter fem drag', rest.utenfor === 0,
+    `${rest.utenfor} av ${rest.montert} blader ligger utenfor (${rest.totalt} i arket)`)
+  sjekk('DOM-en har bare skjelettet og de monterte bladene', rest.fremmede === 0, `${rest.fremmede} elementer ingen kjenner`)
+
+  // ---------- Flis ut ----------
+  const ut = await page.evaluate(() => {
+    const { flate, ark, fliser } = window.__beta
+    const flis = fliser.at(-1)
+    const for_ = { fliser: fliser.length, totalt: ark.totalt }
+    const ok = flate.fjernFlis(flis.id)
+    return {
+      ok, for_, fliser: fliser.length, totalt: ark.totalt, blader: flis.blader.length,
+      iDom: flis.rot.isConnected, aktiv: flate.fjernFlis(fliser[0].id),
+    }
+  })
+  sjekk('en naboflis kan tas ut av arket igjen',
+    ut.ok && ut.fliser === ut.for_.fliser - 1 && ut.totalt === ut.for_.totalt - ut.blader && !ut.iDom && !ut.aktiv,
+    `${ut.for_.fliser} → ${ut.fliser} fliser, ${ut.for_.totalt} → ${ut.totalt} blader`)
+
   // ---------- Tilbake ----------
   await page.locator('.topprad a').tap()
   await page.waitForSelector('#liste:not([hidden])')

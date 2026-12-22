@@ -66,6 +66,14 @@ vi.mock('./mapBuilder.js', async (importOriginal) => {
     probeCoastline: vi.fn(async () => false),
   }
 })
+// Uten denne henter `fetchOsm` EKTE fliser fra proxyen (i Node finnes ingen
+// Worker, så hentingen går på hovedtråden). Svarer proxyen tregere enn
+// OSM_VENT_MS, lagres N50-arket og testen feiler på `partial`.
+vi.mock('./osmFlisKlient.js', () => ({
+  hentOsm: vi.fn(async () => { throw new Error('ingen fliser i testen') }),
+  varmOsm: vi.fn(),
+  varmOsmManifest: vi.fn(),
+}))
 
 import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry, TURRUTE_BUDSJETT_MS } from './createMapFlow.js'
 import { fetchNveLakePolygons } from './nveLakeFetcher.js'

@@ -16,6 +16,9 @@
 // noe. En nøkkel som tok med tour3d ville bommet på hver eneste kjøring som
 // faktisk hadde nytte av den.
 //
+// `src/lib/kartflate/**` er ute av samme grunn: kartflata (docs/PLAN_V10.md)
+// VISER kartet. Hvert steg mot v10 rører den, og ingen av dem endrer arket.
+//
 // Testene er ute av samme grunn: de kjører ikke i byggingen.
 //
 // `package-lock.json` er MED, men UTEN appens egen versjon — og det er ikke en
@@ -50,6 +53,7 @@ export const KILDER = [
 /** Unntakene inne i `src/lib` — se filhodet. */
 export const UNNTAK = [
   /^src\/lib\/tour3d\//,
+  /^src\/lib\/kartflate\//,
   /\.test\.js$/,
 ]
 
