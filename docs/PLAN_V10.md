@@ -111,3 +111,15 @@ om, kart-seksjonene i `CLAUDE.md` ryddes, og røyk-sjekkene i
   piksel fra hverandre der, så en oversikts-LOD (steg 2) kan la dem ligge.
 - **Vridning på et stort ark** blokkerer fortsatt (5,5 s målt på 3 × 3).
   Navnenes motrotasjon har et budsjett, men layout og maling etterpå har ikke.
+
+## Etter v10
+
+**v10.1.0: autofliser som supplement til pilene.** Bestilt av eieren i des.
+2026, etter steg 0. Automatisk påfyll av nabofliser er lagt bort tre ganger
+(`CLAUDE.md`, «arket utvides BARE på bestilling»), sist fordi arkene blir store
+uten bestilling og minnet på telefonen er grensa. Det nye argumentet er
+kartflata: en flis utenfor utsnittet står i indeksen, ikke i DOM-en, og
+OSM-flisene og nabo-varmingen har alt tatt ventetida ned. Det som må måles før
+noe bygges: minnet per flis som bare ligger i indeksen, hvor fort lagringen
+vokser, og hvilken regel som utløser et bygg (retning og dveling, ikke
+geometri). Pilene blir stående: de sier hvor og hva det koster.

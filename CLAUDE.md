@@ -1583,6 +1583,11 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   `royk:n50ark` hopper over av samme grunn (`scripts/wcsProbe.mjs`), men bare
   på 5xx, tidsavbrudd eller brutt forbindelse fra HVERT endepunkt: 4xx og 200
   betyr at tjenesten svarer, og da er en rød test vår.
+  **Proben spør om et NYTT utsnitt hver gang (v9.0.66):** Kartverket har en
+  Squid-cache foran WCS-en, og en fast adresse ble svart 200 derfra mens hver
+  ekte henting ga 503. De to relieff-sjekkene i `royk` hopper over på samme
+  vilkår (`hoppUtenHoydedata`): demokartet har ikke DEM-et lagret, appen henter
+  det fra Kartverket når relieffet trenger det.
 
   **OG DEN MÅ FYLLES FRA MASTER, ellers er hele cachen pynt (v6.5.26).** Et
   kjørende workflow henter bare caches fra SIN EGEN gren eller fra
@@ -3106,6 +3111,8 @@ OPPRINNELIGE søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen.
 et forsøk: ikke 3D, Stifinner, relieff eller ark, og naboflisene er fulle ark.
 **Veien videre er `docs/PLAN_V10.md` (vedtatt des. 2026):** kartflata byttes med
 denne i åtte steg, panelene blir stående, og v10.0.0 er byttet.
+**Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
+av eieren, des. 2026 — se «Etter v10» i planen). Ikke før.
 Fem ting er målt og lette å «rydde» bort:
 1. **`will-change: transform` slippes i ett bilde når zoomen er under 1/1,5 av
    der gesten startet** (`#ankre` i kamera). Chrome låser lagets

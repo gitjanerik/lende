@@ -62,6 +62,16 @@ describe('probeUrl', () => {
     expect(u.searchParams.get('RESPONSE_CRS')).toBe('EPSG:25832')
     expect(new URL(probeUrl(EP[0])).searchParams.has('RESPONSE_CRS')).toBe(false)
   })
+
+  // En fast URL svares av Kartverkets cache også når tjenesten bak er nede.
+  it('spør om et nytt utsnitt hver gang, så svaret ikke kommer fra en cache', () => {
+    const boks = (t) => new URL(probeUrl(EP[0], () => t)).searchParams.get('BBOX')
+    expect(boks(0)).toBe('570000,6625000,570640,6625640')
+    expect(boks(0.5)).toBe('580000,6635000,580640,6635640')
+    expect(boks(0.25)).not.toBe(boks(0.75))
+    const sett = new Set(Array.from({ length: 20 }, () => new URL(probeUrl(EP[0])).searchParams.get('BBOX')))
+    expect(sett.size).toBeGreaterThan(1)
+  })
 })
 
 describe('appMistetWcs', () => {
