@@ -18,6 +18,7 @@
 
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
+import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 
 const PORT = 5189
 const BASE = `http://localhost:${PORT}/lende`
@@ -31,6 +32,19 @@ const resultat = []
 function sjekk(navn, ok, detalj) {
   resultat.push({ navn, ok })
   console.log(`${ok ? '✓' : '✗'} ${navn}${detalj ? ` — ${detalj}` : ''}`)
+}
+
+// N50-arket bygges bare med EKTE DEM (isRealDem i createMapFlow), så testen kan
+// ikke bestå mens Kartverkets WCS er nede. Da hoppes den over med en melding
+// — men bare når tjenesten selv svarer 5xx eller ikke i det hele tatt.
+function hoppOver(hvorfor) {
+  const tekst = `N50-ark-røyken er HOPPET OVER: ${hvorfor}`
+  console.log(`\n⚠ ${tekst}`)
+  if (process.env.GITHUB_ACTIONS) console.log(`::warning title=royk:n50ark hoppet over::${tekst}`)
+  process.exit(0)
+}
+if (await kartverketNede()) {
+  hoppOver('Kartverkets høydetjeneste (WCS) svarer ikke, og uten ekte DEM bygges ikke N50-arket.')
 }
 
 const dev = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
@@ -135,4 +149,9 @@ try {
 
 const rode = resultat.filter((r) => !r.ok)
 console.log(`\n${resultat.length - rode.length}/${resultat.length} grønne`)
+// Tjenesten kan falle MIDT i kjøringen. Appens egen logg må si at WCS feilet,
+// og proben må bekrefte det nå — ellers er det røde vårt.
+if (rode.length && appMistetWcs(konsoll) && await kartverketNede()) {
+  hoppOver(`Kartverkets høydetjeneste (WCS) falt under kjøringen; ${rode.length} sjekk(er) ble røde av den grunn.`)
+}
 process.exit(rode.length ? 1 : 0)

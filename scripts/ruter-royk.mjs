@@ -40,6 +40,9 @@ const RUTER = [
   // `redirect: to => ({ name, query: to.query })`, og det er den formen en
   // major-oppgradering av ruteren typisk rører.
   ['/kart/nytt?lat=59.84&lon=10.41', '/lende/nytt?lat=59.84&lon=10.41', 'body'],
+  // En ukjent adresse. GitHub Pages svarer med en kopi av index.html, så uten
+  // oppsamlingsruta starter appen og tegner ingenting (til v9.0.64).
+  ['/finnes/ikke?x=1', '/lende/finnes/ikke?x=1', 'text=Siden finnes ikke'],
 ]
 
 const sov = (ms) => new Promise((ok) => setTimeout(ok, ms))
@@ -442,6 +445,54 @@ try {
     ekvi.verdi === '2' && ekvi.tekst === 'hver 20 m', `indeks ${ekvi.verdi}, «${ekvi.tekst}»`)
   await sN.evaluate(() => localStorage.removeItem('lende-ui-text-scale'))
   await sN.close()
+
+  // 404-siden: logoen kan redigeres. Punktet velges med et trykk, dras med
+  // pekeren, hendlene endrer kurven, og tastaturet gjør det samme.
+  const nf = await ctx.newPage()
+  nf.on('pageerror', (e) => jsFeil.push(e.message))
+  await nf.goto(`${BASE}/finnes/ikke`, { waitUntil: 'domcontentloaded' })
+  await nf.locator('.logo__svg').waitFor({ timeout: 8000 })
+  await sov(900)
+  const kurver = () => nf.$$eval('.logo__kurve', (e) => e.map((k) => k.getAttribute('d')))
+  const midt = (sel, n = 0) => nf.$$eval(sel, (e, i) => {
+    const b = e[i].getBoundingClientRect()
+    return [b.x + b.width / 2, b.y + b.height / 2]
+  }, n)
+  const dra = async ([x, y], dx, dy) => {
+    await nf.mouse.move(x, y); await nf.mouse.down()
+    await nf.mouse.move(x + dx, y + dy, { steps: 6 }); await nf.mouse.up()
+    await sov(120)
+  }
+  const forst = await kurver()
+  // Ankrene står etter toppunktet i DOM-en: nr. 2 er ytterste rings høyre punkt.
+  const anker = await midt('.punkt', 2)
+  await nf.mouse.click(anker[0], anker[1])
+  await sov(120)
+  const etterTrykk = await kurver()
+  const hendler = await nf.locator('.hendel').count()
+  sjekk('404: et trykk på et punkt velger det og viser to hendler, uten å flytte noe',
+    hendler === 2 && await nf.locator('.punkt--valgt').count() === 1 && etterTrykk.join() === forst.join(),
+    `${hendler} hendler`)
+  await dra(anker, 24, -30)
+  const etterPunkt = await kurver()
+  sjekk('404: å dra punktet endrer bare kurven det hører til',
+    etterPunkt[0] !== forst[0] && etterPunkt.slice(1).join() === forst.slice(1).join())
+  await dra(await midt('.hendel', 1), -40, 20)
+  const etterHendel = await kurver()
+  sjekk('404: å dra en hendel endrer kurven', etterHendel[0] !== etterPunkt[0])
+  await nf.locator('.punkt').nth(5).focus()
+  await nf.keyboard.press('ArrowRight')
+  const etterTast = await kurver()
+  sjekk('404: piltastene flytter punktet som har fokus',
+    etterTast[1] !== etterHendel[1] && await nf.locator('.punkt--valgt').count() === 1)
+  await nf.locator('.valg button').click()
+  await sov(800)
+  sjekk('404: «Tilbakestill» gir logoen tilbake', (await kurver()).join() === forst.join())
+  await nf.locator('.valg a').click()
+  await sov(500)
+  sjekk('404: «Til forsiden» lander på forsiden', new URL(nf.url()).pathname === '/lende/',
+    new URL(nf.url()).pathname)
+  await nf.close()
 
   // Deep-lenker skal IKKE røres av hooken.
   const s3 = await ctx.newPage()

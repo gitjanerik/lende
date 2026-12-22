@@ -23,9 +23,10 @@
 
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { gunzipSync } from 'node:zlib'
+import { harEkteDem } from './kartcache-nokkel.mjs'
 
 const args = process.argv.slice(2)
 const flagg = (navn, def = null) => {
@@ -9413,12 +9414,15 @@ const EKTE_KART_UT = 'dist/maps/vardasen.svg'
 const EKTE_KART_MIN_BYTES = 150_000
 
 /**
- * Er dette et brukbart ekte kart? Størrelse OG at det faktisk er et SVG —
- * begge deler, fordi de fanger hver sin måte en cache kan være ødelagt på.
+ * Er dette et brukbart ekte kart? Størrelse, at det faktisk er et SVG, OG at
+ * høydemodellen er ekte — hver fanger sin måte en cache kan være ødelagt på.
+ * Den siste er den stille: et ark bygd mens Kartverkets WCS var nede er stort
+ * nok og gyldig SVG, men har ingen høydedata (se harEkteDem).
  */
 function brukbartKart(buf) {
   if (!buf || buf.length < EKTE_KART_MIN_BYTES) return false
-  return /<svg[\s>]/.test(buf.subarray(0, 4096).toString('utf8'))
+  const tekst = buf.toString('utf8')
+  return /<svg[\s>]/.test(tekst.slice(0, 4096)) && harEkteDem(tekst)
 }
 
 // Returnerer om vi FIKK et ekte kart. Feiler byggingen (kildene er nede, ingen
@@ -9442,6 +9446,9 @@ async function byggEkteKart() {
       return true
     }
     console.log(`⚠ cachet kart i ${KARTCACHE} er ubrukelig (${lagret.length} B) — bygger på nytt`)
+    // Fila må bort: forjobben leser «finnes kartfila?» som svaret, og et
+    // ubrukelig kart som blir liggende ville lovt delene et ekte kart.
+    rmSync(KARTCACHE, { force: true })
   }
   if (IKKE_BYGG_KART) {
     console.log('→ --ikkebyggkart: ingen brukbar kart-cache, kjører på demo-kartet')
@@ -9453,6 +9460,13 @@ async function byggEkteKart() {
   try {
     console.log('→ bygger ekte Vardåsen-kart (nett) …')
     await kjør('node', ['scripts/build-vardasen-svg.js'])
+    // Byggeskriptet KASTER IKKE når WCS er nede — det faller til syntetisk DEM
+    // og skriver et kart likevel. Uten denne porten ble det kartet brukt og
+    // cachet som ekte, og relieff-sjekkene feilet på en tredjeparts nedetid.
+    if (!harEkteDem(readFileSync(DEMO_KART, 'utf8'))) {
+      console.log('⚠ kartet ble bygd uten ekte høydemodell (Kartverket WCS svarte ikke) — kjører på demo-kartet')
+      return false
+    }
     // dist/maps/ må lages her, ikke antas. Cache-stien over gjør det allerede;
     // byggestien gjorde det ikke, og det gikk bra så lenge røyktesten var ÉN
     // jobb som kjørte `npm run build` (og dermed lagde dist/) før kartet. Etter

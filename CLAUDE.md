@@ -90,7 +90,8 @@ npm run mcp:protokoll  # Kjører MCP-protokollen mot lende-mcp i workerd:
 - **Ruting på kartet**: `routing.js` (graphology), `useStifinner.js`
   (Stifinner + Runde i MapView), `gpxExport.js` (`buildRouteGpx`, brukt av MCP).
 - **Views**: `MapHomeView.vue` (`/` — forsiden), `MapPickerView.vue`
-  (`/nytt`), `MapView.vue` (`/kart/:id`), `LegendView.vue` (`/tegnforklaring`).
+  (`/nytt`), `MapView.vue` (`/kart/:id`), `LegendView.vue` (`/tegnforklaring`),
+  `IkkeFunnetView.vue` (alt annet — se «404-siden» nederst).
 - **Lagring**: IndexedDB — `lende-maps` (kart, `mapStorage.js`),
   `lende-dem-tiles` (`demTileCache.js`), `lende-cache`
   (`protectedAreaCache.js`). localStorage-nøkler prefikses `lende-`.
@@ -1573,6 +1574,15 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   ikke beskriver — samme felle som `--hoppbygg` finnes for å unngå. Rører du
   kart-pipelinen, bygges kartet på nytt av seg selv; trenger du en fersk bake
   uten å røre en kildefil, bump `NOKKEL_VERSJON`.
+
+  **ET KART MED SYNTETISK DEM ER IKKE «DET EKTE KARTET» (v9.0.65).**
+  Byggeskriptet kaster ikke når Kartverkets WCS er nede — det faller til
+  syntetisk DEM og skriver et kart likevel. `harEkteDem` (samme fil som
+  nøkkelen) avviser det både fersk bygd og fra cachen; ellers feiler
+  relieff-sjekkene på en tredjeparts nedetid, og cachen bærer feilen videre.
+  `royk:n50ark` hopper over av samme grunn (`scripts/wcsProbe.mjs`), men bare
+  på 5xx, tidsavbrudd eller brutt forbindelse fra HVERT endepunkt: 4xx og 200
+  betyr at tjenesten svarer, og da er en rød test vår.
 
   **OG DEN MÅ FYLLES FRA MASTER, ellers er hele cachen pynt (v6.5.26).** Et
   kjørende workflow henter bare caches fra SIN EGEN gren eller fra
@@ -3109,6 +3119,19 @@ Fire ting er målt og lette å «rydde» bort:
    skrivingen: det som koster er layout og maling etterpå.
 Pikselparitet mot fullt montert ark (`?alt=1` i adressen) er målt til null
 avvik i fem utsnitt. Service workeren har en egen skall-nøkkel for `beta/`.
+
+## 404-siden (v9.0.65)
+
+Oppsamlingsruta `/:sti(.*)*` står SIST i `router.js` og er EAGER: GitHub Pages
+svarer med en kopi av `index.html` på hver ukjent adresse, så uten den starter
+appen og tegner en tom side — og som lazy chunk ville den gjort det samme uten
+nett. `IkkeFunnetView.vue` har logoen som redigerbare bezier-kurver;
+modellen er `lib/logoKurver.js` (ren). To ting er lette å «rydde» bort:
+1. **Treffet regnes på SVG-en, ikke på hvert merke** (`naermeste`, 26 px, med
+   vekt til hendlene): ankrene står 24 px fra hverandre på en telefon, så
+   44 px trefflater ville ligget oppå hverandre.
+2. **Kurvene er en egen tabell, og en test leser `public/icon.svg`** og krever
+   at de er like. Endres ikonet, feiler testen.
 
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 
