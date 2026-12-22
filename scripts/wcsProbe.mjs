@@ -17,11 +17,20 @@ export const appMistetWcs = (konsoll) => (konsoll ?? []).some((l) => String(l).i
 /** @param {{ status?: number, feil?: boolean }} utfall */
 export const erNedetid = (utfall) => utfall?.feil === true || (utfall?.status ?? 0) >= 500
 
-export function probeUrl(ep) {
+// Kartverket har en Squid-cache foran WCS-en. En fast URL blir svart derfra
+// («X-Cache: HIT») med 200 lenge etter at tjenesten bak har begynt å svare 503
+// — målt 22.12.2026, da proben sa «oppe» mens hver ekte henting feilet. Utsnittet
+// flyttes derfor for hvert kall, innenfor 20 × 20 km rundt Vardåsen.
+const PROBE_PX = 64
+const PROBE_M = 640
+
+export function probeUrl(ep, tilfeldig = Math.random) {
+  const x = 570000 + 10 * Math.floor(tilfeldig() * 2000)
+  const y = 6625000 + 10 * Math.floor(tilfeldig() * 2000)
   const p = new URLSearchParams({
     SERVICE: 'WCS', VERSION: '1.0.0', REQUEST: 'GetCoverage',
     COVERAGE: ep.coverage, CRS: ep.bboxCrs,
-    BBOX: '578000,6633000,578080,6633080', FORMAT: 'GeoTIFF', WIDTH: '8', HEIGHT: '8',
+    BBOX: `${x},${y},${x + PROBE_M},${y + PROBE_M}`, FORMAT: 'GeoTIFF', WIDTH: String(PROBE_PX), HEIGHT: String(PROBE_PX),
   })
   if (ep.responseCrs) p.set('RESPONSE_CRS', ep.responseCrs)
   return `${ep.url}?${p}`

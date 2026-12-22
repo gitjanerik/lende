@@ -27,6 +27,20 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSyn
 import { dirname } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { harEkteDem } from './kartcache-nokkel.mjs'
+import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
+
+// Demokartet har ikke DEM-et lagret: appen henter det fra Kartverket når et
+// relieff eller en 3D-visning trenger det (ensureDem i MapView). Er tjenesten
+// nede, kan relieff-sjekkene ikke bestå, og en PR skal ikke stå rød av den
+// grunn. Hoppet krever BEGGE: appens egen logg sier at hvert endepunkt feilet,
+// og proben får 5xx eller ingen forbindelse nå. Ellers er det røde vårt.
+class HoppetOver extends Error {}
+const konsollLinjer = []
+async function hoppUtenHoydedata(hva) {
+  if (appMistetWcs(konsollLinjer) && await kartverketNede()) {
+    throw new HoppetOver(`Kartverkets høydetjeneste (WCS) svarer ikke — ${hva} kan ikke prøves uten DEM`)
+  }
+}
 
 const args = process.argv.slice(2)
 const flagg = (navn, def = null) => {
@@ -1077,6 +1091,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       const etter = await synlig()
       if (før === etter && før === 'borte') {
+        await hoppUtenHoydedata('relieff-passet')
         throw new Error('relieff-laget dukket aldri opp — kjørte applyHillshade?')
       }
       // Røyk-kartet er ÉN flis med vilje, så den spøkelses-spesifikke stien
@@ -1970,7 +1985,7 @@ const SJEKKER = [
             + `${p?.getAttribute('fill') ?? String(el.getAttribute('href') ?? '').length}`
         }
         const bg0 = bg(), r0 = relieff()
-        if (r0 === 'borte') return { feil: 'kartet har ikke relieff — ingenting å måle rekkefølgen mot' }
+        if (r0 === 'borte') return { utenRelieff: true }
         let bgFrame = 0, relieffFrame = 0
         knapp.click()
         await new Promise((ferdig) => {
@@ -1987,6 +2002,11 @@ const SJEKKER = [
         knapp.click()   // tilbake til lyst kart — sjekken forlater nøytral tilstand
         return { bg0, bg1: bg(), bgFrame, relieffFrame }
       })
+      if (ut.utenRelieff) {
+        await lukkSnarveiRad(page)
+        await hoppUtenHoydedata('rekkefølgen mellom palett og relieff')
+        throw new Error('kartet har ikke relieff — ingenting å måle rekkefølgen mot')
+      }
       if (ut.feil) throw new Error(ut.feil)
       if (ut.bgFrame !== 1) {
         throw new Error(`kartbakgrunnen skiftet først i bilde ${ut.bgFrame || '>120'} `
@@ -9512,7 +9532,8 @@ async function startPreview() {
   }
   if (EKTEKART) harEkteKart = await byggEkteKart()
   console.log(`→ starter vite preview på ${PREVIEW_PORT} …`)
-  const p = spawn('npx', ['vite', 'preview', '--port', String(PREVIEW_PORT), '--strictPort'],
+  // Vite startes direkte og ikke gjennom npx, ellers stopper `kill()` bare npx.
+  const p = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PREVIEW_PORT), '--strictPort'],
     { stdio: 'ignore', detached: false })
   await ventPå(`${BASE}/`)
   return p
@@ -9552,8 +9573,9 @@ try {
   const jsFeil = []
   page.on('pageerror', (e) => jsFeil.push(`pageerror: ${e.message}`))
   page.on('console', (m) => {
-    if (m.type() !== 'error') return
     const t = m.text()
+    konsollLinjer.push(t.slice(0, 200))
+    if (m.type() !== 'error') return
     if (!STØY.test(t)) jsFeil.push(t.slice(0, 300))
   })
 
@@ -9619,9 +9641,15 @@ try {
       resultat.push({ ...s, ok: true, obs, ms })
       console.log(`✓ ${s.navn} — ${obs} (${(ms / 1000).toFixed(1)} s)`)
     } catch (err) {
-      resultat.push({ ...s, ok: false, obs: err.message })
-      console.log(`✗ ${s.navn} — ${err.message}`)
-      kode = 1
+      if (err instanceof HoppetOver) {
+        resultat.push({ ...s, hoppet: true, obs: err.message })
+        console.log(`⊘ ${s.navn} — hoppet over: ${err.message}`)
+        if (process.env.GITHUB_ACTIONS) console.log(`::warning title=røyk-sjekk hoppet over::${s.navn}: ${err.message}`)
+      } else {
+        resultat.push({ ...s, ok: false, obs: err.message })
+        console.log(`✗ ${s.navn} — ${err.message}`)
+        kode = 1
+      }
     }
     // SKJERMBILDET MÅ HA SAMME TAK SOM SJEKKEN. Det sto utenfor fram til v6.0.0,
     // og det er et hull i nettopp den beskyttelsen taket over finnes for: taket
@@ -9667,7 +9695,9 @@ try {
   if (hoppet.length) {
     // Aldri stille utelatelse: en hoppet sjekk skal være synlig, ellers leses
     // «alt grønt» som «alt dekket».
-    console.log(`⊘ ${hoppet.length} sjekk(er) hoppet over — kjør med --ektekart for full dekning`)
+    const utenKart = hoppet.filter((r) => r.obs === 'krever --ektekart').length
+    if (utenKart) console.log(`⊘ ${utenKart} sjekk(er) hoppet over — kjør med --ektekart for full dekning`)
+    for (const r of hoppet) if (r.obs !== 'krever --ektekart') console.log(`⊘ ${r.navn} — ${r.obs}`)
   }
 
   if (jsFeil.length) {

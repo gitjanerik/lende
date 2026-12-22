@@ -56,7 +56,8 @@ if (!existsSync('dist/index.html')) {
   console.log('dist/ mangler — kjør npm run build først')
   process.exit(1)
 }
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'],
+// Vite startes direkte og ikke gjennom npx, ellers stopper `kill()` bare npx.
+const preview = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'],
   { stdio: 'ignore', detached: false })
 for (let i = 0; i < 60; i++) {
   try { const r = await fetch(`${BASE}/`); if (r.ok) break } catch { /* ikke oppe ennå */ }
