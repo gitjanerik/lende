@@ -1,0 +1,96 @@
+import { indekserFlis } from '../src/lib/virtuellArk.js'
+import { arkSkriftSkala } from '../src/lib/zoomKomp.js'
+
+export const NS = 'http://www.w3.org/2000/svg'
+
+// To nabofliser klipper på samme koordinat, og med en ikke-heltallig skala blir
+// skjøten en hårfin strek. Hver flis blør derfor et halvmeters-hakk ut over
+// cellen sin, som i hovedappens mosaikk.
+const BLO_M = 0.5
+
+/**
+ * Parser en lagret kart-SVG og gjør den til en flis: rota blir en nestet <svg>
+ * på sin plass i arkets meter, tømt for blader og indeksert.
+ */
+export function byggFlis(tekst, { id, dx = 0, dy = 0 }) {
+  const doc = new DOMParser().parseFromString(tekst, 'image/svg+xml')
+  const rot = doc.documentElement
+  if (rot.localName !== 'svg' || rot.firstElementChild?.localName === 'parsererror') {
+    throw new Error('Kartfila kunne ikke leses')
+  }
+  let meta = {}
+  try { meta = JSON.parse(rot.getAttribute('data-meta') || '{}') } catch { /* eldre kart */ }
+  const vb = (rot.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number)
+  const breddeM = meta.widthM > 0 ? meta.widthM : vb[2]
+  const hoydeM = meta.heightM > 0 ? meta.heightM : vb[3]
+  if (!(breddeM > 0) || !(hoydeM > 0)) throw new Error('Kartet mangler mål')
+
+  const flis = indekserFlis(rot, { id, dx, dy, breddeM, hoydeM, skriftSkala: arkSkriftSkala(breddeM) })
+
+  rot.removeAttribute('data-meta')
+  rot.setAttribute('class', 'isom-map')
+  rot.setAttribute('x', dx - BLO_M)
+  rot.setAttribute('y', dy - BLO_M)
+  rot.setAttribute('width', breddeM + 2 * BLO_M)
+  rot.setAttribute('height', hoydeM + 2 * BLO_M)
+  rot.setAttribute('viewBox', `${-BLO_M} ${-BLO_M} ${breddeM + 2 * BLO_M} ${hoydeM + 2 * BLO_M}`)
+  rot.setAttribute('preserveAspectRatio', 'none')
+  const bunn = flis.beholdere.find((b) => b.el.getAttribute('id') === 'bakgrunn')?.barn[0]?.el
+  if (bunn?.localName === 'rect') {
+    bunn.setAttribute('x', -BLO_M)
+    bunn.setAttribute('y', -BLO_M)
+    bunn.setAttribute('width', breddeM + 2 * BLO_M)
+    bunn.setAttribute('height', hoydeM + 2 * BLO_M)
+  }
+  return { ...flis, meta, breddeM, hoydeM }
+}
+
+function regler(css) {
+  const ark = new CSSStyleSheet()
+  ark.replaceSync(css)
+  return [...ark.cssRules].map((r) => r.cssText)
+}
+
+/**
+ * Ett sett <defs> og ett stilark for hele arket. Hver flis har bare reglene for
+ * kodene den selv bruker, så en nabo kan trenge regler aktiv flis mangler. De
+ * legges FORAN aktiv flis' stilark, som dermed vinner der de to overlapper.
+ */
+export class StilSamler {
+  constructor(svg) {
+    this.defs = document.createElementNS(NS, 'defs')
+    this.ekstra = document.createElementNS(NS, 'style')
+    this.hoved = document.createElementNS(NS, 'style')
+    this.ider = new Set()
+    this.forsteCss = null
+    this.regelSett = null
+    svg.append(this.defs, this.ekstra, this.hoved)
+  }
+
+  taInn(flis) {
+    for (const el of flis.utenfor) {
+      if (el.localName === 'style') this.#stil(el.textContent)
+      if (el.localName !== 'defs') continue
+      for (const d of [...el.children]) {
+        const id = d.getAttribute('id')
+        if (!id || this.ider.has(id)) continue
+        this.ider.add(id)
+        this.defs.append(d)
+      }
+    }
+  }
+
+  #stil(css) {
+    if (this.forsteCss == null) {
+      this.forsteCss = css
+      this.hoved.textContent = css
+      return
+    }
+    if (css === this.forsteCss) return
+    this.regelSett ??= new Set(regler(this.forsteCss))
+    const nye = regler(css).filter((r) => !this.regelSett.has(r))
+    if (!nye.length) return
+    for (const r of nye) this.regelSett.add(r)
+    this.ekstra.textContent += `${nye.join('\n')}\n`
+  }
+}

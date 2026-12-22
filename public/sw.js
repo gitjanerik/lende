@@ -16,7 +16,7 @@
  *       Everything else → network only (Google Fonts, opentype from CDN, etc.)
  */
 
-const CACHE_VERSION = '9.0.63'
+const CACHE_VERSION = '9.0.64'
 // NAVNENE MÅ HA `lende-`-PREFIKSET, og det er ikke pynt: opprydningen under
 // gjenkjenner sine egne cacher på det, og github.io er ÉN origin delt med
 // eierens andre Pages-prosjekter — en opprydning uten prefiks ville slettet
@@ -141,12 +141,15 @@ self.addEventListener('fetch', (e) => {
 
   // Navigation → network-first with index.html fallback (SPA routing)
   if (req.mode === 'navigate') {
+    // Betaen (beta/) er en EGEN side. Uten sin egen nøkkel ville et besøk der
+    // overskrevet appens lagrede index.html, og appen ville bootet betaen offline.
+    const skall = url.pathname.startsWith(`${BASE}beta/`) ? `${BASE}beta/index.html` : `${BASE}index.html`
     e.respondWith(
       fetch(req)
         .then((res) => {
           // Cache fresh copy of index.html
           const copy = res.clone()
-          caches.open(SHELL_CACHE).then((c) => c.put(`${BASE}index.html`, copy))
+          caches.open(SHELL_CACHE).then((c) => c.put(skall, copy))
           return res
         })
         // SCOPET til gjeldende skall. `caches.match()` uten cacheName søker
@@ -154,7 +157,7 @@ self.addEventListener('fetch', (e) => {
         // treff — det var den halvdelen av flymodus-feilen som gjorde at appen
         // faktisk BOOTET i en gammel versjon. Slår opprydningen feil igjen, er
         // dette gjerdet som holder.
-        .catch(() => caches.open(SHELL_CACHE).then((c) => c.match(`${BASE}index.html`)))
+        .catch(() => caches.open(SHELL_CACHE).then((c) => c.match(skall)))
     )
     return
   }

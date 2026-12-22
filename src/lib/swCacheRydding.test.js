@@ -57,7 +57,14 @@ describe('public/sw.js', () => {
 
   it('slår opp index.html i ET NAVNGITT skall — usikret caches.match() svarer fra det eldste', () => {
     expect(kilde).not.toMatch(/caches\.match\(`\$\{BASE\}index\.html`\)/)
-    expect(kilde).toMatch(/caches\.open\(SHELL_CACHE\)\.then\(\(c\) => c\.match\(`\$\{BASE\}index\.html`\)\)/)
+    expect(kilde).not.toMatch(/caches\.match\(skall\)/)
+    expect(kilde).toMatch(/caches\.open\(SHELL_CACHE\)\.then\(\(c\) => c\.match\(skall\)\)/)
+  })
+
+  it('gir betaen sin egen plass i skallet, så den aldri bytter ut appens index.html', () => {
+    expect(kilde).toMatch(/const skall = url\.pathname\.startsWith\(`\$\{BASE\}beta\/`\) \? `\$\{BASE\}beta\/index\.html` : `\$\{BASE\}index\.html`/)
+    expect(kilde).toMatch(/c\.put\(skall, copy\)/)
+    expect(kilde).not.toMatch(/c\.put\(`\$\{BASE\}index\.html`, copy\)/)
   })
 
   it('holder kartdata i en UVERSJONERT cache, så en deploy ikke tar offline-kartet', () => {

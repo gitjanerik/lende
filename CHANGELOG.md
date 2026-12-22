@@ -1,3 +1,9 @@
+## 2026-12-22 — v9.0.64: Beta med virtualisert SVG (`/beta/`)
+
+En egen, avkledd utgave av kartet ligger på `/lende/beta/` — ren HTML, CSS og JS uten Vue og Tailwind, bygget ved siden av appen og med samme lagring, så kartene i «Mine kart» åpnes begge steder. Arket leses inn og indekseres i minnet (`src/lib/virtuellArk.js`), og bare det som ligger i utsnittet står i DOM-en; resten hentes inn på sin opprinnelige plass i tegnerekkefølgen når man panorerer, og tas ut igjen bak en margin. Betaen har panorering med treghet, kniping og vridning med to fingre, dobbelttrykk, GPS, søk, tema og lag — ikke 3D, Stifinner, relieff eller arkene. Målt i Chromium med 4× CPU-struping på en 412 px-skjerm: Vardåsen 8 km åpner på 1,0 s mot 2,7 s, og hovedtråden er blokkert 0,1 s mot 1,3 s i en panorering og 0,1 s mot 2,9 s i en zoom. På et 3 × 3-ark er tallene 1,5 s mot 30 s (pan) og 0,6 s mot 43 s (zoom). Røyktesten `npm run royk:beta` trykker seg gjennom betaen med berøring og går i CI. Service workeren gir beta-siden sin egen plass i skall-cachen, så den aldri bytter ut appens.
+
+---
+
 ## 2026-12-19 — v9.0.63: Fotball- og skøytebaner som eget kartlag
 
 Fotballbaner (`leisure=pitch` + `sport=soccer/football`) og skøytebaner (`leisure=ice_rink`, eller bane med `sport=ice_skating/ice_hockey/bandy/speed_skating`) er skilt ut av «Idrettsanlegg» som eget lag, «Fotball- og skøytebaner», default PÅ i alle kartstiler og med teller i Detaljer-fana. Banen er et landemerke man orienterer etter, mens resten av anlegget er dekkende flate som de fleste stilene skjuler. Fotballbanen tegnes gressgrønn med mørkere kant, skøytebanen islys blå. Nye koder 517/518 ligger rett over 513 i bunn-laget. `ice_rink` er lagt til OSM-utvalget og kommer med i de bakte flisene ved neste månedlige bake; kart må bygges på nytt for å få laget.
