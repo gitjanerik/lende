@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e1116">
+  <meta name="robots" content="noindex">
+  <title>Lende beta</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="./beta.css">
+</head>
+<body>
+  <main id="liste" class="liste">
+    <header class="liste__topp">
+      <h1>Lende <span class="merke">beta</span></h1>
+      <p>Samme kart, ny motor: bare det du ser på ligger i dokumentet.</p>
+    </header>
+    <section aria-labelledby="mine-kart">
+      <h2 id="mine-kart">Kart</h2>
+      <ul class="kartliste" id="kartliste"></ul>
+      <p class="liste__tom" id="liste-tom" hidden>Ingen lagrede kart på denne enheten ennå.</p>
+    </section>
+    <footer class="liste__bunn">
+      <a href="../">Til Lende</a>
+    </footer>
+  </main>
+
+  <main id="kart" class="kart" hidden>
+    <h1 class="sr" id="kart-tittel">Kart</h1>
+
+    <div class="kartflate" id="kartflate" tabindex="0" role="application"
+         aria-roledescription="kart" aria-labelledby="kart-tittel" aria-describedby="kart-hjelp">
+      <div class="kartlag" id="kartlag"></div>
+    </div>
+    <p class="sr" id="kart-hjelp">
+      Piltastene flytter kartet. Pluss og minus zoomer. Shift og pil venstre eller høyre roterer, N vender mot nord.
+    </p>
+
+    <div class="topprad">
+      <a class="knapp" href="#/" aria-label="Tilbake til kartlista">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </a>
+      <form class="sok" id="sok" role="search" aria-label="Søk i kartet">
+        <label class="sr" for="sok-felt">Søk etter navn i kartet</label>
+        <input id="sok-felt" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="Søk i kartet" aria-controls="sok-treff">
+        <ul class="sok__treff" id="sok-treff" hidden></ul>
+      </form>
+    </div>
+
+    <div class="verktoy" role="toolbar" aria-label="Kartverktøy" aria-orientation="vertical">
+      <button class="knapp" id="kn-nord" type="button" aria-label="Vend kartet mot nord" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="nal"><path class="nal__n" d="M12 3l4 9H8z"/><path class="nal__s" d="M12 21l-4-9h8z"/></svg>
+      </button>
+      <button class="knapp" id="kn-inn" type="button" aria-label="Zoom inn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="knapp" id="kn-ut" type="button" aria-label="Zoom ut">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      </button>
+      <button class="knapp" id="kn-gps" type="button" aria-label="Vis posisjonen min" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      </button>
+      <button class="knapp" id="kn-tema" type="button" aria-label="Bytt til mørkt kart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path id="tema-ikon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+      <button class="knapp" id="kn-lag" type="button" aria-label="Kartlag og stil" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></svg>
+      </button>
+    </div>
+
+    <div class="bunn">
+      <div class="linjal" id="linjal" aria-hidden="true"><span class="linjal__strek"></span><span class="linjal__tall"></span></div>
+      <output class="maaler" id="maaler" aria-label="Noder i dokumentet"></output>
+    </div>
+
+    <p class="beskjed" id="beskjed" role="status" aria-live="polite"></p>
+    <div class="laster" id="laster" role="status"><span class="laster__ring" aria-hidden="true"></span><span id="laster-tekst">Åpner kartet …</span></div>
+
+    <dialog class="ark-dialog" id="lag-ark" aria-labelledby="lag-tittel">
+      <form method="dialog" class="ark-dialog__topp">
+        <h2 id="lag-tittel">Kartlag og stil</h2>
+        <button class="knapp knapp--flat" aria-label="Lukk">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </form>
+      <div class="ark-dialog__kropp">
+        <label class="felt" for="tema-valg">Stemning
+          <select id="tema-valg"></select>
+        </label>
+        <fieldset class="lagvalg">
+          <legend>Lag</legend>
+          <div class="lagvalg__rutenett" id="lagvalg"></div>
+        </fieldset>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

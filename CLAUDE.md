@@ -55,6 +55,8 @@ npm run royk       # Røyktest: monterer MapView i Chromium og trykker på domen
                    # navnet matcher — til feilsøking av én sjekk, ikke som gate)
 npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
 npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett)
+npm run royk:beta  # Betaen (beta/) i Chromium med berøring, mot dist/ — kjør
+                   # `npm run build` først
 npm run navnediff  # Hva forsvant ut av MapView i denne endringen — og hvem overtok
 npm run frie -- <fil>  # Refererer en fersk composable noe den ikke har fått inn?
 npm run vedlikehold    # Sårbarheter, utdaterte pakker og versjonsdrift mellom
@@ -3082,6 +3084,31 @@ lette å «rydde» bort:
 3. **N50-flisene varmes ikke.** De er store nok til at naboflisa nesten alltid
    deler dem med arket (service worker-cachen); å hente dem her ville vært en
    dekoding på hovedtråden uten et trykk.
+
+## Betaen: virtualisert SVG (v9.0.64)
+
+`beta/` er en egen side (`/lende/beta/`, egen inngang i `vite.config.js`) uten
+Vue og Tailwind. Den åpner de samme kartene fra `lende-maps`, men bare det som
+ligger i utsnittet står i DOM-en. Motoren er `src/lib/virtuellArk.js` (ren,
+testet): arket indekseres i et R-tre, og et blad settes inn igjen på sin
+OPPRINNELIGE søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen.
+`beta/kamera.js` er gestene (pekerhendelser), `beta/visning.js` limet. Betaen er
+et forsøk: ikke 3D, Stifinner, relieff eller ark, og naboflisene er fulle ark.
+Fire ting er målt og lette å «rydde» bort:
+1. **`will-change: transform` slippes i ett bilde når zoomen er under 1/1,5 av
+   der gesten startet** (`#ankre` i kamera). Chrome låser lagets
+   raster-oppløsning ved gest-start, så en zoom UT rasteriserer hvert nytt
+   utsnitt i den gamle, høye oppløsningen: 4,4 s blokkert i to zoom-ut, mot
+   0,4 s med omankring. Appens zoom er bundet av stil-omregning, ikke av dette.
+2. **Under en gest monteres alt i ETT kall; i ro porsjoneres det** (`maksInn`).
+   Hvert bilde med en DOM-endring koster en maling over alt som står montert,
+   så mange små porsjoner under en panorering var dyrere enn få store.
+3. **Et vridd utsnitt prøves som et VRIDD rektangel** (`innenfor`), ikke som
+   den akse-rette boksen rundt det, som er opptil 2,3 ganger skjermen.
+4. **Navnenes motrotasjon har et budsjett på tida mellom bildene**, ikke på
+   skrivingen: det som koster er layout og maling etterpå.
+Pikselparitet mot fullt montert ark (`?alt=1` i adressen) er målt til null
+avvik i fem utsnitt. Service workeren har en egen skall-nøkkel for `beta/`.
 
 ## Strek-kompensasjon ved dyp zoom (v8.0.35)
 

@@ -1,0 +1,279 @@
+#!/usr/bin/env node
+// Røyktest for betaen (beta/): åpner et kart i mobil-Chromium med berøring og
+// trykker på det betaen lover — virtualisert montering, gester, søk, lag, tema,
+// posisjon og mosaikk. Kjører mot dist/ (`--dist=<katalog>` overstyrer).
+
+import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright'
+
+const DIST = process.argv.find((a) => a.startsWith('--dist='))?.slice(7) ?? 'dist'
+const PORT = 5189
+const BASE = `http://localhost:${PORT}/lende`
+const sov = (ms) => new Promise((ok) => setTimeout(ok, ms))
+const resultat = []
+function sjekk(navn, ok, detalj) {
+  resultat.push({ navn, ok: !!ok })
+  console.log(`${ok ? '✓' : '✗'} ${navn}${detalj ? ` — ${detalj}` : ''}`)
+}
+
+if (!existsSync(`${DIST}/beta/index.html`)) {
+  console.log(`${DIST}/beta/index.html mangler — kjør npm run build først`)
+  process.exit(1)
+}
+const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--outDir', DIST],
+  { stdio: 'ignore', detached: false })
+for (let i = 0; i < 60; i++) {
+  try { if ((await fetch(`${BASE}/beta/`)).ok) break } catch { /* ikke oppe ennå */ }
+  await sov(500)
+}
+
+const browser = await chromium.launch({
+  executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
+})
+const ctx = await browser.newContext({
+  viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true,
+  serviceWorkers: 'block', permissions: ['geolocation'],
+})
+const page = await ctx.newPage()
+const cdp = await ctx.newCDPSession(page)
+const jsFeil = []
+page.on('pageerror', (e) => jsFeil.push(e.message))
+
+const tilstand = () => page.evaluate(() => {
+  const { kamera: k, sist, fliser } = window.__beta
+  return { cx: k.cx, cy: k.cy, s: k.s, r: k.r, montert: sist.montert, totalt: sist.totalt, fliser: fliser.length }
+})
+const ro = () => page.waitForFunction(() => window.__beta && !window.__beta.kamera.iGest, null, { timeout: 10000 })
+const apne = async (id) => {
+  await page.goto(`${BASE}/beta/#/kart/${id}`)
+  await page.reload()
+  await page.waitForFunction(() => window.__beta?.apnet, null, { timeout: 30000 })
+  await ro()
+}
+
+async function beror(type, punkter) {
+  await cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: punkter.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })),
+  })
+}
+// Fingrene følger hver sin bane fra start til slutt i `steg` trinn.
+async function gest(baner, steg = 10) {
+  await beror('touchStart', baner.map((b) => b[0]))
+  for (let i = 1; i <= steg; i++) {
+    const t = i / steg
+    await beror('touchMove', baner.map(([a, b]) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]))
+    await sov(16)
+  }
+  await beror('touchEnd', [])
+  await sov(60)
+}
+
+try {
+  // ---------- Lista og et kart i IndexedDB ----------
+  await page.goto(`${BASE}/beta/`)
+  await page.waitForSelector('#kartliste li')
+  sjekk('lista viser demokartet', await page.locator('#kartliste a[href="#/kart/vardasen"]').count() === 1)
+
+  await page.evaluate(async (base) => {
+    const ark = await (await fetch(`${base}/maps/vardasen.svg`)).text()
+    const meta = JSON.parse(/data-meta='([^']*)'/.exec(ark)[1])
+    // Demokartet i repoet er en stubb uten navn. Stedsnavn-gruppene er bakt
+    // skjult (`display:none`) i ekte ark, og lag-styringen skal slå dem på.
+    const medNavn = ark.replace(/<\/svg>\s*$/, `<g data-layer="stedsnavn-major" style="display:none">` +
+      `<text x="${meta.widthM * 0.4}" y="${meta.heightM * 0.45}" text-anchor="middle" data-label="stedsnavn" ` +
+      `data-rank="major" data-score="90">Røyksted</text></g></svg>`)
+    const u = meta.utmBbox
+    const bw = u.maxE - u.minE, bh = u.maxN - u.minN
+    const db = await new Promise((ok, nei) => {
+      const r = indexedDB.open('lende-maps'); r.onsuccess = () => ok(r.result); r.onerror = () => nei(r.error)
+    })
+    for (let rad = -1; rad <= 1; rad++) for (let kol = -1; kol <= 1; kol++) {
+      const midt = !kol && !rad
+      const svg = midt ? medNavn : ark
+      const post = {
+        id: midt ? 'royk-beta' : `royk-beta-${kol}-${rad}`, navn: 'Røyk beta', svg, opprettet: Date.now(),
+        bbox: meta.bbox, equidistanceM: 20, isAuto: !midt, partial: false, annotations: [], tracks: [],
+        utmBbox: { minE: u.minE + kol * bw, maxE: u.maxE + kol * bw, minN: u.minN + rad * bh, maxN: u.maxN + rad * bh },
+      }
+      await new Promise((ok, nei) => {
+        const t = db.transaction(['maps', 'meta'], 'readwrite')
+        t.objectStore('maps').put(post)
+        const { svg: _svg, annotations: _a, tracks: _t, ...lett } = post
+        t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length, antallStier: 0, antallStedsmerker: 0 })
+        t.oncomplete = ok; t.onerror = () => nei(t.error)
+      })
+    }
+    db.close()
+  }, BASE)
+  await page.reload()
+  await page.waitForSelector('#kartliste a[href="#/kart/royk-beta"]')
+  sjekk('lista viser lagrede kart, men ikke utvidelses-flisene',
+    await page.locator('#kartliste a').count() === 2)
+
+  // ---------- Åpning og virtualisering ----------
+  await page.locator('#kartliste a[href="#/kart/royk-beta"]').tap()
+  await page.waitForFunction(() => window.__beta?.apnet, null, { timeout: 30000 })
+  await page.evaluate(() => window.__beta.naboer)
+  await ro()
+  let t = await tilstand()
+  sjekk('kartet åpner med alle ni flisene', t.fliser === 9, `${t.montert} av ${t.totalt} noder montert`)
+  sjekk('bare en del av arket står i DOM-en', t.montert > 0 && t.montert < t.totalt)
+
+  const orden = await page.evaluate(() => {
+    const { ark, fliser } = window.__beta
+    let feil = 0, utenfor = 0
+    for (const b of ark.montert) if (!b.el.isConnected) utenfor++
+    for (const f of fliser) for (const beh of f.beholdere) {
+      const rekker = [...beh.el.children].map((el) => beh.barn.find((b) => b.el === el)?.rekke)
+        .filter((r) => r !== undefined)
+      for (let i = 1; i < rekker.length; i++) if (rekker[i] < rekker[i - 1]) feil++
+    }
+    return { feil, utenfor }
+  })
+  sjekk('monterte blader står i arkets tegnerekkefølge', orden.feil === 0 && orden.utenfor === 0,
+    `${orden.feil} ute av rekke, ${orden.utenfor} ikke i DOM-en`)
+
+  // ---------- Berøring ----------
+  const for1 = await tilstand()
+  await gest([[[300, 500], [120, 420]]])
+  await ro()
+  t = await tilstand()
+  sjekk('ett-finger-drag panorerer', t.cx > for1.cx && t.cy > for1.cy)
+
+  const for2 = t
+  await gest([[[180, 460], [100, 460]], [[230, 460], [310, 460]]])
+  await ro()
+  t = await tilstand()
+  sjekk('knip med to fingre zoomer inn', t.s > for2.s * 1.5, `${for2.s.toFixed(2)} → ${t.s.toFixed(2)}`)
+  sjekk('et rett knip vrir ikke kartet', Math.abs(t.r) < 0.001)
+
+  const for3 = await tilstand()
+  await page.touchscreen.tap(206, 600)
+  await sov(90)
+  await page.touchscreen.tap(206, 600)
+  await page.waitForFunction((s) => window.__beta.kamera.s > s * 1.5, for3.s, { timeout: 4000 }).catch(() => {})
+  await ro()
+  t = await tilstand()
+  sjekk('dobbelttrykk zoomer inn', t.s > for3.s * 1.5)
+
+  await page.locator('#kn-ut').tap()
+  await ro()
+  sjekk('minus-knappen zoomer ut', (await tilstand()).s < t.s)
+
+  // ---------- Søk ----------
+  await page.locator('#sok-felt').fill('røyk')
+  await page.waitForSelector('#sok-treff button')
+  sjekk('søk finner navnet uansett store og små bokstaver',
+    await page.locator('#sok-treff button', { hasText: 'Røyksted' }).count() === 1)
+  await page.locator('#sok-treff button', { hasText: 'Røyksted' }).tap()
+  await page.waitForSelector('.sok-ring')
+  await ro()
+  const midt = await page.evaluate(() => {
+    const ring = document.querySelector('.sok-ring').getBoundingClientRect()
+    return Math.hypot(ring.x + ring.width / 2 - innerWidth / 2, ring.y + ring.height / 2 - innerHeight / 2)
+  })
+  sjekk('søk flyr til treffet og ringer det inn', midt < 3, `${midt.toFixed(1)} px fra midten`)
+  const navnVist = () => page.evaluate(() => {
+    const el = [...document.querySelectorAll('.ark text')].find((t) => t.textContent === 'Røyksted')
+    return !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0
+  })
+  sjekk('navnet på treffet står på kartet', await navnVist())
+
+  // ---------- Rotasjon ----------
+  await gest([[[130, 450], [206, 350]], [[282, 450], [206, 550]]], 14)
+  await ro()
+  t = await tilstand()
+  sjekk('to fingre i ring roterer kartet', Math.abs(t.r) > 0.5, `${(t.r * 180 / Math.PI).toFixed(0)}°`)
+  sjekk('nord-knappen vises når kartet er vridd', await page.locator('#kn-nord').isVisible())
+  const skjevhet = await page.evaluate(() => {
+    const tekst = [...document.querySelectorAll('.ark text')].find((t) => t.textContent === 'Røyksted')
+    if (!tekst) return null
+    const m = tekst.getScreenCTM()
+    return Math.abs(Math.atan2(m.b, m.a))
+  })
+  sjekk('navnene står opp på et vridd kart', skjevhet !== null && skjevhet < 0.02,
+    skjevhet === null ? 'navnet er ikke i DOM-en' : `${(skjevhet * 180 / Math.PI).toFixed(1)}° fra vannrett`)
+  await page.locator('#kn-nord').tap()
+  await page.waitForFunction(() => Math.abs(window.__beta.kamera.r) < 1e-4)
+  await ro()
+  sjekk('nord-knappen vender kartet tilbake', !(await page.locator('#kn-nord').isVisible()))
+
+  // ---------- Lag og tema ----------
+  const for4 = await tilstand()
+  await page.locator('#kn-lag').tap()
+  await page.waitForSelector('#lag-ark[open]')
+  await page.locator('#lagvalg input[value="kontur"]').uncheck()
+  t = await tilstand()
+  const kurver = () => page.evaluate(() => document.querySelectorAll('.ark [data-layer="kontur"] path').length)
+  sjekk('et lag som slås av tas ut av DOM-en', await kurver() === 0 && t.montert < for4.montert,
+    `${for4.montert} → ${t.montert} noder`)
+  await page.locator('#lagvalg input[value="kontur"]').check()
+  // Ikke nødvendigvis samme antall som før: blader i hysterese-randa utenfor
+  // monterings-margen ble stående fra forrige utsnitt, og hentes ikke inn igjen.
+  sjekk('laget kommer tilbake', await kurver() > 0)
+
+  const bakgrunn = () => page.evaluate(() => getComputedStyle(document.getElementById('kartflate')).backgroundColor)
+  const lys = await bakgrunn()
+  await page.locator('#tema-valg').selectOption('dark')
+  const mork = await bakgrunn()
+  sjekk('stemningen bytter arkets farger', lys !== mork, `${lys} → ${mork}`)
+  await page.keyboard.press('Escape')
+  await page.locator('#kn-tema').tap()
+  sjekk('dag/natt-knappen går tilbake til lyst kart', (await bakgrunn()) === lys)
+
+  // ---------- Posisjon ----------
+  const senter = await page.evaluate(() => {
+    const b = window.__beta.fliser[0].meta.bbox
+    return { latitude: (b.south + b.north) / 2 + 0.004, longitude: (b.west + b.east) / 2 + 0.004 }
+  })
+  await ctx.setGeolocation(senter)
+  await page.locator('#kn-gps').tap()
+  await page.waitForSelector('#gps-lag circle', { state: 'attached', timeout: 8000 })
+  await sov(100)
+  await ro()
+  const prikk = await page.evaluate(() => {
+    const r = [...document.querySelectorAll('#gps-lag circle')].at(-1).getBoundingClientRect()
+    return Math.hypot(r.x + r.width / 2 - innerWidth / 2, r.y + r.height / 2 - innerHeight / 2)
+  })
+  sjekk('posisjons-knappen slår på og sentrerer', prikk < 4 &&
+    await page.locator('#kn-gps').getAttribute('aria-pressed') === 'true', `${prikk.toFixed(1)} px fra midten`)
+  await page.locator('#kn-gps').tap()
+  sjekk('et trykk til på en sentrert posisjon slår av',
+    await page.locator('#kn-gps').getAttribute('aria-pressed') === 'false')
+
+  // ---------- Mosaikken ----------
+  await page.evaluate(() => {
+    const { kamera: k } = window.__beta
+    k.sentrer(k.grenser[2], k.grenser[3], k.s)
+  })
+  await sov(100)
+  await ro()
+  const hjorne = await page.evaluate(() => {
+    const { ark, fliser, kamera: k } = window.__beta
+    const iBildet = new Set()
+    for (const b of ark.montert) iBildet.add(b.flis)
+    return { fliser: iBildet.size, alle: fliser.length, bredde: (k.grenser[2] - k.grenser[0]) / k.breddeM }
+  })
+  sjekk('arket er tre fliser bredt, og hjørnet monterer bare flisene der',
+    Math.abs(hjorne.bredde - 3) < 0.01 && hjorne.fliser >= 1 && hjorne.fliser < hjorne.alle,
+    `${hjorne.fliser} av ${hjorne.alle} fliser har noder i DOM-en`)
+
+  // ---------- Tilbake ----------
+  await page.locator('.topprad a').tap()
+  await page.waitForSelector('#liste:not([hidden])')
+  sjekk('tilbake-knappen rydder kartet ut av DOM-en',
+    await page.evaluate(() => !window.__beta && !document.querySelector('.ark')))
+
+  sjekk('ingen JS-feil', jsFeil.length === 0, jsFeil.join(' | '))
+} catch (feil) {
+  sjekk('røyktesten kjørte til ende', false, feil.message)
+  if (jsFeil.length) console.log('JS-feil:', jsFeil.join(' | '))
+} finally {
+  await browser.close()
+  preview.kill()
+}
+
+const rode = resultat.filter((r) => !r.ok)
+console.log(`\n${resultat.length - rode.length} av ${resultat.length} sjekker grønne`)
+process.exit(rode.length ? 1 : 0)

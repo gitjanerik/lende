@@ -61,6 +61,8 @@ on:
       - 'scripts/navnediff.mjs'
       - 'scripts/ruter-royk.mjs'
       - 'scripts/royk-n50-ark.mjs'
+      - 'scripts/royk-beta.mjs'
+      - 'beta/**'
       # Kart-cachen (v6.5.24): byggeskriptet er det kartet LAGES av, og
       # nøkkel-skriptet avgjør når det bygges på nytt. Sto ingen av dem her, og
       # en PR som rørte dem kunne lande uten at røyktesten så kartet den lagde
@@ -360,6 +362,9 @@ jobs:
       # — den eneste sjekken i jobben som trenger nett, ~20 s.
       - name: Røyktest — N50-arket uten Overpass
         run: npm run royk:n50ark
+
+      - name: Røyktest — betaen (virtualisert SVG, berøring)
+        run: npm run royk:beta
 
       # Navnediff er en LESE-gate: den skal fortelle mennesket hva som forsvant.
       # Villede slettinger kvitteres ut med `--ok navn1,navn2` i PR-en som gjør
