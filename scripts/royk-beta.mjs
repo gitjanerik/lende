@@ -8,7 +8,8 @@ import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const DIST = process.argv.find((a) => a.startsWith('--dist='))?.slice(7) ?? 'dist'
-const PORT = 5189
+// Egen port: N50-ark-røyken bruker 5189 og kjører rett før i samme jobb.
+const PORT = 5190
 const BASE = `http://localhost:${PORT}/lende`
 const sov = (ms) => new Promise((ok) => setTimeout(ok, ms))
 const resultat = []

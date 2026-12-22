@@ -18,6 +18,7 @@
 
 import { spawn } from 'node:child_process'
 import { chromium } from 'playwright'
+import { existsSync } from 'node:fs'
 import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 
 const PORT = 5189
@@ -47,13 +48,18 @@ if (await kartverketNede()) {
   hoppOver('Kartverkets høydetjeneste (WCS) svarer ikke, og uten ekte DEM bygges ikke N50-arket.')
 }
 
-const dev = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+// Vite startes direkte og ikke gjennom npx, ellers stopper `kill()` bare npx
+// og serveren blir stående på porten for neste røyktest i samme jobb.
+const dev = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' })
+process.on('exit', () => dev.kill())
 for (let i = 0; i < 120; i++) {
   try { const r = await fetch(`${BASE}/`); if (r.ok) break } catch { /* ikke oppe ennå */ }
   await sov(500)
 }
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({
+  executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
+})
 const ctx = await browser.newContext({ serviceWorkers: 'block' })
 let blokkert = 0
 await ctx.route(/api\/interpreter/, (route) => { blokkert++; return route.abort('connectionrefused') })

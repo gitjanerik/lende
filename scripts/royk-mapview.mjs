@@ -9532,7 +9532,8 @@ async function startPreview() {
   }
   if (EKTEKART) harEkteKart = await byggEkteKart()
   console.log(`→ starter vite preview på ${PREVIEW_PORT} …`)
-  const p = spawn('npx', ['vite', 'preview', '--port', String(PREVIEW_PORT), '--strictPort'],
+  // Vite startes direkte og ikke gjennom npx, ellers stopper `kill()` bare npx.
+  const p = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PREVIEW_PORT), '--strictPort'],
     { stdio: 'ignore', detached: false })
   await ventPå(`${BASE}/`)
   return p
