@@ -21,7 +21,15 @@ if (!existsSync(`${DIST}/beta/index.html`)) {
   console.log(`${DIST}/beta/index.html mangler — kjør npm run build først`)
   process.exit(1)
 }
-const preview = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort', '--outDir', DIST],
+// En forhåndsvisning som står igjen på porten ville gitt en grønn eller rød test
+// av GAMMEL kode: `--strictPort` lar den nye feile stille, og sjekkene treffer den gamle.
+if (await fetch(`${BASE}/beta/`).then(() => true, () => false)) {
+  console.log(`Port ${PORT} svarer allerede — stopp den gamle forhåndsvisningen først`)
+  process.exit(1)
+}
+// Vite startes direkte og ikke gjennom npx, ellers stopper `kill()` bare npx.
+const preview = spawn(process.execPath,
+  ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort', '--outDir', DIST],
   { stdio: 'ignore', detached: false })
 for (let i = 0; i < 60; i++) {
   try { if ((await fetch(`${BASE}/beta/`)).ok) break } catch { /* ikke oppe ennå */ }
@@ -52,10 +60,28 @@ const apne = async (id) => {
   await ro()
 }
 
+// I `touchEnd` er punktene de fingrene som LØFTES; en tom liste løfter alle.
 async function beror(type, punkter) {
   await cdp.send('Input.dispatchTouchEvent', {
-    type, touchPoints: punkter.map(([x, y], id) => ({ x, y, id, radiusX: 4, radiusY: 4, force: 1 })),
+    type, touchPoints: punkter.map(([x, y, id], i) => ({ x, y, id: id ?? i, radiusX: 4, radiusY: 4, force: 1 })),
   })
+}
+const fingerpar = ([cx, cy], avstand, vinkel) => {
+  const dx = Math.cos(vinkel) * avstand / 2, dy = Math.sin(vinkel) * avstand / 2
+  return [[cx - dx, cy - dy], [cx + dx, cy + dy]]
+}
+// Knip der avstanden og vinkelen mellom fingrene endres jevnt. `gest` drar
+// fingrene i rette linjer, og da kommer det meste av vridningen i første steg.
+async function knip({ midt = [206, 460], fra, til, vri = 0, steg = 30, slipp = true }) {
+  await beror('touchStart', fingerpar(midt, fra, 0))
+  for (let i = 1; i <= steg; i++) {
+    const t = i / steg
+    await beror('touchMove', fingerpar(midt, fra + (til - fra) * t, vri * t))
+    await sov(16)
+  }
+  if (!slipp) return
+  await beror('touchEnd', [])
+  await sov(60)
 }
 // Fingrene følger hver sin bane fra start til slutt i `steg` trinn.
 async function gest(baner, steg = 10) {
@@ -147,6 +173,39 @@ try {
   t = await tilstand()
   sjekk('knip med to fingre zoomer inn', t.s > for2.s * 1.5, `${for2.s.toFixed(2)} → ${t.s.toFixed(2)}`)
   sjekk('et rett knip vrir ikke kartet', Math.abs(t.r) < 0.001)
+
+  const etterKnip = t
+  await knip({ fra: 90, til: 270, vri: 18 * Math.PI / 180 })
+  await ro()
+  t = await tilstand()
+  sjekk('et knip der fingrene vrir seg litt vrir ikke kartet', Math.abs(t.r) < 0.001 && t.s > etterKnip.s * 2,
+    `${(t.r * 180 / Math.PI).toFixed(1)}° etter 18° vri i fingrene`)
+
+  await knip({ fra: 150, til: 230, slipp: false })
+  const forLoft = await tilstand()
+  const [igjen, loftet] = fingerpar([206, 460], 230, 0)
+  await beror('touchEnd', [[...loftet, 1]])
+  for (let i = 1; i <= 5; i++) {
+    await beror('touchMove', [[igjen[0] + 8 * i, igjen[1] + 6 * i, 0]])
+    await sov(16)
+  }
+  await beror('touchEnd', [[igjen[0] + 40, igjen[1] + 30, 0]])
+  await ro()
+  t = await tilstand()
+  const dratt = await page.evaluate(([a, b]) => Math.hypot(a.cx - b.cx, a.cy - b.cy) * window.__beta.kamera.pxPerM, [t, forLoft])
+  sjekk('fingeren som blir igjen etter et knip drar ikke kartet med seg', dratt < 0.5, `${dratt.toFixed(1)} px`)
+
+  for (let i = 0; i < 3; i++) await knip({ fra: 300, til: 50 })
+  await ro()
+  const ute = await page.evaluate(() => {
+    const k = window.__beta.kamera, [x0, y0, x1, y1] = k.grenser
+    return { b: (x1 - x0) * k.pxPerM, h: (y1 - y0) * k.pxPerM, W: k.W, H: k.H }
+  })
+  sjekk('et knip ut viser hele arket', ute.b <= ute.W && ute.h <= ute.H,
+    `arket er ${Math.round(ute.b)} × ${Math.round(ute.h)} px i en flate på ${ute.W} × ${ute.H}`)
+  await page.evaluate(({ cx, cy, s }) => window.__beta.kamera.sentrer(cx, cy, s), etterKnip)
+  await ro()
+  t = await tilstand()
 
   const for3 = await tilstand()
   await page.touchscreen.tap(206, 600)

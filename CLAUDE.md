@@ -3104,7 +3104,9 @@ testet): arket indekseres i et R-tre, og et blad settes inn igjen på sin
 OPPRINNELIGE søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen.
 `beta/kamera.js` er gestene (pekerhendelser), `beta/visning.js` limet. Betaen er
 et forsøk: ikke 3D, Stifinner, relieff eller ark, og naboflisene er fulle ark.
-Fire ting er målt og lette å «rydde» bort:
+**Veien videre er `docs/PLAN_V10.md` (vedtatt des. 2026):** kartflata byttes med
+denne i åtte steg, panelene blir stående, og v10.0.0 er byttet.
+Fem ting er målt og lette å «rydde» bort:
 1. **`will-change: transform` slippes i ett bilde når zoomen er under 1/1,5 av
    der gesten startet** (`#ankre` i kamera). Chrome låser lagets
    raster-oppløsning ved gest-start, så en zoom UT rasteriserer hvert nytt
@@ -3117,6 +3119,13 @@ Fire ting er målt og lette å «rydde» bort:
    den akse-rette boksen rundt det, som er opptil 2,3 ganger skjermen.
 4. **Navnenes motrotasjon har et budsjett på tida mellom bildene**, ikke på
    skrivingen: det som koster er layout og maling etterpå.
+5. **Knipet regnes én gang per bilde og følger appens regler (v9.0.66,
+   `#knipSteg`).** Pekerhendelser kommer én finger om gangen, så vridningen
+   måles mellom bilder: under 1,5° kastes, som i `usePinchZoom`. En samlet
+   terskel (11,5°) lot et vanlig knip vri arket 6°. Fingeren som blir igjen
+   etter et knip flytter ikke kartet. Grensene gjelder skjermens MIDTPUNKT med
+   en halv flis slakk, og gulvet er appens (`gulv`): en grense på flatas kanter
+   dyttet kartet fra fingrene og lot en vridning endre zoomen.
 Pikselparitet mot fullt montert ark (`?alt=1` i adressen) er målt til null
 avvik i fem utsnitt. Service workeren har en egen skall-nøkkel for `beta/`.
 

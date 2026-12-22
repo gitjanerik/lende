@@ -7,8 +7,10 @@ const MAKS_PX_PER_M = 12
 const TREGHET_START = 0.25
 const TREGHET_STOPP = 0.02
 const TREGHET_TAU_MS = 320
-const ROTER_TERSKEL = 0.2
-const NORD_SNAPP = 0.09
+const VRI_DODSONE = 1.5 * Math.PI / 180
+const GULV_MAKS = 0.5
+const GULV_MIN = 0.06
+const GULV_LUFT = 0.82
 const ANKER_FAKTOR = 1.5
 
 const klem = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -45,8 +47,8 @@ export class Kamera {
     this.skrivBedt = false
     this.sisteTrykk = null
     this.fart = { x: 0, y: 0, t: 0 }
-    this.vridd = 0
-    this.roterer = false
+    this.knip = null
+    this.etterKnip = false
     this.rolig = matchMedia('(prefers-reduced-motion: reduce)').matches
 
     this.maal()
@@ -104,7 +106,7 @@ export class Kamera {
     return [this.cx - hw, this.cy - hh, this.cx + hw, this.cy + hh]
   }
 
-  /** Zoomen der arket akkurat dekker flata — gulvet man kan zoome ut til. */
+  /** Zoomen der arket akkurat dekker flata — der kartet åpner. */
   get dekning() {
     const [x0, y0, x1, y1] = this.grenser
     const [hw, hh] = this.#halv(1)
@@ -117,13 +119,24 @@ export class Kamera {
     this.#be()
   }
 
+  /** Gulvet man kan zoome ut til: hele arket i flata med luft rundt, som i appen. */
+  get gulv() {
+    const [x0, y0, x1, y1] = this.grenser
+    const helt = GULV_LUFT * Math.min(this.W / (x1 - x0), this.H / (y1 - y0)) / this.fit
+    return klem(helt, GULV_MIN, GULV_MAKS)
+  }
+
+  // Grensene gjelder skjermens MIDTPUNKT, med en halv flis slakk, og avhenger
+  // verken av zoom eller rotasjon. En grense på flatas KANTER dyttet kartet
+  // bort fra fingrene hver gang et knip nådde arkkanten, og lot en vridning
+  // endre zoomen.
   #klem() {
-    const gulv = this.dekning
+    const gulv = this.gulv
     this.s = klem(this.s, gulv, Math.max(gulv, MAKS_PX_PER_M / this.fit))
     const [x0, y0, x1, y1] = this.grenser
-    const [hw, hh] = this.#halv()
-    this.cx = x1 - x0 <= 2 * hw ? (x0 + x1) / 2 : klem(this.cx, x0 + hw, x1 - hw)
-    this.cy = y1 - y0 <= 2 * hh ? (y0 + y1) / 2 : klem(this.cy, y0 + hh, y1 - hh)
+    const mx = this.breddeM / 2, my = this.hoydeM / 2
+    this.cx = klem(this.cx, x0 - mx, x1 + mx)
+    this.cy = klem(this.cy, y0 - my, y1 + my)
   }
 
   /** Flytter senteret så kartpunktet (mx, my) står i skjermpunktet (px, py). */
@@ -250,6 +263,7 @@ export class Kamera {
     this.skrivBedt = true
     requestAnimationFrame(() => {
       this.skrivBedt = false
+      this.#knipSteg()
       this.skriv()
       if (this.iGest) this.#ankre()
       this.paEndring()
@@ -278,64 +292,83 @@ export class Kamera {
     if (this.pekere.size === 1) {
       this.ned = { ...p, t: performance.now(), flyttet: false }
       this.fart = { x: 0, y: 0, t: performance.now() }
+      this.etterKnip = false
     } else {
       this.ned = null
-      this.vridd = 0
-      this.roterer = false
+      if (!this.knip) this.#parKnip()
       this.#start()
     }
+  }
+
+  #parKnip() {
+    const [[a, pa], [b, pb]] = [...this.pekere]
+    this.knip = { a, b, pa, pb }
+    this.etterKnip = false
+  }
+
+  // Pekerhendelser kommer én finger om gangen. Knipet regnes derfor én gang per
+  // bilde, fra forrige bilde til dette, så vridningen måles som appen måler den:
+  // under 1,5° per bilde er skjelving og kastes. Et vanlig knip vrir da aldri
+  // arket, mens en bevisst vridning gjør det.
+  #knipSteg() {
+    const k = this.knip
+    if (!k) return
+    const a1 = this.pekere.get(k.a), b1 = this.pekere.get(k.b)
+    const { pa: a0, pb: b0 } = k
+    if (!a1 || !b1 || (a1 === a0 && b1 === b0)) return
+    k.pa = a1
+    k.pb = b1
+    const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1
+    const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1
+    const dv = kortesteVinkel(Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x))
+    const [mx, my] = this.tilKart((a0.x + b0.x) / 2, (a0.y + b0.y) / 2)
+    this.s *= d1 / d0
+    if (Math.abs(dv) > VRI_DODSONE) this.r = kortesteVinkel(this.r + dv)
+    this.#klem()
+    this.#fest(mx, my, (a1.x + b1.x) / 2, (a1.y + b1.y) / 2)
+    this.#klem()
   }
 
   #flytt(e) {
     const forrige = this.pekere.get(e.pointerId)
     if (!forrige) return
     const p = this.#punkt(e)
-    if (this.pekere.size === 1) {
-      if (this.ned && !this.ned.flyttet) {
-        if (Math.hypot(p.x - this.ned.x, p.y - this.ned.y) < TRYKK_PX) return
-        this.ned.flyttet = true
-        this.#start()
-      }
-      const dx = p.x - forrige.x, dy = p.y - forrige.y
-      this.#skyv(dx, dy)
-      const na = performance.now()
-      const dt = Math.max(1, na - this.fart.t)
-      this.fart = { x: 0.7 * (dx / dt) + 0.3 * this.fart.x, y: 0.7 * (dy / dt) + 0.3 * this.fart.y, t: na }
+    if (this.knip || this.etterKnip) {
       this.pekere.set(e.pointerId, p)
-    } else {
-      const [a0, b0] = [...this.pekere.values()]
-      this.pekere.set(e.pointerId, p)
-      const [a1, b1] = [...this.pekere.values()]
-      const midt0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 }
-      const midt1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }
-      const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1
-      const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1
-      const dv = kortesteVinkel(Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x))
-      const [mx, my] = this.tilKart(midt0.x, midt0.y)
-      this.s *= d1 / d0
-      // Rotasjonen slår inn først når fingrene har vridd seg tydelig, ellers
-      // vrir hver knipe-zoom arket noen grader.
-      this.vridd += dv
-      if (!this.roterer && Math.abs(this.vridd) > ROTER_TERSKEL) this.roterer = true
-      else if (this.roterer) this.r = kortesteVinkel(this.r + dv)
-      this.#klem()
-      this.#fest(mx, my, midt1.x, midt1.y)
+      if (this.knip) this.#be()
+      return
     }
+    if (this.ned && !this.ned.flyttet) {
+      if (Math.hypot(p.x - this.ned.x, p.y - this.ned.y) < TRYKK_PX) return
+      this.ned.flyttet = true
+      this.#start()
+    }
+    const dx = p.x - forrige.x, dy = p.y - forrige.y
+    this.#skyv(dx, dy)
+    const na = performance.now()
+    const dt = Math.max(1, na - this.fart.t)
+    this.fart = { x: 0.7 * (dx / dt) + 0.3 * this.fart.x, y: 0.7 * (dy / dt) + 0.3 * this.fart.y, t: na }
+    this.pekere.set(e.pointerId, p)
     this.#klem()
     this.#be()
   }
 
   #opp(e, avbrutt = false) {
-    if (!this.pekere.delete(e.pointerId)) return
+    if (!this.pekere.has(e.pointerId)) return
     const p = this.#punkt(e)
+    this.#knipSteg()
+    this.pekere.delete(e.pointerId)
     const ned = this.ned
     this.ned = null
-    if (this.pekere.size) return
-    const na = performance.now()
-    if (this.roterer) {
-      this.roterer = false
-      if (Math.abs(this.r) < NORD_SNAPP) return this.roterTil(0, 180)
+    // Fingeren som blir igjen etter et knip flytter ikke kartet: de to løftes
+    // aldri i samme øyeblikk, og den siste ville dratt kartet med seg.
+    if (this.knip && (e.pointerId === this.knip.a || e.pointerId === this.knip.b)) {
+      this.knip = null
+      if (this.pekere.size >= 2) this.#parKnip()
+      else this.etterKnip = true
     }
+    if (this.pekere.size) return this.#be()
+    const na = performance.now()
     if (ned && !ned.flyttet && !avbrutt && na - ned.t < TRYKK_MS) return this.#trykk(p, na)
     const v = Math.hypot(this.fart.x, this.fart.y)
     if (!avbrutt && !this.rolig && ned?.flyttet && na - this.fart.t < 60 && v > TREGHET_START) return this.#gli()
@@ -348,7 +381,7 @@ export class Kamera {
       this.sisteTrykk = null
       const [mx, my] = this.tilKart(p.x, p.y)
       const fra = this.s
-      const til = klem(fra * 2, this.dekning, MAKS_PX_PER_M / this.fit)
+      const til = klem(fra * 2, this.gulv, MAKS_PX_PER_M / this.fit)
       if (this.rolig) { this.#start(); this.zoomRundt(p.x, p.y, til / fra); return this.#rort() }
       return this.#animer(260, (t) => {
         this.s = fra + (til - fra) * utMykt(t)
