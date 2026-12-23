@@ -566,6 +566,22 @@ export function usydeFlater(geo, flater, { minAndel = 0.05, maksArealPerPunkt = 
 }
 
 /**
+ * Kan kartet sammenlignes med samme kart fra en ANNEN kjøring? To kjøringer
+ * henter hvert sitt DEM, og et syntetisk DEM i den ene gir avvik som ikke
+ * handler om det som sammenlignes.
+ *
+ * @param {{metrikker?: object, ekteDem?: boolean}|undefined} referanse
+ * @param {boolean} ekteDem om kartet fra DENNE kjøringen har ekte høydedata
+ * @returns {string|null} hvorfor kartet ikke kan måles, ellers null
+ */
+export function ikkeSammenlignbar(referanse, ekteDem) {
+  if (!ekteDem) return 'kartet ble bygd uten høydedata'
+  if (!referanse?.metrikker) return 'referansen har ikke kartet'
+  if (referanse.ekteDem === false) return 'referansen ble bygd uten høydedata'
+  return null
+}
+
+/**
  * Sammenlign mot lagret baseline. Toleransen er per felt: tall som skal være
  * stabile (vann, konturer) får stram toleranse, tall som endrer seg med
  * datakilder får løsere.

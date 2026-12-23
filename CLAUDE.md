@@ -2745,6 +2745,11 @@ er verre enn ingen sjekk.
 
 **Sluttlinja sier hvor mange kart som ble MÅLT (v10.0.2).** Feiler alle byggene,
 står det «ingen av N kart kunne bygges — ingenting er målt», ikke «ingen brudd».
+**Mot en annen kjøring (`--mot`) sammenlignes bare kart der BEGGE har ekte
+høydedata** (`ikkeSammenlignbar` i `kartFasit.js`, `ekteDem` i rapporten): de to
+kjøringene henter hvert sitt DEM, og et tidsavbrudd hos Kartverket i den ene
+ga «konturKm 0 → 200» i OSM-bakens port. Slike kart, og kart referansen ikke
+fikk bygd, står som «ikke målt»; er ingen målt, er kjøringen rød.
 
 **Endrer du pipelinen og tallene flytter seg: LES DIFFEN før du kjører
 `--oppdater`.** Fasiten er ikke noe som skal gjøres grønn; den er spørsmålet
