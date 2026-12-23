@@ -65,11 +65,11 @@ const DESCENT_M_PER_MIN = 30
  */
 export function useStifinner(opts = {}) {
   const demGetter = typeof opts.dem === 'function' ? opts.dem : () => null
-  // Fra v5.19.0 kan nabofliser være DEMONTERT fra kart-SVG-en når de er utenfor
-  // utsnittet (useGhostTiles' feste-pass). featuresFromSvg leser stinettet rett
-  // ut av den levende DOM-en, så en demontert flis ville vært usynlig for
-  // ruteren — og Stifinneren ville rutet rundt, eller ikke funnet vei i det hele
-  // tatt. Braketten fester alt midlertidig og gjenoppretter etterpå.
+  // Bare utsnittet står i kart-SVG-en (kartflata monterer det som vises).
+  // featuresFromSvg leser stinettet rett ut av den levende DOM-en, så det som
+  // ikke er montert ville vært usynlig for ruteren — og Stifinneren ville rutet
+  // rundt, eller ikke funnet vei i det hele tatt. Braketten monterer hele arket
+  // midlertidig og gjenoppretter etterpå.
   // Default er identitet, så composablen er fortsatt brukbar frittstående.
   const medAlleFliser = typeof opts.medAlleFliser === 'function'
     ? opts.medAlleFliser

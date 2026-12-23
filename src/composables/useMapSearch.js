@@ -13,11 +13,8 @@ export { readPeakLabel }
  * DOM og tilbyr live-filtrering med live-resultater.
  *
  * ── TO indekser, med vilje (v5.19.x) ────────────────────────────────────────
- * `index` er AKTIV FLIS. Den er ikke bare søkets indeks — useNavnLod leser den
- * som sitt tetthets-budsjett, og elementene i den blir togglet med
- * `name-lod-off`. Naboflisene er nestede `<svg>` med x/y-offset som
- * declutter-matematikken ikke håndterer, og det er derfor de har vært holdt
- * utenfor. Den grunnen står ved lag.
+ * `index` er AKTIV FLIS, lest fra kartfila (kartflatas lesedokument) og ikke
+ * fra DOM-en: bare utsnittet står montert.
  *
  * `naboIndex` er ARKETS ØVRIGE FLISER, bygget av navnelabelene i `#ghost-tiles`
  * (se lib/kartNavn.lesSpokelsesNavn). Oppføringene har `el: null` — de skal
@@ -853,7 +850,7 @@ export function buildNaboSearchIndex(svgEl) {
   return buildNaboSearchIndexFraNavn(lesSpokelsesNavn(svgEl))
 }
 
-/** Samme indeks av ferdig leste navn — se useGhostTiles.alleArkNavn. */
+/** Samme indeks av ferdig leste navn — se useArkFliser.alleArkNavn. */
 export function buildNaboSearchIndexFraNavn(navn) {
   const out = []
   for (const n of navn ?? []) {

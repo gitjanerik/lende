@@ -301,7 +301,7 @@ function drawShade(ctx, tmp, px, night = false) {
   if (!tmp) return
   ctx.save()
   // Dag: multiply mørkner skyggesider på lys flate. Natt: screen lysner
-  // sollys-sider på mørk flate (samme grep som useReliefRender for mørke
+  // sollys-sider på mørk flate (samme grep som kartflatas relieff for mørke
   // temaer) — svakere alpha så natta forblir natt.
   ctx.globalCompositeOperation = night ? 'screen' : 'multiply'
   ctx.globalAlpha = night ? 0.3 : 0.55

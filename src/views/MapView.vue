@@ -27,15 +27,14 @@
 //   3D-inngangen ......... use3dEntry            Deling (ut) ...... useKartDeling
 //   Delt tur (inn) ....... useDeltTur            Lag/presets ...... useLagStyring
 //   GPS + sporing ........ useGpsSpor            GPS-tips/toasts .. useGpsTips
-//   Navne-declutter ...... useNavnLod            Viewport-culling . useViewportCull
 //   Knotter + FAB-panel .. useKartKnotter        Måling ........... useMaaling
 //   Nærhetsvarsel ........ useNaerhetsvarsel     Eksport/print .... useKartEksport
 //   Offline-fil (ut) ..... useKartPakke
 //   Tema + diagnose ...... useTemaBytte          Kartsøk .......... useKartSok
-//   Gest-perf + jank ..... useGestPerf           Pan/zoom-grenser . usePanGrenser
+//   Kartflata (gester, navn, relieff, virtualisering) ... useKartflate → lib/kartflate
 //   Rendering ............ useSymbolRenderers    Lasting .......... useMapLoadPipeline
-//   Mosaikk/utvidelse .... useMapExtend          Spøkelsesfliser .. useGhostTiles
-//   Relieff .............. useReliefRender       Long-press-oppslag useContextLookups
+//   Mosaikk/utvidelse .... useMapExtend          Nabofliser ....... useArkFliser
+//   Long-press-oppslag ... useContextLookups
 //
 // FØR DU ENDRER NOE HER: `npm run royk` (14 sjekker i ekte nettleser) og
 // `npm run navnediff`. Verken enhetstestene eller byggetestene fanger en
@@ -43,10 +42,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, unref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { etterMaling } from '../lib/etterMaling.js'
-import { logPerf, relieffLoggHale } from '../lib/perfLog.js'
-import { usePinchZoom } from '../composables/usePinchZoom.js'
-import { useKartflate, nyKartflateValgt } from '../composables/useKartflate.js'
+import { useKartflate } from '../composables/useKartflate.js'
 import { STI_SELEKTOR } from '../lib/kartVert.js'
 import { useArkFliser } from '../composables/useArkFliser.js'
 import { dekningsSkala } from '../lib/viewFit.js'
@@ -74,18 +70,13 @@ import { useTrailColors } from '../composables/useTrailColors.js'
 import { useReliefSettings } from '../composables/useReliefSettings.js'
 import { useHeritageLayers } from '../composables/useHeritageLayers.js'
 import { useHydroStations } from '../composables/useHydroStations.js'
-import { useReliefRender } from '../composables/useReliefRender.js'
-import { useGhostTiles } from '../composables/useGhostTiles.js'
 import { useMapExtend } from '../composables/useMapExtend.js'
 import { use3dEntry } from '../composables/use3dEntry.js'
 import { useKartDeling } from '../composables/useKartDeling.js'
 import { useDeltTur } from '../composables/useDeltTur.js'
 import { useLagStyring } from '../composables/useLagStyring.js'
 import { useKartStil } from '../composables/useKartStil.js'
-import { useNavnLod } from '../composables/useNavnLod.js'
-import { useViewportCull } from '../composables/useViewportCull.js'
 import { useKartKnotter } from '../composables/useKartKnotter.js'
-import { strekZoomKomp, tekstZoomKomp, TEKST_GLORIE_PX } from '../lib/zoomKomp.js'
 import { useMaaling } from '../composables/useMaaling.js'
 import { useNaerhetsvarsel } from '../composables/useNaerhetsvarsel.js'
 import { useKartEksport } from '../composables/useKartEksport.js'
@@ -93,9 +84,7 @@ import { useKartPakke } from '../composables/useKartPakke.js'
 import { useTemaBytte } from '../composables/useTemaBytte.js'
 import { useGpsTips } from '../composables/useGpsTips.js'
 import { useKartSok } from '../composables/useKartSok.js'
-import { usePanGrenser } from '../composables/usePanGrenser.js'
 import { kartdataTekst } from '../lib/kartStorrelse.js'
-import { useGestPerf } from '../composables/useGestPerf.js'
 import { useGpsSpor } from '../composables/useGpsSpor.js'
 import { useLagredeStier, arkBestilling } from '../composables/useLagredeStier.js'
 import { stierForChat, autoStiNavn, stiNaerPunkt } from '../lib/lagredeStier.js'
@@ -194,12 +183,9 @@ const svgHostRef = ref(null)
 // (--iso-*, --bg, --label-*) settes her, ikke på SVG-en, så de arves ned via
 // CSS custom property-arv.
 const mapInnerRef = ref(null)
-// KARTFLATA (docs/PLAN_V10.md): med bryteren på eies kartflata av
-// lib/kartflate — ett element er både transform-laget og verten, og bare det
-// som står i utsnittet ligger i DOM-en. Valget leses ÉN gang per montering.
-// Under står hver composable som bare tjener den gamle flata bak `nyFlate ?`.
-const nyFlate = nyKartflateValgt()
-const flate = nyFlate ? useKartflate({ wrapperRef, lagRef: svgHostRef }) : null
+// KARTFLATA eies av lib/kartflate (v10): ett element er både transform-laget
+// og verten, og bare det som står i utsnittet ligger i DOM-en.
+const flate = useKartflate({ wrapperRef, lagRef: svgHostRef })
 function settKartlag(el) {
   svgHostRef.value = el
   mapInnerRef.value = el
@@ -361,7 +347,6 @@ const BUILTIN = {
 // at oppsettet er ferdig.
 const lagStyring = useLagStyring({
   svgHostRef,
-  flataEierEtiketter: nyFlate,
   // Getter, ikke verdien: lista deklareres lenger ned i fila (TDZ ved oppsett)
   // OG re-tilordnes ved hvert kartbytte.
   detachedDetailLayers: () => detachedDetailLayers,
@@ -379,10 +364,8 @@ const {
   resetLayers, toggleLayer, toggleDepth,
   applyDepthLayer,
 } = lagStyring
-const applyLayerVisibility = nyFlate
-  ? () => { flate.kf.value?.settLag([...visibleLayers.value]); lagStyring.applyLayerVisibility() }
-  : lagStyring.applyLayerVisibility
-if (nyFlate) watch(visibleLayers, () => flate.kf.value?.settLag([...visibleLayers.value]), { flush: 'post' })
+const applyLayerVisibility = () => { flate.kf.value?.settLag([...visibleLayers.value]); lagStyring.applyLayerVisibility() }
+watch(visibleLayers, () => flate.kf.value?.settLag([...visibleLayers.value]), { flush: 'post' })
 
 // Tema: 'turkart' (default), 'light' (ISOM), 'padling', 'natt'/'dark', 'print'
 // + den monokrome familien, som fra v7.8.12 ikke har noen egen fane: den bor
@@ -428,8 +411,8 @@ async function refreshAutoTileCount() {
   try { autoTileCount.value = await countAutoTiles() } catch { autoTileCount.value = 0 }
 }
 
-// Mosaikk / spøkelses-fliser — flyttet til useGhostTiles (kalles opp lenger
-// nede, etter at deps er deklarert — se useGhostTiles-kallet).
+// Arkets nabofliser eies av useArkFliser (kalles opp lenger nede, etter at
+// deps er deklarert).
 function formatBytes(n) {
   if (!n || n < 0) return '0'
   if (n >= 1024 * 1024) return (n / 1048576).toFixed(2).replace('.', ',') + ' MB'
@@ -906,15 +889,13 @@ function onResetAndRefreshGps({ motsatt = false } = {}) {
 // pilfunksjon, så rekkefølgen er belte og seler.
 const stjerne = useStjerneminner({
   svgHostRef, mapId: () => mapId.value, isDark,
-  lesSvg: nyFlate ? () => flate.lesedok.value : null,
+  lesSvg: () => flate.lesedok.value,
 })
 // Et kulturminne som er bakt i arket står i DOM-en først når det kommer i
 // utsnittet; ringen legges på da.
-if (nyFlate) {
-  flate.pa('montert', ({ nye }) => {
-    if (stjerne.antall.value && nye.some((b) => b.el.hasAttribute?.('data-kulturminne-id'))) stjerne.merkAlle()
-  })
-}
+flate.pa('montert', ({ nye }) => {
+  if (stjerne.antall.value && nye.some((b) => b.el.hasAttribute?.('data-kulturminne-id'))) stjerne.merkAlle()
+})
 // Ringen har to valører (lys/mørkt ark), så den må skrives om ved temabytte —
 // ellers står en mørk gulltone igjen på et natt-tema der den ikke er å se.
 watch(isDark, () => stjerne.merkAlle())
@@ -964,7 +945,7 @@ const {
   openFredetDetailFromEl, refreshFredetCount,
 } = useHeritageLayers({
   svgHostRef, visibleLayers, meta,
-  lesSvg: nyFlate ? () => flate.lesedok.value : null,
+  lesSvg: () => flate.lesedok.value,
   merkStjerneminner: () => { stjerne.merkAlle(); provStjerneFokus() },
   // Lazy wrapper: applyUprightLabels destruktureres fra useSymbolRenderers
   // lenger nede — direkte referanse her ville truffet TDZ ved setup.
@@ -1005,14 +986,10 @@ const NAME_LABEL_KINDS = new Set([
 // veksle frem og tilbake uten å miste de øvrige språkene — og slik at
 // søkeindeksen (useMapSearch) finner alle språk uansett hva som vises.
 function applyNameLanguage() {
-  if (nyFlate) {
-    // Bladene står løsrevet når de ikke er i utsnittet: ta hvert av dem, og
-    // lesedokumentet søket leser.
-    navnesprakI(flate.lesedok.value)
-    for (const b of flate.kf.value?.blader() ?? []) navnesprakI(b.el)
-    return
-  }
-  navnesprakI(svgHostRef.value?.querySelector('svg'))
+  // Bladene står løsrevet når de ikke er i utsnittet: ta hvert av dem, og
+  // lesedokumentet søket leser.
+  navnesprakI(flate.lesedok.value)
+  for (const b of flate.kf.value?.blader() ?? []) navnesprakI(b.el)
 }
 function navnesprakI(root) {
   if (!root) return
@@ -1060,22 +1037,11 @@ function navnesprakI(root) {
   }
 }
 
-// Pinch/pan/rotate fryses kun mens aller første last pågår (ingen kart-DOM
-// ennå). Mens et ferskt kart fyller inn stier og detaljer (terreng-først)
-// ELLER mens et nytt kart bygges on-the-fly, lar vi brukeren pan/zoome/rotere
-// fritt: ingenting bygges uten at brukeren har trykket en lende-pil, så en gest
-// kan ikke starte en konkurrerende bygging. Når detaljene lander, byttes SVG-en inn via en silent re-render som beholder
-// gjeldende transform, så stier/detaljer dukker opp sømløst i brukerens utsnitt.
-const pinchEnabled = computed(() => !loading.value)
-// panAtRest: la kartet dras også ved nullstilt zoom (se clampPan for canvas-rom).
+// Kameraet (gester, zoom, vridning) eies av kartflata; refene her speiler det.
 const {
   scale, translateX, translateY, rotation, reset, panTo, rotateTo, animating, isGesturing,
   zoomTil, zoomGrenser,
-} = nyFlate ? flate : usePinchZoom(wrapperRef, {
-  enabled: pinchEnabled, panAtRest: true, minScale: () => mosaicMinScale(),
-  // Getter: meta finnes ikke ved oppsett (TDZ/livssyklus), og et kart kan byttes.
-  nordRotasjon: () => nordRotasjon.value,
-})
+} = flate
 
 // ── Sann nord opp ──────────────────────────────────────────────────────────
 // `rotation` er og blir SKJERMROTASJONEN av arket. Kartnord (UTM-rutenettet) er
@@ -1144,8 +1110,8 @@ function settZoom(broek) {
 // KARTFLATA FRA TASTATUR (v6.5.48). Panorering fantes bare som drag og zoom bare
 // som hjul/pinch — altså et kart uten en eneste tastatur-inngang, midt i appen.
 // Piltastene panorerer, Shift tar tre steg, pluss/minus zoomer. Vi skriver rett
-// på translate-refene: watchen på [scale, translateX, translateY, rotation]
-// kaller clampPan uansett, så grensene er de samme som for draget. Translate
+// på translate-refene: de er et speil av kartflatas kamera, som klemmer mot
+// arkets grenser selv, så grensene er de samme som for draget. Translate
 // ligger UTENFOR rotasjonen i transformen (T ∘ R ∘ S), så «venstre» er venstre
 // på skjermen og ikke vestover i terrenget — det er skjermen fingeren drar i.
 const KART_PAN_PX = 64
@@ -1188,36 +1154,11 @@ const navRightStyle = computed(() => ({
   right: (panelOffsetPx.value > 0 ? panelOffsetPx.value + 12 : 12) + NAV_KANTBAND_PX + 'px',
 }))
 
-// Pan- og zoom-grensene (hvor langt kartet kan dras, hvor langt ut det kan
-// zoomes) bor i usePanGrenser.js. Begge spør mosaikken om utstrekningen, og
-// useMapExtend opprettes lenger ned — derfor tilbakekall.
-const { mosaicMinScale, clampPan } = nyFlate ? flate : usePanGrenser({
-  meta, wrapperRef, wrapperSize, scale, rotation, translateX, translateY,
-  ghostRects: () => ghostRects,
-  hooks: {
-    extendZonesBounds: () => extendZonesBounds(),
-    visibleCenterSvg: () => visibleCenterSvg(),
-  },
-})
-watch([scale, translateX, translateY, rotation], clampPan)
 
 
-// Gest-perf (hva vi slår av under pan/pinch/rotasjon) og jank-måleren bor i
-// useGestPerf.js. Hvert tiltak der er et MÅLT tiltak mot hakking på mobil-GPU —
-// les toppkommentaren før du fjerner noe som ser overflødig ut.
-if (!nyFlate) useGestPerf({ svgHostRef, meta, isGesturing })
-
-
-// v8.10.4 / v11.0.34: zoom-trappet detalj-LOD via klasser på SVG-host. CSS i
-// symbolizer.js gjør selve skjulingen. Tre trinn:
-//   • far  (scale < MID)        — oversikt: terreng, vann, kurver, hovednavn
-//   • mid  (.zoomed-in, ≥ 1.3)  — + mellomnivå-detaljer (uendret fra før)
-//   • near (.zoom-near, ≥ 2.5)  — «nesten helt inn»: høyde-tall (kontur + innsjø-
-//                                 moh), bekke-navn, små stedsnavn — alle detaljer
-// Fine labels er uleselig små (og dyre å text-shape) ved utzoom, så de holdes
-// igjen til brukeren faktisk kan lese dem. NEAR-terskelen er live-justerbar i
-// Utvikler-fanen (useLodTuning) og matcher zoom-målet når et søketreff velges
-// (selectSearchResult), så et valgt navn alltid blir synlig.
+// Zoom-trappet detalj-LOD: kartflata setter `.zoomed-in`/`.zoom-near` på arket,
+// og CSS i symbolizer.js gjør skjulingen. NEAR-terskelen er live-justerbar i
+// Utvikler-fanen (useLodTuning) og matcher zoom-målet når et søketreff velges.
 const ZOOMED_IN_THRESHOLD = 1.3
 const {
   zoomNearThreshold, nameBudgetFar, nameBudgetMid, nameBudgetNear, resetLodTuning,
@@ -1228,23 +1169,6 @@ const { fontPairId, landFont, waterFont, FONT_PAIRS } = useLabelFonts()
 // Navnetetthet (rutenett-kvote for tetthets-budsjettet) — brukervalg i Innstillinger.
 // applyToAll PÅ = global tetthet; AV = per-kart-overstyring for kartet du ser på.
 const { densityId, applyToAll: densityApplyToAll, cellPx: nameCellPx, K: nameK, DENSITY_PRESETS, setCurrentMap: setDensityMap } = useLabelDensity()
-function applyZoomTierClasses(svg, s) {
-  if (!svg || nyFlate) return
-  svg.classList.toggle('zoomed-in', s >= ZOOMED_IN_THRESHOLD)
-  svg.classList.toggle('zoom-near', s >= zoomNearThreshold.value)
-}
-// Perf: watcheren fyrer på hver pinch-frame, men trinnene endrer seg maks to
-// ganger under en zoom. Hopp over querySelector + toggle når verken .zoomed-in
-// eller .zoom-near krysser terskelen sin. Direkte kall (SVG-bytte i
-// useMapLoadPipeline) applikerer fortsatt klassene på fersk SVG uavhengig.
-let prevZoomTier = { zoomedIn: null, near: null }
-watch(scale, (s) => {
-  const zoomedIn = s >= ZOOMED_IN_THRESHOLD
-  const near = s >= zoomNearThreshold.value
-  if (zoomedIn === prevZoomTier.zoomedIn && near === prevZoomTier.near) return
-  prevZoomTier = { zoomedIn, near }
-  applyZoomTierClasses(svgHostRef.value?.querySelector('svg'), s)
-}, { immediate: true })
 // Gjeldende zoom-trinn (debug-indikator i Utvikler-fanen).
 const zoomTier = computed(() => {
   const s = scale.value || 1
@@ -1252,21 +1176,13 @@ const zoomTier = computed(() => {
   if (s >= ZOOMED_IN_THRESHOLD) return 'mid'
   return 'far'
 })
-// Live-justering av tuning-knottene → re-applikér klasser + navn-LOD straks.
-watch(zoomNearThreshold, () => {
-  applyZoomTierClasses(svgHostRef.value?.querySelector('svg'), scale.value)
-  scheduleNameLOD()
-})
-watch([nameBudgetFar, nameBudgetMid, nameBudgetNear], () => scheduleNameLOD())
-// Navne-LOD-en bor i kartflata; tallene er de samme bryterne.
+// Navne-LOD-en bor i kartflata; tallene er bryterne i Utvikler-fanen.
 const navneLodValg = () => ({
   budsjett: [nameBudgetFar.value, nameBudgetMid.value, nameBudgetNear.value],
   cellPx: nameCellPx.value, K: nameK.value, naer: zoomNearThreshold.value,
 })
-if (nyFlate) {
-  watch([zoomNearThreshold, nameBudgetFar, nameBudgetMid, nameBudgetNear, nameCellPx, nameK],
-    () => flate.kf.value?.settNavneLod(navneLodValg()))
-}
+watch([zoomNearThreshold, nameBudgetFar, nameBudgetMid, nameBudgetNear, nameCellPx, nameK],
+  () => flate.kf.value?.settNavneLod(navneLodValg()))
 
 // Kart-knottene (strek, relieff, tekst-skala, font) og FAB-panelene deres bor
 // i useKartKnotter.js. Tre lag som ikke er det samme: knotten er global og
@@ -1275,14 +1191,9 @@ if (nyFlate) {
 const knotter = useKartKnotter({
   svgHostRef, meta, currentTheme,
   fontPairId, landFont, waterFont,
-  // Gettere/tilbakekall: alt dette eies av composables som opprettes lenger ned
-  // i fila (useNavnLod, useReliefRender, useGhostTiles) — TDZ-regelen.
-  labelBoxCache: () => labelBoxCache,
+  // Tilbakekall: relieffet og navnevalget eies av kartflata (TDZ-regelen).
   hooks: {
-    applyHillshade: () => applyHillshade(),
-    updateGhostReliefOpacity: () => updateGhostReliefOpacity(),
-    renderGhostTiles: () => renderGhostTiles(),
-    invalidateReliefBands: () => invalidateReliefBands(),
+    applyHillshade: () => flateRelieff(),
     scheduleNameLOD: () => scheduleNameLOD(),
   },
 })
@@ -1299,41 +1210,32 @@ const {
   trailColorSwatches,
   strokePanelSaveDefault, strokePanelReset,
   reliefPanelSaveDefault, reliefPanelReset,
-  settStrekZoomKomp, settTekstZoomKomp, applyStrokeOverrides, applyTrailColors,
+  applyStrokeOverrides, applyTrailColors,
   applyLabelFonts,
 } = knotter
 // Strek og skrift: kartflata regner zoom-kompensasjonen selv og skriver
 // variablene. Watchen er `post`, så den kommer etter knottenes egen skriving.
-const applyStrokeScale = nyFlate ? () => flate.kf.value?.settStrek(strokeStepIndex.value) : knotter.applyStrokeScale
-const applyLabelScale = nyFlate ? () => flate.kf.value?.settTekstSkala(userLabelScale.value) : knotter.applyLabelScale
-if (nyFlate) {
-  watch(strokeStepIndex, applyStrokeScale, { flush: 'post' })
-  watch(userLabelScale, applyLabelScale, { flush: 'post' })
-}
+const applyStrokeScale = () => flate.kf.value?.settStrek(strokeStepIndex.value)
+const applyLabelScale = () => flate.kf.value?.settTekstSkala(userLabelScale.value)
+watch(strokeStepIndex, applyStrokeScale, { flush: 'post' })
+watch(userLabelScale, applyLabelScale, { flush: 'post' })
 
-// Strek-kompensasjon ved dyp zoom (lib/zoomKomp.js). Skrives når zoomen har
-// SATT seg, ikke per frame: variabelen står på SVG-rota, og en skriving der
-// rasteriserer hele arket på nytt — under en gest er kartet et composited lag
-// nettopp for å slippe det (samme kontrakt som zoom-trinn-klassene over).
-let strekKompTimer = null
-function oppdaterStrekZoomKomp() {
-  strekKompTimer = null
+// Stjerneringens skjermgulv følger zoomen. Skrives når zoomen har SATT seg,
+// ikke per bilde.
+let ringZoomTimer = null
+function oppdaterRingZoom() {
+  ringZoomTimer = null
   if (isGesturing.value || animating.value) return   // slutten trigger watchen på nytt
   const m = meta.value, w = wrapperRef.value
   if (!m?.widthM || !w?.clientWidth) return
   const fit = Math.min(w.clientWidth / m.widthM, w.clientHeight / m.heightM)
-  const pxPerM = fit * (scale.value || 1)
-  if (!nyFlate) {
-    settStrekZoomKomp(strekZoomKomp(pxPerM))
-    settTekstZoomKomp(tekstZoomKomp(pxPerM, m.widthM), TEKST_GLORIE_PX / pxPerM)
-  }
-  stjerne.settZoom(pxPerM)
+  stjerne.settZoom(fit * (scale.value || 1))
 }
 watch([scale, meta, isGesturing, animating], () => {
-  if (strekKompTimer) clearTimeout(strekKompTimer)
-  strekKompTimer = setTimeout(oppdaterStrekZoomKomp, 140)
+  if (ringZoomTimer) clearTimeout(ringZoomTimer)
+  ringZoomTimer = setTimeout(oppdaterRingZoom, 140)
 })
-onUnmounted(() => { if (strekKompTimer) clearTimeout(strekKompTimer) })
+onUnmounted(() => { if (ringZoomTimer) clearTimeout(ringZoomTimer) })
 
 // Standarder for NYE kart (forsidens søk/GPS-flyt): bredde-slider + format- og
 // ekvidistanse-knapper i «Innstillinger»-fanen. null-bredde = DEFAULT_MAP_WIDTH_KM.
@@ -1395,7 +1297,7 @@ async function rebuildAtChosenSize(km = mapSizeKm.value) {
 // vokser forbi taket, og flisene er bygd på bestilling, så det finnes ingen
 // cache å kappe. Kappingen er tatt ut av useMapExtend.
 //
-// Merk at `useGhostTiles`' node-tak er max(MAX_GHOST_NODER = 12, maxTiles), så
+// Merk at `useArkFliser`' flis-tak er max(12, maxTiles), så
 // modellen rekker minst like langt som arket: den skal aldri være det som
 // begrenser. Tallet står i Utvikler-fana som `autoTileCount / maxTiles`.
 const maxTiles = computed(() => flisTakForAreal(meta.value?.widthM, meta.value?.heightM))
@@ -1435,26 +1337,6 @@ watch([densityId, densityApplyToAll], () => scheduleNameLOD())
 // `snarveierIRekkefolge`). Logo-URL-en gikk med knappen: raden tegner sin egen
 // snakkeboble fra SnarveiIkon.
 const lendeChatEnabled = hasAiToken()
-
-// Unified transform: translate ∘ rotate ∘ scale med transform-origin 0 0.
-// Én enkelt transform-matrise lar oss rotere rundt vilkårlig pivot (finger-
-// senter) ved å oppdatere translate samtidig — to nested transformer ville
-// låst rotasjonen til element-senter (v8.9.2).
-const mapTransformStyle = computed(() => {
-  // v8.10.4 — Perf: will-change: transform under aktiv gest/anim hinter til
-  // browseren at en composited layer skal opprettes for kart-divet, så
-  // transform-oppdateringer skjer på GPU uten å trigge layout/paint av
-  // SVG-content. Settes tilbake til 'auto' i hvile så vi ikke holder
-  // GPU-memory unødvendig i bakgrunnen.
-  const active = (isGesturing && isGesturing.value) || animating.value
-  return {
-    transform: `translate(${translateX.value}px, ${translateY.value}px) `
-             + `rotate(${rotation.value}deg) scale(${scale.value})`,
-    transformOrigin: '0 0',
-    transition: animating.value ? 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
-    willChange: active ? 'transform' : 'auto',
-  }
-})
 
 // «Utenfor kartet» måles mot HELE arket (aktiv flis ∪ nabofliser), ikke mot
 // aktiv flis alene — ellers varsler vi om at brukeren er utenfor et kart hen
@@ -1520,7 +1402,7 @@ const annot = useMapAnnotations(mapId.value)
 // stier broes ikke når terrenget over det er for bratt å krysse (v5.6.0).
 // storedDem hentes asynkront — useStifinner bygger grafen på nytt når den
 // lander, og watchen under reberegner en rute som alt vises.
-// medAlleFliser sendes som en WRAPPER, ikke som verdien: useGhostTiles opprettes
+// medAlleFliser sendes som en WRAPPER, ikke som verdien: useArkFliser opprettes
 // ~300 linjer lenger ned, og en direkte referanse ville truffet TDZ. Pilfunksjonen
 // slår opp navnet først når Stifinneren faktisk bygger grafen. Se CLAUDE.md.
 const sti = useStifinner({
@@ -1545,14 +1427,12 @@ const {
 } = useKartSok({
   svgHostRef, wrapperRef, meta, scale, isGesturing, zoomNearThreshold,
   panTo,
-  // Getter: settet eies av useNavnLod, som opprettes lenger ned i fila.
-  forcedVisibleNameEls: () => forcedVisibleNameEls,
-  // WRAPPER, ikke verdien: useGhostTiles opprettes ~270 linjer lenger ned, og en
+  // WRAPPER, ikke verdien: useArkFliser opprettes ~270 linjer lenger ned, og en
   // direkte referanse ville truffet TDZ (samme grunn som `sti` over). Søket
   // bruker den til å lese navn i nabofliser som er demontert fra DOM-en.
   medAlleFliser: (fn) => medAlleSpokelserFestet(fn),
   arkNavn: (vedDel) => alleArkNavn(vedDel),
-  lesSvg: nyFlate ? () => flate.lesedok.value : null,
+  lesSvg: () => flate.lesedok.value,
   // Samme grunn — useMapExtend opprettes lenger ned. Søket måler avstanden fra
   // utsnittet med den, så trefflista kan si «1,2 km» i stedet for hvilken flis
   // treffet tilfeldigvis ligger i (v6.5.81).
@@ -1622,7 +1502,7 @@ const POI_KINDS = {
 const poiCounts = ref({ parkering: 0, toalett: 0, holdeplass: 0 })
 // Aktiv flis som HELT ark. På den nye flata står bare utsnittet i DOM-en, så
 // det som skal telle eller lete i hele arket leser lesedokumentet.
-const heltArk = () => (nyFlate ? flate.lesedok.value : svgHostRef.value?.querySelector('svg'))
+const heltArk = () => flate.lesedok.value
 function computePoiAvailability() {
   const svg = heltArk()
   const next = { parkering: 0, toalett: 0, holdeplass: 0 }
@@ -1673,46 +1553,15 @@ function nearestPoiFromPoint(kind) {
   closeContextMenu()
 }
 
-// Navn-LOD (hvilke stedsnavn som får plass) — flyttet til useNavnLod.js.
-// Kontrakten: alle navn forblir søkbare, geometri toggles aldri, og skjulingen
-// bruker klassen `name-lod-off` (CSS nederst i denne fila) så eksport/print
-// alltid viser alt.
-const {
-  forcedVisibleNameEls, labelBoxCache,
-  resetPrevShownNames, applyNameLOD, scheduleNameLOD,
-} = nyFlate ? {
-  forcedVisibleNameEls: new Set(), labelBoxCache: new Map(),
-  resetPrevShownNames: () => {}, applyNameLOD: () => {},
-  scheduleNameLOD: () => flate.kf.value?.oppdater({ ro: true }),
-} : useNavnLod({
-  svgHostRef, wrapperRef, meta,
-  scale, rotation, translateX, translateY,
-  // Getter: mapSearch-indeksen bygges om ved hvert kartbytte.
-  searchIndex: () => mapSearch.index.value,
-  zoomNearThreshold, zoomedInThreshold: ZOOMED_IN_THRESHOLD,
-  nameBudgetFar, nameBudgetMid, nameBudgetNear,
-  nameCellPx, nameK,
-  // SNARVEI-RADEN ER EN HINDRING FOR NAVN (v7.8.23). Den er arkets største
-  // overlegg, og et stort mørkt stedsnavn under den slår knappeteksten ut.
-  // Boksen er PILLA og ikke innpakningen rundt: innpakningen er full bredde med
-  // `justify-center`, så den ville ryddet hele toppen av arket. Se punkt 4 i
-  // useNavnLod. Står raden i en modus som skjuler den, finner selektoren
-  // ingenting, og hindringen forsvinner av seg selv.
-  hindringSelektorer: ['[data-dokk]:not([inert]) .snarvei-pille'],
-})
+// Navnevalget (hvilke stedsnavn som får plass) gjør kartflata. Alt som endrer
+// forutsetningene — lag, skrift, tetthet — ber om en ny runde her.
+const scheduleNameLOD = () => flate.kf.value?.oppdater({ ro: true })
 
-// Viewport-culling (skjul vektorer utenfor utsnittet) — flyttet til
-// useViewportCull.js. Klassen `vp-cull` har samme eksport-kontrakt som
-// `name-lod-off`; kill switch i Utvikler-fanen via toggleCull.
-const {
-  cullStats, cullDisabled, toggleCull,
-  buildCullDomIndex, applyViewportCull, resetViewportCull,
-} = nyFlate ? {
-  cullStats: ref({ indexed: 0, culled: 0, ms: 0 }), cullDisabled: ref(false), toggleCull: () => {},
-  buildCullDomIndex: () => {}, applyViewportCull: () => {}, resetViewportCull: () => {},
-} : useViewportCull({
-  svgHostRef, wrapperRef, meta,
-  scale, rotation, translateX, translateY, isGesturing,
+// Utvikler-fana: hvor mye av arket som står i DOM-en akkurat nå.
+const domTall = ref({ montert: 0, totalt: 0 })
+flate.pa('ro', () => {
+  const t = flate.kf.value?.tilstand
+  if (t) domTall.value = { montert: t.montert, totalt: t.totalt }
 })
 
 // Hold ringen på konstant skjerm-størrelse ved zoom.
@@ -1843,73 +1692,26 @@ const {
   renderTracks: () => renderTracks(),
 })
 
-// Relieff-rendering — flyttet til useReliefRender; watchene blir her.
-const { applyHillshade, reliefBlendMode, invalidateReliefBands, sisteRelieffInfo } = nyFlate ? {
-  applyHillshade: flateRelieff, reliefBlendMode: null, invalidateReliefBands: () => {}, sisteRelieffInfo: () => null,
-} : useReliefRender({
-  svgHostRef, meta, storedDem, ensureDem, currentTheme,
-  reliefEnabled: reliefActive, reliefMode, reliefOpacity, RELIEF_BANDS,
-})
-// Kartflata tegner relieffet selv, for alle flisene. Høydemodellen til et
+// Relieffet tegner kartflata selv, for alle flisene. Høydemodellen til et
 // innebygd kart hentes først når relieffet trenger den.
 const flateRelieffValg = () => ({ paa: reliefActive.value, stil: reliefMode.value, styrke: reliefOpacity.value })
 async function flateRelieff() {
   flate.kf.value?.settRelieff(flateRelieffValg())
   if (reliefActive.value && !storedDem.value) await ensureDem()
 }
-if (nyFlate) {
-  watch([reliefActive, reliefMode, reliefOpacity], () => flate.kf.value?.settRelieff(flateRelieffValg()))
-  watch(storedDem, (dem) => { if (dem) flate.kf.value?.settDem(mapId.value, dem) })
-}
+watch([reliefActive, reliefMode, reliefOpacity], () => flateRelieff())
+watch(storedDem, (dem) => { if (dem) flate.kf.value?.settDem(mapId.value, dem) })
 
-// Spøkelses-fliser — flyttet til useGhostTiles.
+// Naboflisene i arket — useArkFliser.
 const {
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, mosaikkStats,
-  renderGhostTiles, updateGhostReliefOpacity, retoneGhostRelieff,
-  leggTilSpokelse, scheduleGhostFeste, anvendGhostFeste,
+  renderGhostTiles, leggTilSpokelse,
   medAlleSpokelserFestet, medAlleSpokelserFestetAsync, alleArkNavn, teardownGhostTiles,
-} = nyFlate ? useArkFliser({
+} = useArkFliser({
   kf: flate.kf, meta, mapId, isAlive: () => componentAlive, maxTiles,
-}) : useGhostTiles({
-  svgHostRef, wrapperRef, meta, mapId, isAlive: () => componentAlive, isGesturing,
-  scale, rotation, translateX, translateY,
-  reliefEnabled: reliefActive, reliefMode, reliefOpacity, reliefBlendMode, RELIEF_BANDS,
-  applyLayerVisibility, clampPan, maxTiles,
-  // Spøkelses-cullingen må vite når feste-settet endrer seg (v6.5.73). Wrapper,
-  // ikke verdien: kallet står etter useViewportCull, men wrapperen holder
-  // koblingen uavhengig av rekkefølgen om noen flytter på kallene.
-  onFesteEndret: () => applyViewportCull(true),
 })
 
-// Re-render relieffet når DEM-en lastes. Tema-byttet endrer også blend-modusen,
-// men står IKKE her lenger (v7.8.7): useTemaBytte kaller applyHillshade ETTER at
-// den nye paletten er malt, så knappen kvitterer med det samme. Nivå-endringer
-// håndteres av reliefStepIndex-watchen.
-if (!nyFlate) watch(storedDem, () => { relieffEtterMaling() })
-
-// Ved lasting bygges relieffet ETTER at arket er malt og navnene er på plass
-// (v9.0.20). Båndene er d3-contour over hele DEM-et — 3 s på en telefon — og
-// både watchen over og lastingen kjørte dem før første bilde. To runder av
-// etterMaling: den første er bildet de utsatte indeks-passene venter på.
-let avbrytRelieff = null
-function relieffEtterMaling() {
-  if (nyFlate) return void flateRelieff()
-  avbrytRelieff?.()
-  let indre = null
-  const ytre = etterMaling(() => {
-    indre = etterMaling(() => {
-      const t0 = performance.now()
-      Promise.resolve(applyHillshade()).then(() => {
-        const ms = performance.now() - t0
-        if (ms >= 20) logPerf(`[perf] relieff ${Math.round(ms)}ms etter første bilde${relieffLoggHale(sisteRelieffInfo(), ms)}`)
-      }, () => {})
-    })
-  })
-  avbrytRelieff = () => { ytre(); indre?.() }
-}
-onUnmounted(() => avbrytRelieff?.())
-
-// Må stå ETTER useGhostTiles: restore-timingen venter på at spøkelsesflisene
+// Må stå ETTER useArkFliser: restore-timingen venter på at spøkelsesflisene
 // dekker turens punkter, og leser `ghostRects` derfra.
 const { maybeRestoreRoundTripFromQuery } = useDeltTur({
   route, meta, searchIndex, svgHostRef, ghostRects, fillingInDetails,
@@ -1948,7 +1750,7 @@ const {
   sti, onSelectRoute, annot, tracker, userPos, compass,
   brukerKurs: () => brukerKursIKart.value,
   brukerPulsStart: () => posPulsStart.value,
-  iFlis: nyFlate ? (el) => !!el.ownerSVGElement?.ownerSVGElement : null,
+  iFlis: (el) => !!el.ownerSVGElement?.ownerSVGElement,
 })
 
 // Lagrede stier (v9.0.43) — lagring, tegning og toast i useLagredeStier. Å
@@ -2104,7 +1906,7 @@ function stjerneElement(nokkel) {
   const [kilde, ...rest] = String(nokkel).split(':')
   const attr = kilde === 'f' ? 'data-fredet-id' : 'data-kulturminne-id'
   const velger = `[${attr}="${CSS.escape(rest.join(':'))}"]`
-  return svg?.querySelector(velger) ?? (nyFlate ? flate.lesedok.value?.querySelector(velger) : null) ?? null
+  return svg?.querySelector(velger) ?? flate.lesedok.value?.querySelector(velger) ?? null
 }
 function onInfoStjerne(nokkel) {
   const el = stjerneElement(nokkel)
@@ -2323,12 +2125,6 @@ const kartdataLabel = computed(() => {
   })
 })
 watch([scale, translateX, translateY, rotation], scheduleActivatableCheck)
-// Feste-passet: hvilke nabofliser som skal ligge i DOM. Egen watch ved siden av
-// de to andre fordi den har sin egen debounce og sin egen hysterese — og fordi
-// den ALDRI skal kjøre midt i en gest. Gest-slutt tas av watchen under, samme
-// mønster som viewport-culleren.
-watch([scale, translateX, translateY, rotation], scheduleGhostFeste)
-watch(isGesturing, (g) => { if (!g) anvendGhostFeste() })
 // Starter brukeren en egen gest (wheel-zoom, pinch, pan) mens pilla står åpen,
 // er den ikke lenger relevant — de ser på noe annet nå.
 watch(isGesturing, (g) => { if (g && hoveredDir.value) clearExtendPreview() })
@@ -3000,8 +2796,6 @@ watch(dokkSynlig, (synlig) => {
 // lukkes, og kartflata er `touch-none` — man kan ikke knipe seg ut igjen der.
 watch(chatOpen, (apen) => { if (!apen) nullstillSideZoom() })
 // Dokka kom eller gikk → navnene under den skal vike eller komme tilbake.
-// ResizeObserveren i useNavnLod ser at pilla endrer STØRRELSE, ikke at den
-// forsvinner.
 watch([dokkSynlig, renFlate], () => scheduleNameLOD(), { flush: 'post' })
 
 // Et TRYKK, ikke slutten på et drag eller halve av et dobbelttrykk — reglene
@@ -3565,9 +3359,9 @@ const {
   hooks: {
     applyUprightLabels: (rot) => applyUprightLabels(rot),
     eksportInnhold: () => eksportInnhold(),
-    // Den nye kartflata har bare utsnittet i DOM-en: klonen tas med hele arket
-    // montert og navnene reist mot filas vinkel.
-    heltArk: nyFlate ? (fn, valg) => flate.kf.value.medHeleArket(fn, valg) : null,
+    // Bare utsnittet står i DOM-en: klonen tas med hele arket montert og navnene
+    // reist mot filas vinkel.
+    heltArk: (fn, valg) => flate.kf.value.medHeleArket(fn, valg),
   },
 })
 
@@ -3591,38 +3385,32 @@ const temaBytte = useTemaBytte({
   // relieffet av uten å persistere noe.
   reliefAutoOff: () => reliefAutoOff,
   hooks: {
-    applyHillshade: () => applyHillshade(),
-    retoneGhostRelieff: () => retoneGhostRelieff(),
     applyLayerVisibility: () => applyLayerVisibility(),
   },
 })
 const { applyDiagnoseMode } = temaBytte
-const applyTheme = nyFlate
-  ? () => { temaBytte.applyTheme(); flate.kf.value?.settTema(currentTheme.value) }
-  : temaBytte.applyTheme
-if (nyFlate) watch(currentTheme, (t) => flate.kf.value?.settTema(t), { flush: 'post' })
+const applyTheme = () => { temaBytte.applyTheme(); flate.kf.value?.settTema(currentTheme.value) }
+watch(currentTheme, (t) => flate.kf.value?.settTema(t), { flush: 'post' })
 
 // Kart-laste-pipelinen — flyttet til useMapLoadPipeline.
 const { loadMap, retryMapDetails } = useMapLoadPipeline({
   route, router, svgHostRef, wrapperRef, meta, storedDem, mapId, mapTitle, mapDataSize,
-  loading, loadError, isAlive: () => componentAlive, isGesturing, scale, rotation, panTo,
+  loading, loadError, isAlive: () => componentAlive, scale, rotation, panTo,
   nordRotasjon: () => nordRotasjon.value,
   BUILTIN, kulturminneCount, mapHasTrails, currentMapIsAuto,
   fillingInDetails, detailsFailed, mapIsPartial, buildingOnTheFly, buildingProgress,
   visibleLayers, currentTheme, applyTheme,
   applyLayerVisibility, applyDepthLayer, applyNameLanguage,
   applyStrokeScale, applyStrokeOverrides, applyTrailColors, applyLabelScale, applyLabelFonts,
-  applyHillshade: relieffEtterMaling, applyZoomTierClasses, applyUprightLabels, applyNameLOD,
-  applyViewportCull, buildCullDomIndex, resetViewportCull,
-  forcedVisibleNameEls, labelBoxCache, resetPrevShownNames,
+  applyHillshade: flateRelieff, applyUprightLabels,
   renderGhostTiles, renderAnnotations, renderTracks,
   renderMeasure, renderProximityTarget, refreshAutoTileCount,
   computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
   annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
   detachedDetailLayers, showAutoMapToast, armAutoMap,
   reliefStepIndex, FRESH_RELIEF_MIN_IDX,
-  monterArk: nyFlate ? monterArk : null,
-  lesSvg: nyFlate ? () => flate.lesedok.value : null,
+  monterArk,
+  lesSvg: () => flate.lesedok.value,
 })
 
 // Monterer et ark i kartflata. Den parsede fila beholdes som lesedokument:
@@ -3662,24 +3450,20 @@ function navnebladFor(hf) {
   }
   return best
 }
-if (nyFlate) {
-  watch(highlightedFeature, (hf) => flate.kf.value?.marker(hf ? navnebladFor(hf) : null))
-}
+watch(highlightedFeature, (hf) => flate.kf.value?.marker(hf ? navnebladFor(hf) : null))
 
 // Kameraet fanger pekeren, så et trykk blir aldri et `click` på det som ligger
 // under fingeren. Trykket sendes derfor videre som et klikk på elementet der.
-if (nyFlate) {
-  flate.pa('trykk', (p) => {
-    const lag = svgHostRef.value
-    const r = wrapperRef.value?.getBoundingClientRect()
-    if (!lag || !r) return
-    const clientX = r.left + p.skjermX
-    const clientY = r.top + p.skjermY
-    const under = document.elementFromPoint(clientX, clientY)
-    const maal = under && lag.contains(under) ? under : lag
-    maal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }))
-  })
-}
+flate.pa('trykk', (p) => {
+  const lag = svgHostRef.value
+  const r = wrapperRef.value?.getBoundingClientRect()
+  if (!lag || !r) return
+  const clientX = r.left + p.skjermX
+  const clientY = r.top + p.skjermY
+  const under = document.elementFromPoint(clientX, clientY)
+  const maal = under && lag.contains(under) ? under : lag
+  maal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX, clientY }))
+})
 
 
 watch(
@@ -4044,11 +3828,8 @@ onUnmounted(() => {
          @pointerup="onPointerUpLongPress"
          @pointercancel="onPointerUpLongPress"
          @contextmenu="onMapContextMenuEvent">
-      <div v-if="nyFlate" :ref="settKartlag" data-map-inner data-kartflate="ny"
+      <div :ref="settKartlag" data-map-inner data-kartflate
            class="kartflate-lag absolute inset-0" @click="onMapClick"></div>
-      <div v-else ref="mapInnerRef" data-map-inner class="w-full h-full relative" :style="mapTransformStyle">
-        <div ref="svgHostRef" class="w-full h-full" @click="onMapClick"></div>
-      </div>
       <!-- Long-press-sikte: HTML-overlay UTENFOR pinch-transformen (søsken av det
            transformerte mapInnerRef), så størrelsen er en LITERAL CSS-piksel-
            verdi som ikke kan skaleres/blåses opp av zoom. Posisjoneres via
@@ -4476,7 +4257,7 @@ onUnmounted(() => {
             v-model:diagnose="diagnose"
             :reset-lod-tuning="resetLodTuning" :map-data-label="mapDataLabel"
             :auto-tile-count="autoTileCount" :max-tiles="maxTiles"
-            :cull-stats="cullStats" :cull-disabled="cullDisabled" :toggle-cull="toggleCull"
+            :montert="domTall"
             :mosaikk-stats="mosaikkStats"
             :sjokart-status-text="sjokartStatusText"
             :nve-innsjo-status-text="nveInnsjoStatusText"
@@ -4818,21 +4599,16 @@ onUnmounted(() => {
 </style>
 
 <!-- Ikke-scoped: kart-SVG-en injiseres via createElementNS (utenfor template-
-      scope), så scoped-regler treffer den ikke. Navn-LOD-en (applyNameLOD)
-     setter .name-lod-off på overflødige stedsnavn-tekster i tette utsnitt.
+      scope), så scoped-regler treffer den ikke. Kartflata setter .name-lod-off
+     på høydetallet til en topp som viker for et annet navn.
      Regelen lever her — ikke i symbolizer-CSS-en inni SVG-en — så den IKKE
-     følger med ved SVG-eksport/print (der vil vi ha alle navn).
-     Samme kontrakt for .vp-cull (viewport-culling, applyViewportCull):
-     skjult på skjerm, alltid med i eksport. Med localStorage 'cull-debug'
-     vises cullede elementer i stedet halvgjennomsiktig rosa (visuell
-     verifisering på enhet: pan rundt og SE hva som culles). -->
+     følger med ved SVG-eksport/print (der vil vi ha alle navn). -->
 <style>
 .isom-map .name-lod-off { display: none !important; }
 /* Kartflata (lib/kartflate): laget bærer kameraets transform, og rota fyller
    det — flisene ligger i arkets meter under den. */
 .kartflate-lag { transform-origin: 0 0; }
 .kartflate-lag > svg.ark { display: block; width: 100%; height: 100%; overflow: visible; }
-.isom-map .vp-cull { display: none !important; }
 
 /* Kompensert skrift (lib/zoomKomp.js) får gloria som en fast skjermbredde.
    Veinummer-skiltet følger ikke --label-scale og står utenfor. */
@@ -4856,78 +4632,10 @@ onUnmounted(() => {
   .isom-map .bruker-puls { animation: none; opacity: 0; }
 }
 
-/* Gest-perf: stiplede streker gjøres solide mens brukeren drar/pincher/roterer.
-   På et 10 km-kart blir den merge-de sti-pathen tusenvis av dash-segmenter som
-   reberegnes hver frame — den desidert dyreste enkeltposten (v9.1.15).
-   Én CSS-regel, ikke inline style per path (v6.5.72): useGestPerf skrev
-   `p.style.strokeDasharray` på HVER path i dokumentet ved gest-start og igjen
-   ved gjenopprettingen — en full querySelectorAll pluss titusener av
-   style-skrivinger, på nøyaktig den touch-down-stien som skal være billig.
-   Samme grep som `vector-effect: none`, som symbolizer alt emitterer for
-   `.is-zooming`. `!important` fordi katalog-CSS-en har mer spesifikke
-   dash-regler (tunnel-overlays), og den gamle inline-stilen slo dem alle.
-   Lever her og ikke i SVG-ens egen <style>, så eksport/print beholder stiplingen
-   — samme kontrakt som .name-lod-off. */
-.isom-map.is-zooming [data-layer] path,
-.isom-map.is-zooming [data-ghost-layer] path { stroke-dasharray: none !important; }
-
-/* Perf: content-visibility lar nettleseren HOPPE OVER layout/paint av av-skjerm
-   bucket-geometri (de merge-de data-bbox-pathene) helt selv, kontinuerlig og fra
-   første paint — uten JS. Utfyller viewport-cullingen (.vp-cull, som kjøres ved
-   gest-slutt og gir det harde display:none-kuttet): c-v tar det løpende arbeidet
-   mellom cull-passene, og gjør større kart lettere å rendre. Empirisk verifisert
-   i Chromium: engasjerer på SVG <path>, skjuler når pan/zoom-transformen skyver
-   pathen ut av utsnittet, og synlige paths rendres piksel-identisk (den impliserte
-   `contain: paint` klipper ikke geometrien). Ekskluderer [data-name]-paths
-   (søkeindeksens getBBox måler dem — en skippet path ville gitt (0,0)) og treffer
-   kun ren geometri (ikke tekst/symbol-grupper). Lever her, IKKE i SVG-ens egen
-   <style>, så eksport/print (cloneNode.outerHTML) fortsatt rendrer HELE kartet.
-   Ukjent i eldre Safari (< 18) → egenskapen ignoreres, trygt no-op. */
+/* content-visibility lar nettleseren hoppe over layout og maling av
+   bucket-geometri som ligger utenfor skjermen. Kartflata tar det meste ut av
+   DOM-en selv; dette tar det som står i margen. Ekskluderer [data-name]-paths
+   (søkeindeksens getBBox måler dem) og treffer bare ren geometri. Lever her og
+   ikke i SVG-ens egen <style>, så eksport og utskrift tegner hele kartet. */
 .isom-map [data-layer] path[data-bbox]:not([data-name]) { content-visibility: auto; }
-
-/* Navn-lagene holdes usynlige til det utsatte navn-LOD-passet har kjørt
-   (scheduleDeferredMapPasses fjerner klassen) — hindrer at ALLE navn blinker
-   frem i 1–2 frames før decluttering. visibility (ikke opacity) så den ikke
-   kolliderer med reveal-sekvensens opacity-transitions. Samme eksport-kontrakt
-   som .name-lod-off: lever her, følger ikke med i SVG-eksport. */
-.isom-map.lod-pending [data-layer="navn"],
-.isom-map.lod-pending [data-layer^="stedsnavn"] { visibility: hidden; }
-
-/* v11.0.45 — trinnvis kart-avsløring. Klassene settes/fjernes i startMapReveal;
-   etter sekvensen er alle borte og kartet er upåvirket (ingen permanent
-   transition som kan koste under pan/zoom). */
-.isom-map.cb-reveal { opacity: 0; }
-.isom-map.cb-revealing { transition: opacity .26s ease; }
-/* Kort enkelt-fade ved åpning av allerede-bygget kart (startMapReveal uten
-   staged) — erstatter to-trinns-sekvensen med 130/540 ms-timerne. */
-.isom-map.cb-reveal-quick.cb-revealing { transition: opacity .12s ease; }
-.isom-map.cb-reveal-late [data-layer="navn"],
-.isom-map.cb-reveal-late [data-layer^="stedsnavn"],
-.isom-map.cb-reveal-late #hillshade-layer { opacity: 0; }
-
-/* Kvitteringen på en nybygd naboflis (v5.19.0): flisa kommer med vann, veier,
-   stier og kurver med én gang, og RELIEFFET toner inn til slutt — når det er
-   der, er flisa 100 % ferdig.
-
-   Egne klasser, ikke cb-reveal-late: DEN settes på ROT-SVG-en og treffer også
-   [data-layer="navn"] + stedsnavn. Gjenbrukt ville hele kartets stedsnavn tonet
-   ut og inn hver gang en nabo-flis landet. Her er scopet én nested <svg>.
-
-   Merk: CSS-opacity vinner over SVG-presentasjonsattributtet `opacity`, og det
-   er nettopp derfor attributtet kan bære brukerens relieff-nivå (relieff-knotten)
-   mens klassen driver fadingen. Skrives dette om til inline style.opacity,
-   brekker begge deler stille.
-
-   450 ms, ikke 280 som cb-revealing: dette er et signal som skal MERKES, ikke en
-   laste-utjevning som skal skjules. */
-.isom-map #ghost-tiles > svg.gh-relieff-vent [data-ghost-relief] { opacity: 0; }
-.isom-map #ghost-tiles > svg.gh-relieff-inn [data-ghost-relief] { transition: opacity .45s ease; }
-.isom-map.cb-revealing [data-layer="navn"],
-.isom-map.cb-revealing [data-layer^="stedsnavn"],
-.isom-map.cb-revealing #hillshade-layer { transition: opacity .28s ease; }
-.isom-map.cull-debug-tint .vp-cull {
-  display: revert !important;
-  opacity: 0.25 !important;
-  fill: #e11d48 !important;
-}
 </style>

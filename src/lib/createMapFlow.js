@@ -814,7 +814,7 @@ export async function buildMapFromCenter({
     // Autoritativ UTM-extent, DUPLISERT fra SVG-ens data-meta med vilje.
     // Mosaikken må vite hvor en flis LIGGER for å avgjøre om den er
     // gitter-kompatibel og hvor den skal tegnes — og fram til v5.19.0 fantes
-    // det svaret bare inne i SVG-strengen, så useGhostTiles måtte laste og
+    // det svaret bare inne i SVG-strengen, så mosaikken måtte laste og
     // DOMParse hele flisa (1–5 MB) bare for å finne ut at den lå for langt unna.
     // Her følger den med i den LETTE meta-projeksjonen (projectMetaEntry
     // rest-spreader alt den ikke stripper), så flis-rektangelet er gratis.
@@ -845,7 +845,7 @@ export async function buildMapFromCenter({
     // først) uten å røre brukerens egne kart fra picker/hjem-FAB.
     isAuto: !!isAuto,
     // App-versjonen flisa ble bygd med. Auto-fliser fra ANDRE versjoner
-    // gjenbrukes aldri (useGhostTiles hopper over + rydder dem) — en cache av
+    // gjenbrukes aldri (useArkFliser hopper over + rydder dem) — en cache av
     // ark bygd med gammel kode serverte ellers gamle data i «helt nye» kart
     // (innsjøer borte-saken 2026-07-20).
     appVersion: APP_VERSION,

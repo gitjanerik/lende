@@ -1,7 +1,7 @@
 <script setup>
 // Drawer-fane «Utvikler» (debug-hjelp), skilt ut fra MapView v1.0.8.
 // Vardåsen-referansekart, Zoom-LOD-tuning (runtime-parametre), debug-tellere
-// (fliser, viewport-culling, Sjøkart-WFS), diagnose-modus, lilla-stier-A/B og
+// (fliser, montert i DOM-en, Sjøkart-WFS), diagnose-modus, lilla-stier-A/B og
 // perf-logg-åpner.
 import { computed, ref } from 'vue'
 import { LOD_DEFAULTS } from '../../composables/useLodTuning.js'
@@ -16,12 +16,10 @@ const props = defineProps({
   mapDataLabel: { type: String, default: '' },
   autoTileCount: { type: Number, default: 0 },
   maxTiles: { type: Number, default: 0 },
-  cullStats: { type: Object, default: () => ({ indexed: 0, culled: 0, ms: 0, ghostFliser: 0, ghostHele: 0, ghostIndeksert: 0, ghostCulled: 0 }) },
+  montert: { type: Object, default: () => ({ montert: 0, totalt: 0 }) },
   mosaikkStats: { type: Object, default: () => ({ modellert: 0, noder: 0, festet: 0, tak: 0 }) },
   // Automatisk flis-påfyll: hva triggeren ser akkurat nå. Uten denne raden er
   // «hvorfor bygde den ikke?» ikke et spørsmål man kan svare på fra en mobil.
-  cullDisabled: { type: Boolean, default: false },
-  toggleCull: { type: Function, required: true },
   sjokartStatusText: { type: String, default: '' },
   nveInnsjoStatusText: { type: String, default: '' },
   turruteStatusText: { type: String, default: '' },
@@ -161,11 +159,8 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
       <span class="text-ink-4 text-[11px]">Auto-fliser i cache</span>
       <span class="text-ink-3 text-[11px] tabular-nums">{{ autoTileCount }} / {{ maxTiles }}</span>
     </div>
-    <!-- Mosaikk-nivåene (v6.5.74): modellert = alle grid-kompatible nabofliser
-         useGhostTiles kjenner, noder = de som er parset inn i minnet, festet =
-         de som faktisk henger i #ghost-tiles. Står «noder» stille på taket
-         mens «modellert» er høyere, tegnes ikke hele arket — det var nettopp
-         den feilen som var usynlig fram til denne målingen fantes. -->
+    <!-- Arkets nabofliser: modellert = de lagrede flisene på arkets gitter,
+         noder og festet = de som står i kartflata. -->
     <div v-if="mosaikkStats.modellert" class="flex items-baseline justify-between gap-2 mb-2 px-1">
       <span class="text-ink-4 text-[11px]">Mosaikk-noder</span>
       <span class="text-ink-3 text-[11px] tabular-nums">
@@ -173,34 +168,11 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
         {{ mosaikkStats.modellert }} modellert · tak {{ mosaikkStats.tak }}
       </span>
     </div>
-    <!-- Viewport-culling: hvor mange indekserte elementer som er skjult
-         utenfor utsnittet akkurat nå + siste cull-beregning i ms. -->
-    <div class="flex items-center justify-between gap-2 mb-2 px-1">
-      <span class="text-ink-4 text-[11px]">Viewport-culling</span>
-      <span v-if="!cullDisabled && cullStats.indexed" class="text-ink-3 text-[11px] tabular-nums">
-        {{ cullStats.culled }} / {{ cullStats.indexed }} skjult · {{ cullStats.ms }} ms
-      </span>
-      <!-- Feilsøk: culling av/på uten reload. Forsvinner «borte» innhold
-           tilbake når den slås AV, er culling synderen — ellers dataene. -->
-      <button @click="toggleCull()"
-              class="px-2 py-1 rounded-md border text-[11px] active:scale-[0.98]"
-              :class="cullDisabled
-                      ? 'bg-orange-400/20 border-orange-300/50 text-orange-200'
-                      : 'bg-ink/5 border-ink/10 text-ink-2'">
-        {{ cullDisabled ? 'AV — slå på' : 'Slå av' }}
-      </button>
-    </div>
-    <!-- Spøkelses-culling (v6.5.73): hvor mange nabofliser som er festet, hvor
-         mange av dem som er skjult i sin helhet, og per-element-tallet for de
-         som ligger delvis inne. Målingen er hele grunnen til at tiltaket kan
-         vurderes i felt i stedet for å gjettes på. -->
-    <div v-if="!cullDisabled && cullStats.ghostFliser"
-         class="flex items-baseline justify-between gap-2 mb-2 px-1">
-      <span class="text-ink-4 text-[11px]">Spøkelses-culling</span>
-      <span class="text-ink-3 text-[11px] tabular-nums">
-        {{ cullStats.ghostHele }} / {{ cullStats.ghostFliser }} fliser skjult ·
-        {{ cullStats.ghostCulled }} / {{ cullStats.ghostIndeksert }} elementer
-      </span>
+    <!-- Kartflata har bare utsnittet i DOM-en: hvor mange av arkets blader
+         som står montert akkurat nå. -->
+    <div v-if="montert.totalt" class="flex items-baseline justify-between gap-2 mb-2 px-1">
+      <span class="text-ink-4 text-[11px]">I DOM-en</span>
+      <span class="text-ink-3 text-[11px] tabular-nums">{{ montert.montert }} / {{ montert.totalt }} elementer</span>
     </div>
     <!-- Datatetthet: hva sonderingen fant, og hva den gjorde med kartet. Eneste
          sporet av HVORFOR et kart ble lettere eller mindre enn brukeren ba om. -->

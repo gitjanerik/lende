@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0–6 LEVERT (v9.0.72).** Avtalt med eieren 22. desember 2026, etter
+**Status: LEVERT — kartflata er appens eneste fra v10.0.0.** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -40,6 +40,9 @@ er bundet til den monterte SVG-en (9 245 linjer). Det som gjenbrukes uendret:
 `src/lib` (35 000 linjer uten rammeverk) og 3D-motoren (15 000).
 
 ## Regler for leveransen
+
+Reglene gjaldt til byttet i steg 7. Bryteren, ventelista og `--flate=ny` er
+borte, og porten heter nå `npm run royk:kartflate`.
 
 - Ett steg er én PR.
 - Appen virker som før til steg 7. Den gamle kartflata røres ikke underveis.
@@ -142,12 +145,20 @@ samme fil fra begge flatene og sammenlikner lag, navn og bilde: 45 lag og 528
 navn like, 0,11 % av pikslene ulike (kantutjevning i kolofonen). Ventelista
 har tre sjekker igjen, alle for det kartflata erstatter.
 
-**7. Byttet — v10.0.0.** Bryteren fjernes og kartflata er eneste flate.
-Composablene som bare tjente den gamle slettes (`usePinchZoom`,
-`usePanGrenser`, `useGestPerf`, `useNavnLod`, `useViewportCull`,
-`useReliefRender`, `useGhostTiles`) sammen med sjekkene som målte dem.
-`beta/` slettes, og `/beta/` sender til forsiden. «Om appen» skrives om, og
-kart-seksjonene i `CLAUDE.md` ryddes.
+**7. Byttet — levert i v10.0.0.** Bryteren er fjernet og kartflata er eneste
+flate. De sju composablene som bare tjente den gamle er slettet
+(`usePinchZoom`, `usePanGrenser`, `useGestPerf`, `useNavnLod`,
+`useViewportCull`, `useReliefRender`, `useGhostTiles`), sammen med
+`lib/viewportCull.js`, `lib/ghostFeste.js`, `byggVertSvg` og de tre sjekkene
+som målte dem (culling, flis-culling, gest-perf-modus). `beta/` er slettet, og
+`/beta/` sender til forsiden. Porten fra `royk:beta` kjører nå mot appen
+(`npm run royk:kartflate`): ni fliser med berøring, noder og skrivinger per
+bilde, og utsnittet sammenliknet med hele arket piksel for piksel — det siste
+avløser `paritet:beta`, som målte de to flatene mot hverandre. Sjekken som tok
+samme fil fra begge flatene sammenlikner nå eksporten med kartfila. Én
+tilstandsavhengig sjekk kom fram da rekkefølgen flyttet seg: navnevalget i
+oversikten har budsjett og hysterese, så sjekkene for snarvei-raden stiller
+utsnittet selv (`stillUtsnitt`).
 
 ## Risiko
 

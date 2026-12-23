@@ -102,7 +102,7 @@ export async function importerKartPakke(fil) {
     navn: ledigNavn(opprinneligNavn, tatt),
     opprettet: Date.now(),
     // isAuto MÅ være false: auto-fliser fra en annen appVersion ryddes bort av
-    // useGhostTiles/tileCache, og et importert kart ville forsvunnet av seg selv.
+    // useArkFliser/tileCache, og et importert kart ville forsvunnet av seg selv.
     isAuto: false,
     // Kartet i fila er ferdig bygget uansett hva avsenderen sto i.
     partial: false,

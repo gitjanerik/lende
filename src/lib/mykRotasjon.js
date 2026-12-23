@@ -18,7 +18,7 @@
 // Budsjettet er KUMULATIVT og lever så lenge kartet gjør: en telefon som
 // hakket to ganger skal ikke prøve på nytt ved hver eneste gest.
 
-// Under en gest endrer usePinchZoom rotasjonen i steg på minst 1,5° (dødsonen
+// Under en gest endrer kameraet (lib/kartflate/kamera.js) rotasjonen i steg på minst 1,5° (dødsonen
 // mot skjelving), så terskelen her handler om noe annet: flere touchmove-
 // eventer kan lande i samme frame, og da skal vi skrive ÉN gang. Vi
 // sammenlikner mot sist SKREVNE vinkel, ikke mot forrige event.

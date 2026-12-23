@@ -36,7 +36,7 @@
 //   1. Ikke i `scheduleDeferredMapPasses`. Det passet eier første-paint-budsjettet,
 //      og fire til tolv fliser til der er akkurat den regningen ingen vil ha.
 //      Nabo-indeksen trengs først når noen søker — så den bygges ved ÅPNING.
-//   2. Inne i `medAlleFliser` (useGhostTiles.medAlleSpokelserFestet). En flis
+//   2. Inne i `medAlleFliser` (useArkFliser.medAlleSpokelserFestet). En flis
 //      kan være DEMONTERT fra DOM-en (v5.19.0); uten dette vinduet ville søket
 //      bare funnet det som tilfeldigvis var festet i utsnittet. Den SYNKRONE
 //      varianten er valgt med vilje — den asynkrone parser fliser fra IndexedDB
@@ -60,8 +60,7 @@ import { logPerf } from '../lib/perfLog.js'
  *   meta: import('vue').Ref, scale: import('vue').Ref,
  *   isGesturing: import('vue').Ref, zoomNearThreshold: import('vue').Ref,
  *   panTo: (x: number, y: number, opts?: object) => void,
- *   forcedVisibleNameEls: () => Set,   // getter: eies av useNavnLod (deklareres senere)
- *   medAlleFliser?: (fn: Function) => any,  // wrapper: eies av useGhostTiles (deklareres senere)
+ *   medAlleFliser?: (fn: Function) => any,  // wrapper: eies av useArkFliser (deklareres senere)
  *   visibleCenterSvg?: () => { x: number, y: number } | null,  // getter: eies av useMapExtend
  *   hooks: {
  *     renderHighlight: () => void, closeDrawer: () => void,
@@ -71,7 +70,7 @@ import { logPerf } from '../lib/perfLog.js'
  */
 export function useKartSok({
   svgHostRef, wrapperRef, meta, scale, isGesturing, zoomNearThreshold,
-  panTo, forcedVisibleNameEls, medAlleFliser, arkNavn, visibleCenterSvg, hooks,
+  panTo, medAlleFliser, arkNavn, visibleCenterSvg, hooks,
   lesSvg = null,
 }) {
 
@@ -101,7 +100,7 @@ export function useKartSok({
   // Indekser naboflisene. Synkron DOM-lesing (ingen getBBox, bare attributter),
   // så den koster ikke noe nær et layout-pass — men den MÅ kjøre inne i
   // gjenfestings-vinduet, ellers ser den bare de festede flisene.
-  // HELE ARKET FRA v8.0.6: `arkNavn` (useGhostTiles.alleArkNavn) leser også
+  // HELE ARKET FRA v8.0.6: `arkNavn` (useArkFliser.alleArkNavn) leser også
   // fliser som ikke har en node, og svarer i deler — det som var billig først,
   // så én flis om gangen. Lista oppdaterer seg mens brukeren skriver. Generasjon-
   // stelleren kaster svar fra en åpning som alt er erstattet.
@@ -235,16 +234,8 @@ export function useKartSok({
 
   function selectSearchResult(r) {
     highlightedFeature.value = { name: r.name, x: r.x, y: r.y, kind: r.kind }
-    // Et navn som velges i søk skal alltid være synlig, selv om navn-LOD-en
-    // hadde skjult det i oversikten. Lås det til synlig (til neste rebuild).
-    if (r.el) {
-      forcedVisibleNameEls().add(r.el)
-      r.el.classList.remove('name-lod-off')
-      // Treffet kan også være viewport-cullet (utenfor utsnittet) — panTo
-      // flytter dit og recull viser det, men fjern klassen alt nå så
-      // highlighten aldri peker på et usynlig element.
-      r.el.classList.remove('vp-cull')
-    }
+    // Navnet som velges tvinges fram av kartflata (`marker`), som følger
+    // `highlightedFeature`.
     if (meta.value) {
       panToSettled(r.x, r.y, { vbWidth: meta.value.widthM, vbHeight: meta.value.heightM, targetScale: Math.max(scale.value, zoomNearThreshold.value) })
     }

@@ -1,15 +1,8 @@
-// Kartflata (lib/kartflate) bak de samme navnene resten av MapView kjenner fra
-// usePinchZoom: scale, translateX, translateY og rotation er et speil av
-// kameraet, og en skriving til dem flytter det.
+// Kartflata (lib/kartflate) som Vue-refer: scale, translateX, translateY og
+// rotation er et speil av kameraet, og en skriving til dem flytter det.
 
 import { ref, shallowRef, customRef, onBeforeUnmount } from 'vue'
 import { apneKartflate } from '../lib/kartflate/kartflate.js'
-
-export const KARTFLATE_NOKKEL = 'lende-kartflate'
-
-export function nyKartflateValgt() {
-  try { return localStorage.getItem(KARTFLATE_NOKKEL) === '1' } catch { return false }
-}
 
 const ANIM_MS = 200
 
@@ -114,6 +107,9 @@ export function useKartflate({ wrapperRef, lagRef }) {
       lagRef.value.style.transformOrigin = '0 0'
       const flate = apneKartflate({ flate: wrapperRef.value, lag: lagRef.value, svg: kopi, id, dem, taster: false, ...valg })
       kf.value = flate
+      // Håndtak for diagnose og røyktest (scripts/royk-kartflate.mjs måler
+      // monteringen gjennom det). Appen selv leser det ikke.
+      lagRef.value.kartflate = flate
       koble(flate)
     }
     les()
@@ -122,6 +118,7 @@ export function useKartflate({ wrapperRef, lagRef }) {
 
   function lukk() {
     kf.value?.lukk()
+    if (lagRef.value) delete lagRef.value.kartflate
     kf.value = null
     lesedok.value = null
   }
@@ -164,7 +161,5 @@ export function useKartflate({ wrapperRef, lagRef }) {
     kf, lesedok, monter, lukk, pa,
     scale, translateX, translateY, rotation, animating, isGesturing,
     reset, zoomIn, zoomOut, zoomTil, zoomGrenser, panTo, rotateTo,
-    mosaicMinScale: () => kf.value?.kamera.gulv ?? 0.5,
-    clampPan: () => {},
   }
 }

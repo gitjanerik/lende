@@ -1,7 +1,8 @@
-// Naboflisene i kartflata (lib/kartflate): samme navn og samme modell som
-// useGhostTiles, men flisene er FULLE ark i samme virtualiserte flate. Det
-// finnes derfor ingen festing og ingen node-kø — kartflata monterer bare det
-// som står i utsnittet, uansett hvilken flis det ligger i.
+// Naboflisene i kartflata (lib/kartflate). Flisene er FULLE ark i samme
+// virtualiserte flate, så det finnes ingen festing og ingen node-kø —
+// kartflata monterer bare det som står i utsnittet, uansett hvilken flis det
+// ligger i. Navnene (`ghostRects`, `renderGhostTiles`, `…Spokelse…`) er arvet
+// fra mosaikken dette avløste.
 
 import { ref } from 'vue'
 import { listMaps as listStoredMaps, loadMap as loadStoredMap } from '../lib/mapStorage.js'
@@ -190,10 +191,6 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
     alleArkNavn,
     medAlleSpokelserFestet: medHele,
     medAlleSpokelserFestetAsync: async (fn) => (kf.value ? kf.value.medHeleArketAsync(fn) : fn()),
-    updateGhostReliefOpacity: () => {},
-    retoneGhostRelieff: () => {},
-    scheduleGhostFeste: () => {},
-    anvendGhostFeste: () => {},
     teardownGhostTiles,
   }
 }

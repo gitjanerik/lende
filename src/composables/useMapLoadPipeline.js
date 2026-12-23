@@ -2,9 +2,8 @@
 // fra componentAlive → isAlive()-getter). Den sentrale orkestreringen:
 // fetchBuiltinSvg (retry/cache-bust), loadMap (parse → meta → init-prefs →
 // apply/render-passene → promote/restore-panning → ghost-fliser → terreng-
-// finalize), consumeTerrainFinalize/retryMapDetails, scheduleDeferredMapPasses,
-// reveal-animasjonen og setupHostSvg (DOM-adopsjon, detach av detalj-lag,
-// user-layer, trails-deteksjon). Forelderen eier all tilstand og alle
+// finalize), consumeTerrainFinalize/retryMapDetails, scheduleDeferredMapPasses
+// og setupHostSvg (arket inn i kartflata, detalj-lag, trails-deteksjon). Forelderen eier all tilstand og alle
 // render-funksjonene — alt destrukturert inn fra ett deps-objekt,
 // funksjonskroppene urørt.
 import { nextTick } from 'vue'
@@ -15,7 +14,6 @@ import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry } from '../lib/
 import { loadMap as loadStoredMap, deleteMap as deleteStoredMap } from '../lib/mapStorage.js'
 import { logPerf } from '../lib/perfLog.js'
 import { APP_VERSION } from '../version.js'
-import { byggVertSvg } from '../lib/kartVert.js'
 
 // Meta-felter fra buildSvg som med VILJE ikke løftes inn i MapViews meta:
 // enten fordi de pakkes ut til egne felter (utmBbox → minE/minN/maxE/maxN),
@@ -87,24 +85,22 @@ export function metaFromSvgMeta(m) {
 export function useMapLoadPipeline(deps) {
   const {
     route, router, svgHostRef, wrapperRef, meta, storedDem, mapId, mapTitle, mapDataSize,
-    loading, loadError, isAlive, isGesturing, scale, rotation, panTo, nordRotasjon,
+    loading, loadError, isAlive, scale, rotation, panTo, nordRotasjon,
     BUILTIN, kulturminneCount, mapHasTrails, currentMapIsAuto,
     fillingInDetails, detailsFailed, mapIsPartial, buildingOnTheFly, buildingProgress,
     visibleLayers, currentTheme, applyTheme,
     applyLayerVisibility, applyDepthLayer, applyNameLanguage,
     applyStrokeScale, applyStrokeOverrides, applyTrailColors, applyLabelScale, applyLabelFonts,
-    applyHillshade, applyZoomTierClasses, applyUprightLabels, applyNameLOD,
-    applyViewportCull, buildCullDomIndex, resetViewportCull,
-    forcedVisibleNameEls, labelBoxCache, resetPrevShownNames,
+    applyHillshade, applyUprightLabels,
     renderGhostTiles, renderAnnotations, renderTracks,
     renderMeasure, renderProximityTarget, refreshAutoTileCount,
     computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
     annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
     detachedDetailLayers, showAutoMapToast, armAutoMap,
     reliefStepIndex, FRESH_RELIEF_MIN_IDX,
-    // Kartflata (lib/kartflate): `monterArk` tar plassen til byggVertSvg, og
-    // `lesSvg` gir hele arket som dokument — i DOM-en står bare utsnittet.
-    monterArk = null, lesSvg = null,
+    // Kartflata (lib/kartflate): `monterArk` setter arket inn i den, og `lesSvg`
+    // gir hele arket som dokument — i DOM-en står bare utsnittet.
+    monterArk, lesSvg,
   } = deps
   // Innebygde kart hentes som rå SVG-fil. Eldre service workers serverte denne
   // via stale-while-revalidate og kunne returnere en utdatert/avkuttet kopi på
@@ -268,13 +264,11 @@ export function useMapLoadPipeline(deps) {
       } catch { /* noop */ }
       // Fersk-kart-baseline: garanter «litt kontur + litt relieff» på nye kart så
       // de ikke blir blast hvis relieff er globalt skrudd av. Consume-on-read.
-      let isFreshBuild = false
       if (!silent) {
         try {
           const fk = `mapview-freshlook:${mapId.value}`
           if (sessionStorage.getItem(fk)) {
             sessionStorage.removeItem(fk)
-            isFreshBuild = true
             if (reliefStepIndex.value === 0) reliefStepIndex.value = FRESH_RELIEF_MIN_IDX
             if (!visibleLayers.value.has('kontur')) {
               visibleLayers.value = new Set(visibleLayers.value).add('kontur')
@@ -282,12 +276,9 @@ export function useMapLoadPipeline(deps) {
           }
         } catch { /* noop */ }
       }
-      // Full trinnvis avsløring kun der den har en jobb: ferske bygg (masker den
-      // første tunge painten) og silent finalize-swaps (masker DOM-byttet). En
-      // vanlig åpning av et allerede-bygget kart får en kort enkelt-fade.
       const tDomStart = _now()
-      setupHostSvg(root, { staged: isFreshBuild || silent, silent })
-      const tDom = _now()                  // adoptNode-innsetting + detalj-detach
+      setupHostSvg(root, { silent })
+      const tDom = _now()                  // indeksering + første utsnitt
       loading.value = false
       const steg = {}
       let tSteg = tDom
@@ -346,7 +337,7 @@ export function useMapLoadPipeline(deps) {
       applyNameLanguage()
       merk('navnesprak')
       // Overlever til det utsatte passet, som fullfører og logger linjen.
-      // hent = IDB/nett, parse = DOMParser, dom = adoptNode-innsetting,
+      // hent = IDB/nett, parse = DOMParser, dom = arket inn i kartflata,
       // pass = apply-passene (inkl. annotering/spor-IDB-les).
       renderPerf = {
         gen, t0,
@@ -359,10 +350,8 @@ export function useMapLoadPipeline(deps) {
         svgBytes: text.length,
         silent,
       }
-      // De getBBox-tunge indeks-passene (søk, navn-LOD, culling) utsettes til
-      // etter første paint — de bestemmer ikke hva første frame viser, men
-      // tvang tidligere synkron layout av hele multi-MB-SVG-en før kartet kom
-      // på skjerm. Labels holdes skjult av .lod-pending til passet er kjørt.
+      // Søkeindeksen og POI-tellingen utsettes til etter første paint — de
+      // bestemmer ikke hva første bilde viser.
       scheduleDeferredMapPasses(gen)
       if (pendingPromoteView) {
         // «Gjør aktiv»-promotering: pan slik at det samme geografiske punktet (uttrykt
@@ -417,7 +406,7 @@ export function useMapLoadPipeline(deps) {
       armAutoMap()
       if (pendingMovedToast) showAutoMapToast('Flyttet sentrum hit')
       // Mosaikk: tegn nabo-fliser så man kan utvide/gjøre dem aktive.
-      // Async + fail-safe; setupHostSvg har tømt evt. gamle spøkelser.
+      // Async + fail-safe.
       void renderGhostTiles()
       // Stedsnavn vannrett med én gang — viktig når kartet lastes allerede
       // rotert (f.eks. via promoteView). Kanthåndtakene er DOM-overlay og
@@ -507,10 +496,10 @@ export function useMapLoadPipeline(deps) {
     }
   }
 
-  // Utsatte etter-paint-pass (søkeindeks, POI-telling, navn-LOD, cull-indeks,
-  // ?hl=-highlight). Dobbel-rAF garanterer at første frame av kartet er malt før
-  // getBBox-stormene tvinger layout. Generasjonstelleren dropper passet hvis en
-  // nyere loadMap (silent finalize-swap, flis-bytte) har byttet ut SVG-en.
+  // Utsatte etter-paint-pass (søkeindeks, POI-telling, ?hl=-highlight).
+  // Dobbel-rAF garanterer at første bilde av kartet er malt. Generasjonstelleren
+  // dropper passet hvis en nyere loadMap (silent finalize-swap, flis-bytte) har
+  // byttet ut arket.
   // Stegene i `pass` som tok tid. `…Les` og `tick` er ventinger, og en venting
   // slipper nettleseren til: tida der kan være maling av arket, ikke lesingen.
   function stegTekst(steg) {
@@ -526,24 +515,14 @@ export function useMapLoadPipeline(deps) {
       // Dobbel-rAF-en over har latt første kart-frame males — tidspunktet HER er
       // dermed «kartet er på skjermen» sett fra brukeren (≈ første paint).
       const tPaint = _now()
-      // Bygg søkeindeks fra ferdig-loaded SVG-DOM (getBBox()+getCTM() krever
-      // attached element).
-      mapSearch.rebuild(lesSvg?.() ?? svg)
+      mapSearch.rebuild(lesSvg() ?? svg)
       // Tell POI pr type så «nærmeste»-snarveiene i PUNKT-arket kan gråes ut
       // når kartet mangler typen (f.eks. ingen holdeplass).
       computePoiAvailability()
-      // Kjør navn-LOD nå som indeksen finnes (skjuler overflødige navn i tette
-      // utsnitt). Videre på zoom/pan via watch.
-      applyNameLOD()
-      // Viewport-culling: bygg rbush-indeks fra fersk SVG-DOM og kjør første
-      // pass (force — ingen prevState å hysterese mot).
-      buildCullDomIndex()
-      applyViewportCull(true)
       // Auto-highlight hvis ?hl=<navn> i URL (delings-flow).
       maybeHighlightFromQuery()
       // Gjenskap delt rundtur hvis ?olat=&olon=&rtv= i URL (delings-flow).
       maybeRestoreRoundTripFromQuery?.()
-      svg.classList.remove('lod-pending')
       // Fullfør render-perf-linjen fra loadMap: paint = t0 → første malte frame,
       // indeks = getBBox-passene over. Node-tallet (live collection, billig
       // .length) er den direkte driveren for DOM-kostnaden ved økt kartstørrelse.
@@ -561,73 +540,11 @@ export function useMapLoadPipeline(deps) {
     }))
   }
 
-  // Trinnvis kart-avsløring (v11.0.45). Struktur fades inn først, så tekstur +
-  // labels et hakk etter — gir en «levende» ankomst i stedet for én tung paint.
-  // Hopper helt over (vis straks) ved prefers-reduced-motion.
-  const prefersReducedMotion = (() => {
-    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-  })()
-  function startMapReveal(svg, staged) {
-    if (prefersReducedMotion) return
-    if (!staged) {
-      // Allerede-bygget kart: kort enkelt-fade i stedet for full to-trinns
-      // avsløring — labels maskeres uansett av .lod-pending til LOD-passet.
-      svg.classList.add('cb-reveal')
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        svg.classList.add('cb-reveal-quick', 'cb-revealing')
-        svg.classList.remove('cb-reveal')
-        setTimeout(() => svg.classList.remove('cb-revealing', 'cb-reveal-quick'), 200)
-      }))
-      return
-    }
-    svg.classList.add('cb-reveal', 'cb-reveal-late')
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      svg.classList.add('cb-revealing')      // skru på opacity-transition
-      svg.classList.remove('cb-reveal')      // struktur fader 0 → 1
-      setTimeout(() => svg.classList.remove('cb-reveal-late'), 130)  // tekstur/labels etter
-      setTimeout(() => svg.classList.remove('cb-revealing'), 540)    // rydd transitions
-    }))
-  }
-
-  function setupHostSvg(sourceRoot, { staged = true, silent = false } = {}) {
-    if (monterArk) {
-      const { detaljLag, kulturminneAntall, harStier } = monterArk(sourceRoot, { silent })
-      detachedDetailLayers.length = 0
-      detachedDetailLayers.push(...detaljLag)
-      kulturminneCount.value = kulturminneAntall
-      if (sti.active.value) sti.cancel()
-      mapHasTrails.value = harStier
-      return
-    }
-    const host = svgHostRef.value
-    host.replaceChildren()
-    // Ny SVG-DOM → element-referansene i culling-indeksen er foreldede.
-    // Indeksen bygges på nytt etter at lasting er ferdig (buildCullDomIndex).
-    resetViewportCull()
-    // Samme for navn-LOD-statens el-referanser og boks-cache: tømmes HER (ikke
-    // i det utsatte passet) så stale refs aldri overlever et SVG-bytte.
-    forcedVisibleNameEls.clear()
-    labelBoxCache.clear()
-    resetPrevShownNames()
-
-    // Selve DOM-byggingen bor i lib/kartVert.js (v6.5.0) — den deles med
-    // Fritt lende, som ikke har noe av bokføringen rundt.
-    const { svg, detaljLag, kulturminneAntall, harStier } = byggVertSvg(sourceRoot)
+  function setupHostSvg(sourceRoot, { silent = false } = {}) {
+    const { detaljLag, kulturminneAntall, harStier } = monterArk(sourceRoot, { silent })
     detachedDetailLayers.length = 0
     detachedDetailLayers.push(...detaljLag)
     kulturminneCount.value = kulturminneAntall
-    host.appendChild(svg)
-
-    // v11.0.45: trinnvis avsløring — strukturen (bakgrunn/vann/kurver/veier) males
-    // først, så toner tekstur (vegetasjon/relieff) og labels inn et lite øyeblikk
-    // etter. Selv om total tid er lik, leses en trinnvis ankomst som «snappy»
-    // mens én blokkerende paint leses som treg. Ren CSS-klasse-sekvens.
-    startMapReveal(svg, staged)
-    // v8.10.4: SVG-en er ny-bygget her — applikér evt. allerede-aktive
-    // perf-klasser (.zoomed-in / .zoom-near / .is-zooming) basert på nåværende
-    // state, siden watcheren bare reagerer på endringer.
-    applyZoomTierClasses(svg, scale.value)
-    if (isGesturing && isGesturing.value) svg.classList.add('is-zooming')
     // Stifinner: nytt kart → avbryt evt. aktiv modus + rydd rute-overlay, og
     // avgjør om kartet har routbare sti-/vei-lag (styrer «Naviger hit»).
     if (sti.active.value) sti.cancel()
@@ -636,6 +553,6 @@ export function useMapLoadPipeline(deps) {
 
   return {
     fetchBuiltinSvg, hasPromotePref, loadMap, consumeTerrainFinalize,
-    retryMapDetails, scheduleDeferredMapPasses, startMapReveal, setupHostSvg,
+    retryMapDetails, scheduleDeferredMapPasses, setupHostSvg,
   }
 }

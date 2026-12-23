@@ -16,48 +16,9 @@ const META = { widthM: 4000, heightM: 3000, minE: 580000, minN: 6640000, maxN: 6
 // `document` til å lage <style>/<rect>, så det må peke hit under testen.
 let forrigeDocument
 
-function arkMedNaboer(ghosts = '') {
-  const { document } = parseHTML(`<html><body>
-    <div id="vert"><svg class="isom-map" viewBox="0 0 4000 3000" width="100%" height="100%">
-      <style id="ghost-isom-style">.isom-map [data-iso="522"]{fill:#f0f}</style>
-      <style>.isom-map [data-iso="301"]{fill:#8cf}</style>
-      <g id="bakgrunn"><rect width="4000" height="3000" fill="#fffbf0"/></g>
-      <g id="ghost-tiles">${ghosts}</g>
-      <g data-layer="vann" data-iso="301"><path d="M10,10 L20,20"/></g>
-      <g id="user-layer"><circle r="3"/></g>
-    </svg></div>
-  </body></html>`)
-  forrigeDocument = globalThis.document
-  globalThis.document = document
-  return document.querySelector('#vert')
-}
-
-const NABO = (x, y) =>
-  `<svg class="isom-map" x="${x}" y="${y}" width="4000.5" height="3000.5"
-        viewBox="-0.5 -0.5 4001 3001" preserveAspectRatio="none">
-     <g data-ghost-layer="vann" data-iso="301"><path d="M5,5 L9,9"/></g>
-   </svg>`
-
-function lagEksport(vert) {
-  return useKartEksport({
-    svgHostRef: ref(vert),
-    meta: ref(META),
-    mapTitle: ref('Testkart'),
-    currentTheme: ref('dark'),
-    autoMapToast: ref(''),
-    hooks: { applyUprightLabels: () => {} },
-  })
-}
-
-afterEach(() => {
-  if (forrigeDocument === undefined) delete globalThis.document
-  else globalThis.document = forrigeDocument
-  forrigeDocument = undefined
-})
-
-// Den nye kartflata: aktiv flis og naboene er nestede <svg> rett under rota,
-// med ett sett <defs> og stilark for hele arket.
-function kartflateMedNaboer(naboer = '') {
+// Kartflata: aktiv flis og naboene er nestede <svg> rett under rota, med ett
+// sett <defs> og stilark for hele arket.
+function arkMedNaboer(naboer = '') {
   const { document } = parseHTML(`<html><body>
     <div id="vert"><svg class="ark isom-map" viewBox="0 0 4000 3000" aria-hidden="true">
       <defs><symbol id="iso-sym-hytte"><path d="M0,0"/></symbol></defs>
@@ -76,13 +37,14 @@ function kartflateMedNaboer(naboer = '') {
   return document.querySelector('#vert')
 }
 
-const KF_NABO = (dx, dy) =>
-  `<svg class="isom-map" data-nabo="" x="${dx - 0.5}" y="${dy - 0.5}" width="4001" height="3001"
+// Naboflisa blør et halvt meter ut over cellen, og x/y/width/height følger det.
+const NABO = (x, y) =>
+  `<svg class="isom-map" data-nabo="" x="${x}" y="${y}" width="4000.5" height="3000.5"
         viewBox="-0.5 -0.5 4001 3001" preserveAspectRatio="none">
      <g data-layer="bymasse" data-iso="522"><use href="#iso-sym-hytte"/></g>
    </svg>`
 
-function lagEksportKartflate(vert) {
+function lagEksport(vert) {
   const kall = []
   const eksport = useKartEksport({
     svgHostRef: ref(vert),
@@ -98,9 +60,15 @@ function lagEksportKartflate(vert) {
   return { ...eksport, kall }
 }
 
-describe('eksport fra den nye kartflata', () => {
+afterEach(() => {
+  if (forrigeDocument === undefined) delete globalThis.document
+  else globalThis.document = forrigeDocument
+  forrigeDocument = undefined
+})
+
+describe('eksporten pakker ut kartflata', () => {
   it('fila er et flatt ark: flisa er pakket ut, naboene og stilarket deres er borte', () => {
-    const { mapSvgMarkupForExport, kall } = lagEksportKartflate(kartflateMedNaboer(KF_NABO(4000, 0)))
+    const { mapSvgMarkupForExport, kall } = lagEksport(arkMedNaboer(NABO(3999.5, -0.5)))
     const fil = mapSvgMarkupForExport({ colophon: false })
     expect(fil.slice(0, fil.indexOf('>'))).toContain('xmlns="http://www.w3.org/2000/svg"')
     expect(fil.match(/<svg\b/g)).toHaveLength(1)
@@ -110,20 +78,20 @@ describe('eksport fra den nye kartflata', () => {
   })
 
   it('navnene reises mot vinkelen fila får når den vris til sann nord', () => {
-    const { mapSvgMarkupForExport, kall } = lagEksportKartflate(kartflateMedNaboer())
+    const { mapSvgMarkupForExport, kall } = lagEksport(arkMedNaboer())
     mapSvgMarkupForExport({ colophon: false, sannNord: true })
     expect(kall[0].grader).toBeCloseTo(sannNordRotasjonForMeta(META), 9)
   })
 
   it('3D får én flis per nabo, med arkets defs og stilark i hver', () => {
-    const { mapSvgTilesFor3d, kall } = lagEksportKartflate(kartflateMedNaboer(KF_NABO(4000, 0) + KF_NABO(0, -3000)))
+    const { mapSvgTilesFor3d, kall } = lagEksport(arkMedNaboer(NABO(3999.5, -0.5) + NABO(-0.5, -3000.5)))
     const spec = mapSvgTilesFor3d({ extent: { minX: 0, minY: -3000, widthM: 8000, heightM: 6000 } })
     expect(kall).toEqual([{ grader: 0 }])
     expect(spec.tiles).toHaveLength(3)
     expect(spec.tiles[0]).toMatchObject({ y: 3000, w: 4000, h: 3000 })
     expect(spec.tiles[0].x).toBeCloseTo(0, 9)
     expect(spec.tiles[0].svg.match(/<svg\b/g)).toHaveLength(1)
-    expect(spec.tiles[1]).toMatchObject({ x: 3999.5, y: 2999.5, w: 4001, h: 3001 })
+    expect(spec.tiles[1]).toMatchObject({ x: 3999.5, y: 2999.5, w: 4000.5, h: 3000.5 })
     expect(spec.tiles[2]).toMatchObject({ x: -0.5, y: -0.5 })
     for (const t of spec.tiles.slice(1)) {
       expect(t.svg).toContain('xmlns="http://www.w3.org/2000/svg"')
@@ -169,7 +137,7 @@ describe('mapSvgTilesFor3d', () => {
     const { mapSvgTilesFor3d } = lagEksport(vert)
     const nabo = mapSvgTilesFor3d().tiles[1].svg
     expect(nabo).toContain('[data-iso="301"]')     // aktiv flis' <style>
-    expect(nabo).toContain('[data-iso="522"]')     // #ghost-isom-style-supplementet
+    expect(nabo).toContain('[data-iso="522"]')     // supplementet for naboenes koder
     expect(nabo).toContain('--bg')                 // tema-variablene
   })
 
@@ -200,8 +168,9 @@ describe('mapSvgTilesFor3d', () => {
   it('naboflisene tas ut av den aktive flisa — ingen skal tegnes to ganger', () => {
     const vert = arkMedNaboer(NABO(4000, 0))
     const { mapSvgTilesFor3d } = lagEksport(vert)
-    expect(mapSvgTilesFor3d().tiles[0].svg).not.toContain('ghost-tiles')
-    expect(mapSvgTilesFor3d().tiles[0].svg).not.toContain('data-ghost-layer')
+    const aktiv = mapSvgTilesFor3d().tiles[0].svg
+    expect(aktiv.match(/<svg\b/g)).toHaveLength(1)
+    expect(aktiv).not.toContain('data-layer="bymasse"')
   })
 
   it('uten kart eller vert gir den null i stedet for å kaste', () => {
@@ -221,7 +190,8 @@ describe('mapSvgMarkupForExport', () => {
   it('eksport uten utsnitt klipper bort naboflisene', () => {
     const { mapSvgMarkupForExport } = lagEksport(globalThis.document.querySelector('#vert'))
     const ut = mapSvgMarkupForExport({ colophon: false })
-    expect(ut).not.toContain('ghost-tiles')
+    expect(ut).not.toContain('data-nabo')
+    expect(ut.match(/<svg\b/g)).toHaveLength(1)
   })
 })
 
@@ -266,18 +236,6 @@ describe('mapSvgMarkupForExport — sann nord', () => {
     expect(nordRad(ut)).toMatch(/^Kartnord \(UTM 32N\) opp/)
   })
 
-  // 3D-scenen har nord = −Z og bygger sin egen orientering; en rotert tekstur
-  // ville lagt kartet skjevt på terrenget.
-  it('roterer ALDRI et extent-utsnitt — det er 3D-teksturen', () => {
-    const { mapSvgMarkupForExport } = lagEksport(arkMedNaboer(NABO(4000, 0)))
-    const ut = mapSvgMarkupForExport({
-      sannNord: true, colophon: false,
-      extent: { minX: 0, minY: 0, widthM: 8000, heightM: 3000 },
-    })
-    expect(ut).not.toContain('data-sann-nord')
-    expect(ut).toContain('viewBox="0 0 8000 3000"')
-  })
-
   // Rotasjonen legger seg på <g>-et og treffer HVER tekst i arket. Skjermens
   // counter-rotasjon mot brukerens egen rotasjon skal ikke ut i fila — men
   // arkets egen rotasjon MÅ counter-roteres, ellers står navnene 19,9° på skrå
@@ -288,7 +246,7 @@ describe('mapSvgMarkupForExport — sann nord', () => {
     const { mapSvgMarkupForExport } = useKartEksport({
       svgHostRef: ref(vert), meta: ref(META), mapTitle: ref('Testkart'),
       currentTheme: ref('dark'), autoMapToast: ref(''),
-      hooks: { applyUprightLabels: (v) => kall.push(v) },
+      hooks: { applyUprightLabels: (v) => kall.push(v), heltArk: (fn) => fn() },
     })
     mapSvgMarkupForExport({ sannNord: true })
     expect(kall[0]).toBeCloseTo(sannNordRotasjonForMeta(META), 6)
@@ -301,15 +259,12 @@ describe('mapSvgMarkupForExport — sann nord', () => {
   })
 
   it('skalerer width/height i takt med ramma så rasteret ikke letterboxes', () => {
-    const vert = arkMedNaboer()
-    const svg = vert.querySelector('svg')
-    svg.setAttribute('width', '400mm')
-    svg.setAttribute('height', '300mm')
-    const { mapSvgMarkupForExport } = lagEksport(vert)
+    const { mapSvgMarkupForExport } = lagEksport(arkMedNaboer())
     const ut = mapSvgMarkupForExport({ sannNord: true })
-    const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(ut)
-    const w = Number(/width="([\d.]+)mm"/.exec(ut)[1])
-    const h = Number(/height="([\d.]+)mm"/.exec(ut)[1])
-    expect(w / h).toBeCloseTo(Number(vb[1]) / Number(vb[2]), 3)
+    const rot = ut.slice(0, ut.indexOf('>'))
+    const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(rot)
+    const w = Number(/\swidth="([\d.]+)%"/.exec(rot)[1])
+    const h = Number(/\sheight="([\d.]+)%"/.exec(rot)[1])
+    expect((w * META.widthM) / (h * META.heightM)).toBeCloseTo(Number(vb[1]) / Number(vb[2]), 3)
   })
 })

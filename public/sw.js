@@ -16,7 +16,7 @@
  *       Everything else → network only (Google Fonts, opentype from CDN, etc.)
  */
 
-const CACHE_VERSION = '9.0.72'
+const CACHE_VERSION = '10.0.0'
 // NAVNENE MÅ HA `lende-`-PREFIKSET, og det er ikke pynt: opprydningen under
 // gjenkjenner sine egne cacher på det, og github.io er ÉN origin delt med
 // eierens andre Pages-prosjekter — en opprydning uten prefiks ville slettet
@@ -141,9 +141,7 @@ self.addEventListener('fetch', (e) => {
 
   // Navigation → network-first with index.html fallback (SPA routing)
   if (req.mode === 'navigate') {
-    // Betaen (beta/) er en EGEN side. Uten sin egen nøkkel ville et besøk der
-    // overskrevet appens lagrede index.html, og appen ville bootet betaen offline.
-    const skall = url.pathname.startsWith(`${BASE}beta/`) ? `${BASE}beta/index.html` : `${BASE}index.html`
+    const skall = `${BASE}index.html`
     e.respondWith(
       fetch(req)
         .then((res) => {

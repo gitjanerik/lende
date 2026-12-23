@@ -64,7 +64,7 @@ export function dybdeAnker(svg) {
  *   },
  * }} deps
  */
-export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks, flataEierEtiketter = false }) {
+export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks }) {
   const landLayerButtons = LAYERS.filter(l => !MARINE_LAYER_KEYS.has(l.key))
   const marineLayerButtons = LAYERS.filter(l => MARINE_LAYER_KEYS.has(l.key))
 
@@ -140,25 +140,12 @@ export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks, flataEi
     const root = svgHostRef.value?.querySelector('svg')
     if (!root) return
     for (const lay of LAYERS) {
-      // Også spøkelses-nabofliser (data-ghost-layer): de beholder lag-attributtet
-      // under et eget navn så lag-toggling når dem, men `[data-layer] path`-perf-
-      // regelen (non-scaling-stroke / re-tessellering) IKKE matcher dem.
-      const groups = root.querySelectorAll(`[data-layer="${lay.key}"], [data-ghost-layer="${lay.key}"]`)
+      const groups = root.querySelectorAll(`[data-layer="${lay.key}"]`)
       for (const g of groups) {
         g.style.display = visibleLayers.value.has(lay.key) ? '' : 'none'
       }
     }
-    // Hvis 'navn' er av, skjul også vann-/kontur-/peak-tall (data-label) som
-    // ligger inni andre lag-grupper. Da blir Navn-toggle en konsistent
-    // "all text on/off"-bryter — men labels inne i 'stedsnavn'-laget styres
-    // separat (se applyNameLOD).
-    if (!flataEierEtiketter) {
-      const showLabels = visibleLayers.value.has('navn')
-      const labelEls = root.querySelectorAll('[data-label]:not([data-label="stedsnavn"])')
-      for (const el of labelEls) {
-        el.style.display = showLabels ? '' : 'none'
-      }
-    }
+    // Etikettene inne i flisene (også «Navn»-bryteren) styrer kartflata.
     // v9.1.10: et lag som nettopp ble slått PÅ kan ha labels med utdatert (eller
     // manglende) counter-rotation siden applyUprightLabels hopper over skjulte
     // lag. Re-orienter nå — billig pga koordinat-cache.

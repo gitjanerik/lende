@@ -594,13 +594,13 @@ export function metaFraSvgEl(svgEl) {
   }
 }
 
-// Hvor langt ut chatten regner arket. Skal MATCHE useGhostTiles
+// Hvor langt ut chatten regner arket. Skal MATCHE useArkFliser
 // (radiusFliser / flisTak): det brukeren ser på skjermen og
 // det chatten kan søke i må være samme ark, ellers svarer chatten «finnes ikke»
 // om et navn søkefeltet viser (v5.19.9).
 //
 // Fra v8.0.6 er de to tallene GULV: arkets tak er et areal (flisTakForAreal), og
-// både radien og naboantallet følger det, som i useGhostTiles.
+// både radien og naboantallet følger det, som i useArkFliser.
 export const MOSAIKK_RADIUS_FLISER = 3
 export const MOSAIKK_MAKS_NABOER = 12
 const mosaikkTak = (r) => flisTakForAreal(r?.widthM, r?.heightM)
@@ -619,7 +619,7 @@ function utmRektAv(entry) {
 // nærmest først).
 //
 // Fram til v5.19.9 var regelen «WGS84-bbox innen 0,3 km» — altså BARE fliser som
-// RØRER den aktive flisa. Kartflaten viser tre flis-bredder ut (useGhostTiles),
+// RØRER den aktive flisa. Kartflaten viser tre flis-bredder ut (useArkFliser),
 // så en flis to hakk nordover sto på skjermen og i søkefeltet, men var usynlig
 // for chatten: «Jeg fant ingen treff på Stormoen i dette kartet», mens søket
 // listet Stormoen med merkelappen «i naboflis». Målt med 8 km-fliser var flis
