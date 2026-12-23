@@ -51,8 +51,8 @@ jobs:
     env:
       LAST_OPP: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.bbox == '' && inputs.last_opp) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -114,7 +114,7 @@ jobs:
           curl -fsS "$BASE/1196_104.json.gz?t=$i" -o /tmp/flis.gz
           gunzip -c /tmp/flis.gz | head -c 200; echo
           gunzip -t /tmp/flis.gz && echo "OK — Vardåsen-flisa kommer helt gjennom Workeren"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: osm-fliser-manifest
