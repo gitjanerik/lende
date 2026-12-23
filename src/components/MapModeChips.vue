@@ -46,10 +46,11 @@ const props = defineProps({
   // Navnet på den lagrede stien som følges nå — null for en fersk rute.
   fulgtStiNavn: { type: String, default: null },
 })
-defineEmits([
+const emit = defineEmits([
   'clearHighlight', 'stopMeasure',
   'selectRoute', 'removeVia', 'beginAddVia', 'cancelStifinner',
   'followRoute', 'stopFollowing', 'shareRoundTrip', 'startGps', 'open3d', 'chat', 'lagreSti',
+  'stiMinimert',
 ])
 
 // Boksene har prosent-tak på bredden, og teksten i dem vokser med skalaen —
@@ -58,6 +59,9 @@ defineEmits([
 // Krysset står absolutt i hjørnet og tar ikke en kolonne av panelet; bare
 // linjene ved siden av det viker. Delt på skalaen fordi linjene bærer zoom.
 const kryssPlass = computed(() => ({ paddingRight: `${20 / (props.uiTextScale || 1)}px` }))
+// Med minimer-knappen ved siden av krysset: to 24 px-knapper med 20 px mellom,
+// så de 44 px brede trykkflatene ikke overlapper.
+const toKnapperPlass = computed(() => ({ paddingRight: `${64 / (props.uiTextScale || 1)}px` }))
 
 function maksBredde(pst) {
   return { maxWidth: `${Math.min(92, pst * (props.uiTextScale || 1))}%` }
@@ -72,6 +76,21 @@ const shareLabel = computed(() => ({
   copied: 'Lenke kopiert',
   error: 'Kunne ikke dele',
 }[props.shareState] ?? (props.sti.isLoop.value ? 'Del rundtur' : 'Del sti')))
+
+// Rutevalgene kan legges sammen til en pille, så ruta under panelet er til å
+// se. Pilla viser den valgte ruta; en annen velges med et trykk på streken i
+// kartet. Tilstanden gjelder bare mens forslagene står.
+const RUTE_FARGER = ['#dc2626', '#7c3aed', '#0891b2']
+const stiMinimert = ref(false)
+const kanMinimereSti = computed(() => props.sti.mode.value === 'showing'
+  && !props.sti.error.value && props.sti.routes.value.length > 0)
+const valgtForslag = computed(() =>
+  props.sti.routes.value[props.sti.selectedRouteIdx.value] ?? props.sti.routes.value[0] ?? null)
+watch(kanMinimereSti, (k) => { if (!k) stiMinimert.value = false })
+function settStiMinimert(min) {
+  stiMinimert.value = min
+  emit('stiMinimert', min)
+}
 
 // Følg rute-panelet: minimert pill som standard; utvid for detaljer/fremdrift.
 const followExpanded = ref(false)
@@ -136,20 +155,20 @@ function formatElevationDiff(m) {
        markør. Tap fjerner highlight og dropper søkemodus. -->
   <Transition name="chip-fade">
     <div v-if="highlightedFeature && !searchOpen"
-         class="on-accent absolute top-[var(--ovl-top)] left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-2xl
-                bg-pink-500/95 text-ink text-[12px] font-medium shadow-lg
+         class="absolute top-[var(--ovl-top)] left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-2xl
+                modus-panel text-[12px] font-medium
                 flex items-center gap-2 pointer-events-auto
                 transition-[left] duration-200"
          :style="[mapCenterStyle, maksBredde(85)]">
-      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0 text-pink-400" fill="none" stroke="currentColor"
+           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="10" r="3"/>
         <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
       </svg>
       <span class="min-w-0 flex flex-col leading-tight" :style="{ zoom: uiTextScale }">
         <span class="truncate font-semibold">{{ highlightedFeature.name }}</span>
         <span v-if="highlightedFeature.sub"
-              class="truncate text-[11px] font-normal text-ink">{{ highlightedFeature.sub }}</span>
+              class="truncate text-[11px] font-normal text-ink-2">{{ highlightedFeature.sub }}</span>
       </span>
       <!-- «Spør Lende» ved markeringen: pillen skjuler snarvei-raden, og
            dermed chat-knappen. Stedet ligger i chat-konteksten (markertSted). -->
@@ -175,8 +194,8 @@ function formatElevationDiff(m) {
 
   <!-- Annoteringsmodus indikator. -->
   <div v-if="annot.isAnnotateMode.value && annot.selectedSymbol.value"
-       class="on-accent absolute top-[var(--ovl-poi)] right-3 z-20 px-2.5 py-1.5 rounded-md bg-slate-600
-              text-ink text-[11px] font-medium shadow-lg pointer-events-none">
+       class="absolute top-[var(--ovl-poi)] right-3 z-20 px-2.5 py-1.5 rounded-md modus-panel
+              text-[11px] font-medium pointer-events-none">
     <div :style="{ zoom: uiTextScale }">
       Trykk på kartet for å plassere
       <div class="text-[9px] text-ink-2 mt-0.5">
@@ -198,20 +217,20 @@ function formatElevationDiff(m) {
        back-knappen) så den ikke ligger bak FAB-stacken. X-knappen avslutter
        målingen direkte fra kartet uten å åpne drawer-en. -->
   <div v-if="measureMode" data-maal-boks
-       class="on-aksent absolute top-[var(--ovl-top)] left-3 z-20 rounded-md bg-aksent-600
-              text-ink text-[11px] font-medium shadow-lg
+       class="absolute top-[var(--ovl-top)] left-3 z-20 rounded-md modus-panel
+              text-[11px] font-medium
               tabular-nums px-3 py-2"
        :style="maksBredde(55)">
     <div class="min-w-0" data-maal-tekst :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-aksent-100/90" :style="kryssPlass">Mål</div>
+      <div class="text-[9px] uppercase tracking-wide text-ink-3" :style="kryssPlass">Mål</div>
       <div class="text-[13px] font-semibold" :style="kryssPlass">{{ formatDistance(measureStats.distM) }}</div>
-      <div v-if="measureClosed" class="text-[11px] text-aksent-100/95">
+      <div v-if="measureClosed" class="text-[11px] text-ink-2">
         {{ formatArea(measureStats.areaM2) }}
       </div>
       <!-- Høyde i første og siste punkt + differansen, samme A→B-tall som
            Stifinneren viser. Står bare når DEM-en har svart på begge punktene. -->
       <div v-if="measureStats.eleDiffM !== null && measureStats.eleDiffM !== undefined"
-           class="text-[10px] text-aksent-100/90 tabular-nums">
+           class="text-[10px] text-ink-2 tabular-nums">
         A {{ formatElevation(measureStats.eleA) }} · B {{ formatElevation(measureStats.eleB) }}
         <div>Høydeforskjell: {{ formatElevationDiff(measureStats.eleDiffM) }}</div>
       </div>
@@ -240,22 +259,42 @@ function formatElevationDiff(m) {
   <!-- Stifinner-alert (grønn, X-knapp avslutter — samme mønster som måling).
        Snarvei-faser: velg startpunkt → velg mål → ruter funnet. Egen rute-liste
        (tappbar, viser lengde + estimert gangtid). -->
-  <div v-if="sti.active.value && sti.mode.value !== 'following'" data-sti-panel
-       class="on-aksent absolute top-[var(--ovl-top)] left-3 z-20 rounded-md bg-aksent-600
-              text-ink text-[11px] font-medium shadow-lg
+  <div v-if="sti.active.value && kanMinimereSti && stiMinimert" data-sti-panel data-sti-minimert
+       class="absolute top-[var(--ovl-top)] left-3 z-20" :style="maksBredde(70)">
+    <button @click="settStiMinimert(false)" aria-expanded="false"
+            class="treff-44 max-w-full min-h-9 flex items-center gap-1.5 rounded-full modus-panel
+                   text-[11px] font-semibold pl-3 pr-2 py-1.5
+                   active:scale-[0.97] tabular-nums">
+      <span class="w-2.5 h-2.5 rounded-full shrink-0"
+            :style="{ background: RUTE_FARGER[sti.selectedRouteIdx.value % 3] }"></span>
+      <span class="min-w-0 truncate" :style="{ zoom: uiTextScale }">
+        {{ formatDistance(valgtForslag.lengthM) }}
+        · {{ sti.estWalkMinutes(valgtForslag.lengthM, stiRouteClimbs[sti.selectedRouteIdx.value]) }} min
+        <span class="sr-only">– vis rutevalgene</span>
+      </span>
+      <svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0" fill="none" stroke="currentColor"
+           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </button>
+  </div>
+  <div v-else-if="sti.active.value && sti.mode.value !== 'following'" data-sti-panel
+       class="absolute top-[var(--ovl-top)] left-3 z-20 rounded-md modus-panel
+              text-[11px] font-medium
               px-3 py-2"
        :style="maksBredde(70)">
     <div class="min-w-0" data-sti-innhold :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-aksent-100/90" :style="kryssPlass">
+      <div class="text-[9px] uppercase tracking-wide text-ink-3"
+           :style="kanMinimereSti ? toKnapperPlass : kryssPlass">
         {{ sti.isLoop.value ? 'Rundtur' : 'Stifinner' }}
       </div>
       <template v-if="sti.mode.value === 'pickingStart'">
         <div class="text-[12px] font-semibold" :style="kryssPlass">Velg startpunkt</div>
-        <div class="text-[10px] text-aksent-100/90">Sikt med krysset, trykk Bekreft</div>
+        <div class="text-[10px] text-ink-2">Sikt med krysset, trykk Bekreft</div>
       </template>
       <template v-else-if="sti.mode.value === 'pickingDest'">
         <div class="text-[12px] font-semibold" :style="kryssPlass">Velg mål</div>
-        <div class="text-[10px] text-aksent-100/90">Sikt med krysset, trykk Bekreft</div>
+        <div class="text-[10px] text-ink-2">Sikt med krysset, trykk Bekreft</div>
       </template>
       <template v-else-if="sti.mode.value === 'pickingVia'">
         <div class="text-[12px] font-semibold" :style="kryssPlass">
@@ -263,28 +302,28 @@ function formatElevationDiff(m) {
               ? (sti.via.value.length === 0 ? 'Velg vendepunkt' : `Vendepunkt ${sti.via.value.length + 1} av ${sti.MAX_VIA}`)
               : `Via-punkt ${sti.via.value.length + 1} av ${sti.MAX_VIA}` }}
         </div>
-        <div class="text-[10px] text-aksent-100/90">Sikt med krysset, trykk Bekreft</div>
+        <div class="text-[10px] text-ink-2">Sikt med krysset, trykk Bekreft</div>
       </template>
       <template v-else>
         <template v-if="sti.error.value">
           <div class="text-[12px] font-semibold" :style="kryssPlass">{{ sti.error.value }}</div>
-          <div v-if="sti.diag.value" class="text-[9px] text-aksent-100/70 mt-0.5 tabular-nums break-all">
+          <div v-if="sti.diag.value" class="text-[9px] text-ink-3 mt-0.5 tabular-nums break-all">
             {{ sti.diag.value }}
           </div>
-          <div v-if="sti.directDistanceM.value" class="text-[10px] text-aksent-100/90 mt-0.5 tabular-nums">
+          <div v-if="sti.directDistanceM.value" class="text-[10px] text-ink-2 mt-0.5 tabular-nums">
             Luftlinje A→B: {{ formatDistance(sti.directDistanceM.value) }}
           </div>
-          <div v-if="stiElevationDiffM !== null" class="text-[10px] text-aksent-100/90 tabular-nums">
+          <div v-if="stiElevationDiffM !== null" class="text-[10px] text-ink-2 tabular-nums">
             Høydemeter A→B: {{ formatElevationDiff(stiElevationDiffM) }}
           </div>
         </template>
         <template v-else>
-          <div class="text-[12px] font-semibold mb-1" :style="kryssPlass">
+          <div class="text-[12px] font-semibold mb-1" :style="toKnapperPlass">
             {{ sti.routes.value.length }} {{ sti.routes.value.length === 1 ? 'rute' : 'ruter' }}
           </div>
           <!-- Punkt lenger enn snap-taket fra stinettet (mål midt i et vann,
                topp uten sti): ruten er funnet, men siste stykket mangler sti. -->
-          <div v-if="sti.snapNote?.value" class="text-[10px] text-orange-100 mb-1">
+          <div v-if="sti.snapNote?.value" class="text-[10px] text-orange-300 mb-1">
             {{ sti.snapNote.value }}
           </div>
           <div class="flex flex-col gap-1">
@@ -292,9 +331,9 @@ function formatElevationDiff(m) {
                     @click="$emit('selectRoute', i)"
                     :aria-pressed="i === sti.selectedRouteIdx.value"
                     class="flex items-center gap-2 text-left rounded-md px-2 min-h-9 active:scale-[0.98]"
-                    :class="i === sti.selectedRouteIdx.value ? 'bg-ink/20' : 'bg-ink/5'">
+                    :class="i === sti.selectedRouteIdx.value ? 'bg-ink/20' : 'bg-ink/[0.07]'">
               <span class="w-2.5 h-2.5 rounded-full shrink-0"
-                    :style="{ background: ['#dc2626','#7c3aed','#0891b2'][i % 3] }"></span>
+                    :style="{ background: RUTE_FARGER[i % 3] }"></span>
               <span class="text-[12.5px] tabular-nums">
                 {{ formatDistance(r.lengthM) }} · {{ sti.estWalkMinutes(r.lengthM, stiRouteClimbs[i]) }} min
               </span>
@@ -328,20 +367,20 @@ function formatElevationDiff(m) {
               {{ sti.isLoop.value ? 'Vendepunkt' : 'Via' }}
             </button>
           </div>
-          <div v-if="sti.directDistanceM.value" class="text-[10px] text-aksent-100/80 mt-1 tabular-nums">
+          <div v-if="sti.directDistanceM.value" class="text-[10px] text-ink-3 mt-1 tabular-nums">
             Luftlinje A→B: {{ formatDistance(sti.directDistanceM.value) }}
           </div>
-          <div v-if="stiElevationDiffM !== null" class="text-[10px] text-aksent-100/80 tabular-nums">
+          <div v-if="stiElevationDiffM !== null" class="text-[10px] text-ink-3 tabular-nums">
             Høydemeter A→B: {{ formatElevationDiff(stiElevationDiffM) }}
           </div>
-          <div v-if="stiSelectedClimb" class="text-[10px] text-aksent-100/80 tabular-nums">
+          <div v-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums">
             Valgt rute: ↑{{ Math.round(stiSelectedClimb.ascent) }} m ↓{{ Math.round(stiSelectedClimb.descent) }} m
           </div>
           <!-- «Bruk rute»: gå til following-modus — ruta beholdes på kartet,
                boksen minimeres til pill og kartet slipper fri igjen. -->
           <button @click="$emit('followRoute')"
                   class="mt-1.5 w-full min-h-11 flex items-center justify-center gap-1.5 rounded-md
-                         bg-on-aksent text-white font-semibold text-[13px] px-3
+                         bg-aksent-600 text-on-aksent font-semibold text-[13px] px-3
                          active:scale-[0.98] shadow">
             <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
                  stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -394,6 +433,16 @@ function formatElevationDiff(m) {
         </template>
       </template>
     </div>
+    <div v-if="kanMinimereSti" class="absolute top-1.5 right-[46px]" data-sti-minimer>
+      <button @click="settStiMinimert(true)" aria-label="Minimer rutevalgene" aria-expanded="true"
+              class="treff-44 w-6 h-6 flex items-center justify-center rounded-md
+                     text-ink active:scale-90 active:bg-ink/10">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
+             stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="18 15 12 9 6 15"/>
+        </svg>
+      </button>
+    </div>
     <div class="absolute top-1.5 right-0.5" data-panel-kryss>
       <button @click="$emit('cancelStifinner')" aria-label="Avslutt stifinner"
               class="treff-44 w-6 h-6 flex items-center justify-center rounded-md
@@ -410,16 +459,16 @@ function formatElevationDiff(m) {
        fritt (long-press/POI/måling virker). Tap utvider til panel med
        distanse/tid/høydemeter + GPS-fremdrift, «Til forslag» og X. -->
   <!-- Måling kan pågå samtidig (samme hjørne) → still pillen under readouten. -->
-  <div v-if="sti.mode.value === 'following'" class="on-aksent absolute left-3 z-20"
+  <div v-if="sti.mode.value === 'following'" class="absolute left-3 z-20"
        :style="maksBredde(70)"
        :class="measureMode ? 'top-[var(--ovl-top-2)]' : 'top-[var(--ovl-top)]'">
     <button v-if="!followExpanded" @click="followExpanded = true"
-            class="flex items-center gap-1.5 rounded-full bg-aksent-700 text-on-aksent
-                   text-[11px] font-semibold shadow-lg pl-3 pr-2 py-1.5 active:scale-[0.97]
+            class="flex items-center gap-1.5 rounded-full modus-panel
+                   text-[11px] font-semibold pl-3 pr-2 py-1.5 active:scale-[0.97]
                    tabular-nums"
             :style="{ zoom: uiTextScale }">
       <span class="truncate max-w-[14rem]">{{ fulgtStiNavn || (sti.isLoop.value ? 'Rundtur' : 'Rute') }}</span>
-      <span v-if="followedRoute" class="font-normal text-aksent-100/95">
+      <span v-if="followedRoute" class="font-normal text-ink-2">
         · {{ onRoute ? formatDistance(stiProgress.remainingM) + ' igjen' : formatDistance(followedRoute.lengthM) }}
       </span>
       <svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0" fill="none" stroke="currentColor"
@@ -428,10 +477,10 @@ function formatElevationDiff(m) {
       </svg>
     </button>
     <div v-else
-         class="relative rounded-md bg-aksent-700 text-on-aksent text-[11px] font-medium shadow-lg
+         class="relative rounded-md modus-panel text-[11px] font-medium
                 px-3 py-2">
       <div class="min-w-0" :style="{ zoom: uiTextScale }">
-        <div class="text-[9px] uppercase tracking-wide text-aksent-100/90" :style="kryssPlass">
+        <div class="text-[9px] uppercase tracking-wide text-ink-3" :style="kryssPlass">
           {{ fulgtStiNavn ? 'Følger lagret sti' : sti.isLoop.value ? 'Følger rundtur' : 'Følger rute' }}
         </div>
         <div v-if="fulgtStiNavn" class="text-[12px] font-semibold truncate" :style="kryssPlass">{{ fulgtStiNavn }}</div>
@@ -439,18 +488,18 @@ function formatElevationDiff(m) {
           {{ formatDistance(followedRoute.lengthM) }}
           · {{ sti.estWalkMinutes(followedRoute.lengthM, stiSelectedClimb) }} min
         </div>
-        <div v-if="stiSelectedClimb" class="text-[10px] text-aksent-100/80 tabular-nums" :style="kryssPlass">
+        <div v-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums" :style="kryssPlass">
           ↑{{ Math.round(stiSelectedClimb.ascent) }} m ↓{{ Math.round(stiSelectedClimb.descent) }} m
         </div>
         <!-- Fremdrift: krever GPS. Utenfor ruta (>75 m) vises avstanden dit. -->
-        <div v-if="onRoute" class="text-[11px] text-aksent-50 mt-0.5 tabular-nums">
+        <div v-if="onRoute" class="text-[11px] text-ink mt-0.5 tabular-nums">
           Gått {{ formatDistance(stiProgress.alongM) }} av {{ formatDistance(stiProgress.totalM) }}
           · {{ formatDistance(stiProgress.remainingM) }} igjen
         </div>
-        <div v-else-if="stiProgress" class="text-[11px] text-orange-200 mt-0.5 tabular-nums">
+        <div v-else-if="stiProgress" class="text-[11px] text-orange-300 mt-0.5 tabular-nums">
           Utenfor ruta ({{ formatDistance(stiProgress.offRouteM) }} unna)
         </div>
-        <div v-else-if="gpsWatching" class="text-[10px] text-aksent-100/80 mt-0.5">
+        <div v-else-if="gpsWatching" class="text-[10px] text-ink-3 mt-0.5">
           Venter på GPS-posisjon …
         </div>
         <button v-else @click="$emit('startGps')"
@@ -540,22 +589,22 @@ function formatElevationDiff(m) {
   <!-- Nærhetsvarsel-alert (blå, X-knapp avbryter). Stables under måle-/sti-
        banneret hvis et av dem er aktivt (begge ligger på samme topp-offset, left-3). -->
   <div v-if="proximity.active.value"
-       class="on-accent absolute left-3 z-20 rounded-md bg-sky-600
-              text-ink text-[11px] font-medium shadow-lg
+       class="absolute left-3 z-20 rounded-md modus-panel
+              text-[11px] font-medium
               tabular-nums px-3 py-2"
        :style="maksBredde(60)"
        :class="(measureMode && sti.mode.value === 'following') ? 'top-[var(--ovl-top-3)]'
                : (measureMode || sti.active.value) ? 'top-[var(--ovl-top-2)]' : 'top-[var(--ovl-top)]'">
     <div class="min-w-0" :style="{ zoom: uiTextScale }">
-      <div class="text-[9px] uppercase tracking-wide text-sky-100/90" :style="kryssPlass">Nærhetsvarsel</div>
+      <div class="text-[9px] uppercase tracking-wide text-ink-3" :style="kryssPlass">Nærhetsvarsel</div>
       <div class="text-[12px] font-semibold truncate" :style="kryssPlass">{{ proximity.active.value.label }}</div>
-      <div v-if="proximity.status.value === 'triggered'" class="text-[12px] text-orange-200 font-semibold">
+      <div v-if="proximity.status.value === 'triggered'" class="text-[12px] text-orange-300 font-semibold">
         Framme!
       </div>
-      <div v-else-if="proximity.currentDistanceM.value != null" class="text-[11px] text-sky-100/95">
+      <div v-else-if="proximity.currentDistanceM.value != null" class="text-[11px] text-ink-2">
         {{ formatDistance(proximity.currentDistanceM.value) }} unna · varsler innen {{ proximity.active.value.distanceM }} m
       </div>
-      <div v-else class="text-[11px] text-sky-100/80">
+      <div v-else class="text-[11px] text-ink-3">
         Venter på GPS-posisjon …
       </div>
     </div>
@@ -571,6 +620,16 @@ function formatElevationDiff(m) {
 </template>
 
 <style scoped>
+/* Ett materiale for alle modus-panelene: den nøytrale flata info-chipene har.
+   Fargen bæres av innholdet (ruteprikken, primærknappen), ikke av panelet. */
+.modus-panel {
+  background: color-mix(in srgb, var(--color-overlay) 92%, transparent);
+  color: var(--color-ink);
+  border: 1px solid color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: var(--shadow-lg, 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1));
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
 .chip-fade-enter-active, .chip-fade-leave-active { transition: opacity 0.18s ease; }
 .chip-fade-enter-from, .chip-fade-leave-to       { opacity: 0; }
 </style>

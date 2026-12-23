@@ -6,7 +6,6 @@
 // Vi rendrer alltid en grid sentrert på et lat/lon-punkt og lar
 // kalleren plassere et bbox-overlegg over.
 
-import { computed } from 'vue'
 
 const TILE_URL = 'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator'
 // OSM-standard som underlag: Kartverkets topo dekker bare Norge, så grensenære

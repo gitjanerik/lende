@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { DOMParser } from 'linkedom'
 import {
   lesKartGeometri, kartMetrikker, sjekkInvarianter, punktIRing, andelPunkterInne,
-  punkterDyptInne, stiOverVann, vannHull, arealFor, lengdeFor, avvikMotBaseline,
+  punkterDyptInne, stiOverVann, vannHull, arealFor, lengdeFor, avvikMotBaseline, ikkeSammenlignbar,
   usydeFlater, flaterFor, VANN_FLATER, KONTUR_LINJER,
 } from './kartFasit.js'
 
@@ -286,6 +286,32 @@ describe('usydeFlater — usydd multipolygon-ring', () => {
   it('en liten grovmasket flate er ikke verdt å rope om', () => {
     const geo = lesKartGeometri(kart(gruppe('301', 'M0,0 L200,0 L200,100 Z')))
     expect(usydeFlater(geo, flaterFor(geo, VANN_FLATER))).toEqual([])
+  })
+})
+
+describe('ikkeSammenlignbar', () => {
+  const ref = { metrikker: { konturKm: 200 }, ekteDem: true }
+
+  it('to kart med ekte høydedata kan sammenlignes', () => {
+    expect(ikkeSammenlignbar(ref, true)).toBeNull()
+  })
+
+  it('en referanse uten høydedata er ingen referanse', () => {
+    expect(ikkeSammenlignbar({ ...ref, ekteDem: false }, true)).toMatch(/referansen.*høydedata/)
+  })
+
+  it('et kart uten høydedata måles ikke, uansett referanse', () => {
+    expect(ikkeSammenlignbar(ref, false)).toMatch(/^kartet/)
+    expect(ikkeSammenlignbar(undefined, false)).toMatch(/^kartet/)
+  })
+
+  it('et kart referansen ikke fikk bygd, er ikke målt', () => {
+    expect(ikkeSammenlignbar(undefined, true)).toMatch(/har ikke kartet/)
+    expect(ikkeSammenlignbar({ id: 'x', byggFeil: 'Overpass 502' }, true)).toMatch(/har ikke kartet/)
+  })
+
+  it('en rapport fra før feltet fantes regnes som sammenlignbar', () => {
+    expect(ikkeSammenlignbar({ metrikker: {} }, true)).toBeNull()
   })
 })
 

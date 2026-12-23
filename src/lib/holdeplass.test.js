@@ -51,7 +51,6 @@ describe('clusterHoldeplasser — tett klynge tynnes til midterste', () => {
   // Meter → grader rundt lat ~59 (ekvirektangulær, samme som metersBetween).
   const lat0 = 59.025
   const M_PER_DEG_LAT = 111195
-  const m2dLat = (m) => m / M_PER_DEG_LAT
   const m2dLon = (m) => m / (M_PER_DEG_LAT * Math.cos(lat0 * Math.PI / 180))
   // Node `i` plassert `m` meter øst for et basispunkt (langs «samme gate»).
   const eastNode = (id, m, tags = { highway: 'bus_stop' }) =>

@@ -17,7 +17,7 @@
 //    ærlig svar når nettet bare har korte fragmenter.
 
 import { buildRoutingGraph } from './routing.js'
-import { parsePathSubpaths, polylineLength } from './pathUtils.js'
+import { parsePathSubpaths } from './pathUtils.js'
 import { sampleProfile } from './elevationProfile.js'
 import { bakkeMeter } from './utm.js'
 import { nestedSvgOffset } from './svgNestedOffset.js'

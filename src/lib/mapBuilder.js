@@ -33,10 +33,9 @@ import {
   unionPolygonsToSea,
   pointFeatureKept,
 } from './marineTopology.js'
-import { fetchDEM } from './demFetcher.js'
 import { polylineToPath, simplifyDP, isPointNearPolylines } from './pathUtils.js'
 import { orientertRektangel } from './byggRektangel.js'
-import { thinParkering, PARKERING_MIN_SEP_M } from './parkingRules.js'
+import { thinParkering } from './parkingRules.js'
 import { separasjonerFor, erDroppet, konturTallTakFor } from './mapDensityRules.js'
 import { bboxOfPoints, unionBbox, cellKeyFor, bboxAttr } from './spatialBucket.js'
 import {
@@ -1598,9 +1597,6 @@ export function buildSvg(elements, bbox, options = {}) {
               // Åpen molo-/pir-linje: lett DP-forenkling, render som strek
               // (ingen Z). 0.075 mm non-scaling-stroke (CSS-regelen gjør den
               // skjerm-konstant) leser som en kunstig struktur uten å fylle.
-              // Bevisst tynn: under pan/zoom-gest er non-scaling-stroke av
-              // (perf), så streken skalerer med viewBox-en og blir tjukkere —
-              // 0.075 mm holder den lesbar uten å dominere i den tilstanden.
               let line = projPts
               if (line.length > 2) line = simplifyDP(line, 1.5)
               if (line.length < 2) continue

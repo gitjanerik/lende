@@ -100,14 +100,14 @@ describe('collectGhostFeatures — navn fra naboflisene', () => {
     const { document } = parseHTML(
       `<html><body><svg xmlns="http://www.w3.org/2000/svg">
          <text x="10" y="20" data-label="stedsnavn">Aktiv flis</text>
-         <g id="ghost-tiles">${ghosts}</g>
+         ${ghosts}
        </svg></body></html>`)
     return document.querySelector('svg')
   }
 
   it('leser navn, type og posisjon, forskjøvet med flisas x/y', () => {
     const svg = arkOf(`
-      <svg x="4000" y="0" width="4000" height="3000">
+      <svg data-nabo="" x="4000" y="0" width="4000" height="3000">
         <text x="500" y="600" data-label="stedsnavn">Nabogrenda</text>
         <text x="800" y="900" data-label="vann-navn">Nabotjernet</text>
       </svg>`)
@@ -120,7 +120,7 @@ describe('collectGhostFeatures — navn fra naboflisene', () => {
 
   it('toppnavn: høyden skilles ut av teksten, og gruppa er posisjonen', () => {
     const svg = arkOf(`
-      <svg x="0" y="-3000" width="4000" height="3000">
+      <svg data-nabo="" x="0" y="-3000" width="4000" height="3000">
         <g transform="translate(1200,1500)">
           <text x="2mm" y="-0.4mm" data-label="peak">Storhaugen<tspan data-label="peak-ele">1483</tspan></text>
         </g>
@@ -132,7 +132,7 @@ describe('collectGhostFeatures — navn fra naboflisene', () => {
 
   it('hopper over tall-labels, veinummer og navnløse topper', () => {
     const svg = arkOf(`
-      <svg x="4000" y="0">
+      <svg data-nabo="" x="4000" y="0">
         <text x="10" y="10" data-label="kontur-tall">900</text>
         <text x="20" y="20" data-label="veinummer">E134</text>
         <text x="30" y="30" data-label="peak">1483</text>
@@ -143,8 +143,8 @@ describe('collectGhostFeatures — navn fra naboflisene', () => {
 
   it('samme navn i to nabofliser blir én nål', () => {
     const svg = arkOf(`
-      <svg x="4000" y="0"><text x="10" y="10" data-label="vann-navn">Langvatnet</text></svg>
-      <svg x="4000" y="3000"><text x="10" y="10" data-label="vann-navn">Langvatnet</text></svg>`)
+      <svg data-nabo="" x="4000" y="0"><text x="10" y="10" data-label="vann-navn">Langvatnet</text></svg>
+      <svg data-nabo="" x="4000" y="3000"><text x="10" y="10" data-label="vann-navn">Langvatnet</text></svg>`)
     expect(collectGhostFeatures(svg)).toHaveLength(1)
   })
 
@@ -246,9 +246,9 @@ describe('kirker er en egen kategori', () => {
   it('leser kirkesymbolene, også i en naboflis', () => {
     const { document } = parseHTML(`<svg id="rot">
       <g data-layer="kirke" data-iso="532"><g data-iso="532" transform="translate(50,60)"></g></g>
-      <g id="ghost-tiles"><svg x="1000" y="0">
+      <svg data-nabo="" x="1000" y="0">
         <g data-layer="kirke" data-iso="532"><g data-iso="532" transform="translate(5,6)"></g></g>
-      </svg></g>
+      </svg>
     </svg>`)
     expect(collectKirkePunkter(document.querySelector('#rot'))).toEqual([
       { x: 50, y: 60 }, { x: 1005, y: 6 },

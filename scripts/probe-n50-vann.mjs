@@ -341,7 +341,7 @@ await trinn(`Rå N50 Kartdata fra Geonorge (fylke ${FYLKE})`, 'geonorge', async 
 
 // ── 5. DTM: hvor er innsjøspeilet flatt? ────────────────────────────────────
 let demMaske = null
-const dem = await trinn('Kartverket DTM 10 m — innsjøspeilet i terrenget', 'dem', async () => {
+await trinn('Kartverket DTM 10 m — innsjøspeilet i terrenget', 'dem', async () => {
   const d = await fetchDEM(utmBbox, { resolutionM: 10 })
   if (String(d.source ?? '').startsWith('synthetic')) throw new Error('bare syntetisk DEM')
   log(`  ${d.cols} × ${d.rows} celler @ ${d.resolution.toFixed(1)} m fra ${d.source}`)

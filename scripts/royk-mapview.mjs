@@ -730,7 +730,6 @@ const SJEKKER = [
         // BARE `<text>`: på en navngitt topp er høyden en inline <tspan> inni
         // navne-teksten, og den eies allerede av navn-LOD-en.
         const alle = [...document.querySelectorAll('svg.isom-map text[data-label="peak-ele"]')]
-          .filter(el => !el.closest('#ghost-tiles'))
         if (!alle.length) return { ingen: true }
         for (const el of alle) {
           if (el.classList.contains('name-lod-off')) continue
@@ -765,7 +764,6 @@ const SJEKKER = [
         let under = 0, synlige = 0, verste = null
         try {
           for (const el of document.querySelectorAll('svg.isom-map text[data-label="peak-ele"]')) {
-            if (el.closest('#ghost-tiles')) continue
             const r = el.getBoundingClientRect()
             if (!(r.width > 0) || !(r.height > 0)) continue
             if (r.left >= boks.r || r.right <= boks.l) continue
@@ -3205,12 +3203,12 @@ const SJEKKER = [
       // Sjekk INNHOLDET, ikke filnavnet: navnet kommer fra en blob-URL og
       // rapporteres som «download» i headless Chromium (tittelen har «å» og
       // «·»). Innholdet er dessuten det som faktisk beviser at markupen ble
-      // bygget — med tema bakt inn og spøkelses-flisene klippet bort.
+      // bygget — med tema bakt inn og naboflisene løftet ut.
       const sti = await fil.path()
       const tekst = sti ? readFileSync(sti, 'utf8') : ''   // hele fila: data-iso kan ligge langt inn
       if (!/<svg[\s>]/.test(tekst)) throw new Error('nedlastet fil er ikke SVG')
       if (!/data-iso=/.test(tekst)) throw new Error('SVG-en mangler ISOM-lag — tom eksport?')
-      if (/id="ghost-tiles"/.test(tekst)) throw new Error('spøkelses-flisene ble med i eksporten')
+      if (/\sdata-nabo[=\s>]/.test(tekst)) throw new Error('naboflisene ble med i eksporten')
       const navn = fil.suggestedFilename()
       // TEMA-BYTTET GÅR VIA «NATT»-SNARVEIEN (v7.8.12). Stemning-fana er borte,
       // og snarveien er nå den ENESTE veien til et mørkt kart fra grensesnittet
@@ -8610,9 +8608,56 @@ const SJEKKER = [
             + '— krysset tar en kolonne av panelet igjen')
         }
         if (m.marger.kryssOver > 0) throw new Error('krysset i rute-panelet ligger oppå «Bruk rute»')
+
+        // MINIMER (v10.0.2): panelet legges sammen til en pille, og ruta får
+        // flata det ga fra seg. Måles på rutas skjermboks, ikke på at pilla finnes.
+        const maalRute = () => page.evaluate(() => {
+          const panel = document.querySelector('[data-sti-panel]').getBoundingClientRect()
+          const bokser = [...document.querySelectorAll('svg.isom-map #stifinner-layer path')]
+            .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 || r.height > 0)
+          const topp = Math.min(...bokser.map((b) => b.top))
+          return {
+            panelH: Math.round(panel.height), panelBunn: Math.round(panel.bottom), topp: Math.round(topp),
+            hoyde: Math.round(Math.max(...bokser.map((b) => b.bottom)) - topp),
+            tekst: document.querySelector('[data-sti-panel]').innerText.replace(/\s+/g, ' ').trim(),
+          }
+        })
+        const knappAvstand = await page.evaluate(() => {
+          const midt = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2 }
+          return Math.round(midt(document.querySelector('[data-panel-kryss] button[aria-label="Avslutt stifinner"]'))
+            - midt(document.querySelector('[data-sti-minimer] button')))
+        })
+        if (knappAvstand < 44) {
+          throw new Error(`minimer-knappen står ${knappAvstand} px fra krysset — trykkflatene (44 px) overlapper`)
+        }
+        const apen = await maalRute()
+        await page.locator('[data-sti-minimer] button').click()
+        await page.waitForSelector('[data-sti-minimert]', { timeout: 5_000 })
+        await page.waitForTimeout(900)
+        const liten = await maalRute()
+        if (!/\d+ min/.test(liten.tekst) || /Bruk rute/.test(liten.tekst)) {
+          throw new Error(`den minimerte pilla skal vise valgt rute og ikke knappene: «${liten.tekst}»`)
+        }
+        if (liten.panelH > apen.panelH / 2) {
+          throw new Error(`minimert er panelet ${liten.panelH} px høyt mot ${apen.panelH} — det ga ikke fra seg flata`)
+        }
+        if (liten.hoyde < apen.hoyde * 1.1) {
+          throw new Error(`ruta er ${liten.hoyde} px høy minimert mot ${apen.hoyde} — den fikk ikke flata panelet ga fra seg`)
+        }
+        if (liten.topp < liten.panelBunn) throw new Error('ruta stikker opp bak den minimerte pilla')
+        await page.locator('[data-sti-minimert] button').click()
+        await page.waitForFunction(() => /Bruk rute/.test(document.querySelector('[data-sti-panel]')?.innerText || ''),
+          null, { timeout: 5_000 })
+        await page.waitForTimeout(900)
+        const igjen = await maalRute()
+        if (igjen.topp < igjen.panelBunn - 2) {
+          throw new Error(`ruta stikker ${igjen.panelBunn - igjen.topp} px opp bak panelet etter at det ble slått opp igjen`)
+        }
+
         await page.locator('[aria-label="Avslutt stifinner"]').first().click()
         await page.waitForTimeout(400)
-        return `ruta ligger ${-m.overPanelBunn} px under panelet og helt innenfor kartflata; ingen 3D-pinner på kartet`
+        return `ruta ligger ${-m.overPanelBunn} px under panelet og helt innenfor kartflata; ingen 3D-pinner på kartet; `
+          + `minimert: panel ${apen.panelH} → ${liten.panelH} px, rute ${apen.hoyde} → ${liten.hoyde} px`
       })
     },
   },
@@ -9183,7 +9228,7 @@ const SJEKKER = [
         return await medSeedetKart(page, { id: 'royk-tekstur', navn: 'Røyktekstur', tillegg: () => '', felt }, async () => {
           await page.waitForFunction(() => {
             const rot = document.querySelector('svg.isom-map')
-            return !!rot?.querySelector(':scope > svg[data-nabo], #ghost-tiles svg')
+            return !!rot?.querySelector(':scope > svg[data-nabo]')
           }, null, { timeout: 30_000 }).catch(() => { throw new Error('naboflisa kom aldri inn i arket') })
 
           await page.evaluate(() => {

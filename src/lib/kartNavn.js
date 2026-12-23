@@ -6,12 +6,10 @@
 //   • `readPeakLabel` — å tolke én topp-label. Formatet har endret seg tre
 //     ganger (inline `<tspan data-label="peak-ele">`, søsken-`<text>`, navnløs
 //     topp der labelen ER tallet), og hver variant har brukket søket en gang.
-//   • `lesSpokelsesNavn` — navn i NABOFLISENE (`#ghost-tiles`).
+//   • `lesSpokelsesNavn` — navn i NABOFLISENE (`svg[data-nabo]` under rota).
 //
-// Hvorfor spøkelses-lesingen er en delt funksjon og ikke en kopi til:
-// `buildGhostSvg` (useGhostTiles) STRIPPER `data-name`/`data-detail` fra
-// naboflisene, men BEHOLDER tekst-elementene (v12.0.11). Navnelabelen er derfor
-// alt som er igjen av «hva heter dette» i en naboflis, og fra v5.19.x leser TO
+// Hvorfor nabo-lesingen er en delt funksjon og ikke en kopi til: navnelabelen
+// er det som sier «hva heter dette» i en naboflis, og fra v5.19.x leser TO
 // konsumenter den: 3D-nålene (`tour3d/exploreData.collectGhostFeatures`) og
 // kartsøket (`useMapSearch.buildNaboSearchIndex`). Det er nøyaktig den
 // situasjonen `svgNestedOffset.js` ble laget for å avslutte — tre nesten like
@@ -29,8 +27,6 @@ export const NUMERIC_RE = /^[\s-]*\d+([.,]\d+)?(\s*(m|moh|km))?$/i
 
 // Rene tall-/detalj-labels. `peak-ele` står her fordi den er HØYDEN til en
 // topp, ikke et navn — den plukkes av readPeakLabel via topp-labelen sin.
-// De fire andre fjernes allerede fysisk fra naboflisene i buildGhostSvg; at de
-// også står her gjør leseren riktig uansett hvem som kaller den.
 export const HOPP_OVER_LABELS = new Set([
   'kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall', 'dem-topp',
 ])
@@ -130,9 +126,6 @@ function ancestorTranslate(el, root) {
  * @returns {Array<{el: Element, label: string, name: string, ele: number|null, x: number, y: number}>}
  */
 export function lesSpokelsesNavn(svgEl) {
-  const mosaikk = svgEl?.querySelector?.('#ghost-tiles')
-  if (mosaikk) return lesNavnUnder(mosaikk, svgEl)
-  // Kartflata: naboflisene er nestede <svg data-nabo> rett under rota.
   return [...(svgEl?.children ?? [])]
     .filter((c) => c.localName === 'svg' && c.hasAttribute('data-nabo'))
     .flatMap((flis) => lesNavnUnder(flis, svgEl))
@@ -140,7 +133,7 @@ export function lesSpokelsesNavn(svgEl) {
 
 /**
  * Samme lesing for ÉN flis, også en som ikke er i DOM-en (v8.0.6). `flisEl` er
- * flisas nestede `<svg x y>` fra buildGhostSvg; uten rot går offset-gåingen til
+ * flisas nestede `<svg x y>`; uten rot går offset-gåingen til
  * toppen av den løsrevne noden, og flisas egen x/y blir med — altså samme
  * meter-rom som om den var festet.
  */

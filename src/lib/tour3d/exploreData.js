@@ -81,7 +81,7 @@ const GHOST_LABEL_KIND = {
 }
 
 /**
- * Navngitte POI-er i NABOFLISENE (`#ghost-tiles`), lest rett ut av navnelabelene.
+ * Navngitte POI-er i NABOFLISENE, lest rett ut av navnelabelene.
  *
  * Søkets AKTIVE indeks (useMapSearch.index) dekker med vilje bare den aktive
  * flisa — den er også navn-LOD-ens tetthets-budsjett, og spøkelser er nestede

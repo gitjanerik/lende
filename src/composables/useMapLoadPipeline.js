@@ -96,7 +96,7 @@ export function useMapLoadPipeline(deps) {
     renderMeasure, renderProximityTarget, refreshAutoTileCount,
     computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
     annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
-    detachedDetailLayers, showAutoMapToast, armAutoMap,
+    detachedDetailLayers, showAutoMapToast,
     reliefStepIndex, FRESH_RELIEF_MIN_IDX,
     // Kartflata (lib/kartflate): `monterArk` setter arket inn i den, og `lesSvg`
     // gir hele arket som dokument — i DOM-en står bare utsnittet.
@@ -403,7 +403,6 @@ export function useMapLoadPipeline(deps) {
           })
         }
       }
-      armAutoMap()
       if (pendingMovedToast) showAutoMapToast('Flyttet sentrum hit')
       // Mosaikk: tegn nabo-fliser så man kan utvide/gjøre dem aktive.
       // Async + fail-safe.

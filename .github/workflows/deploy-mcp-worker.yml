@@ -73,6 +73,12 @@ jobs:
           echo "OK (401)"
           if [ -n "$LENDE_AI_TOKENS" ]; then
             TOK="${LENDE_AI_TOKENS%%,*}"
+            # GitHub maskerer hemmeligheten som HELHET. Ett token ut av en
+            # kommaliste står åpent i loggen (svarene bærer ?token= i fil-URL-er).
+            IFS=',' read -ra ALLE_TOK <<< "$LENDE_AI_TOKENS"
+            for t in "${ALLE_TOK[@]}"; do
+              if [ -n "$t" ]; then echo "::add-mask::$t"; fi
+            done
             AUTH=(-H "Authorization: Bearer $TOK")
             echo "— initialize (venter på serverInfo-versjon $VERSJON, maks ~2 min) —"
             INIT=""
