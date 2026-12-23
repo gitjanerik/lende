@@ -68,6 +68,7 @@ export class StilSamler {
     const lag = (navn) => svg.ownerDocument.createElementNS(NS, navn)
     this.defs = lag('defs')
     this.ekstra = lag('style')
+    this.ekstra.setAttribute('data-nabostil', '')
     this.hoved = lag('style')
     this.ider = new Set()
     this.forsteCss = null

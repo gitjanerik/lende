@@ -17,6 +17,7 @@
 // eksporter ikke kan tråkke på hverandre.
 
 import { nullstillZoomKomp } from '../lib/zoomKomp.js'
+import { pakkUtArk } from '../lib/kartflate/eksport.js'
 import { ref, watch, nextTick } from 'vue'
 import { printDocument, exportSvgFile, exportPngFile, exportPdfFile } from '../lib/printExport.js'
 import { buildThemeCss, themeVarEntries } from '../lib/mapSettingsApply.js'
@@ -88,10 +89,8 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // Vi ber derfor om counter-rotasjon mot NØYAKTIG den rotasjonen fila får —
     // 0 når arket ikke roteres. Begge kallene er synkrone med kloningen
     // imellom, så nettleseren rekker aldri å tegne mellomtilstanden.
-    hooks.applyUprightLabels(nordRot)
-    const clone = svg.cloneNode(true)
-    nullstillZoomKomp(clone)
-    hooks.applyUprightLabels()      // tilbake til brukerens rotasjon
+    const clone = klonArk(svg, nordRot)
+    if (hooks.heltArk) pakkUtArk(clone)
     // Stjernemerke-ringene er en SKJERM-affordanse (pulsen bor i app-CSS, ikke
     // i kartets stilark). En fil, et ark eller 3D-teksturen har ingen animasjon
     // å vise, og tre stillestående sirkler utenpå hverandre leses som en feil i
@@ -115,6 +114,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
       clone.setAttribute('height', String(Math.round(extent.heightM * k)))
     } else {
       clone.querySelector('#ghost-tiles')?.remove()
+      clone.querySelector('style[data-nabostil]')?.remove()
     }
     // Temaet lever som CSS-variabler på mapInnerRef og bakgrunnsfarge på
     // wrapperRef — begge UTENFOR <svg>, så en ren klone falt tilbake på
@@ -166,6 +166,29 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     }), forklaring)
   }
 
+  // Klonen tas med navnene reist mot `grader` og skjermens rotasjon tilbake
+  // før nettleseren rekker å tegne. På den nye kartflata står bare utsnittet i
+  // DOM-en, så hele arket monteres mens klonen tas.
+  function klonArk(svg, grader) {
+    const ta = () => {
+      hooks.applyUprightLabels(grader)
+      const klon = svg.cloneNode(true)
+      hooks.applyUprightLabels()
+      return klon
+    }
+    const klon = hooks.heltArk ? hooks.heltArk(ta, { grader }) : ta()
+    nullstillZoomKomp(klon)
+    return klon
+  }
+
+  // Aktiv flis er rota på den gamle flata og en nestet <svg> på den nye.
+  // `data-areal` og den åpne bakgrunnen står på flisa.
+  function levendeArk() {
+    const rot = svgHostRef.value?.querySelector('svg')
+    if (!rot) return null
+    return [...rot.children].find((c) => c.localName === 'svg' && !c.hasAttribute('data-nabo')) ?? rot
+  }
+
   function leggInnMerker(clone, innhold, rotDeg) {
     const g = byggEksportMerker({
       stier: innhold.stier ?? [], merker: innhold.merker ?? [],
@@ -204,7 +227,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     clone.appendChild(g)
 
     const levendeBg = (() => {
-      const kilde = svgHostRef.value?.querySelector('svg')
+      const kilde = levendeArk()
       if (!kilde || typeof getComputedStyle !== 'function') return null
       const v = getComputedStyle(kilde).getPropertyValue('--bg')?.trim()
       return v || null
@@ -279,10 +302,8 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
 
     // Samme grunn som i eksporten: labelene counter-roteres på skjermen, og den
     // rotasjonen skal ikke følge med inn i teksturen.
-    hooks.applyUprightLabels(0)
-    const clone = svg.cloneNode(true)
-    nullstillZoomKomp(clone)
-    hooks.applyUprightLabels()
+    const clone = klonArk(svg, 0)
+    const pakket = hooks.heltArk ? pakkUtArk(clone) : null
     // Samme grunn som i eksporten over: ringen er en skjerm-affordanse.
     for (const r of clone.querySelectorAll('.stjerne-ring')) r.remove()
     clone.querySelector('#lagrede-stier-layer')?.remove()
@@ -297,10 +318,12 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
       .map((s) => s.textContent ?? '').join('\n')
 
     const ghostHost = clone.querySelector('#ghost-tiles')
-    const ghosts = ghostHost
+    const ghosts = pakket?.naboer ?? (ghostHost
       ? [...ghostHost.children].filter((e) => e.tagName?.toLowerCase() === 'svg')
-      : []
+      : [])
     ghostHost?.remove()
+    // Kartflata har ett sett <defs> for hele arket; en løsrevet nabo må få sitt.
+    if (pakket?.defs) for (const g of ghosts) g.insertBefore(pakket.defs.cloneNode(true), g.firstChild)
 
     const minX = extent?.minX ?? 0
     const minY = extent?.minY ?? 0

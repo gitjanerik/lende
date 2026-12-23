@@ -10,8 +10,8 @@ const uten = (kode) => kode.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*
 describe('kartflata', () => {
   const filer = readdirSync(MAPPE).filter((f) => f.endsWith('.js') && !f.endsWith('.test.js'))
 
-  it('består av indeksen, flis-byggeren, kameraet, relieffet og kartflata', () => {
-    expect(filer.sort()).toEqual(['flis.js', 'kamera.js', 'kartflate.js', 'relieff.js', 'virtuellArk.js'])
+  it('består av indeksen, flis-byggeren, kameraet, relieffet, eksporten og kartflata', () => {
+    expect(filer.sort()).toEqual(['eksport.js', 'flis.js', 'kamera.js', 'kartflate.js', 'relieff.js', 'virtuellArk.js'])
   })
 
   it.each(filer)('%s leser ikke dokumentet utenfor elementene den får', (fil) => {

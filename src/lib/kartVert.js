@@ -28,7 +28,7 @@ export const ARK_KLIPP_ID = 'lende-ark-klipp'
 // en innpakning rundt dem — lagene MÅ forbli direkte barn av roten
 // (insertBefore-fella, `svg.children`-ankrene). Det som legges til senere
 // (spøkelsene, brukerlaget, overleggene) klippes ikke.
-function klippTilArket(svg, doc) {
+export function klippTilArket(svg, doc, lag = svg.children) {
   const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number)
   if (![x, y, w, h].every(Number.isFinite) || !(w > 0) || !(h > 0)) return
   let defs = null
@@ -44,7 +44,7 @@ function klippTilArket(svg, doc) {
   for (const [k, v] of [['x', x], ['y', y], ['width', w], ['height', h]]) rekt.setAttribute(k, String(v))
   klipp.appendChild(rekt)
   defs.appendChild(klipp)
-  for (const c of svg.children) {
+  for (const c of lag) {
     if (c.localName === 'g' && !c.hasAttribute('clip-path')) c.setAttribute('clip-path', `url(#${ARK_KLIPP_ID})`)
   }
 }

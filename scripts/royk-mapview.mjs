@@ -72,7 +72,6 @@ const NY_FLATE_VENTER = new Map([
   ['spøkelses-fliser culles — hel flis og per element', 'måler useViewportCull, som kartflata erstatter'],
   ['dyp zoom culler vektorer', 'måler useViewportCull, som kartflata erstatter'],
   ['gest slår på perf-modus og rydder etter seg', 'måler useGestPerf, som kartflata erstatter'],
-  ['eksport av rotert kart gir vannrette labels', 'eksporten leser hele arket — steg 6'],
 ])
 // --ikkebyggkart: bruk et cachet kart hvis det finnes, men rør ALDRI nettet.
 // Delene kjører med den, så et tapt artefakt gir sju hoppede sjekker og ikke tre
@@ -9310,6 +9309,292 @@ const SJEKKER = [
       }
     },
   },
+  {
+    // v9.0.72. Den nye kartflata har bare utsnittet i DOM-en og aktiv flis som
+    // en nestet <svg>; eksporten monterer hele arket og pakker flisa ut igjen.
+    // Sjekken tar samme fil fra begge flatene, zoomet inn og vridd, og krever
+    // at de er like: samme lag med samme innhold, samme navn i samme vinkel,
+    // og samme bilde. Relieffet og zoom-trinnet er tatt ut av sammenlikningen
+    // (de følger nettet og hvor langt inn man står), og nettet er sperret så
+    // overleggene ikke kommer til ulik tid i de to.
+    navn: 'eksporten er den samme fra begge kartflatene',
+    domene: 'useKartEksport + kartflate',
+    krever: 'ektekart',
+    maksMs: 200_000,
+    async kjør(page) {
+      if (!NY_FLATE) return 'måles i kjøringen med --flate=ny'
+      const hent = async (ny) => {
+        const ctx = await page.context().browser().newContext({
+          serviceWorkers: 'block', viewport: page.viewportSize(), acceptDownloads: true,
+        })
+        await velgFlate(ctx, ny)
+        await ctx.route((url) => url.hostname !== 'localhost', (r) => r.abort())
+        const p = await ctx.newPage()
+        try {
+          await p.goto(`${BASE}/kart/vardasen`)
+          await ventPåFerdigKart(p)
+          await zoomInn(p, 6)
+          const vridd = await p.evaluate(() => {
+            const sl = document.querySelector('input[aria-label*="Roter kartet"]')
+            if (!sl) return false
+            sl.value = '40'
+            sl.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })
+          if (!vridd) throw new Error('fant ingen rotasjons-slider')
+          await p.waitForTimeout(1200)
+          await åpneDrawer(p)
+          await klikkTekst(p, /^EKSPORT$/)
+          const last = p.waitForEvent('download', { timeout: 30_000 })
+          await klikkTekst(p, /Lagre \.svg/)
+          const sti = await (await last).path()
+          return sti ? readFileSync(sti, 'utf8') : ''
+        } finally {
+          await ctx.close()
+        }
+      }
+      const gammel = await hent(false)
+      const ny = await hent(true)
+      if (!gammel || !ny) throw new Error('fikk ikke begge filene')
+
+      const svar = await page.evaluate(async ({ a, b }) => {
+        const les = (txt) => {
+          const rot = new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement
+          for (const el of rot.querySelectorAll('#hillshade-layer, [data-ghost-relief]')) el.remove()
+          rot.setAttribute('class', 'isom-map zoomed-in zoom-near')
+          return rot
+        }
+        const lag = (rot) => {
+          const ut = new Map()
+          for (const g of rot.querySelectorAll('[data-layer]')) {
+            const k = g.getAttribute('data-layer')
+            ut.set(k, (ut.get(k) ?? 0) + g.querySelectorAll('*').length)
+          }
+          return ut
+        }
+        const navn = (rot) => [...rot.querySelectorAll('text')].filter((t) => !t.closest('defs')).map((t) => {
+          const r = /rotate\((-?[\d.]+)/.exec(t.getAttribute('transform') || '')
+          return `${t.textContent.trim()}@${r ? Number(r[1]).toFixed(1) : '–'}`
+        }).sort()
+        const [ra, rb] = [les(a), les(b)]
+        const [la, lb] = [lag(ra), lag(rb)]
+        const ulikeLag = [...new Set([...la.keys(), ...lb.keys()])]
+          .filter((k) => la.get(k) !== lb.get(k))
+          .map((k) => `${k}: ${la.get(k) ?? 0} mot ${lb.get(k) ?? 0}`)
+        const [na, nb] = [navn(ra), navn(rb)]
+        const fellesNavn = (() => {
+          const igjen = new Map()
+          for (const n of na) igjen.set(n, (igjen.get(n) ?? 0) + 1)
+          let like = 0
+          for (const n of nb) {
+            const c = igjen.get(n) ?? 0
+            if (c) { like++; igjen.set(n, c - 1) }
+          }
+          return like
+        })()
+        // Rammen regnes av arkets mål: kartfila har dem med to desimaler, meta
+        // med alle. Derav halvmeteren.
+        const attr = (rot) => [
+          rot.namespaceURI,
+          rot.getAttribute('viewBox').split(/[\s,]+/).map((v) => Math.round(Number(v))).join(' '),
+          ...['width', 'height', 'data-areal'].map((k) => rot.getAttribute(k)),
+          `nord ${rot.querySelector('[data-sann-nord]')?.getAttribute('data-sann-nord')}`,
+          `nestet ${rot.querySelectorAll('svg').length}`,
+        ].join(' | ')
+
+        const B = 1400
+        const tegn = async (rot) => {
+          const [, , w, h] = rot.getAttribute('viewBox').split(/[\s,]+/).map(Number)
+          const H = Math.round((B * h) / w)
+          rot.setAttribute('width', String(B))
+          rot.setAttribute('height', String(H))
+          const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(rot)], { type: 'image/svg+xml' }))
+          const img = new Image()
+          await new Promise((ja, nei) => { img.onload = ja; img.onerror = () => nei(new Error('fila lot seg ikke tegne')); img.src = url })
+          const c = document.createElement('canvas')
+          c.width = B; c.height = H
+          const g = c.getContext('2d', { willReadFrequently: true })
+          g.drawImage(img, 0, 0, B, H)
+          URL.revokeObjectURL(url)
+          return g.getImageData(0, 0, B, H).data
+        }
+        const [pa, pb] = [await tegn(ra), await tegn(rb)]
+        let ulike = pa.length === pb.length ? 0 : -1
+        let farget = 0
+        if (ulike === 0) {
+          for (let i = 0; i < pa.length; i += 4) {
+            if (pa[i + 3]) farget++
+            if (Math.abs(pa[i] - pb[i]) > 24 || Math.abs(pa[i + 1] - pb[i + 1]) > 24 || Math.abs(pa[i + 2] - pb[i + 2]) > 24) ulike++
+          }
+        }
+        return {
+          attrA: attr(ra), attrB: attr(rb), ulikeLag, lag: la.size,
+          navnA: na.length, navnB: nb.length, fellesNavn,
+          ulike, piksler: pa.length / 4, farget,
+        }
+      }, { a: gammel, b: ny })
+
+      if (svar.attrA !== svar.attrB) throw new Error(`rota er ulik: gammel «${svar.attrA}», ny «${svar.attrB}»`)
+      if (svar.ulikeLag.length) {
+        throw new Error(`${svar.ulikeLag.length} av ${svar.lag} lag har ulikt innhold (gammel mot ny): ${svar.ulikeLag.slice(0, 6).join(', ')}`)
+      }
+      if (svar.navnA !== svar.navnB || svar.fellesNavn !== svar.navnA) {
+        throw new Error(`navnene er ulike: ${svar.navnA} i gammel, ${svar.navnB} i ny, ${svar.fellesNavn} like med samme vinkel`)
+      }
+      if (svar.ulike < 0) throw new Error('bildene har ulik størrelse')
+      if (!svar.farget) throw new Error('bildet er tomt — målte den noe?')
+      const andel = svar.ulike / svar.piksler
+      if (andel > 0.005) throw new Error(`${(andel * 100).toFixed(2)} % av pikslene er ulike (tak 0,5 %)`)
+      return `${svar.lag} lag og ${svar.navnA} navn like, ${(andel * 100).toFixed(3)} % av pikslene ulike`
+    },
+  },
+  {
+    // v9.0.72. 3D drapererer kartet over terrenget ved å tegne arkets fliser
+    // hver for seg. På den nye kartflata er naboene nestede <svg> under samme
+    // rot som aktiv flis, med ett sett <defs> og stilark for hele arket: uten
+    // utpakkingen fikk 3D ÉN flis, klippet til aktiv flis, og naboene manglet i
+    // terrenget. Sjekken lagrer et kart med en naboflis, åpner 3D og leser
+    // bildene teksturen faktisk bygges av.
+    navn: '3D-teksturen får hver flis i arket som et eget bilde',
+    domene: 'useKartEksport + mapTexture',
+    maksMs: 240_000,
+    async kjør(page) {
+      const NABO = 'royk-tekstur-nabo'
+      const nabo = (rydd) => evalMedTak(page, async ([id, rydd]) => {
+        const db = await new Promise((ok, nei) => {
+          const r = indexedDB.open('lende-maps', 3)
+          r.onsuccess = () => ok(r.result)
+          r.onerror = () => nei(r.error)
+        })
+        let ut = null
+        let post = null
+        if (!rydd) {
+          const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+          const m = /data-meta='([^']*)'/.exec(svg)
+          const meta = JSON.parse(m[1])
+          const b = meta.utmBbox
+          const w = b.maxE - b.minE
+          const dLon = meta.bbox.east - meta.bbox.west
+          const senter = { lat: (meta.bbox.south + meta.bbox.north) / 2, lon: (meta.bbox.west + meta.bbox.east) / 2 }
+          const utmBbox = { ...b, minE: b.minE + w, maxE: b.maxE + w }
+          post = {
+            id, navn: 'Røyknabo', opprettet: Date.now(), isAuto: true, partial: false,
+            svg: svg
+              .replace(m[0], `data-meta='${JSON.stringify({ ...meta, utmBbox })}'`)
+              .replace(/<\/svg>\s*$/, '<g data-layer="skog"><path data-royk-nabo="1" d="M10 10L60 60"/></g></svg>'),
+            bbox: { ...meta.bbox, west: meta.bbox.west + dLon, east: meta.bbox.east + dLon },
+            utmBbox, center: { lat: senter.lat, lon: senter.lon + dLon },
+            equidistanceM: 20, annotations: [], tracks: [],
+          }
+          ut = { utmBbox: b, center: senter }
+        }
+        await new Promise((ok, nei) => {
+          const t = db.transaction(['maps', 'meta'], 'readwrite')
+          if (rydd) {
+            t.objectStore('maps').delete(id)
+            t.objectStore('meta').delete(id)
+          } else {
+            t.objectStore('maps').put(post)
+            const { svg: _s, annotations: _a, tracks: _t, ...lett } = post
+            t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: post.svg.length })
+          }
+          t.oncomplete = ok
+          t.onerror = () => (rydd ? ok() : nei(t.error))
+        })
+        db.close()
+        return ut
+      }, [NABO, rydd])
+
+      const felt = await nabo(false)
+      try {
+        return await medSeedetKart(page, { id: 'royk-tekstur', navn: 'Røyktekstur', tillegg: () => '', felt }, async () => {
+          await page.waitForFunction(() => {
+            const rot = document.querySelector('svg.isom-map')
+            return !!rot?.querySelector(':scope > svg[data-nabo], #ghost-tiles svg')
+          }, null, { timeout: 30_000 }).catch(() => { throw new Error('naboflisa kom aldri inn i arket') })
+
+          await page.evaluate(() => {
+            const ekte = URL.createObjectURL
+            window.__roykBlober = []
+            URL.createObjectURL = function (b) {
+              if (b instanceof Blob && /svg/.test(b.type)) window.__roykBlober.push(b)
+              return ekte.call(URL, b)
+            }
+            window.__roykRyddBlober = () => { URL.createObjectURL = ekte; delete window.__roykBlober }
+          })
+          // 3D dekoder hvert bilde selv og melder fra om et som ikke lar seg tegne.
+          const utegnet = []
+          const lytt = (m) => { if (/lot seg ikke rasterisere|SVG-rasterisering feilet/.test(m.text())) utegnet.push(m.text()) }
+          page.on('console', lytt)
+          try {
+            await klikkSnarvei(page, 'tre-d')
+            const utfall = await page.waitForFunction(() => {
+              const c = document.querySelector('canvas')
+              if (c && c.width > 0 && window.__roykBlober.length) return 'canvas'
+              if (/Ingen høydedata/i.test(document.body.innerText)) return 'ingen-dem'
+              return false
+            }, null, { timeout: 90_000 }).then((h) => h.jsonValue())
+            if (utfall !== 'canvas') {
+              await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 }).catch(() => {})
+              return 'ingen høydedata, teksturen ikke målt'
+            }
+            await page.waitForFunction(
+              () => !/Skjerper kartbildet/i.test(document.body.innerText), null, { timeout: 45_000 },
+            ).catch(() => {})
+            await page.waitForTimeout(800)
+
+            const fliser = await evalMedTak(page, async () => {
+              const ut = []
+              for (const b of window.__roykBlober) {
+                const txt = await b.text()
+                const dok = new DOMParser().parseFromString(txt, 'image/svg+xml')
+                const rot = dok.documentElement
+                const ider = new Set([...dok.querySelectorAll('[id]')].map((e) => e.getAttribute('id')))
+                const lose = [...dok.querySelectorAll('use')].filter((u) => {
+                  const h = u.getAttribute('href') ?? u.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? ''
+                  return h.startsWith('#') && !ider.has(h.slice(1))
+                }).length
+                ut.push({
+                  gyldig: rot.localName === 'svg' && rot.namespaceURI === 'http://www.w3.org/2000/svg'
+                    && !dok.querySelector('parsererror'),
+                  nestet: rot.querySelectorAll('svg').length,
+                  nabo: !!rot.querySelector('[data-royk-nabo]'),
+                  stil: [...rot.querySelectorAll('style')].some((st) => /\.isom-map/.test(st.textContent)),
+                  figurer: rot.querySelectorAll('path, use, polygon').length,
+                  lose,
+                })
+              }
+              return ut
+            }, null, 90_000)
+
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 8000 })
+            await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+
+            const feil = fliser.map((f, i) => {
+              if (!f.gyldig) return `flis ${i + 1} er ikke et SVG-dokument`
+              if (f.nestet) return `flis ${i + 1} har ${f.nestet} fliser nestet i seg`
+              if (!f.stil) return `flis ${i + 1} mangler arkets stilark`
+              if (f.lose) return `flis ${i + 1} har ${f.lose} symboler uten <defs>`
+              if (f.figurer < 50) return `flis ${i + 1} har bare ${f.figurer} figurer`
+              return null
+            }).filter(Boolean)
+            if (feil.length) throw new Error(feil.slice(0, 4).join('; '))
+            if (utegnet.length) throw new Error(`3D fikk ikke tegnet alle bildene: ${utegnet[0]}`)
+            const naboer = fliser.filter((f) => f.nabo).length
+            const aktive = fliser.length - naboer
+            if (!naboer) throw new Error(`ingen av ${fliser.length} bilder er naboflisa — mangler den i terrenget?`)
+            if (!aktive) throw new Error(`alle ${fliser.length} bilder bærer naboflisa — ble arket sendt som én flis?`)
+            return `${fliser.length} bilder til teksturen: ${aktive} av aktiv flis, ${naboer} av naboen, alle tegnet`
+          } finally {
+            page.off('console', lytt)
+            await page.evaluate(() => window.__roykRyddBlober?.())
+          }
+        })
+      } finally {
+        await nabo(true).catch(() => {})
+      }
+    },
+  },
 ]
 
 // ---- små hjelpere ---------------------------------------------------------
@@ -9436,8 +9721,8 @@ async function egenKontekst(page, opts) {
 // --flate=ny: kartflata fra lib/kartflate (docs/PLAN_V10.md). Init-skriptet
 // kjører før appen ved hver navigasjon, så valget overlever en sjekk som
 // tømmer localStorage.
-async function velgFlate(ctx) {
-  if (!NY_FLATE) return
+async function velgFlate(ctx, ny = NY_FLATE) {
+  if (!ny) return
   await ctx.addInitScript(() => {
     localStorage.setItem('lende-kartflate', '1')
     // Sjekkene kniper og vrir med syntetiske TouchEvents, som den gamle flata

@@ -464,7 +464,9 @@ export function apneKartflate({
   // arket (eksport, 3D-tekstur).
   function monterAlt() {
     cancelAnimationFrame(restBedt)
-    tattInn(ark.oppdater({ indre: HELE, helt: true }).nye)
+    const { nye } = ark.oppdater({ indre: HELE, helt: true })
+    tattInn(nye)
+    if (nye.length) si('montert', { nye })
   }
 
   function slippAlt() {
@@ -472,9 +474,24 @@ export function apneKartflate({
     oppdater({ ro: true })
   }
 
-  function medHeleArket(fn) {
+  function reisAlle(g) {
+    for (const b of oppreiste) {
+      if (!b.montert || b.oppGrader === g || (b.oppGrader === undefined && g === 0 && !b.oppVedNord)) continue
+      reisBlad(b, g)
+    }
+  }
+
+  // Med `grader` står navnene reist mot den vinkelen mens `fn` kjører (0 = som
+  // i kartfila), og mot skjermens igjen etterpå: en klone skal ikke arve
+  // hvordan brukeren har vridd kartet.
+  function medHeleArket(fn, { grader: g = null } = {}) {
     monterAlt()
-    try { return fn(svg) } finally { if (!holdtHel) slippAlt() }
+    holdtHel++
+    if (g != null) reisAlle(g)
+    try { return fn(svg) } finally {
+      if (!--holdtHel) slippAlt()
+      if (g != null) reisAlle(harRotert ? reistGrader : 0)
+    }
   }
 
   // Samme for en `fn` som venter underveis (3D-lagene, eksporten). Arket holdes
