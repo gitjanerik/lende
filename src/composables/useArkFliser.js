@@ -189,7 +189,7 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
     leggTilSpokelse,
     alleArkNavn,
     medAlleSpokelserFestet: medHele,
-    medAlleSpokelserFestetAsync: async (fn) => fn(),
+    medAlleSpokelserFestetAsync: async (fn) => (kf.value ? kf.value.medHeleArketAsync(fn) : fn()),
     updateGhostReliefOpacity: () => {},
     retoneGhostRelieff: () => {},
     scheduleGhostFeste: () => {},

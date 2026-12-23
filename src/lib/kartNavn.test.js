@@ -29,3 +29,19 @@ describe('lesNavnIFlis (v8.0.6)', () => {
     expect(lesNavnIFlis(null)).toEqual([])
   })
 })
+
+describe('lesSpokelsesNavn på kartflata', () => {
+  it('leser naboflisene og ikke aktiv flis, og regner bort flisas blødning', () => {
+    const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">
+      <svg class="isom-map" x="-0.5" y="-0.5" viewBox="-0.5 -0.5 8001 8001">
+        <text data-label="vann-navn" x="5" y="6">Aktivvatnet</text>
+      </svg>
+      <svg class="isom-map" data-nabo="" x="7999.5" y="-0.5" viewBox="-0.5 -0.5 8001 8001">
+        <text data-label="vann-navn" x="100" y="200">Nabovatnet</text>
+      </svg>
+    </svg>`, 'image/svg+xml').documentElement
+    const navn = lesSpokelsesNavn(svg)
+    expect(navn).toHaveLength(1)
+    expect(navn[0]).toMatchObject({ name: 'Nabovatnet', x: 8100, y: 200 })
+  })
+})

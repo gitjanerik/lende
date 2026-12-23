@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0–4 LEVERT (v9.0.70).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0–5 LEVERT (v9.0.71).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -119,14 +119,19 @@ To feil kom ut av det: et hjul-hakk under åpnings-flyturen ble kastet (flyturen
 fortsatte til målet sitt), og en naboflis som fikk OSM-arket sitt i bakgrunnen
 ble stående som N50-ark på den nye flata (`flisVersjon` i `useArkFliser`).
 
-**5. Overleggene.** Det som tegner i den monterte SVG-en og ikke alt har en
-grønn sjekk på den nye flata: kulturminne- og stasjonslagene, GPS-sporet,
-nærhetsvarselet, innsjø-knappene, lagrede stier og stedsmerker.
-*Ferdig når* hver av dem har en sjekk som trykker på den med `--flate=ny`.
+**5. Overleggene og leserne — levert i v9.0.71.** Lagene som tegnes over
+arket (kulturminne-reserven, målestasjonene, GPS-sporet, innsjø-knappene) sto
+riktig på den nye flata og har nå en sjekk som trykker på dem; lagrede stier,
+stedsmerker og stjerneringen hadde det fra før. Nærhetsvarselet tegner
+ingenting i kartet. Det som kom ut av steget var LESERNE: søket,
+Stjerner-fana, «Nærmeste», kulturminne-reserven og 3D-lagene spurte DOM-en om
+hele arket og fikk utsnittet. De leser nå lesedokumentet, eller holder arket
+helt montert mens de leser (`kf.medHeleArketAsync`, som også monterer det som
+er slått av — skjult, slik den gamle flata hadde det).
 
-**6. Ut av arket.** Eksport til bilde og PDF, 3D-teksturen, Stifinnerens
-stinett og chattens kartinnhold leser HELE arket, ikke det som er montert
-(`kf.medHeleArket` eller lesedokumentet).
+**6. Ut av arket.** Eksport til bilde og PDF og 3D-teksturen kloner HELE
+arket, ikke det som er montert. (Stifinnerens stinett og 3D-lagene leser alt
+hele arket; chatten leser de lagrede kartene, ikke DOM-en.)
 *Ferdig når* «eksport av rotert kart» er ute av ventelista, og en eksport fra
 den nye flata er lik en eksport fra den gamle.
 

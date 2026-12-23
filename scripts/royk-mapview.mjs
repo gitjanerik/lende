@@ -9051,6 +9051,265 @@ const SJEKKER = [
         + `ti tonede flater malt som ventet, theme-color = ${r.meta}`
     },
   },
+  {
+    // Lagene som hentes mens kartet står oppe tegnes på ROTA, over flisene.
+    // På kartflata er rota det eneste som ikke virtualiseres, så de skal stå
+    // der, følge kameraet og svare på trykk som før.
+    navn: 'overleggene tegnes på rota og svarer på trykk: kulturminne-reserven, målestasjonen, GPS-sporet og innsjø-knappen',
+    domene: 'useHeritageLayers + useHydroStations + useSymbolRenderers + use3dEntry',
+    maksMs: 150_000,
+    async kjør(page) {
+      const ctx = await egenKontekst(page, { viewport: { width: 412, height: 860 } })
+      const p2 = await ctx.newPage()
+      try {
+        await p2.route('**/brukerminner/**', (r) => r.fulfill({
+          json: {
+            features: [{
+              id: 'royk-live', geometry: { type: 'Point', coordinates: [10.405, 59.812] },
+              properties: { tittel: 'Røykreserve' },
+            }],
+            links: [],
+          },
+        }))
+        await p2.route('**/api/v1/Stations**', (r) => r.fulfill({
+          json: {
+            data: [{
+              stationId: '12.999.0', stationName: 'Røykstasjonen', latitude: 59.822, longitude: 10.425,
+              masl: 120, seriesList: [{ parameter: 1000 }],
+            }],
+          },
+        }))
+        await p2.route('**/api/v1/Observations**', (r) => r.fulfill({ json: { data: [] } }))
+        const INNSJO = JSON.stringify([{ nr: 999999, navn: 'Røykvatnet', x: 1300, y: 1500, maks: 42 }])
+        await p2.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        await ventPåFerdigKart(p2)
+
+        return await medSeedetKart(p2, {
+          id: 'royk-overlegg', navn: 'Overleggene',
+          // Et ark med innbakte ikoner får ikke reserve-laget.
+          rens: (svg) => {
+            const uten = svg.replaceAll('data-kulturminne-id=', 'data-km-av=')
+            const med = uten.replace(/"innsjoVolum":(\[[^\]]*\]|null)/, `"innsjoVolum":${INNSJO}`)
+            return med !== uten ? med : uten.replace("data-meta='{", `data-meta='{"innsjoVolum":${INNSJO},`)
+          },
+          felt: {
+            tracks: [{
+              id: 'royk-spor', name: 'Røykspor', startedAt: Date.now() - 60_000, endedAt: Date.now(),
+              points: [{ x: 700, y: 700, t: 0 }, { x: 1100, y: 900, t: 30_000 }, { x: 1500, y: 800, t: 60_000 }],
+            }],
+          },
+          tillegg: () => '',
+        }, async () => {
+          await pekMidtPaaKartet(p2)
+          for (let i = 0; i < 12; i++) {
+            await p2.mouse.wheel(0, HJUL)
+            await p2.waitForTimeout(60)
+          }
+          await p2.waitForFunction(() =>
+            document.querySelector('#km-fallback-layer [data-kulturminne-id]')
+            && document.querySelector('#hydro-layer [data-hydro-station-id]')
+            && document.querySelector('#track-layer [data-track-id="royk-spor"] path')
+            && document.querySelector('[data-innsjo-pin]')?.style.visibility === 'visible',
+          null, { timeout: 30_000 }).catch(() => {})
+          const lag = await p2.evaluate(() => {
+            const rot = document.querySelector('svg.isom-map')
+            const les = (velger) => {
+              const el = rot.querySelector(velger)
+              if (!el) return null
+              const r = el.getBoundingClientRect()
+              return {
+                paRota: el.closest('g[id]')?.parentElement === rot,
+                x: r.left + r.width / 2, y: r.top + r.height / 2, b: r.width, h: r.height,
+              }
+            }
+            return {
+              minne: les('#km-fallback-layer [data-kulturminne-id]'),
+              stasjon: les('#hydro-layer [data-hydro-station-id]'),
+              spor: les('#track-layer [data-track-id="royk-spor"] path'),
+              W: innerWidth, H: innerHeight,
+            }
+          })
+          for (const [navn, l] of [['kulturminne-reserven', lag.minne], ['målestasjonen', lag.stasjon], ['GPS-sporet', lag.spor]]) {
+            if (!l) throw new Error(`${navn} ble ikke tegnet`)
+            if (!l.paRota) throw new Error(`${navn} ligger ikke i et lag rett under rota`)
+            if (!(l.b > 0 || l.h > 0)) throw new Error(`${navn} har ingen flate på skjermen`)
+            if (l.x < 0 || l.x > lag.W || l.y < 0 || l.y > lag.H) {
+              throw new Error(`${navn} står utenfor skjermen med hele arket i bildet (${Math.round(l.x)}, ${Math.round(l.y)})`)
+            }
+          }
+
+          const trykk = async (l, tekst, hva) => {
+            await p2.mouse.click(l.x, l.y)
+            await p2.waitForFunction((t) => [...document.querySelectorAll('.drawer-shell')]
+              .some((d) => d.innerText.includes(t)), tekst, { timeout: 8000 })
+              .catch(() => { throw new Error(`et trykk på ${hva} åpnet ikke arket med «${tekst}»`) })
+            await p2.locator('.drawer-shell button[aria-label="Lukk"]').first().click()
+            await p2.waitForFunction((t) => ![...document.querySelectorAll('.drawer-shell')]
+              .some((d) => d.innerText.includes(t)), tekst, { timeout: 5000 })
+          }
+          await trykk(lag.minne, 'Røykreserve', 'kulturminnet')
+          await trykk(lag.stasjon, 'Røykstasjonen', 'målestasjonen')
+
+          // Innsjø-knappen er HTML over kartet, plassert fra kameraet. Den skal
+          // stå ved punktet sitt og være det et trykk der treffer.
+          const knapp = () => p2.evaluate(() => {
+            const k = document.querySelector('[data-innsjo-pin]')
+            if (!k) return null
+            const rot = document.querySelector('svg.isom-map')
+            const pt = rot.createSVGPoint()
+            pt.x = 1300; pt.y = 1500
+            const skjerm = pt.matrixTransform(rot.getScreenCTM())
+            const r = k.getBoundingClientRect()
+            const cs = getComputedStyle(k)
+            return {
+              synlig: k.style.visibility === 'visible',
+              dx: r.left - parseFloat(cs.marginLeft) - skjerm.x,
+              dy: r.top - parseFloat(cs.marginTop) - skjerm.y,
+              overst: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-innsjo-pin]') === k,
+            }
+          })
+          const k1 = await knapp()
+          if (!k1) throw new Error('innsjø-knappen finnes ikke, enda arkets meta har en innsjø med dybdekurver')
+          if (!k1.synlig) throw new Error('innsjø-knappen er skjult med innsjøen midt i bildet')
+          if (Math.hypot(k1.dx, k1.dy) > 3) {
+            throw new Error(`innsjø-knappen står ${Math.round(k1.dx)}, ${Math.round(k1.dy)} px fra punktet sitt`)
+          }
+          if (!k1.overst) throw new Error('et trykk på innsjø-knappen treffer noe annet')
+
+          // Lagene følger kameraet: etter en panorering står markøren like langt
+          // fra der den sto som kartet ble dratt.
+          await draKart(p2, 60, 40)
+          await p2.waitForTimeout(500)
+          const etter = await p2.evaluate(() => {
+            const r = document.querySelector('#km-fallback-layer [data-kulturminne-id]').getBoundingClientRect()
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+          })
+          const k2 = await knapp()
+          if (!k2 || Math.hypot(k2.dx, k2.dy) > 3) {
+            throw new Error(`innsjø-knappen fulgte ikke kartet (${k2 ? `${Math.round(k2.dx)}, ${Math.round(k2.dy)} px unna` : 'borte'})`)
+          }
+          return `tre lag på rota, begge arkene åpnet; markøren flyttet seg `
+            + `${Math.round(etter.x - lag.minne.x)}, ${Math.round(etter.y - lag.minne.y)} px med kartet, innsjø-knappen med`
+        })
+      } finally {
+        await ctx.close()
+      }
+    },
+  },
+  {
+    // v9.0.71. På den nye kartflata står bare utsnittet i DOM-en, og alt som
+    // spør «hva finnes i arket?» må lese hele arket. Sjekken legger to
+    // kulturminner og en parkering i hvert sitt hjørne, zoomer inn på midten så
+    // ingen av dem er i bildet, og spør de fire som leste DOM-en: søket,
+    // Stjerner-fana, «Nærmeste parkering» og kulturminne-reserven, som ellers
+    // tegner et andre lag oppå de innbakte ikonene.
+    navn: 'det som står utenfor bildet finnes fortsatt: søk, stjerner, nærmeste, kulturminne-reserven og 3D',
+    domene: 'MapView + useKartSok + useHeritageLayers + use3dEntry',
+    maksMs: 180_000,
+    async kjør(page) {
+      const RESERVE = '**/brukerminner/**'
+      await page.route(RESERVE, (r) => r.fulfill({
+        json: {
+          features: [{
+            id: 'royk-live', geometry: { type: 'Point', coordinates: [10.41, 59.815] },
+            properties: { tittel: 'Røykreserve' },
+          }],
+          links: [],
+        },
+      }))
+      const markor = (id, tittel, x, y) =>
+        `<g data-kulturminne-id="${id}" data-tittel="${tittel}" transform="translate(${x},${y})">`
+        + '<circle r="1.2" fill="#b03a2e"/></g>'
+      try {
+        return await medSeedetKart(page, {
+          id: 'royk-heltark', navn: 'Hele arket',
+          felt: { stjerneminner: ['k:royk-fjern'] },
+          tillegg: (b, h) => markor('royk-naer', 'Røyknær gravhaug', b * 0.06, h * 0.06)
+            + markor('royk-fjern', 'Røykfjern varde', b * 0.94, h * 0.94)
+            + `<g data-layer="parkering"><g transform="translate(${b * 0.94},${h * 0.06})" data-name="Røykparkering">`
+            + '<circle r="1.5" fill="#1f5d8a"/></g></g>',
+        }, async () => {
+          await zoomInn(page, 14)
+          if (NY_FLATE) {
+            const montert = await page.evaluate(() => !!document.querySelector('[data-kulturminne-id="royk-fjern"]'))
+            if (montert) throw new Error('markøren i hjørnet står i DOM-en etter innzoomingen — sjekken måler ikke det den skal')
+          }
+
+          await klikkTekst(page, /^Søk i kart$/)
+          await page.waitForTimeout(500)
+          await page.locator('input[type="search"], input[type="text"]').first().fill('Røykfjern')
+          await page.waitForTimeout(900)
+          const treff = await page.evaluate(() =>
+            [...document.querySelectorAll('#mapsearch-results [role="option"]')].map((e) => e.innerText.trim()))
+          await page.locator('button[aria-label="Lukk søk"]').first().click()
+          await page.waitForTimeout(400)
+          if (!treff.some((t) => /Røykfjern varde/i.test(t))) {
+            throw new Error(`søket fant ikke kulturminnet utenfor bildet (${treff.length} treff)`)
+          }
+
+          // Stjerner-fana slår på kulturminne-laget, som er det reserven venter på.
+          await klikkSnarvei(page, 'stier')
+          await page.locator('[data-lagret-fane="stjerner"]').click()
+          await page.waitForTimeout(1800)
+          const stjerner = await page.evaluate(() => document.querySelector('#lagret-panel-stjerner')?.innerText ?? '')
+          await lukkFunksjonsSkuff(page, 'Lagret')
+          if (!/Røykfjern varde/.test(stjerner)) throw new Error('Stjerner-fana mangler navnet på et merke utenfor bildet')
+          const reserve = await page.evaluate(() => !!document.querySelector('#km-fallback-layer'))
+          if (reserve) throw new Error('kulturminne-reserven ble tegnet oppå et ark som har innbakte ikoner')
+
+          await apnePunktArk(page)
+          await page.locator('[data-flere-valg]').first().click()
+          await page.waitForTimeout(200)
+          const flis = page.locator('[data-flere-valg-panel] button', { hasText: 'Parkering' })
+          if (await flis.isDisabled()) throw new Error('«Parkering» er grået ut, men arket har en parkering utenfor bildet')
+          await flis.click()
+          await page.waitForTimeout(1200)
+          const brikke = await page.evaluate(() =>
+            document.querySelector('button[aria-label="Fjern markering"]')?.parentElement?.innerText ?? '')
+          await klikkTekst(page, /^Fjern markering$/)
+          await page.waitForTimeout(300)
+          if (!/parkering/i.test(brikke)) throw new Error(`«Nærmeste parkering» ga ingen markering («${brikke.slice(0, 60)}»)`)
+
+          // 3D leser arket etter en `await`. Begge kulturminnene skal bli nåler,
+          // selv om ingen av dem sto i bildet da 3D ble åpnet.
+          await klikkSnarvei(page, 'tre-d')
+          const utfall = await page.waitForFunction(() => {
+            const c = document.querySelector('canvas')
+            if (c && c.width > 0 && document.querySelector('button[aria-label^="Bytt til"]')) return 'canvas'
+            if (/Ingen høydedata/i.test(document.body.innerText)) return 'ingen-dem'
+            return false
+          }, null, { timeout: 60_000 }).then((h) => h.jsonValue())
+          let naler = 'ingen høydedata, 3D ikke målt'
+          if (utfall === 'canvas') {
+            // Nålefilteret står bare i dagmodus, og 3D åpner i natt etter solnedgang.
+            const dag = page.locator('button[aria-label="Bytt til dag"]')
+            if (await dag.count()) await dag.first().click()
+            const filter = page.locator('button[aria-label^="Vis filter for"]')
+            await filter.first().waitFor({ timeout: 15_000 })
+            await filter.first().click()
+            await page.waitForTimeout(300)
+            const antall = await page.evaluate(() => {
+              const rad = [...document.querySelectorAll('#tour3d-poi-kropp [role="checkbox"]')]
+                .find((r) => /Brukerminne/.test(r.innerText))
+              return rad ? Number(rad.lastElementChild.textContent.trim()) : 0
+            })
+            naler = `${antall} brukerminne-nåler i 3D`
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
+            await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+            if (antall !== 2) throw new Error(`3D fikk ${antall} av 2 kulturminner — leste den bare utsnittet?`)
+          } else {
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 }).catch(() => {})
+            await page.waitForTimeout(400)
+          }
+
+          return `søk: ${treff.length} treff, Stjerner-fana har navnet, ingen reserve oppå arket, `
+            + `nærmeste: «${brikke.replace(/\s+/g, ' ').trim().slice(0, 50)}», ${naler}`
+        })
+      } finally {
+        await page.unroute(RESERVE)
+      }
+    },
+  },
 ]
 
 // ---- små hjelpere ---------------------------------------------------------
@@ -9399,15 +9658,15 @@ async function åpneDrawer(page) {
 // stinett, så en sjekk som trenger noe av det legger demo-SVG-en i IndexedDB
 // med et TILLEGG — `tillegg(bredde, høyde)` gir markup som settes inn rett før
 // `</svg>` — åpner arket, kjører `fn`, og rydder alltid opp etter seg.
-async function medSeedetKart(page, { id, navn, tillegg }, fn) {
+async function medSeedetKart(page, { id, navn, tillegg, felt = {}, rens = (s) => s }, fn) {
   const mål = await evalMedTak(page, async () => {
     const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
     const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
     return { svg, b: Number(vb?.[1]), h: Number(vb?.[2]) }
   })
   if (!(mål.b > 0)) throw new Error('fant ingen viewBox i demo-arket')
-  const svg = mål.svg.replace(/<\/svg>\s*$/, `${tillegg(mål.b, mål.h)}</svg>`)
-  const db = (rydd) => evalMedTak(page, async ([id, navn, svg, rydd]) => {
+  const svg = rens(mål.svg).replace(/<\/svg>\s*$/, `${tillegg(mål.b, mål.h)}</svg>`)
+  const db = (rydd) => evalMedTak(page, async ([id, navn, svg, rydd, felt]) => {
     const db = await new Promise((ok, nei) => {
       const r = indexedDB.open('lende-maps', 3)
       r.onsuccess = () => ok(r.result)
@@ -9423,6 +9682,7 @@ async function medSeedetKart(page, { id, navn, tillegg }, fn) {
           id, navn, svg, opprettet: Date.now(),
           bbox: { south: 59.79, north: 59.84, west: 10.37, east: 10.46 },
           equidistanceM: 20, isAuto: false, partial: false, annotations: [], tracks: [],
+          ...felt,
         }
         t.objectStore('maps').put(post)
         const { svg: _s, annotations: _a, tracks: _t, ...lett } = post
@@ -9432,7 +9692,7 @@ async function medSeedetKart(page, { id, navn, tillegg }, fn) {
       t.onerror = () => (rydd ? ok() : nei(t.error))
     })
     db.close()
-  }, [id, navn, svg, rydd])
+  }, [id, navn, svg, rydd, felt])
   try {
     await db(false)
     await page.goto(`${BASE}/kart/${id}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })

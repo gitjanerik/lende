@@ -280,6 +280,7 @@ export class VirtuellArk {
     this.tre = new RBush()
     this.fliser = new Map()
     this.montert = new Set()
+    this.skjultHelt = new Set()
     this.totalt = 0
     this.gen = 0
     this.utenEtiketter = false
@@ -326,6 +327,12 @@ export class VirtuellArk {
     }
   }
 
+  /** Etter en `oppdater({ helt })`: navnene som ble montert skjult, slippes igjen. */
+  slippHelt() {
+    for (const b of this.skjultHelt) settSkjultInline(b.el, false)
+    this.skjultHelt.clear()
+  }
+
   #synlig(b, trinn, { symbolMm = 0, storM = 0 } = {}) {
     const slakk = b.montert ? SMAATT_HYSTERESE : 1
     if (b.symbolMm && b.symbolMm < symbolMm * slakk) return false
@@ -351,11 +358,14 @@ export class VirtuellArk {
    *   `minst` holder smått ute av DOM-en i oversikten: punktsymboler under
    *   `symbolMm` print-mm, og streker og flater kortere enn `storM` meter.
    *   `dekket` spørres for blader med `viker` og holder dem ute mens den svarer ja.
+   *   `helt` monterer også det som er skjult — lag som er av og navn uten
+   *   navne-laget — med `display:none`, så en leser finner hele arket slik det
+   *   sto før virtualiseringen. `slippHelt()` rydder opp etterpå.
    * @returns {{ inn: number, ut: number, rest: number, nye: object[], montert: number, totalt: number }}
    */
   oppdater({
     indre, ytre = indre, navnBoks = indre, trinn = TRINN.naer, velgNavn = null, kjerne = indre, maksInn = Infinity,
-    innenfor = null, minst = undefined, dekket = null,
+    innenfor = null, minst = undefined, dekket = null, helt = false,
   }) {
     const gen = ++this.gen
     const iBoks = this.tre.search({ minX: indre[0], minY: indre[1], maxX: indre[2], maxY: indre[3] })
@@ -373,7 +383,12 @@ export class VirtuellArk {
     const nye = []
     const venter = []
     for (const b of treff) {
-      if (!this.#synlig(b, trinn, minst)) continue
+      if (helt) {
+        if (b.etikett && this.utenEtiketter && !this.skjultHelt.has(b)) {
+          settSkjultInline(b.el, true)
+          this.skjultHelt.add(b)
+        }
+      } else if (!this.#synlig(b, trinn, minst)) continue
       if (b.viker) {
         const av = !!dekket?.(b)
         if (!b.viker.tekstEl) { if (av) continue }
