@@ -21,37 +21,6 @@ const ISOM_CATEGORY_BY_CODE = (() => {
   return map
 })()
 
-function fmt(n) {
-  return Number(n.toFixed(2))
-}
-
-function xmlEscape(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-}
-
-function strokeAttrs(s) {
-  if (!s) return ''
-  const parts = []
-  if (s.color) parts.push(`stroke="${s.color}"`)
-  if (s.widthMm) parts.push(`stroke-width="${s.widthMm}mm"`)
-  if (s.linecap) parts.push(`stroke-linecap="${s.linecap}"`)
-  if (s.linejoin) parts.push(`stroke-linejoin="${s.linejoin}"`)
-  const dash = dashMm(s)
-  if (dash) parts.push(`stroke-dasharray="${dash.map(d => `${d}mm`).join(' ')}"`)
-  if (s.opacity != null) parts.push(`stroke-opacity="${s.opacity}"`)
-  return parts.join(' ')
-}
-
-function fillAttrs(f, patternId) {
-  if (!f) return 'fill="none"'
-  if (f.type === 'pattern' && patternId) return `fill="url(#${patternId})"`
-  if (f.color) return `fill="${f.color}"`
-  return 'fill="none"'
-}
-
 // SVG-attributtet `points` er en tallliste — enheter er IKKE lov der, i motsetning
 // til x/y/width/r/stroke-width, som tar CSS-lengder. Katalogen oppgir alt i mm, så
 // polygon-punkter må konverteres til bruker-enheter selv. Faktoren er den samme
@@ -685,27 +654,6 @@ export function getIsomDef(code) {
   return ISOM_CATEGORY_BY_CODE[code]?.def ?? null
 }
 
-/**
- * Bygg path-attributter for en feature med gitt ISOM-kode.
- * Returnerer { fill, stroke } som er klare attribut-strenger.
- */
-export function pathAttrsForIsomCode(code, catalog = isomCatalogDefault, patternIds) {
-  const def = getIsomDef(code)
-  if (!def) return null
-  let fill = ''
-  if (def.fill) {
-    if (def.fill.type === 'pattern' && def.fill.pattern) {
-      fill = `fill="url(#${patternIds.get(def.fill.pattern)})"`
-    } else if (def.fill.color) {
-      fill = `fill="${def.fill.color}"`
-    }
-  } else {
-    fill = 'fill="none"'
-  }
-  const stroke = strokeAttrs(def.stroke)
-  return { fill, stroke }
-}
-
 /** Inline CSS for en kategori-stil. Alle regler er prefikset med
  * `.isom-map` slik at stilene ikke lekker til andre SVG-er på siden
  * (f.eks. ikoner i toppbar-knapper).
@@ -793,17 +741,7 @@ export function buildIsomCss(catalog = isomCatalogDefault, patternIds, options =
   if (options.harN50Skog) {
     rules.push(`${root}[data-areal~="skog"] { --bg: var(--bg-apen, ${catalog.background.color}); }`)
   }
-  // Mosaikk-spøkelser (data-ghost-layer) får SAMME non-scaling-stroke som aktiv
-  // flis, ellers skalerer strekene deres med zoom og blir tynnere enn originalen
-  // når man zoomer ut for å se hele 2×2-mosaikken (rapportert v11.0.15). Samme
-  // gest-perf-unntak under (.is-zooming) så de re-tessellerer ikke per frame.
-  rules.push(`${root} [data-layer] path, ${root} [data-ghost-layer] path { vector-effect: non-scaling-stroke; }`)
-  // v8.10.3 — Perf: under aktiv pinch/wheel-gest slår vi av non-scaling-stroke
-  // så browseren slipper å re-tessellere stroke-geometri i device-piksler per
-  // frame. Strokene skalerer med viewBox-transformen mens gesten varer
-  // (visuelt OK i 200 ms) og snapper tilbake til riktig bredde via klassen
-  // som fjernes etter gesten. Stor frame-rate-gevinst på store kart.
-  rules.push(`${root}.is-zooming [data-layer] path, ${root}.is-zooming [data-ghost-layer] path { vector-effect: none; }`)
+  rules.push(`${root} [data-layer] path { vector-effect: non-scaling-stroke; }`)
   // v8.10.3 — Perf: CSS containment isolerer layer-grupper så browseren kan
   // skippe repaint av lag som ikke har endret seg (toggle av/på, hill-shade
   // re-render osv). `paint` containment betyr at lag-en ikke "smitter" visuelt
@@ -858,26 +796,6 @@ export function buildIsomCss(catalog = isomCatalogDefault, patternIds, options =
           // bytter åker-fyllet, ikke bare solid-fyll-koder. Settes ved
           // applyTheme() i MapView; default (lys/ISOM) bruker pattern.
           props.push(`fill: var(--iso-${code}-fill, url(#${patternIds.get(def.fill.pattern)}))`)
-          // v10.2.9 — Perf: pattern-tiles re-rastreres per frame under
-          // pinch-zoom (dyrest av alle fyll på mobil-GPU). Under aktiv gest
-          // (.is-zooming) byttes mønsteret til flat farge: mønsterets
-          // background-farge der den finnes (kratt/halv-åpen/hugst/522/
-          // strand), ellers none (rene strek-mønstre som myr forsvinner i
-          // ~200 ms — samme kontrakt som dasharray-/relieff-undertrykkingen).
-          // Flat-fargen går gjennom SAMME tema-variabel som base-regelen:
-          // regelen her er mer spesifikk (2 klasser + attributt), så en bakt
-          // lys-modus-farge vant over temaet og fikk kratt/hugst/strand til å
-          // blinke lysegrønt/gult i ~200 ms per gest i alle mørke temaer.
-          // Bunnfargen leses gjennom SAMME variabel som mønsteret selv bruker
-          // (--pattern-<navn>-fill), for et tema kan bytte mønsterets bunn uten
-          // å røre --iso-<kode>-fill — det er nettopp slik kirkegården (516) og
-          // myra themes. Uten den mellomstasjonen ville et mørkt tema blinket
-          // katalogens lyse bunnfarge i ~200 ms per gest. Mønstre UTEN bunn
-          // (myr, torrfall, blokkmark) beholder `none` som før: de er rene
-          // strek-mønstre, og en bunnfarge der ville vært et nytt fyll.
-          const bg = catalog.patterns?.[def.fill.pattern]?.background
-          const flat = bg ? `var(--pattern-${def.fill.pattern}-fill, ${bg})` : 'none'
-          rules.push(`${root}.is-zooming [data-iso="${code}"] { fill: var(--iso-${code}-fill, ${flat}); }`)
         } else if (def.fill.color) {
           props.push(`fill: var(--iso-${code}-fill, ${def.fill.color})`)
         }

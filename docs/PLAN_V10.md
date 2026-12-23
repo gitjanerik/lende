@@ -202,7 +202,7 @@ noe bygges: minnet per flis som bare ligger i indeksen, hvor fort lagringen
 vokser, og hvilken regel som utløser et bygg (retning og dveling, ikke
 geometri). Pilene blir stående: de sier hvor og hva det koster.
 
-### Målt i v10.0.2 (`npm run probe:autofliser`)
+### Målt i v10.0.3 (`npm run probe:autofliser`)
 
 Ekte 8 km-fliser bygd headless fra OSM-flisene og Kartverket, lagt i IndexedDB
 og åpnet i mobil-Chromium (412 × 915, uten GPU) som ark på 1, 4, 9 og 16 fliser.
@@ -228,14 +228,14 @@ trykk.
 
 **Lagringen.** 4,5–6 MB per 8 km-flis på land, 1,5 MB der DEM-et er mest sjø
 (IndexedDB komprimerer det flate). Et fullt ark er 72–95 MB. Arket har et tak;
-lagringen har ikke: `pruneAutoTiles` kalles ikke siden v8.0.6, så flisene blir
+lagringen har ikke: `pruneAutoTiles` ble ukalt i v8.0.6 og er slettet, så flisene blir
 liggende til brukeren sletter kartet. Med autofliser er det ikke lenger
 brukeren som har bestilt dem.
 
 **Det som utløser et bygg er ikke målt i lab, og kan ikke måles der.** Regelen
 finnes alt, i nabo-varmingen (`velgVarmeRetninger`: en arkkant i bildet, kartet
 i ro i 1,5 s, høyst to retninger, ikke i oversikt). Spørsmålet er hvor ofte den
-peker på en flis brukeren faktisk ville hatt. Fra v10.0.2 teller appen det
+peker på en flis brukeren faktisk ville hatt. Fra v10.0.3 teller appen det
 (`lib/autoflisMaaling.js`): hver flis regelen peker på, hver flis som bestilles
 med en pil, og hvor mange av de bestilte regelen hadde pekt på først.
 Utvikler-fana viser «N foreslått · M bygd · K treff». K / N er andelen av

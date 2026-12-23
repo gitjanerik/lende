@@ -746,7 +746,7 @@ describe('søketips og lag-listene (kultur, nve, natur)', () => {
       <g data-kulturminne-id="1" data-tittel="Gravhaug" transform="translate(100,200)"></g>
       <g id="fredet"><g data-fredet-id="2" data-navn="Kirkeruin" transform="translate(5,6)"></g></g>
       <g data-hydro-station-id="12.3" data-navn="Fiskum" transform="translate(50,60)"></g>
-      <g id="ghost-tiles"><g data-kulturminne-id="9" data-tittel="Spøkelse" transform="translate(1,1)"></g></g>
+      <svg data-nabo="" x="4000" y="0"><g data-kulturminne-id="9" data-tittel="Naboflis" transform="translate(1,1)"></g></svg>
     </svg>`)
     const svg = document.querySelector('svg')
     const idx = buildLagSearchIndex(svg)

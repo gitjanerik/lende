@@ -81,17 +81,7 @@ describe('kirkegård — mønsteret er themebart hele veien', () => {
     expect(katalog.patterns.kirkegard.background).toMatch(/^#[0-9a-f]{6}$/i)
   })
 
-  it('.is-zooming-fallbacken går gjennom mønsterets egen tema-variabel', () => {
-    // Under pinch byttes mønsteret til flat farge (perf). Leste den bakte
-    // bunnfargen direkte, ville et mørkt tema blinket lyst i ~200 ms per gest
-    // — samme feil som kratt/hugst/strand hadde før v10.2.9.
-    const { svg } = buildSvg([gravplass()], BBOX)
-    expect(svg).toMatch(/\.is-zooming \[data-iso="516"\][^}]*--pattern-kirkegard-fill/)
-  })
-
-  it('rene strek-mønstre uten bunn beholder `none` i samme regel', () => {
-    // Myra har ingen bunnfarge i katalogen, og skal ikke få en gjennom
-    // fallbacken — den ville vært et nytt fyll, ikke en optimalisering.
+  it('rene strek-mønstre har ingen bunn', () => {
     expect(katalog.patterns.myr.background).toBeUndefined()
   })
 })

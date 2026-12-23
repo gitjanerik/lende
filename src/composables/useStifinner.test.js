@@ -27,7 +27,7 @@ function fakeEl(tagName, attrs = {}, children = []) {
   return node
 }
 
-// Aktiv flis: sti (0,500)→(400,500). Spøkelses-flis plassert på x=400 med
+// Aktiv flis: sti (0,500)→(400,500). Naboflis plassert på x=400 med
 // flis-LOKAL sti (0,500)→(400,500) — globalt (400,500)→(800,500).
 function mosaicSvg() {
   const activeSti = fakeEl('g', { 'data-iso': '505' }, [
@@ -36,9 +36,8 @@ function mosaicSvg() {
   const ghostSti = fakeEl('g', { 'data-iso': '505' }, [
     fakeEl('path', { d: 'M0,500L400,500' }),
   ])
-  const ghostSvg = fakeEl('svg', { x: '400', y: '0' }, [ghostSti])
-  const ghostContainer = fakeEl('g', { id: 'ghost-tiles' }, [ghostSvg])
-  return fakeEl('svg', {}, [activeSti, ghostContainer])
+  const ghostSvg = fakeEl('svg', { 'data-nabo': '', x: '400', y: '0' }, [ghostSti])
+  return fakeEl('svg', {}, [activeSti, ghostSvg])
 }
 
 describe('useStifinner – vann-guard for startpunkt', () => {

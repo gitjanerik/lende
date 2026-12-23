@@ -15,12 +15,12 @@ import { fetchNaturtypes } from '../lib/naturtypeFetcher.js'
 import { fetchSpeciesSummary } from '../lib/gbifSpecies.js'
 import { summarizeRedListed } from '../lib/redListNo.js'
 import { groupSpecies } from '../lib/speciesGroups.js'
-import { fetchWikiSummary, titleMatches } from '../lib/wikiSummary.js'
+import { fetchWikiSummary } from '../lib/wikiSummary.js'
 import { hentStedsInfo, kildeNavn } from '../lib/stedsInfo.js'
 import { fetchVarsel, naaVarsel } from '../lib/vaerFetcher.js'
 import { cacheGet, cacheSet, pointKey, naturtypePointKey, vaerPointKey, TTL } from '../lib/protectedAreaCache.js'
 import {
-  bearingDeg, bearingToCompass, formatDistanceM,
+  bearingDeg, bearingToCompass,
   findNearestPlace, pointToPolylineDist,
 } from '../lib/mapContext.js'
 

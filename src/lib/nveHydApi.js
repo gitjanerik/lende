@@ -352,9 +352,3 @@ export async function fetchStationLatest(station, { apiKey, signal } = {}) {
   wanted.forEach(([key], i) => { if (results[i]) out[key] = results[i] })
   return out
 }
-
-// For test: nullstill stasjons-cache.
-export function _resetStationsCache() {
-  _stationsCache = null
-  _stationsPromise = null
-}

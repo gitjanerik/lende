@@ -148,25 +148,6 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
     return pagar
   }
 
-  async function leggTilSpokelse(tileId) {
-    const flate = kf.value
-    const m = meta.value
-    if (!flate || !m || m.minE == null || !tileId || iFlata(tileId)) return false
-    const mitt = token
-    let post
-    try { post = await loadStoredMap(tileId) } catch { return false }
-    if (mitt !== token || !isAlive() || kf.value !== flate || !post?.svg) return false
-    const rekt = rektFraBbox(post.utmBbox, m)
-    if (!rekt || !settInn(flate, post, rekt)) return false
-    ghostRects.value = [
-      ...ghostRects.value.filter((r) => r.id !== tileId),
-      { id: tileId, isAuto: !!post.isAuto, bytes: flisBytes(post), ...rekt },
-    ]
-    oppdaterStats()
-    hooks.arkEndret?.()
-    return true
-  }
-
   async function alleArkNavn(vedDel) {
     const samle = () => ghostRects.value.flatMap((r) => navnCache.get(r.id) ?? [])
     if (typeof vedDel === 'function') vedDel(samle())
@@ -187,7 +168,6 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
   return {
     ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, mosaikkStats,
     renderGhostTiles: render,
-    leggTilSpokelse,
     alleArkNavn,
     medAlleSpokelserFestet: medHele,
     medAlleSpokelserFestetAsync: async (fn) => (kf.value ? kf.value.medHeleArketAsync(fn) : fn()),

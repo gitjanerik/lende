@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { Vector3, Spherical } from 'three'
+import { Spherical } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 // Himmelvippen — regelen som gjør at man kan se OPP i 3D.
 //

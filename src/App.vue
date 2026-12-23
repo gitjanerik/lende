@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { RouterView } from 'vue-router'
-import { updateAvailable, applyUpdate, buildBusy, updateDeferred } from './lib/swUpdate.js'
+import { updateAvailable, applyUpdate, updateDeferred } from './lib/swUpdate.js'
 import { usePwaInstall } from './composables/usePwaInstall.js'
 import { ryddFrittLendeArk } from './lib/mapStorage.js'
 import AppMenu from './components/AppMenu.vue'

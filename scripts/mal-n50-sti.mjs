@@ -57,7 +57,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
-import { forenkleLinje, kodeFlis, delPaaFliser, lengdeM, flisNokkel } from '../src/lib/n50StiPakke.js'
+import { forenkleLinje, kodeFlis, delPaaFliser, lengdeM } from '../src/lib/n50StiPakke.js'
 import { navnevarianter } from './geonorgeNavn.mjs'
 export { navnevarianter }
 

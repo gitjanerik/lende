@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { DOMParser } from 'linkedom'
 import { lesNavnIFlis, lesSpokelsesNavn } from './kartNavn.js'
 
-const FLIS = `<svg xmlns="http://www.w3.org/2000/svg" x="8000" y="-8000" width="8000" height="8000">
+const FLIS = `<svg xmlns="http://www.w3.org/2000/svg" data-nabo="" x="8000" y="-8000" width="8000" height="8000">
   <g transform="translate(10, 20)"><text data-label="vann-navn" x="100" y="200">Langvatnet</text></g>
 </svg>`
 
 function rot(innhold) {
   return new DOMParser().parseFromString(
-    `<svg xmlns="http://www.w3.org/2000/svg"><g id="ghost-tiles">${innhold}</g></svg>`, 'image/svg+xml',
+    `<svg xmlns="http://www.w3.org/2000/svg">${innhold}</svg>`, 'image/svg+xml',
   ).documentElement
 }
 
@@ -21,7 +21,7 @@ describe('lesNavnIFlis (v8.0.6)', () => {
   it('gir samme posisjon som en festet flis', () => {
     const svg = rot(FLIS)
     const festet = lesSpokelsesNavn(svg)[0]
-    const flis = svg.querySelector('#ghost-tiles > svg')
+    const flis = svg.querySelector('svg[data-nabo]')
     const løs = lesNavnIFlis(flis, svg)[0]
     expect([løs.x, løs.y]).toEqual([festet.x, festet.y])
   })

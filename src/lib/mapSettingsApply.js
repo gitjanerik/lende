@@ -202,8 +202,7 @@ export function resolveVisibleLayers(settings = {}, catalog = isomCatalogDefault
 }
 
 /**
- * Bygg CSS-en som realiserer innstillingene. Skjulte lag får display:none
- * (også spøkelses-fliser via data-ghost-layer, som i applyLayerVisibility);
+ * Bygg CSS-en som realiserer innstillingene. Skjulte lag får display:none;
  * 'navn' av skjuler i tillegg tall-labels inne i andre lag (kontur-tall,
  * vann-moh) — samme spesialtilfelle som drawer-en. 'dybde' på tvinger frem de
  * skjulte detalj-lagene (dybdepunkt/dybdekurve har inline display:none fra
@@ -234,9 +233,7 @@ export function buildSettingsCss(rawSettings = {}) {
 
   for (const l of LAYERS) {
     if (visible.has(l.key)) continue
-    rules.push(
-      `.isom-map [data-layer="${l.key}"], .isom-map [data-ghost-layer="${l.key}"] { display: none !important; }`,
-    )
+    rules.push(`.isom-map [data-layer="${l.key}"] { display: none !important; }`)
   }
   if (!visible.has('navn')) {
     rules.push('.isom-map [data-label]:not([data-label="stedsnavn"]) { display: none !important; }')

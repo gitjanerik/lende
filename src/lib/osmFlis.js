@@ -212,10 +212,6 @@ export function elementBbox(el) {
   return s === Infinity ? null : { south: s, north: n, west: w, east: e }
 }
 
-export function bboxOverlapper(a, b) {
-  return a.south <= b.north && a.north >= b.south && a.west <= b.east && a.east >= b.west
-}
-
 /** Id-ene til de delte elementene flisene peker på, uten duplikater. */
 export function delteIder(fliser) {
   return [...new Set(fliser.flatMap(f => f?.delte ?? []))]

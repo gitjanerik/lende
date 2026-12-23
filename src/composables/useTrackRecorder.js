@@ -48,7 +48,6 @@ export function useTrackRecorder(mapId, userPos) {
   const wakeLockActive = ref(false)
   let activeTrackId = null
   let autoSaveTimer = null
-  let lastSavedAt = 0
   let wakeLockSentinel = null
   let visibilityListenerAttached = false
 
@@ -119,7 +118,6 @@ export function useTrackRecorder(mapId, userPos) {
     if (!entry) return
     entry.tracks = JSON.parse(JSON.stringify(tracks.value))
     await saveMap(entry)
-    lastSavedAt = Date.now()
   }
 
   function startRecording() {

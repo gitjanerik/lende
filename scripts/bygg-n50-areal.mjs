@@ -47,7 +47,7 @@
 //                                        [--toleranse 4] [--minareal 2500] [--mal]
 //        node scripts/bygg-n50-areal.mjs [--fylke 33] --typer elv
 
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, statSync, statfsSync, createReadStream, readdirSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, statfsSync, createReadStream, readdirSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'

@@ -5,7 +5,6 @@ import {
 import { FORMASJONER, STJERNER } from './stjerner.js'
 
 const STED = { lat: 61.2, lon: 8.4 }
-const GRAD = Math.PI / 180
 // Vinternatt: Orion, Tvillingene og Kjøresvennen er oppe, Løven er på vei.
 const VINTER = new Date('2026-01-15T21:00:00Z')
 const SOMMER = new Date('2026-07-15T23:00:00Z')

@@ -452,10 +452,6 @@ async function tryFormat(endpoint, baseParams, typeName, outputFormat, opts) {
 // GML/WFS namespaces. Geonorge bruker GML 3.2.1.
 const WFS_NS = 'http://www.opengis.net/wfs/2.0'
 const GML_NS = 'http://www.opengis.net/gml/3.2'
-// SOSI/Dybdedata-feature namespace. Verifisert fra GetCapabilities:
-// xmlns:app="http://skjema.geonorge.no/SOSI/produktspesifikasjon/Dybdedata/20201001"
-const APP_NS_PREFIX = 'http://skjema.geonorge.no/SOSI/produktspesifikasjon/'
-
 const GEOMETRY_TYPES = ['Point', 'LineString', 'Polygon', 'MultiSurface', 'MultiCurve']
 
 function parseGmlFeatures(xml, typeName) {

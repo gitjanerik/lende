@@ -1928,18 +1928,18 @@ function branchLabel(opt, i) {
         <!-- Kryss: rett fram vinner om brukeren ikke gjør noe. Med krysspause
              på står turen stille her til man velger gren eller trykker play.
              `self-start w-fit` holder boksen så smal som innholdet — full bredde
-             la et grønt teppe over kartet for to korte knapper. -->
+             la et teppe over kartet for to korte knapper. -->
         <div v-if="walking && junction"
-             class="on-aksent self-start w-fit max-w-full rounded-md bg-aksent-700 text-on-aksent
+             class="self-start w-fit max-w-full rounded-md bg-black/75 backdrop-blur text-white/90
                     text-[0.6875rem] shadow-lg px-3 py-2">
-          <div class="text-[0.5625rem] uppercase tracking-wide text-aksent-100/90 mb-1">
+          <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 mb-1">
             {{ !playing ? 'Kryss — velg vei, eller ▶ for rett fram' : 'Kryss — fortsetter rett fram' }}
           </div>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="(opt, i) in junction.options" :key="opt.nodeId"
                     @click="chooseBranch(opt.nodeId)"
                     class="rounded px-2 py-1 text-[0.6875rem] font-medium active:scale-95"
-                    :class="opt.nodeId === junction.chosenNodeId ? 'bg-on-aksent text-white' : 'bg-ink/15'">
+                    :class="opt.nodeId === junction.chosenNodeId ? 'bg-aksent-500 text-on-aksent' : 'bg-white/15'">
               {{ branchLabel(opt, i) }}
             </button>
           </div>

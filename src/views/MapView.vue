@@ -65,9 +65,6 @@ import { useMapSizePreference, effectiveEquidistanceForWidthKm, aspectForFormat,
 import { useLodTuning } from '../composables/useLodTuning.js'
 import { useLabelFonts } from '../composables/useLabelFonts.js'
 import { useLabelDensity } from '../composables/useLabelDensity.js'
-import { useStrokeTuning } from '../composables/useStrokeTuning.js'
-import { useTrailColors } from '../composables/useTrailColors.js'
-import { useReliefSettings } from '../composables/useReliefSettings.js'
 import { useHeritageLayers } from '../composables/useHeritageLayers.js'
 import { useHydroStations } from '../composables/useHydroStations.js'
 import { useMapExtend } from '../composables/useMapExtend.js'
@@ -96,9 +93,6 @@ import { useMapTheme } from '../composables/useMapTheme.js'
 import { useMapHighlight, publiserMerkeKlar } from '../composables/useMapHighlight.js'
 import { loadNasjonalparker, parksForBbox, samePark } from '../lib/nasjonalparkData.js'
 import { useMapLoadPipeline } from '../composables/useMapLoadPipeline.js'
-import { buildStrokeOverrideCss } from '../lib/strokeOverrides.js'
-import { buildTrailColorCss, normalizeHex } from '../lib/trailColors.js'
-import { DEFAULT_VISIBLE_LAYER_KEYS } from '../lib/mapLayerCatalog.js'
 import { listThemes, erMorktTema } from '../lib/mapSettingsApply.js'
 import { SNARVEI_REKKEFOLGE_KEY, STANDARD_REKKEFOLGE, normaliserRekkefolge,
          flettSynligRekkefolge, snarveierIRekkefolge } from '../lib/snarveier.js'
@@ -141,7 +135,7 @@ import ContextMenuSheet from '../components/context-menu/ContextMenuSheet.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
 import { useLendeChat } from '../composables/useLendeChat.js'
 import { hasAiToken } from '../lib/lendeAi.js'
-import { isomCatalog, buildPointSymbolDef } from '../lib/symbolizer.js'
+import { isomCatalog } from '../lib/symbolizer.js'
 import { formatDenom } from '../lib/mapColophon.js'
 import { kartSkive, kartBlekk } from '../lib/kartFlate.js'
 import { useUiTheme } from '../composables/useUiTheme.js'
@@ -162,16 +156,10 @@ import { gmapsUrl } from '../lib/externalMapLinks.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useFloatAboveSheets } from '../composables/useFloatAboveSheets.js'
 import { fetchKulturminneById } from '../lib/kulturminneFetcher.js'
-import { polylineToPath } from '../lib/pathUtils.js'
 import { sampleElevation } from '../lib/demSampling.js'
 import { findNearestPlace, stedsmerkerForChat } from '../lib/mapContext.js'
 import { routeProgress } from '../lib/routeProgress.js'
 import { cacheGet, cacheSet, kulturminneIdKey, TTL } from '../lib/protectedAreaCache.js'
-import {
-  STEDSMERKE_KEY_TIMES, STEDSMERKE_DUR, STEDSMERKE_SHADOW_OPACITY,
-  PIN_SCALE_VALUES, SHADOW_SCALE_VALUES,
-  pinTranslateValues, randomBegin, pinPath,
-} from '../lib/stedsmerkeAnimation.js'
 import { useNettStatus } from '../composables/useNettStatus.js'
 import { beregnMaalestokk } from '../lib/maalestokk.js'
 
@@ -1165,10 +1153,10 @@ const {
 } = useLodTuning()
 // Brukervalgbart font-par for kart-navn (Innstillinger-fanen). Settes som
 // --land-font / --water-font på SVG-host-en → live bytte uten re-render.
-const { fontPairId, landFont, waterFont, FONT_PAIRS } = useLabelFonts()
+const { fontPairId, landFont, waterFont } = useLabelFonts()
 // Navnetetthet (rutenett-kvote for tetthets-budsjettet) — brukervalg i Innstillinger.
 // applyToAll PÅ = global tetthet; AV = per-kart-overstyring for kartet du ser på.
-const { densityId, applyToAll: densityApplyToAll, cellPx: nameCellPx, K: nameK, DENSITY_PRESETS, setCurrentMap: setDensityMap } = useLabelDensity()
+const { densityId, applyToAll: densityApplyToAll, cellPx: nameCellPx, K: nameK, setCurrentMap: setDensityMap } = useLabelDensity()
 // Gjeldende zoom-trinn (debug-indikator i Utvikler-fanen).
 const zoomTier = computed(() => {
   const s = scale.value || 1
@@ -1201,12 +1189,12 @@ const {
   bindKartId,
   strokeStepIndex, reliefStepIndex, strokeScale, reliefOpacity,
   labelScaleSlider, userLabelScale, labelScalePct,
-  LABEL_SCALE_MIN, LABEL_SCALE_MAX, STROKE_STEPS, RELIEF_STEPS, RELIEF_BANDS,
-  FRESH_RELIEF_MIN_IDX, RELIEF_LS_KEY, RELIEF_DEFAULT_IDX,
-  knobHint, flashKnobHint,
+  LABEL_SCALE_MIN, LABEL_SCALE_MAX, STROKE_STEPS, RELIEF_STEPS,
+  FRESH_RELIEF_MIN_IDX,
+  knobHint,
   reliefEnabled, reliefMode, reliefActive, reliefAutoOff,
-  globalReliefEnabled, globalReliefMode, clearReliefAutoOff,
-  strokeTuning, strokeEffective, trailColors, trailColorsEffective,
+  globalReliefEnabled, clearReliefAutoOff,
+  strokeTuning, strokeEffective, trailColors,
   trailColorSwatches,
   strokePanelSaveDefault, strokePanelReset,
   reliefPanelSaveDefault, reliefPanelReset,
@@ -1413,13 +1401,12 @@ const sti = useStifinner({
 // Settes ved setupHostSvg: har kartet routbare sti-/vei-lag? Styrer om
 // «Naviger hit» vises.
 const mapHasTrails = ref(false)
-const showSymbolPalette = ref(false)
 // Søk i kartet (treff, highlight-ring, sentrering) bor i useKartSok.js.
 // panToSettled der løser mobil-tastatur-resizen; les kommentaren i fila før du
 // endrer sentreringen. Det GLOBALE stedssøket blir her nede — å velge et
 // globalt treff bygger et nytt kart, og det er bygge-domenet.
 const {
-  mapSearch, searchQuery, searchResults, searchIndex, arkIndex,
+  mapSearch, searchQuery, searchResults, searchIndex,
   searchOpen, highlightedFeature, sokTips, sokTipsAlle,
   openSearch, closeSearch, clearHighlight,
   panToSettled, stopPanSettle, selectSearchResult,
@@ -1705,7 +1692,7 @@ watch(storedDem, (dem) => { if (dem) flate.kf.value?.settDem(mapId.value, dem) }
 // Naboflisene i arket — useArkFliser.
 const {
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, mosaikkStats,
-  renderGhostTiles, leggTilSpokelse,
+  renderGhostTiles,
   medAlleSpokelserFestet, medAlleSpokelserFestetAsync, alleArkNavn, teardownGhostTiles,
 } = useArkFliser({
   kf: flate.kf, meta, mapId, isAlive: () => componentAlive, maxTiles,
@@ -2071,11 +2058,11 @@ watch(storedDem, (dem) => {
 // Mosaikk + manuell utvidelse — flyttet til useMapExtend; watchene blir her.
 const {
   buildingOnTheFly, buildingProgress, byggerFlisRetning, avbrytUtvidelse, autoMapToast, currentMapIsAuto,
-  drawerCoversCanvas, extendZonesVisible, activatableTile, mosaicGapCount,
+  extendZonesVisible, mosaicGapCount,
   edgeHandles, hoveredDir, previewExtend, clearExtendPreview, avslorHandtak,
   showAutoMapToast,
-  visibleCenterSvg, clientToSvg, svgToClient, scheduleActivatableCheck, autoMapModeBusy,
-  autoMapBuildOpts, promoteTile, extendMap, armAutoMap,
+  visibleCenterSvg, clientToSvg, svgToClient, scheduleActivatableCheck,
+  extendMap,
   extendZonesBounds, arkRutenett, teardownMapExtend,
   refreshMosaicGaps, repairMosaicGaps,
   firkantAntall, firkantNokkel, gjorArketFirkantet,
@@ -2216,10 +2203,10 @@ const proximityPanelOpen = ref(false)
 const {
   contextMenuOpen, contextMenuPoint, contextMenuInfo,
   lakeQuery, verneQuery, naturtypeQuery, placeWikiCard, vaerQuery, expandedRedCat,
-  clearLongPress, clientToSvgPoint, openContextMenuAt, closeContextMenu,
+  closeContextMenu,
   onPointerDownLongPress, onPointerMoveLongPress, onPointerUpLongPress,
   onContextMenuEvent,
-  pointOnFreshwater, pointOnWater, findWaterFeatureAtPoint,
+  pointOnWater,
   sourceLabel, naturtypeVerdiClass, formatVernedato, formatCount,
   redListCats, redListGroups, toggleRedCat, formatAreaKm2, formatVolum,
   contextActionState, flashContextAction,
@@ -2233,7 +2220,6 @@ const {
 // kontekstmenyens punkt-info, som deklareres rett over. Se useKartDeling.js.
 const {
   shareInfo, shareState,
-  buildShareUrl, performShare,
   onShareMap, onShareMapWithPlace, onShareMapWithContextPlace, onShareRoundTrip,
 } = useKartDeling({
   meta, mapTitle,
@@ -2465,7 +2451,11 @@ function onSelectRoute(idx) {
 // som alt ligger fritt, flytter ingenting.
 const RUTE_LUFT_PX = 28
 const RUTE_BUNN_PX = 96
-function visHeleRuta() {
+// `fyll`: legg ruta på nytt også når den alt ligger fritt, og zoom INN til
+// den fyller flata — men aldri forbi skalaen brukeren selv sto på da
+// forslagene kom (`ruteTak`). Brukt når panelet legges sammen.
+let ruteTak = null, ruteRort = false
+function visHeleRuta({ fyll = false } = {}) {
   const m = meta.value, el = wrapperRef.value
   // ALLE forslagene, ikke bare det valgte: et alternativ som går nord for
   // startpunktet lå ellers bak panelet man velger det fra.
@@ -2483,9 +2473,10 @@ function visHeleRuta() {
     return !!p && p.x >= wr.left + RUTE_LUFT_PX && p.x <= wr.right - RUTE_LUFT_PX
       && p.y >= wr.top + topp && p.y <= wr.bottom - RUTE_BUNN_PX
   })
-  if (inne) return
+  if (inne && !fyll) return
   const u = ruteUtsnitt({
-    koord, rotDeg: rotation.value, friW, friH, skala: scale.value,
+    koord, rotDeg: rotation.value, friW, friH,
+    skala: fyll ? Math.max(scale.value, ruteTak ?? 0) : scale.value,
     fit: Math.min(wr.width / m.widthM, wr.height / m.heightM),
   })
   if (!u) return
@@ -2522,11 +2513,21 @@ function startRuteVakt() {
 watch(() => [sti.mode.value, sti.routes.value], ([modus, ruter], [forrigeModus, forrigeRuter] = []) => {
   if (modus !== 'showing' || !ruter?.length) { stoppRuteVakt(); return }
   if (forrigeModus === 'showing' && forrigeRuter === ruter) return
+  ruteTak = scale.value
+  ruteRort = false
   // Panelet må ha fått sin endelige høyde før den frie flata kan måles.
   nextTick(() => requestAnimationFrame(() => { visHeleRuta(); startRuteVakt() }))
 })
-watch(isGesturing, (g) => { if (g) stoppRuteVakt() })
+watch(isGesturing, (g) => { if (g) { ruteRort = true; stoppRuteVakt() } })
 onUnmounted(stoppRuteVakt)
+// Rutevalgene lagt sammen til en pille (eller slått opp igjen): den frie flata
+// har endret seg, så ruta legges på nytt — sammenlagt får den hele flata.
+// Har brukeren selv tatt i kartet siden forslagene kom, står utsnittet.
+function onStiMinimert(minimert) {
+  stoppRuteVakt()
+  if (ruteRort) return
+  nextTick(() => requestAnimationFrame(() => visHeleRuta({ fyll: minimert })))
+}
 // «+ Via» → gå til via-plukk (gult sikte). Bekreft via = skjermsenteret.
 function onBeginAddVia() {
   sti.beginAddVia()
@@ -3388,7 +3389,6 @@ const temaBytte = useTemaBytte({
     applyLayerVisibility: () => applyLayerVisibility(),
   },
 })
-const { applyDiagnoseMode } = temaBytte
 const applyTheme = () => { temaBytte.applyTheme(); flate.kf.value?.settTema(currentTheme.value) }
 watch(currentTheme, (t) => flate.kf.value?.settTema(t), { flush: 'post' })
 
@@ -3407,7 +3407,7 @@ const { loadMap, retryMapDetails } = useMapLoadPipeline({
   renderMeasure, renderProximityTarget, refreshAutoTileCount,
   computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
   annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
-  detachedDetailLayers, showAutoMapToast, armAutoMap,
+  detachedDetailLayers, showAutoMapToast,
   reliefStepIndex, FRESH_RELIEF_MIN_IDX,
   monterArk,
   lesSvg: () => flate.lesedok.value,
@@ -3957,6 +3957,7 @@ onUnmounted(() => {
       @clear-highlight="clearHighlight"
       @stop-measure="stopMeasure"
       @select-route="onSelectRoute"
+      @sti-minimert="onStiMinimert"
       @remove-via="onRemoveVia"
       @begin-add-via="onBeginAddVia"
       @cancel-stifinner="onCancelStifinner"

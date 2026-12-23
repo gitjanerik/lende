@@ -3,7 +3,7 @@ import {
   geocodePlace, geocodeKartverket, searchPlaces,
   normalizeNominatim, normalizeKartverket,
   shortNameFor, nearestPlaceLabel, reverseGeocode,
-  kvalifiserTvetydige, grupperEtterEtikett, stedsnavnKandidater,
+  kvalifiserTvetydige, stedsnavnKandidater,
 } from './geocode.js'
 
 const sample = {

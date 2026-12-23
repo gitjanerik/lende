@@ -16,7 +16,7 @@ export { readPeakLabel }
  * `index` er AKTIV FLIS, lest fra kartfila (kartflatas lesedokument) og ikke
  * fra DOM-en: bare utsnittet står montert.
  *
- * `naboIndex` er ARKETS ØVRIGE FLISER, bygget av navnelabelene i `#ghost-tiles`
+ * `naboIndex` er ARKETS ØVRIGE FLISER, bygget av navnelabelene i naboflisene
  * (se lib/kartNavn.lesSpokelsesNavn). Oppføringene har `el: null` — de skal
  * ALDRI havne i en DOM-toggling. `arkIndex` er de to flettet, og det er den
  * SØKET filtrerer mot. LOD-en ser den aldri.
@@ -490,11 +490,6 @@ export function buildSearchIndex(svgEl) {
 
   // 1) Tekst-labels — alle som har data-label og ikke er rene tall.
   for (const t of svgEl.querySelectorAll('text[data-label]')) {
-    // Spøkelses-/utvidelses-fliser (#ghost-tiles) hører til NABO-indeksen, ikke
-    // denne. Den her er også navn-LOD-ens tetthets-budsjett, og et nestet
-    // spøkelses-<svg> med x/y-offset er ikke noe declutter-matematikken kan
-    // måle. Se buildNaboSearchIndex.
-    if (t.closest('#ghost-tiles')) continue
     const kind = t.getAttribute('data-label') ?? ''
     if (!kind || SKIP_LABELS.has(kind)) continue
     // Topper håndteres i et dedikert pass under — de trenger høyden (moh)
@@ -612,7 +607,6 @@ export function buildSearchIndex(svgEl) {
   //    readPeakLabel.
   const peakRecs = new Map()   // <g> → { g, name, ele, nameEl }
   for (const t of svgEl.querySelectorAll('text[data-label="peak"], text[data-label="peak-ele"]')) {
-    if (t.closest('#ghost-tiles')) continue   // spøkelses-topper: se buildNaboSearchIndex
     const g = t.parentElement
     if (!g) continue
     let rec = peakRecs.get(g)
@@ -762,9 +756,8 @@ export function buildLagSearchIndex(svgEl, parker = [], meta = null, verneomrade
   }
   // Med `bakt` står flisene som nestede <svg> under rota: aktiv flis leses da
   // av det hele dokumentet, og rota gir bare lagene som er tegnet oppå arket.
-  const kilder = bakt
-    ? [[svgEl, (g) => g.parentElement?.closest('svg') === svgEl], [bakt, () => true]]
-    : [[svgEl, (g) => !g.closest('#ghost-tiles')]]
+  const eget = (g) => g.parentElement?.closest('svg') === svgEl
+  const kilder = bakt ? [[svgEl, eget], [bakt, () => true]] : [[svgEl, eget]]
   const marker = (sel, navnFor, label, kategori) => {
     for (const [rot, med] of kilder) {
       for (const g of rot?.querySelectorAll?.(sel) ?? []) {

@@ -227,7 +227,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import SnarveiIkon from './SnarveiIkon.vue'
 import {
-  antallKolonner, antallRader, passSkala, SNARVEI_MIN_H, SNARVEI_NIVAER, draSpenn,
+  antallKolonner, passSkala, SNARVEI_MIN_H, SNARVEI_NIVAER, draSpenn,
   gitterIndeks, gitterForskyvning, flyttSnarvei,
 } from '../lib/snarveier.js'
 import { pickSnapTarget } from '../composables/useDraggableDrawer.js'
@@ -405,7 +405,6 @@ const maalTvang = ref(null)
 const draNaa = computed(() => maalTvang.value ?? dra.value)
 
 const apen = computed(() => dra.value > 0.5)
-const rader = computed(() => antallRader(props.snarveier.length, kolonner.value))
 const hoydeSpenn = computed(() => Math.max(0, hApen.value - hLukket.value))
 
 // De to halvdelene av draget, hver klemt til [0, 1]: den første avdekker

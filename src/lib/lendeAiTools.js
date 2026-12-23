@@ -487,8 +487,6 @@ async function kartInnholdFor(id, kart) {
   return res
 }
 
-export function _nullstillInnholdCache() { innholdCache.clear() }
-
 function medAvstand({ o, avstandM, retning }) {
   return { ...kort(o), avstandM: Math.round(avstandM), ...(retning ? { retning } : {}) }
 }

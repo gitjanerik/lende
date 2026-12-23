@@ -22,7 +22,7 @@
 // ── Hele arket, ikke bare midtflisa (v5.19.x) ───────────────────────────────
 // Brukeren bygger ut arket bare ved å panorere, og et søk som stoppet ved aktiv
 // flis fant ikke stedet de nettopp så på skjermen. Den øvrige indeksen bygges
-// derfor av navnelabelene i `#ghost-tiles` (useMapSearch.rebuildNabo).
+// derfor av navnelabelene i naboflisene (useMapSearch.rebuildNabo).
 //
 // FRA v6.5.81 SIER LISTA IKKE HVILKEN FLIS ET TREFF LIGGER I. Merkelappen «i
 // naboflis» sto på hver eneste rad i et utbygd ark og forklarte kartets indre

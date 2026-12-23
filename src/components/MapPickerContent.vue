@@ -397,8 +397,6 @@ const { activeIndex: searchActiveIndex, onKeydown: onSearchKeydown } = useSearch
   optionId: (i) => `mappicker-opt-${i}`,
 })
 
-const bbox = computed(() => bboxFromCenter(center.value.lat, center.value.lon, halfKm.value, effectiveAspect.value))
-
 const sizeKm = computed(() => (halfKm.value * 2).toFixed(1))
 // Høyde i km (N/S-strekk) for label-en — bredde × høyde, ikke kvadrat lenger.
 const sizeHeightKm = computed(() => (halfKm.value * 2 * effectiveAspect.value).toFixed(1))
