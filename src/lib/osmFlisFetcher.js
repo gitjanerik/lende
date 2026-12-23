@@ -30,12 +30,12 @@ export function nullstillOsmManifest() { manifestLover = null; manifestHentet = 
 // Uten nett (eller med proxyen nede) leses forrige manifest fra cachen: flisene
 // det peker på ligger der under samme nøkkel, så et utsnitt som er varmet kan
 // fortsatt bygges. Et manifest i feil versjon er ikke en nettfeil og kastes.
-async function hentManifestFraNett(base, signal) {
+async function hentManifestFraNett(base, signal, hent) {
   const url = `${base}/manifest.json`
   const cache = await aapneCache()
   let res
   try {
-    res = await fetch(url, { signal, cache: 'no-cache' })
+    res = await hent(url, { signal, cache: 'no-cache' })
   } catch (e) {
     if (signal?.aborted) throw e
     res = null
@@ -51,10 +51,10 @@ async function hentManifestFraNett(base, signal) {
   return m
 }
 
-async function hentManifest(base, signal) {
+async function hentManifest(base, signal, hent = fetch) {
   if (manifestLover && Date.now() - manifestHentet < MANIFEST_MAKS_ALDER_MS) return manifestLover
   manifestHentet = Date.now()
-  manifestLover = hentManifestFraNett(base, signal)
+  manifestLover = hentManifestFraNett(base, signal, hent)
   manifestLover.catch(() => { manifestLover = null })
   return manifestLover
 }
@@ -77,10 +77,10 @@ async function aapneCache() {
 
 // Cache-first på nøklet URL. Gamle utgaver av SAMME fil ryddes når en ny lagres,
 // ellers ville hver månedsbake lagt et nytt sett ved siden av det gamle.
-async function hentFil(url, { signal, cache }) {
+async function hentFil(url, { signal, cache, hent }) {
   const hit = cache && await cache.match(url).catch(() => null)
   if (hit) return hit
-  const res = await fetch(url, { signal })
+  const res = await hent(url, { signal })
   if (res.ok && cache) {
     const sti = new URL(url).pathname
     cache.put(url, res.clone()).then(() => cache.keys()).then(nokler => Promise.all(
@@ -107,11 +107,11 @@ function ventMedAvbrudd(lover, signal) {
 }
 
 /** Filas bytes, eller null når den ikke finnes (404). */
-function hentBytes(url, sti, { signal, cache }) {
+function hentBytes(url, sti, { signal, cache, hent }) {
   let lover = underveis.get(url)
   if (!lover) {
     lover = (async () => {
-      const res = await hentFil(url, { signal, cache })
+      const res = await hentFil(url, { signal, cache, hent })
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`OSM-flis ${sti}: HTTP ${res.status}`)
       return new Uint8Array(await res.arrayBuffer())
@@ -125,13 +125,16 @@ function hentBytes(url, sti, { signal, cache }) {
 /**
  * OSM for bboksen fra flisene, i Overpass-form. `meta` sier hvor svaret kom
  * fra og hvor gammelt det er.
+ *
+ * `hent` bytter ut `fetch`. MCP-Workeren sender service-bindingen til
+ * lende-proxy: et vanlig `fetch` fra én workers.dev-Worker til en annen gir 404.
  */
-export async function hentOsmFraFliser(bbox, { signal, base = OSM_FLIS_URL } = {}) {
-  const manifest = await hentManifest(base, signal)
+export async function hentOsmFraFliser(bbox, { signal, base = OSM_FLIS_URL, hent = fetch } = {}) {
+  const manifest = await hentManifest(base, signal, hent)
   const nokkel = encodeURIComponent(manifest.osmTid ?? manifest.bakt)
   const cache = await aapneCache()
   const les = async (sti) => {
-    const buf = await hentBytes(`${base}/${sti}?t=${nokkel}`, sti, { signal, cache })
+    const buf = await hentBytes(`${base}/${sti}?t=${nokkel}`, sti, { signal, cache, hent })
     return buf && lesJson(buf)
   }
   const fliser = await Promise.all(flisNoklerForBbox(bbox).map(k => les(`${k}.json.gz`)))

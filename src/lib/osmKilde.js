@@ -22,11 +22,11 @@ function medFrist(signal, ms) {
   return AbortSignal.any?.([signal, tid]) ?? signal
 }
 
-export async function fetchOsm(bbox, { signal, onProgress, kilde = 'auto', flisBase } = {}) {
+export async function fetchOsm(bbox, { signal, onProgress, kilde = 'auto', flisBase, flisHent } = {}) {
   if (kilde === 'overpass') return merk(await fetchOverpass(bbox, { signal, onProgress }), 'overpass')
   try {
     onProgress?.('Henter kartdata …')
-    return await hentOsm(bbox, { signal: medFrist(signal, FLIS_FRIST_MS), base: flisBase })
+    return await hentOsm(bbox, { signal: medFrist(signal, FLIS_FRIST_MS), base: flisBase, hent: flisHent })
   } catch (e) {
     if (kilde === 'fliser' || signal?.aborted) throw e
     const flisFeil = String(e?.message ?? e)

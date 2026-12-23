@@ -59,7 +59,9 @@ function spor(type, data, signal) {
 }
 
 /** Som `hentOsmFraFliser`, men parsingen og sammenslåingen går i workeren. */
-export async function hentOsm(bbox, { signal, base = OSM_FLIS_URL } = {}) {
+export async function hentOsm(bbox, { signal, base = OSM_FLIS_URL, hent } = {}) {
+  // En egen `hent` kan ikke sendes til en worker, og den som har en er selv en.
+  if (hent) return hentOsmFraFliser(bbox, { signal, base, hent })
   const p = spor('hent', { bbox, base }, signal)
   if (!p) return hentOsmFraFliser(bbox, { signal, base })
   try {
