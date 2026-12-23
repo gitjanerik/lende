@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { LOD_DEFAULTS } from '../../composables/useLodTuning.js'
 import { APP_VERSION } from '../../version.js'
+import { lesMaaling, nullstillMaaling, maalingTekst } from '../../lib/autoflisMaaling.js'
 
 const appVersion = APP_VERSION
 
@@ -41,6 +42,10 @@ const props = defineProps({
 // tingen å prøve å skru av for å vite om det er stedsnavnene som koster.
 // Budsjettet slår seg av selv når det MÅLER at det ikke går; denne bryteren er
 // for å sammenlikne før man tror på tallet.
+const autoflis = ref(lesMaaling())
+const autoflisTekst = computed(() => maalingTekst(autoflis.value))
+function nullstillAutoflis() { autoflis.value = nullstillMaaling() }
+
 const MYKROT_KEY = 'lende-myk-rotasjon'
 const mykRotAv = ref((() => {
   try { return localStorage.getItem(MYKROT_KEY) === '0' } catch { return false }
@@ -158,6 +163,15 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
     <div class="flex items-baseline justify-between gap-2 mb-2 px-1">
       <span class="text-ink-4 text-[11px]">Auto-fliser i cache</span>
       <span class="text-ink-3 text-[11px] tabular-nums">{{ autoTileCount }} / {{ maxTiles }}</span>
+    </div>
+    <!-- Feltmåling før autofliser (v10.1.0): hvor ofte regelen bak
+         nabo-varmingen peker på en flis som siden bestilles med en pil. -->
+    <div v-if="autoflisTekst" class="flex items-baseline justify-between gap-2 mb-2 px-1">
+      <span class="text-ink-4 text-[11px]">Autoflis-regelen</span>
+      <span class="text-ink-3 text-[11px] tabular-nums">
+        {{ autoflisTekst }}
+        <button type="button" class="underline ml-1" @click="nullstillAutoflis">nullstill</button>
+      </span>
     </div>
     <!-- Arkets nabofliser: modellert = de lagrede flisene på arkets gitter,
          noder og festet = de som står i kartflata. -->

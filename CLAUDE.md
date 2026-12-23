@@ -3140,6 +3140,10 @@ avløste (`usePinchZoom`, `usePanGrenser`, `useGestPerf`, `useNavnLod`,
 avsnitt i denne fila som navngir dem beskriver begrunnelser, ikke filer.
 **Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
 av eieren, des. 2026 — se «Etter v10» i planen). Ikke før.
+**Lab-målingene er tatt i v10.0.2** (`npm run probe:autofliser`, tabellen i
+planen): en flis i indeksen koster 11–22 MB minne og 4,5–6 MB lagring. Det som
+utløser et bygg telles i felt (`lib/autoflisMaaling.js`, Utvikler-fana): les
+tallene der før regelen får bygge noe.
 **Porten er `npm run royk:kartflate`** (`scripts/royk-kartflate.mjs`, i
 `royktest.yml`): ni fliser i appen med ekte berøring (CDP), og den måler noder
 i DOM-en og skrivinger per bilde — ikke millisekunder, som er en påstand om
