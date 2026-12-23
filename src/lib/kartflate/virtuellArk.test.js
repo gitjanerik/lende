@@ -207,6 +207,24 @@ describe('VirtuellArk', () => {
     expect(rot.querySelector('[data-layer="skog"]').hasAttribute('style')).toBe(false)
   })
 
+  // Det som leser HELE arket (3D, eksport) skal finne det den gamle flata
+  // hadde i DOM-en: alt, med det avslåtte skjult — ikke borte.
+  it('monterer også avslåtte lag og navn med `helt`, skjult, og slipper dem igjen', () => {
+    const { a, rot } = ark(`
+      <g data-layer="sti"><path d="M0,0L9,9"/></g>
+      <g data-layer="skog"><path id="teig" d="M0,0L9,9"/></g>
+      <g data-layer="vann"><text id="tall" x="5" y="5" data-label="vann-navn">Vatnet</text></g>`)
+    a.settLag(new Set(['sti', 'vann']), ['sti', 'skog', 'vann', 'navn'])
+    expect(a.oppdater({ indre: HELE }).montert).toBe(1)
+    expect(a.oppdater({ indre: HELE, helt: true }).montert).toBe(3)
+    expect(rot.querySelector('#teig').closest('[data-layer]').getAttribute('style')).toBe('display:none')
+    expect(rot.querySelector('#tall').getAttribute('style')).toBe('display:none')
+    const navn = [...a.montert].find((b) => b.el.id === 'tall')
+    a.slippHelt()
+    expect(a.oppdater({ indre: HELE }).montert).toBe(1)
+    expect(navn.el.hasAttribute('style')).toBe(false)
+  })
+
   it('lar navnevelgeren avgjøre: løse navn tas ut, navn i en symbolgruppe skjules med klasse', () => {
     const { a, rot } = ark(`<g data-layer="navn">
       <g id="topp" transform="translate(100,100)"><use href="#p"/><text data-label="peak">Blåfjell</text></g>

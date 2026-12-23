@@ -20,6 +20,7 @@ export function useHeritageLayers({
   // her kommer asynkront — fredet-laget først når brukeren slår det på — så
   // kart-lastens ene kall ville aldri sett dem (v6.5.52).
   merkStjerneminner = () => {},
+  lesSvg = null,
 }) {
   // Utfallet av brukerminne-hentingen, så UI-et kan skille «vet ikke» fra
   // «fant ingenting» fra «hentingen feilet» (v4.8.6). Før var alle tre «(0)»,
@@ -161,12 +162,15 @@ export function useHeritageLayers({
     const sym = parsed.querySelector('symbol')
     if (sym) defs.appendChild(document.importNode(sym, true))
   }
+  // Med kartflata står bare utsnittet i DOM-en: et ark med innbakte ikoner
+  // utenfor bildet ville ellers fått fallback-laget oppå dem.
+  const harInnbakte = (svg) => !!(lesSvg?.() ?? svg).querySelector('[data-kulturminne-id]')
   async function applyKulturminneFallback() {
     const svg = svgHostRef.value?.querySelector('svg')
     const m = meta.value
     if (!svg || !m || !visibleLayers.value.has('kulturminne')) return
     // Har kartet allerede brukerminne-ikoner (innbakt) eller et fallback-lag? Da ingenting.
-    if (svg.querySelector('[data-kulturminne-id]') || svg.querySelector('#km-fallback-layer')) return
+    if (harInnbakte(svg) || svg.querySelector('#km-fallback-layer')) return
     const reqId = ++kmFallbackReqId
     try {
       const bbox = m.bbox || fredetBboxFromMeta(m)
@@ -190,7 +194,7 @@ export function useHeritageLayers({
       // Tomt svar er et GYLDIG utfall: sett tallet til 0 så badgen slutter å si
       // «vet ikke». Det er forskjellen mellom «her finnes ingen» og «vi vet ikke».
       if (!data.length) { if (kulturminneStatus.value === 'ok') kulturminneCount.value = 0; return }
-      if (svg.querySelector('[data-kulturminne-id]')) return
+      if (harInnbakte(svg)) return
       ensureKulturminneSymbolDef(svg)
       const ns = 'http://www.w3.org/2000/svg'
       const g = document.createElementNS(ns, 'g')

@@ -751,8 +751,11 @@ function markorPosisjon(svgEl, g) {
  * @param {Element} svgEl aktiv flis' `<svg>`
  * @param {Array} parker   hele park-datasettet (loadNasjonalparker), med ringer
  * @param {object} meta    kartets meta (bbox, widthM, heightM, projeksjon)
+ * @param {Array} verneomrader verneområder fra Naturbase
+ * @param {Element} [bakt] aktiv flis som helt dokument, når `svgEl` bare har
+ *   utsnittet montert (kartflata)
  */
-export function buildLagSearchIndex(svgEl, parker = [], meta = null, verneomrader = []) {
+export function buildLagSearchIndex(svgEl, parker = [], meta = null, verneomrader = [], bakt = null) {
   const out = []
   // Verneområder som alt står som navn i arket (OSM) eller som nasjonalpark
   // fra datasettet, skal ikke stå to ganger.
@@ -760,12 +763,19 @@ export function buildLagSearchIndex(svgEl, parker = [], meta = null, verneomrade
   for (const t of svgEl?.querySelectorAll?.('text[data-label="naturreservat-navn"]') ?? []) {
     sett.add(foldName((t.getAttribute('data-name-full') ?? t.textContent ?? '').trim()))
   }
+  // Med `bakt` står flisene som nestede <svg> under rota: aktiv flis leses da
+  // av det hele dokumentet, og rota gir bare lagene som er tegnet oppå arket.
+  const kilder = bakt
+    ? [[svgEl, (g) => g.parentElement?.closest('svg') === svgEl], [bakt, () => true]]
+    : [[svgEl, (g) => !g.closest('#ghost-tiles')]]
   const marker = (sel, navnFor, label, kategori) => {
-    for (const g of svgEl?.querySelectorAll?.(sel) ?? []) {
-      if (g.closest('#ghost-tiles')) continue
-      const pos = markorPosisjon(svgEl, g)
-      if (!pos) continue
-      pushRaw(out, navnFor(g), kategori, pos, null, { categories: [kategori], label, idPrefix: 'lag-' })
+    for (const [rot, med] of kilder) {
+      for (const g of rot?.querySelectorAll?.(sel) ?? []) {
+        if (!med(g)) continue
+        const pos = markorPosisjon(rot, g)
+        if (!pos) continue
+        pushRaw(out, navnFor(g), kategori, pos, null, { categories: [kategori], label, idPrefix: 'lag-' })
+      }
     }
   }
   marker('[data-kulturminne-id]', g => g.getAttribute('data-tittel') || 'Kulturminne', 'Kulturminne', 'kultur')
@@ -1231,8 +1241,8 @@ export function useMapSearch({ senter } = {}) {
     return naboIndex.value.length
   }
 
-  function rebuildLag(svgEl, parker, meta, verneomrader) {
-    lagIndex.value = buildLagSearchIndex(svgEl, parker, meta, verneomrader)
+  function rebuildLag(svgEl, parker, meta, verneomrader, bakt) {
+    lagIndex.value = buildLagSearchIndex(svgEl, parker, meta, verneomrader, bakt)
     return lagIndex.value.length
   }
 

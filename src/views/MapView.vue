@@ -964,6 +964,7 @@ const {
   openFredetDetailFromEl, refreshFredetCount,
 } = useHeritageLayers({
   svgHostRef, visibleLayers, meta,
+  lesSvg: nyFlate ? () => flate.lesedok.value : null,
   merkStjerneminner: () => { stjerne.merkAlle(); provStjerneFokus() },
   // Lazy wrapper: applyUprightLabels destruktureres fra useSymbolRenderers
   // lenger nede — direkte referanse her ville truffet TDZ ved setup.
@@ -1551,6 +1552,7 @@ const {
   // bruker den til å lese navn i nabofliser som er demontert fra DOM-en.
   medAlleFliser: (fn) => medAlleSpokelserFestet(fn),
   arkNavn: (vedDel) => alleArkNavn(vedDel),
+  lesSvg: nyFlate ? () => flate.lesedok.value : null,
   // Samme grunn — useMapExtend opprettes lenger ned. Søket måler avstanden fra
   // utsnittet med den, så trefflista kan si «1,2 km» i stedet for hvilken flis
   // treffet tilfeldigvis ligger i (v6.5.81).
@@ -1618,8 +1620,11 @@ const POI_KINDS = {
 // aktiv eller grået ut. Beregnes når SVG-en er lastet (kartet endrer seg ikke
 // etterpå utenom highlight/spor-overlays).
 const poiCounts = ref({ parkering: 0, toalett: 0, holdeplass: 0 })
+// Aktiv flis som HELT ark. På den nye flata står bare utsnittet i DOM-en, så
+// det som skal telle eller lete i hele arket leser lesedokumentet.
+const heltArk = () => (nyFlate ? flate.lesedok.value : svgHostRef.value?.querySelector('svg'))
 function computePoiAvailability() {
-  const svg = svgHostRef.value?.querySelector('svg')
+  const svg = heltArk()
   const next = { parkering: 0, toalett: 0, holdeplass: 0 }
   if (svg) {
     for (const kind of Object.keys(POI_KINDS)) {
@@ -1636,7 +1641,7 @@ function fmtDist(m) {
 // Finn + highlight nærmeste POI av `kind` relativt til (ox, oy) i viewBox-meter.
 function nearestPoi(kind, ox, oy) {
   const cfg = POI_KINDS[kind]
-  const svg = svgHostRef.value?.querySelector('svg')
+  const svg = heltArk()
   if (!cfg || !svg || !meta.value || ox == null || oy == null) return
 
   let best = null, bestD2 = Infinity
@@ -2098,7 +2103,8 @@ function stjerneElement(nokkel) {
   const svg = svgHostRef.value?.querySelector('svg')
   const [kilde, ...rest] = String(nokkel).split(':')
   const attr = kilde === 'f' ? 'data-fredet-id' : 'data-kulturminne-id'
-  return svg?.querySelector(`[${attr}="${CSS.escape(rest.join(':'))}"]`) ?? null
+  const velger = `[${attr}="${CSS.escape(rest.join(':'))}"]`
+  return svg?.querySelector(velger) ?? (nyFlate ? flate.lesedok.value?.querySelector(velger) : null) ?? null
 }
 function onInfoStjerne(nokkel) {
   const el = stjerneElement(nokkel)

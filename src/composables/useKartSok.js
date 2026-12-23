@@ -72,6 +72,7 @@ import { logPerf } from '../lib/perfLog.js'
 export function useKartSok({
   svgHostRef, wrapperRef, meta, scale, isGesturing, zoomNearThreshold,
   panTo, forcedVisibleNameEls, medAlleFliser, arkNavn, visibleCenterSvg, hooks,
+  lesSvg = null,
 }) {
 
   // Utsnittets midtpunkt da søket ble åpnet — det trefflista måler avstand fra.
@@ -148,14 +149,14 @@ export function useKartSok({
     sokTipsAlle.value = []
     if (!svg) return
     const m = meta.value
-    mapSearch.rebuildLag(svg, [], m)
+    mapSearch.rebuildLag(svg, [], m, [], lesSvg?.())
     let bbox = null
     try { bbox = m?.widthM ? wgs84BboxFromMeta(m) : null } catch { bbox = null }
     let parker = []
     loadNasjonalparker().then((p) => {
       if (gen !== lagGen || !searchOpen.value) return
       parker = p
-      if (parker.length) mapSearch.rebuildLag(svg, parker, m)
+      if (parker.length) mapSearch.rebuildLag(svg, parker, m, [], lesSvg?.())
     }).catch(() => {}).finally(() => {
       if (gen !== lagGen || !searchOpen.value) return
       velgSokTips()
@@ -164,7 +165,7 @@ export function useKartSok({
       if (!bbox) return
       hentVerneomraderIBbox(bbox).then((verneomrader) => {
         if (gen !== lagGen || !searchOpen.value || !verneomrader.length) return
-        mapSearch.rebuildLag(svg, parker, m, verneomrader)
+        mapSearch.rebuildLag(svg, parker, m, verneomrader, lesSvg?.())
         sokTipsAlle.value = tilgjengeligeTips(arkIndex.value)
         if (!sokTips.value) velgSokTips()
       }).catch(() => {})

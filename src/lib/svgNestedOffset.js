@@ -26,8 +26,11 @@ export function nestedSvgOffset(el, rootSvg) {
   let dy = 0
   for (let n = el; n && n !== rootSvg; n = n.parentNode) {
     if (String(n.tagName).toLowerCase() === 'svg') {
-      dx += parseFloat(n.getAttribute('x')) || 0
-      dy += parseFloat(n.getAttribute('y')) || 0
+      // Kartflatas fliser blør et hakk ut over cellen: x/y og viewBox er
+      // forskjøvet like mye, og det er differansen som er flisas plass.
+      const vb = (n.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number)
+      dx += (parseFloat(n.getAttribute('x')) || 0) - (vb[0] || 0)
+      dy += (parseFloat(n.getAttribute('y')) || 0) - (vb[1] || 0)
     }
   }
   return { dx, dy }

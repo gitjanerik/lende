@@ -96,6 +96,7 @@ export function apneKartflate({
 
   const ark = new VirtuellArk()
   const fliser = []
+  let holdtHel = 0
   let trinn = TRINN.fjern
   let temaNavn = tema
   const relieff = lagRelieff({
@@ -267,6 +268,7 @@ export function apneKartflate({
   }
 
   function oppdater({ ro, marg = INN_MARG }) {
+    if (holdtHel) return
     indre = alt ? HELE : margBoks(marg)
     // Under en knipe-zoom står navnevalget stille: boksene endrer størrelse for
     // hvert bilde, og et nytt valg per bilde ville fått navnene til å blinke.
@@ -460,10 +462,30 @@ export function apneKartflate({
   // Monterer alt, uten navnevalg og oversikts-kutt, kjører `fn` mot en DOM som
   // er hel, og tar så utsnittet på nytt. Til det som må lese eller klone HELE
   // arket (eksport, 3D-tekstur).
-  function medHeleArket(fn) {
+  function monterAlt() {
     cancelAnimationFrame(restBedt)
-    tattInn(ark.oppdater({ indre: HELE, trinn: TRINN.naer }).nye)
-    try { return fn(svg) } finally { oppdater({ ro: true }) }
+    tattInn(ark.oppdater({ indre: HELE, helt: true }).nye)
+  }
+
+  function slippAlt() {
+    ark.slippHelt()
+    oppdater({ ro: true })
+  }
+
+  function medHeleArket(fn) {
+    monterAlt()
+    try { return fn(svg) } finally { if (!holdtHel) slippAlt() }
+  }
+
+  // Samme for en `fn` som venter underveis (3D-lagene, eksporten). Arket holdes
+  // helt til løftet er avgjort: kameraet kan flytte seg imens, men ingenting
+  // tas ut.
+  async function medHeleArketAsync(fn) {
+    monterAlt()
+    holdtHel++
+    try { return await fn(svg) } finally {
+      if (!--holdtHel) slippAlt()
+    }
   }
 
   return {
@@ -494,6 +516,7 @@ export function apneKartflate({
     /** En naboflis på sin plass i arkets meter (dx, dy fra aktiv flis' hjørne). */
     leggTilFlis(svgTekst, { id: flisId, dx, dy, dem: flisDem = null }) {
       const flis = byggFlis(svgTekst, { id: flisId, dx, dy })
+      flis.rot.setAttribute('data-nabo', '')
       taInn(flis)
       if (flisDem) relieff.settDem(flis, flisDem)
       nyttArk()
@@ -527,6 +550,7 @@ export function apneKartflate({
     },
 
     medHeleArket,
+    medHeleArketAsync,
 
     /** Brukerens strek-trinn (lib/strekSkala.js). */
     settStrek(idx) {

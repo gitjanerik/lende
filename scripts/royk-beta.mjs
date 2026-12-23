@@ -538,6 +538,28 @@ try {
   sjekk('et hjul-hakk avbryter en flytur', etterFly < forFly.maal * 0.9,
     `${forFly.s.toFixed(2)} → ${etterFly.toFixed(2)}, målet var ${forFly.maal.toFixed(2)}`)
 
+  // ---------- Hele arket, også mens noe venter ----------
+  // 3D-lagene og eksporten leser arket etter en `await`. Arket skal stå helt
+  // til løftet er avgjort, også om kameraet flytter seg imens.
+  const helt = await page.evaluate(async () => {
+    const { flate, ark, kamera: k } = window.__beta
+    k.sentrer(k.breddeM / 2, k.hoydeM / 2, k.tak / 2)
+    await new Promise((ok) => setTimeout(ok, 400))
+    const for_ = ark.montert.size
+    const synk = flate.medHeleArket(() => ark.montert.size)
+    const under = await flate.medHeleArketAsync(async () => {
+      await new Promise((ok) => setTimeout(ok, 60))
+      k.sentrer(k.breddeM / 3, k.hoydeM / 3, k.tak / 2)
+      await new Promise((ok) => setTimeout(ok, 200))
+      return ark.montert.size
+    })
+    await new Promise((ok) => setTimeout(ok, 300))
+    return { for_, synk, under, etter: ark.montert.size, totalt: ark.totalt }
+  })
+  sjekk('arket står helt så lenge en ventende leser holder det',
+    helt.synk === helt.totalt && helt.under === helt.totalt && helt.for_ < helt.totalt / 2 && helt.etter < helt.totalt / 2,
+    `${helt.for_} blader montert før, ${helt.under} av ${helt.totalt} under, ${helt.etter} etter`)
+
   // ---------- Tilbake ----------
   await page.locator('.topprad a').tap()
   await page.waitForSelector('#liste:not([hidden])')

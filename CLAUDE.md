@@ -3211,9 +3211,19 @@ den samme som før. Sju ting er lette å «rydde» bort:
    plass, så `useArkFliser` sammenlikner `flisVersjon` (plass, størrelse,
    `utenOsm`) — ellers blir N50-arket stående når OSM-arket er lagret.
    `npm run royk:n50ark -- --flate=ny` bygger gjennom appen på den nye flata.
+9. **Det som spør om HELE arket, spør ikke DOM-en (v9.0.71).** To veier:
+   lesedokumentet (`flate.lesedok`, kartfila for aktiv flis — `heltArk()` i
+   MapView, `lesSvg` til `useKartSok` og `useHeritageLayers`), eller
+   `medAlleSpokelserFestet(fn)` / `…Async(fn)`, som på den nye flata er
+   `kf.medHeleArket` / `kf.medHeleArketAsync`. Den synkrone tar alt ut igjen
+   i det `fn` returnerer; en `fn` som venter (3D-lagene venter på en import)
+   MÅ gjennom den asynkrone, som holder arket til løftet er avgjort. Begge
+   monterer også avslåtte lag og navn, skjult med `display:none`
+   (`helt` i `VirtuellArk.oppdater`, ryddet av `slippHelt`), så en leser ser
+   det den gamle flata hadde i DOM-en. Naboflisene er `svg[data-nabo]` rett
+   under rota (`lesSpokelsesNavn`), og `nestedSvgOffset` trekker flisas
+   `viewBox`-start fra `x`/`y`: flisene blør et halvt meter ut over cellen.
 Eksporten er ikke ført over (et rotert kart gir skjeve navn i fila): steg 6.
-Det som kloner arket går gjennom `medAlleSpokelserFestet`, som på den nye
-flata er `kf.medHeleArket` — alt monteres mens klonen tas.
 
 ## 404-siden (v9.0.65)
 

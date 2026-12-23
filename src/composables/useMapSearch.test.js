@@ -759,6 +759,26 @@ describe('søketips og lag-listene (kultur, nve, natur)', () => {
     expect(filterIndex(idx, 'nve').map(r => r.name)).toEqual(['Fiskum'])
   })
 
+  it('med et helt dokument leses innbakte markører derfra, og bare overleggene fra rota', () => {
+    const { document } = parseHTML(`<div>
+      <svg id="rot">
+        <svg id="flis"><g data-kulturminne-id="1" data-tittel="Gravhaug" transform="translate(100,200)"></g></svg>
+        <svg id="nabo"><g data-kulturminne-id="7" data-tittel="Nabo" transform="translate(3,4)"></g></svg>
+        <g id="fredet"><g data-fredet-id="2" data-navn="Kirkeruin" transform="translate(5,6)"></g></g>
+      </svg>
+      <svg id="hele">
+        <g data-kulturminne-id="1" data-tittel="Gravhaug" transform="translate(100,200)"></g>
+        <g data-kulturminne-id="3" data-tittel="Utenfor bildet" transform="translate(900,800)"></g>
+      </svg>
+    </div>`)
+    const idx = buildLagSearchIndex(document.querySelector('#rot'), [], null, [], document.querySelector('#hele'))
+    expect(idx.map(r => [r.name, r.x, r.y])).toEqual([
+      ['Gravhaug', 100, 200],
+      ['Utenfor bildet', 900, 800],
+      ['Kirkeruin', 5, 6],
+    ])
+  })
+
   it('verneområder fra Naturbase kommer i natur-lista, uten å doble navn arket har', () => {
     const { document } = parseHTML(`<svg>
       <text data-label="naturreservat-navn">Sandungen naturreservat</text>

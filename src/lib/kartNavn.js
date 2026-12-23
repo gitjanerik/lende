@@ -130,7 +130,12 @@ function ancestorTranslate(el, root) {
  * @returns {Array<{el: Element, label: string, name: string, ele: number|null, x: number, y: number}>}
  */
 export function lesSpokelsesNavn(svgEl) {
-  return lesNavnUnder(svgEl?.querySelector?.('#ghost-tiles'), svgEl)
+  const mosaikk = svgEl?.querySelector?.('#ghost-tiles')
+  if (mosaikk) return lesNavnUnder(mosaikk, svgEl)
+  // Kartflata: naboflisene er nestede <svg data-nabo> rett under rota.
+  return [...(svgEl?.children ?? [])]
+    .filter((c) => c.localName === 'svg' && c.hasAttribute('data-nabo'))
+    .flatMap((flis) => lesNavnUnder(flis, svgEl))
 }
 
 /**
