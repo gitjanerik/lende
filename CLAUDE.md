@@ -3267,6 +3267,27 @@ Ti ting er lette å «rydde» bort:
    (`levendeArk`). `monterAlt` melder `montert`, så stjerneringene tegnes også
    på det som aldri har stått i bildet.
 
+## Bare flisene nær utsnittet står i indeksen (v10.0.4)
+
+`ghostRects` er HELE arket; i kartflatas indeks står bare flisene nær utsnittet
+(`lib/arkRekkevidde.js`, ren: inn innen 0,25 flisbredder, ut over 0,75).
+`useArkFliser` følger kameraet (`ro`, og hvert 300 ms under en gest — da bare
+inn). En flis i indeksen er 11–22 MB; et byark på 16 fliser gikk fra 604 til
+355 MB. Fire ting er lette å «rydde» bort:
+1. **Grensene kommer fra modellen** (`kf.settPlasser`), ikke fra flisene som
+   står inne — ellers kan man ikke panorere til en flis som er tatt ut.
+2. **Det som trenger alle flisene, holder arket** (`holdHeleArket()` gir en
+   slipp-funksjon). MapView holder mens Stifinneren velger eller viser ruter
+   og mens 3D er åpen; eksporten og `medAlleSpokelserFestetAsync` holder selv.
+   Den SYNKRONE `medAlleSpokelserFestet` ser bare flisene som står inne.
+3. **Stifinnerens graf er nøklet på antall fliser i indeksen** (`arkNokkel`),
+   og ruta regnes på nytt når holdet har hentet inn flere.
+4. **Søket leser navn i fliser som ikke står inne**: `alleArkNavn` parser dem
+   én gang, leser navnene og kaster flisa.
+`autoBygd` (ikke `isAuto`, som pil-bygde fliser også har) merker fliser ingen
+har bestilt; `velgAutoRydding` sletter dem per ark nær taket. Ingenting setter
+merket før v10.1.0.
+
 ## Modus-panelene har ETT nøytralt materiale (v10.0.2)
 
 Måling, rutevalg, «Følger rute», nærhetsvarsel, søketreff og

@@ -79,6 +79,9 @@ export function useStifinner(opts = {}) {
   // (naboflis, nytt kart), og punktskalaen følger arkets senter. Den gjør at
   // rutelengdene her leser bakkemeter, altså det samme som linjalen.
   const punktSkalaFor = typeof opts.punktSkala === 'function' ? opts.punktSkala : () => 1
+  // Arket slik det står i kartflatas indeks. Grafen bygges av flisene som er
+  // der, så den må bygges om når flere har kommet inn.
+  const arkNokkel = typeof opts.arkNokkel === 'function' ? opts.arkNokkel : () => 0
 
   // Snarvei-inngangen (beginPickStart) sikter inn startpunktet FØRST og målet
   // (B) etterpå — begge med kikkertsikte. Long-press-inngangen (begin/beginLoop)
@@ -118,6 +121,7 @@ export function useStifinner(opts = {}) {
   // på nytt — og brukeren ville lest det som at bryteren ikke virker.
   let cachedPrefNokkel = null
   let cachedSkala = 1
+  let cachedArk = 0
   const { pref: rutePref, kostnad: ruteKostnad, nokkel: ruteNokkel, noytral: ruteNoytral } =
     useRutePreferanse()
   // Sist brukte SVG-element, så recompute() kan reberegne når via endres.
@@ -306,8 +310,9 @@ export function useStifinner(opts = {}) {
     const dem = demGetter()
     const prefNokkel = ruteNokkel.value
     const k = punktSkalaFor()
+    const arkNaa = arkNokkel()
     if (cachedRg && cachedSvg === svgElement && cachedDem === dem
-        && cachedPrefNokkel === prefNokkel && cachedSkala === k) return cachedRg
+        && cachedPrefNokkel === prefNokkel && cachedSkala === k && cachedArk === arkNaa) return cachedRg
     const { features, barriers } = medAlleFliser(() => featuresFromSvg(svgElement))
     if (!features.length) return null
     cachedRg = buildRoutingGraph(features, {
@@ -316,6 +321,7 @@ export function useStifinner(opts = {}) {
       punktSkala: k,
     })
     cachedSkala = k
+    cachedArk = arkNaa
     cachedPrefNokkel = prefNokkel
     if (lastGraphStats) {
       lastGraphStats.noder = cachedRg.nodes

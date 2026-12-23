@@ -1396,6 +1396,7 @@ const annot = useMapAnnotations(mapId.value)
 const sti = useStifinner({
   dem: () => storedDem.value,
   medAlleFliser: (fn) => medAlleSpokelserFestet(fn),
+  arkNokkel: () => flate.kf.value?.fliser.length ?? 0,
   punktSkala: () => punktSkala.value,
 })
 // Settes ved setupHostSvg: har kartet routbare sti-/vei-lag? Styrer om
@@ -1694,8 +1695,9 @@ const {
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, mosaikkStats,
   renderGhostTiles,
   medAlleSpokelserFestet, medAlleSpokelserFestetAsync, alleArkNavn, teardownGhostTiles,
+  holdHeleArket,
 } = useArkFliser({
-  kf: flate.kf, meta, mapId, isAlive: () => componentAlive, maxTiles,
+  kf: flate.kf, meta, mapId, isAlive: () => componentAlive, maxTiles, pa: flate.pa,
 })
 
 // Må stå ETTER useArkFliser: restore-timingen venter på at spøkelsesflisene
@@ -3363,7 +3365,26 @@ const {
     // Bare utsnittet står i DOM-en: klonen tas med hele arket montert og navnene
     // reist mot filas vinkel.
     heltArk: (fn, valg) => flate.kf.value.medHeleArket(fn, valg),
+    holdHeleArket: () => holdHeleArket(),
   },
+})
+
+// Fliser langt fra utsnittet står ikke i kartflatas indeks (useArkFliser).
+// Stifinneren ruter over hele arket og 3D tegner det, så arket holdes helt
+// mens de er i bruk. Å følge en rute trenger det ikke: ruta er alt regnet ut.
+const trengerHeleArket = computed(() =>
+  (sti.mode.value !== 'idle' && sti.mode.value !== 'following') || view3dOpen.value || view3dLoading.value)
+let slippArk = null
+watch(trengerHeleArket, async (ja) => {
+  if (!ja) { slippArk?.(); slippArk = null; return }
+  const for_ = flate.kf.value?.fliser.length ?? 0
+  const slipp = await holdHeleArket()
+  if (!trengerHeleArket.value || slippArk) { slipp(); return }
+  slippArk = slipp
+  if (sti.mode.value === 'showing' && (flate.kf.value?.fliser.length ?? 0) !== for_) {
+    sti.recompute()
+    renderRoutes()
+  }
 })
 
 // «Del som offline-fil»: hele kartet i én .lendekart-fil, for turkameraten uten

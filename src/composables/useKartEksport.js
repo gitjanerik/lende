@@ -352,6 +352,12 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
   const filenameBase = () => mapTitle.value.replace(/[^a-z0-9æøå]+/gi, '-').toLowerCase()
   async function runExport(type, fn) {
     if (exporting.value) return
+    // Fila skal ha hele arket, også flisene som er tatt ut av indeksen.
+    const slipp = await hooks.holdHeleArket?.()
+    try { await eksporter(type, fn) } finally { slipp?.() }
+  }
+
+  async function eksporter(type, fn) {
     // Vi rører IKKE brukerens visning. v5.16.0 nullstilte rotasjonen her, og det
     // virket, men eieren foretrakk at zoom, rotasjon og utsnitt står som de var
     // — man har gjerne lagt kartet til rette nettopp slik man vil ha det. Fila

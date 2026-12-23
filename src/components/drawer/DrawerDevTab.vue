@@ -173,13 +173,13 @@ const diagnose = defineModel('diagnose', { type: Boolean, default: false })
         <button type="button" class="underline ml-1" @click="nullstillAutoflis">nullstill</button>
       </span>
     </div>
-    <!-- Arkets nabofliser: modellert = de lagrede flisene på arkets gitter,
-         noder og festet = de som står i kartflata. -->
+    <!-- Arkets nabofliser: hvor mange av de lagrede flisene på arkets gitter
+         som står i kartflatas indeks nå. Resten hentes inn når utsnittet
+         nærmer seg dem. -->
     <div v-if="mosaikkStats.modellert" class="flex items-baseline justify-between gap-2 mb-2 px-1">
-      <span class="text-ink-4 text-[11px]">Mosaikk-noder</span>
-      <span class="text-ink-3 text-[11px] tabular-nums">
-        {{ mosaikkStats.festet }} festet / {{ mosaikkStats.noder }} noder /
-        {{ mosaikkStats.modellert }} modellert · tak {{ mosaikkStats.tak }}
+      <span class="text-ink-4 text-[11px]">Nabofliser i indeksen</span>
+      <span class="text-ink-3 text-[11px] tabular-nums" data-ark-indeks>
+        {{ mosaikkStats.noder }} av {{ mosaikkStats.modellert }} · tak {{ mosaikkStats.tak }}
       </span>
     </div>
     <!-- Kartflata har bare utsnittet i DOM-en: hvor mange av arkets blader
