@@ -8,6 +8,8 @@ import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
 import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
 import { tellForeslatt, tellBygd } from '../lib/autoflisMaaling.js'
+import { velgAutoBygg, AUTO_VENT_MS } from '../lib/autoBygg.js'
+import { useAutofliser } from './useAutofliser.js'
 import { VARM_VENT_MS, velgVarmeRetninger, plukkVarmeFliser, bboxNokkel, alleVarmet } from '../lib/naboVarming.js'
 import { BYGG_SAMTIDIG, kjorMedTak, lagFramdrift } from '../lib/parallellBygg.js'
 import { rectOverlapFraction, findGridGaps, findRectangleGaps, plassIArket, arkCelleAntall, MAKS_ARK_KM2 } from '../lib/tileCache.js'
@@ -329,6 +331,7 @@ export function useMapExtend({
     if (autoMapToastTimer) clearTimeout(autoMapToastTimer)
     if (avslorTimer) clearTimeout(avslorTimer)
     if (varmTimer) clearTimeout(varmTimer)
+    if (autoTimer) clearTimeout(autoTimer)
     varmAvbryter?.abort()
   }
   // Om kartet som vises NÅ ble auto-/utvidelses-generert (settes fra init-prefs).
@@ -540,6 +543,7 @@ export function useMapExtend({
   let varmAvbryter = null
   function planleggNaboVarming() {
     if (varmTimer) clearTimeout(varmTimer)
+    if (autoTimer) { clearTimeout(autoTimer); autoTimer = null }
     varmTimer = setTimeout(() => { varmTimer = null; varmNaboer() }, VARM_VENT_MS)
   }
   function varmNaboer() {
@@ -561,7 +565,7 @@ export function useMapExtend({
       })
     }
     const fliser = plukkVarmeFliser(kandidater, new Set([...varmet, ...varmes]))
-    if (!fliser.length) return
+    if (!fliser.length) { planleggAutoBygg(); return }
     // Samme regel er kandidaten for autofliser: tell hva den ville bygd.
     tellForeslatt(fliser.map(bboxNokkel))
     varmAvbryter ??= new AbortController()
@@ -569,13 +573,54 @@ export function useMapExtend({
       const n = bboxNokkel(utmBbox)
       varmes.add(n)
       forhaandshentKartdata({ utmBbox, signal: varmAvbryter.signal })
-        .then((r) => { if (r?.osm && r?.dem) varmet.add(n) }, () => {})
+        .then((r) => { if (r?.osm && r?.dem) { varmet.add(n); planleggAutoBygg() } }, () => {})
         .finally(() => varmes.delete(n))
     }
+  }
+
+  // ── Autofliser (v10.1.0) ───────────────────────────────────────────────────
+  // Med preferansen på bygges raden varme-regelen peker på, når flisene er
+  // varmet og kartet fortsatt ligger i ro. Det er pilas bygg uten trykket:
+  // samme fliser, samme port, men ingen panorering, og flisene merkes
+  // `autoBygd` så de kan ryddes. Kartet må flyttes mellom to autobygg — ellers
+  // ville et ark der kanten fortsatt står i bildet vokst av seg selv.
+  const { pa: autoflisPa } = useAutofliser()
+  let autoTimer = null
+  let autoPause = false
+  let autoRort = false
+  let autoBygdIOkta = 0
+  function planleggAutoBygg() {
+    if (!autoflisPa.value || autoPause) return
+    if (autoTimer) clearTimeout(autoTimer)
+    autoTimer = setTimeout(() => { autoTimer = null; provAutoBygg() }, AUTO_VENT_MS)
+  }
+  function provAutoBygg() {
+    if (isGesturing?.value || !extendZonesVisible.value || !meta.value || hoveredDir.value) return
+    if (typeof navigator !== 'undefined' &&
+        (navigator.onLine === false || navigator.connection?.saveData)) return
+    const m = meta.value
+    const kandidater = velgVarmeRetninger({
+      naere: edgeHandles.value.filter(h => !h.dokket).map(h => h.dir),
+      oversikt: serHeleArket(),
+    }).map((dir) => {
+      const geom = extendMapGeometry(dir)
+      const nokler = geom
+        ? geom.neighborBboxes.filter((_, i) => !centerOverExistingTile(geom.neighborCenters[i], m)).map(bboxNokkel)
+        : []
+      return {
+        dir, nokler,
+        plass: plassIArket({ arkFliser: arkFlisAntall.value, nye: nokler.length, max: maxTiles.value }).ok,
+      }
+    })
+    const dir = velgAutoBygg({
+      pa: autoflisPa.value, pause: autoPause, rort: autoRort, kandidater, varmet, bygdIOkta: autoBygdIOkta,
+    })
+    if (dir) extendMap(dir, { auto: true })
   }
   onMounted(() => {
     watch([scale, rotation, translateX, translateY, hoveredDir, extendZonesVisible,
       () => ghostRects.value.length], planleggNaboVarming)
+    watch([scale, rotation, translateX, translateY], () => { autoRort = true })
     planleggNaboVarming()
   })
 
@@ -888,7 +933,7 @@ export function useMapExtend({
   // nye flisene vises som fullopake mosaikk-naboer og vi panorerer sentrum til
   // grensen/hjørnet med BEHOLDT zoom. Derfor rydder vi loader/state selv i finally.
   let extendingMap = false
-  async function extendMap(direction) {
+  async function extendMap(direction, { auto = false } = {}) {
     clearExtendPreview()
     if (extendingMap || buildingOnTheFly.value || fillingInDetails.value) return
     if (autoMapModeBusy()) return
@@ -906,6 +951,7 @@ export function useMapExtend({
     // Sjøkart, kulturminner) mangler da; vannet kommer fra OSM.
     const utenNett = typeof navigator !== 'undefined' && navigator.onLine === false
     if (utenNett && toBuild.length && !alleVarmet(toBuild.map(t => t.utmBbox), varmet)) {
+      if (auto) return
       if (!autoMapOfflineNotified) {
         autoMapOfflineNotified = true
         showAutoMapToast('Offline — kan ikke lage nytt utsnitt')
@@ -913,6 +959,7 @@ export function useMapExtend({
       return
     }
     if (!toBuild.length) {
+      if (auto) return
       panTo(geom.panPoint.x, geom.panPoint.y, {
         vbWidth: m.widthM, vbHeight: m.heightM,
         targetScale: scale.value, keepRotation: true,
@@ -926,6 +973,7 @@ export function useMapExtend({
       arkFliser: arkFlisAntall.value, nye: toBuild.length, max: maxTiles.value,
     })
     if (!plass.ok) {
+      if (auto) return
       showAutoMapToast(plass.ledig
         // TEKSTEN LOVER INGEN UTVEI (v7.8.15). Den sa «øk «Maks kartfliser» i
         // Innstillinger», og den knotten har ikke fantes siden v7.0.0 — tallet
@@ -936,13 +984,16 @@ export function useMapExtend({
         : `Arket er fullt (${ARK_MAAL})`)
       return
     }
-    tellBygd(toBuild.map(t => bboxNokkel(t.utmBbox)))
+    if (auto) autoRort = false
+    else tellBygd(toBuild.map(t => bboxNokkel(t.utmBbox)))
     extendingMap = true
     buildingOnTheFly.value = true
     byggerFlisRetning.value = direction
     buildingProgress.value = 'Forbereder …'
-    closeDrawer()
-    closeSearch()
+    if (!auto) {
+      closeDrawer()
+      closeSearch()
+    }
     const builtIds = []
     // Bokfør planen FØR byggingen. Blir økta avbrutt her — reload, app-lukking,
     // en flis som feiler — er dette det eneste sporet av hva som skulle bygges.
@@ -965,6 +1016,9 @@ export function useMapExtend({
       const utfall = await kjorMedTak(
         toBuild.map(({ utmBbox }, i) => () => buildMapFromCenter({
           ...plan[i].opts,
+          // Merket står ikke i bokføringen: en flis «Fyll hullene» bygger
+          // etter et avbrudd er bestilt.
+          autoBygd: auto,
           utmBbox,   // eksakt ±W/±H-offset → flukter med aktiv flis
           terrainFirst: false,
           n50Ark: true,   // N50-arket når Overpass er sent ute, OSM-arket etterpå
@@ -991,11 +1045,22 @@ export function useMapExtend({
       if (avbrutt) {
         // Brukeren trykket X: det som ble bygd vises (finally), men vi
         // panorerer ikke dit — hen ba nettopp om å slippe.
-        showAutoMapToast(builtIds.length
-          ? `Avbrutt — beholdt ${builtIds.length} av ${toBuild.length} utsnitt`
-          : 'Avbrutt')
+        if (auto) autoPause = true
+        showAutoMapToast(auto
+          ? 'Avbrutt — bygger ikke flere utsnitt av seg selv før kartet åpnes på nytt'
+          : builtIds.length
+            ? `Avbrutt — beholdt ${builtIds.length} av ${toBuild.length} utsnitt`
+            : 'Avbrutt')
       } else if (!builtIds.length) {
-        showAutoMapToast('Kunne ikke lage nytt utsnitt')
+        if (!auto) showAutoMapToast('Kunne ikke lage nytt utsnitt')
+      } else if (auto) {
+        // Ingen panorering: brukeren har ikke bedt om å bli flyttet.
+        autoBygdIOkta += builtIds.length
+        await renderGhostTiles()
+        tegnet = true
+        await nextTick()
+        void refreshAutoTileCount()
+        showAutoMapToast(`La til ${builtIds.length} utsnitt mot ${EXTEND_DIR_WORD[direction]}`)
       } else {
         // Tegn de nye flisene som mosaikk-naboer (fullopake, full detalj) og utvid
         // pan-grensa til mosaikken (renderGhostTiles), så panTo ikke
@@ -1019,7 +1084,7 @@ export function useMapExtend({
       // Per-flis-feil er alt fanget i utfallet; hit kommer bare det som ligger
       // ETTER byggingen (tegning, kapping).
       console.error('Kant-sone-utvidelse feilet:', e)
-      showAutoMapToast('Kunne ikke lage nytt utsnitt')
+      if (!auto) showAutoMapToast('Kunne ikke lage nytt utsnitt')
     } finally {
       byggAvbryter = null
       // Feilet løkka, rakk vi aldri å tegne det som FAKTISK ble bygd — og

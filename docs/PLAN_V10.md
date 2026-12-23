@@ -263,4 +263,13 @@ fortsatt hele arket. Stifinneren, 3D og eksporten holder arket helt mens de
 er i bruk. Auto-bygde fliser har merket `autoBygd` og ryddes per ark når det
 nærmer seg taket (usett i sju dager); ingenting setter merket ennå.
 
-Punkt 4 står: regelen bygger ikke før K / N fra felt er kjent.
+### Gjort i v10.1.0
+
+Autobygget, bak preferansen «Utvid kartet av seg selv» (av som standard).
+Punkt 4 er løst med bryteren i stedet for å vente på K / N: den som slår den
+på, har bestilt oppførselen, og felttelleren går videre for dem som ikke har
+det. Regelen (`lib/autoBygg.js`) bygger det pila i retningen ville bygd når
+flisene er varmet og kartet har ligget i ro 2,5 s til: høyst fire fliser per
+bygg, tolv per økt, og kartet må flyttes mellom to bygg. Flisene merkes
+`autoBygd` og ryddes av regelen fra v10.0.4. Prøvd i Chromium på et 3 × 3-ark
+ved Vardåsen: tre fliser bygd uten trykk, og arket sto stille de neste 15 s.
