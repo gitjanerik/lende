@@ -9,13 +9,15 @@ export const NS = 'http://www.w3.org/2000/svg'
 const BLO_M = 0.5
 
 /**
- * Parser en lagret kart-SVG og gjør den til en flis: rota blir en nestet <svg>
- * på sin plass i arkets meter, tømt for blader og indeksert.
+ * Gjør en lagret kart-SVG til en flis: rota blir en nestet <svg> på sin plass i
+ * arkets meter, tømt for blader og indeksert. `kilde` er teksten eller en
+ * ferdig parset rot, som da BRUKES OPP.
  */
-export function byggFlis(tekst, { id, dx = 0, dy = 0 }) {
-  const doc = new DOMParser().parseFromString(tekst, 'image/svg+xml')
-  const rot = doc.documentElement
-  if (rot.localName !== 'svg' || rot.firstElementChild?.localName === 'parsererror') {
+export function byggFlis(kilde, { id, dx = 0, dy = 0 }) {
+  const rot = typeof kilde === 'string'
+    ? new DOMParser().parseFromString(kilde, 'image/svg+xml').documentElement
+    : kilde
+  if (rot?.localName !== 'svg' || rot.firstElementChild?.localName === 'parsererror') {
     throw new Error('Kartfila kunne ikke leses')
   }
   let meta = {}
@@ -24,6 +26,11 @@ export function byggFlis(tekst, { id, dx = 0, dy = 0 }) {
   const breddeM = meta.widthM > 0 ? meta.widthM : vb[2]
   const hoydeM = meta.heightM > 0 ? meta.heightM : vb[3]
   if (!(breddeM > 0) || !(hoydeM > 0)) throw new Error('Kartet mangler mål')
+
+  // Detalj-lagene (dybdepunkt og -kurver) står ikke i arket: de er kilden et
+  // eget lag kloner fra, som i hovedappen.
+  const detaljLag = [...rot.querySelectorAll('[data-detail="1"]')]
+  for (const g of detaljLag) g.remove()
 
   const flis = indekserFlis(rot, { id, dx, dy, breddeM, hoydeM, skriftSkala: arkSkriftSkala(breddeM) })
 
@@ -42,7 +49,7 @@ export function byggFlis(tekst, { id, dx = 0, dy = 0 }) {
     bunn.setAttribute('width', breddeM + 2 * BLO_M)
     bunn.setAttribute('height', hoydeM + 2 * BLO_M)
   }
-  return { ...flis, meta, breddeM, hoydeM }
+  return { ...flis, meta, breddeM, hoydeM, detaljLag }
 }
 
 function regler(css) {
@@ -79,6 +86,16 @@ export class StilSamler {
         this.defs.append(d)
       }
     }
+  }
+
+  /** Ny aktiv flis: stilarket bygges på nytt med dens regler som hoved. */
+  byttForste(flis, andre) {
+    this.forsteCss = null
+    this.regelSett = null
+    this.hoved.textContent = ''
+    this.ekstra.textContent = ''
+    this.taInn(flis)
+    for (const f of andre) for (const el of f.utenfor) if (el.localName === 'style') this.#stil(el.textContent)
   }
 
   #stil(css) {

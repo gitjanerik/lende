@@ -64,7 +64,7 @@ export function dybdeAnker(svg) {
  *   },
  * }} deps
  */
-export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks }) {
+export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks, flataEierEtiketter = false }) {
   const landLayerButtons = LAYERS.filter(l => !MARINE_LAYER_KEYS.has(l.key))
   const marineLayerButtons = LAYERS.filter(l => MARINE_LAYER_KEYS.has(l.key))
 
@@ -152,10 +152,12 @@ export function useLagStyring({ svgHostRef, detachedDetailLayers, hooks }) {
     // ligger inni andre lag-grupper. Da blir Navn-toggle en konsistent
     // "all text on/off"-bryter — men labels inne i 'stedsnavn'-laget styres
     // separat (se applyNameLOD).
-    const showLabels = visibleLayers.value.has('navn')
-    const labelEls = root.querySelectorAll('[data-label]:not([data-label="stedsnavn"])')
-    for (const el of labelEls) {
-      el.style.display = showLabels ? '' : 'none'
+    if (!flataEierEtiketter) {
+      const showLabels = visibleLayers.value.has('navn')
+      const labelEls = root.querySelectorAll('[data-label]:not([data-label="stedsnavn"])')
+      for (const el of labelEls) {
+        el.style.display = showLabels ? '' : 'none'
+      }
     }
     // v9.1.10: et lag som nettopp ble slått PÅ kan ha labels med utdatert (eller
     // manglende) counter-rotation siden applyUprightLabels hopper over skjulte

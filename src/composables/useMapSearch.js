@@ -303,7 +303,9 @@ export function elementPosition(svgEl, el) {
     // path-geometrien, ellers (0,0) for punkt-grupper der hele posisjonen ligger
     // i transform-kjeden — se geometryCenter.
     let lx, ly
-    if (typeof el.getBBox === 'function') {
+    // Et dokument som ikke vises (parset, men aldri montert) har getBBox, men
+    // ingen layout: der gjelder samme utledning som headless.
+    if (typeof el.getBBox === 'function' && !(el.ownerDocument && !el.ownerDocument.defaultView)) {
       const bb = el.getBBox()
       if (!Number.isFinite(bb.x) || !Number.isFinite(bb.y)) return null
       // Degenerert bbox (display:none / tomt polygon) — skip

@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0–2 LEVERT (v9.0.68).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0–3 LEVERT (v9.0.69).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -33,7 +33,7 @@ Målt i Chromium, 412 × 915, DPR 2, CPU 4× (medianer, 22. desember 2026):
 | Kode for å åpne et kart (gzip) | ca. 480 kB | ca. 51 kB |
 
 Forskjellen kommer av at bare det som ligger i utsnittet står i DOM-en
-(`src/lib/virtuellArk.js`), ikke av at Vue er borte.
+(`src/lib/kartflate/virtuellArk.js`), ikke av at Vue er borte.
 
 Det som skal erstattes: `MapView.vue` (4 771 linjer) og de 25 composablene som
 er bundet til den monterte SVG-en (9 245 linjer). Det som gjenbrukes uendret:
@@ -41,11 +41,22 @@ er bundet til den monterte SVG-en (9 245 linjer). Det som gjenbrukes uendret:
 
 ## Regler for leveransen
 
-- Ett steg er én PR, og hvert steg kan prøves på `/lende/beta/`.
+- Ett steg er én PR.
 - Appen virker som før til steg 7. Den gamle kartflata røres ikke underveis.
-- Hvert steg legger sine sjekker i `npm run royk:beta`.
-- Ytelsen har en port fra steg 1. Den måler noder i DOM-en og skrivinger per
-  bilde, ikke millisekunder: et tall i ms er en påstand om runnerens fart.
+- **Fra steg 3 står kartflata I APPEN, bak en bryter** (Preferanser → «Ny
+  kartflate», `localStorage['lende-kartflate'] = '1'`, lest når et kart åpnes).
+  Med bryteren av er appen den samme som før, så hvert steg kan merges og
+  deployes for seg.
+- **Målestokken er appens egen røyktest på den nye flata**
+  (`npm run royk -- --flate=ny`, og en egen kjøring i `royktest.yml`). Sjekker
+  som ikke kan bli grønne ennå står på VENTELISTA (`NY_FLATE_VENTER` i
+  `scripts/royk-mapview.mjs`) med grunnen. Hvert steg tar sjekker ut av lista.
+  v10.0.0 merges når lista bare har sjekker som slettes i samme PR.
+- En sjekk som måler det samme på en annen måte på den nye flata, får en gren
+  i sjekken — ikke en plass på ventelista. Den gamle flatas gren røres ikke.
+- Ytelsen har en port fra steg 1 (`npm run royk:beta`). Den måler noder i
+  DOM-en og skrivinger per bilde, ikke millisekunder: et tall i ms er en
+  påstand om runnerens fart.
 
 ## Stegene
 
@@ -75,29 +86,52 @@ navn er 0,02 % (tak 1 %). Navnene måles for seg — to regler velger dem, og
 avviket der er 0,1–1,2 %. Pariteten fant en feil i APPEN: den åpne bakgrunnen
 på ark med N50-skog (`data-areal`) nådde aldri aktiv flis. Den er rettet.
 
-**3. Mosaikken.** Naboflisene i samme indeks, de åtte lende-pilene,
-«Fyll hullene» og «Gjør arket firkantet», taket på 32 × 32 km og
-varmingen av nabofliser.
-*Ferdig når* et ark kan utvides og kappes i betaen med samme regler som i appen.
+**3. Kartflata i appen, og mosaikken — levert i v9.0.69.** Planen sa at
+stegene skulle bygges i betaen og byttes inn til slutt. Det er snudd: MapView
+åpner kartet i kartflata når bryteren står på (`useKartflate`), og alt rundt —
+panelene, arkene, overleggene, Stifinner, søket, 3D — er appens egne og kjører
+mot den virtualiserte rota. Det som er BYTTET på den nye flata er gestene
+(`usePinchZoom`, `usePanGrenser`, `useGestPerf`), navnevalget (`useNavnLod`),
+skjulingen utenfor utsnittet (`useViewportCull`), relieffet
+(`useReliefRender`) og mosaikken (`useGhostTiles` → `useArkFliser`). Det som
+leser HELE arket (søkeindeksen, første stjernemerke) leser lesedokumentet:
+den parsede kartfila, som ikke står i DOM-en. Røyktesten: 92 av 96 sjekker
+grønne på den nye flata, fire på ventelista.
 
-**4. Bygging.** Terreng-først tegnes inn uten omlasting: previewen, så
-N50-arket, så OSM-arket, med bannerne for et ufullstendig kart.
-*Ferdig når* «Nytt turkart» kan bygge og vise kartet i betaen.
+Fire ting kom ut av at appens sjekker ble kjørt mot kartflata:
+- **Betaen hvilte ikke i sann nord.** `kamera.nord` var 0 fordi
+  `sannNordRotasjonForMeta` fikk arkets meta uten `utmBbox` løftet opp.
+- **Navnenes motrotasjon sluttet ved en LANGSOM vridning.** Budsjettet målte
+  tida mellom to skrivinger, som følger fingerens fart. Det måler nå bildet
+  som maler skrivingen.
+- **Høydetall, skilt og småbygg vek ikke for snarvei-raden.** Kartflata tok
+  bare navnene. `viker` i indeksen og `dekket` i `oppdater` gjør det appen gjør.
+- **Pekerfangsten tok trykkene til knapper som ligger PÅ kartet** (lende-pilene,
+  innsjø-knappene). Kameraet tar nå bare trykk som starter på flata eller laget.
 
-**5. Overleggene (to PR-er).** Først Stifinner og Runde, måling, lagrede
-stier og stedsmerker. Så stjernemerker, kulturminner, NVE-stasjoner, GPS-spor,
-nærhetsvarsel og innsjø-knappene.
-*Ferdig når* hver av dem har en sjekk som trykker på den i betaen.
+**4. Bygging.** Terreng-først på den nye flata uten omlasting: previewen, så
+N50-arket, så OSM-arket (`byttArk` beholder kameraet), med bannerne for et
+ufullstendig kart. `royk:n50ark` kjøres også med `--flate=ny`.
+*Ferdig når* «Nytt turkart» bygger og viser kartet på den nye flata, og
+N50-ark-testen er grønn på den.
 
-**6. Ut av arket.** Eksport til bilde og PDF, `.lendekart`, 3D-teksturen,
-søket og chattens kartinnhold leser HELE dokumentet, ikke det som er montert.
-*Ferdig når* en eksport fra betaen er lik en eksport fra appen.
+**5. Overleggene.** Det som tegner i den monterte SVG-en og ikke alt har en
+grønn sjekk på den nye flata: kulturminne- og stasjonslagene, GPS-sporet,
+nærhetsvarselet, innsjø-knappene, lagrede stier og stedsmerker.
+*Ferdig når* hver av dem har en sjekk som trykker på den med `--flate=ny`.
 
-**7. Byttet — v10.0.0.** En ny, tynn `MapView` rundt kartflata med de
-eksisterende panelene. Den gamle kartflata og composablene som bare tjente den
-slettes. `beta/` slettes, og `/beta/` sender til forsiden. «Om appen» skrives
-om, kart-seksjonene i `CLAUDE.md` ryddes, og røyk-sjekkene i
-`scripts/royk-mapview.mjs` pekes om eller slettes.
+**6. Ut av arket.** Eksport til bilde og PDF, 3D-teksturen, Stifinnerens
+stinett og chattens kartinnhold leser HELE arket, ikke det som er montert
+(`kf.medHeleArket` eller lesedokumentet).
+*Ferdig når* «eksport av rotert kart» er ute av ventelista, og en eksport fra
+den nye flata er lik en eksport fra den gamle.
+
+**7. Byttet — v10.0.0.** Bryteren fjernes og kartflata er eneste flate.
+Composablene som bare tjente den gamle slettes (`usePinchZoom`,
+`usePanGrenser`, `useGestPerf`, `useNavnLod`, `useViewportCull`,
+`useReliefRender`, `useGhostTiles`) sammen med sjekkene som målte dem.
+`beta/` slettes, og `/beta/` sender til forsiden. «Om appen» skrives om, og
+kart-seksjonene i `CLAUDE.md` ryddes.
 
 ## Risiko
 
@@ -109,7 +143,9 @@ om, kart-seksjonene i `CLAUDE.md` ryddes, og røyk-sjekkene i
 - **Den lange halen i MapView.** Mye oppførsel står bare i `CLAUDE.md` og i
   96 røyk-sjekker. De er sjekklista for steg 7.
 - **To kartflater side om side** til steg 7. Feil rettes i begge, eller i
-  ingen: betaen får ikke egne regler for noe appen alt har en regel for.
+  ingen: kartflata får ikke egne regler for noe appen alt har en regel for.
+- **Det røyktesten ikke trykker på.** 96 sjekker er mye, men ikke alt. Det som
+  bare står i `CLAUDE.md` må prøves for hånd på den nye flata før steg 7.
 
 ## Kjent, ikke løst
 
@@ -122,6 +158,10 @@ om, kart-seksjonene i `CLAUDE.md` ryddes, og røyk-sjekkene i
   sammen til færre, lengre paths i oversikten.
 - **Vridning på et stort ark** blokkerer fortsatt (5,5 s målt på 3 × 3).
   Navnenes motrotasjon har et budsjett, men layout og maling etterpå har ikke.
+- **Uten GPU sprekker motrotasjonens budsjett på et ekte ark** (50–80 ms per
+  bilde i programvare-rendret Chromium). Røyk-sjekken godtar derfor to utfall
+  på den nye flata: navnene står vannrett under gesten, eller de er reist til
+  en vinkel arket har passert og flata har sagt fra om at budsjettet sprakk.
 
 ## Etter v10
 

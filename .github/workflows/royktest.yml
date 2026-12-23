@@ -222,7 +222,7 @@ jobs:
   # ut: 65 sjekker på ~8,5 min gir ~3,3 min per del ved tre, og ~2,5 ved fire —
   # et halvt minutt for enda en runner og enda en logg å lete i.
   del:
-    name: røyk ${{ matrix.del }}/3
+    name: røyk ${{ matrix.del }}/3${{ matrix.flate == 'ny' && ' (ny kartflate)' || '' }}
     needs: kart
     runs-on: ubuntu-latest
     # BAKSTOPPER. Uten den er GitHubs default seks timer, og en hengt nettleser
@@ -238,6 +238,10 @@ jobs:
       fail-fast: false
       matrix:
         del: [1, 2, 3]
+        # Hver del kjøres også på kartflata fra betaen (docs/PLAN_V10.md), som
+        # står i appen bak en bryter fram til v10.0.0. Ventelista i
+        # royk-mapview.mjs sier hvilke sjekker som ikke gjelder den ennå.
+        flate: [gammel, ny]
     steps:
       # IKKE fetch-depth: 0. Målt på v5.25.2-PR-en: full historikk kostet
       # 2 min 39 s av jobbens 5 min 29 s, mens CI-jobbens grunne checkout av
@@ -294,13 +298,15 @@ jobs:
         # STEG-TAK I TILLEGG TIL JOBB-TAKET. Jobb-taket sier bare AT jobben
         # brukte for lang tid; steg-taket peker på hvilket steg.
         timeout-minutes: 18
+        env:
+          FLATE: ${{ matrix.flate == 'ny' && '--flate=ny' || '' }}
         run: |
           if [ "${{ needs.kart.outputs.har }}" = "1" ]; then
             npm run royk -- --ektekart --ikkebyggkart --kartcache=.royk-kart/vardasen.svg \
-              --del=${{ matrix.del }}/3 --bilder=/tmp/royk
+              --del=${{ matrix.del }}/3 --bilder=/tmp/royk $FLATE
           else
             echo "Kjører mot demo-kartet — ektekart-sjekkene hoppes over."
-            npm run royk -- --del=${{ matrix.del }}/3 --bilder=/tmp/royk
+            npm run royk -- --del=${{ matrix.del }}/3 --bilder=/tmp/royk $FLATE
           fi
 
       # Paritet (docs/PLAN_V10.md): appen og kartflata åpner samme kart og skal
@@ -308,7 +314,7 @@ jobs:
       # fordi røyktesten over har lagt det ekte kartet i dist/ når det finnes;
       # uten det måles demokartet. Én del er nok.
       - name: Paritet — appen mot kartflata
-        if: matrix.del == 1
+        if: matrix.del == 1 && matrix.flate == 'gammel'
         timeout-minutes: 5
         run: npm run paritet:beta -- --ut=/tmp/royk/paritet
 
@@ -318,7 +324,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: royk-skjermbilder-${{ matrix.del }}
+          name: royk-skjermbilder-${{ matrix.del }}-${{ matrix.flate }}
           path: /tmp/royk
           if-no-files-found: ignore
 

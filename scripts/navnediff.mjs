@@ -118,6 +118,13 @@ function navnFraDestrukturering(innhold) {
     .filter((n) => /^[A-Za-z_$][\w$]*$/.test(n))
 }
 
+// Et kall bak et flagg er fortsatt et kall: `= flagg ? a : useX(` og
+// `if (flagg) useX(`. Uten dette leses en composable som får en betingelse
+// foran seg som slettet.
+function betingedeKall(linje) {
+  return [...linje.matchAll(/[?:)]\s*(use[A-Z][\w$]*)\s*\(/g)].map((m) => m[1])
+}
+
 function deklarasjoner(sfcTekst) {
   const linjer = scriptDel(sfcTekst).split('\n')
   const navn = new Set()
@@ -147,6 +154,7 @@ function deklarasjoner(sfcTekst) {
         for (const n of navnFraDestrukturering(buffer.join(','))) navn.add(n)
         const kall = linjer[j]?.match(/^\}\s*=\s*([A-Za-z_$][\w$]*)/)
         if (kall) komposabler.push(kall[1])
+        komposabler.push(...betingedeKall(linjer[j] ?? ''))
         i = j
         continue
       }
@@ -154,6 +162,7 @@ function deklarasjoner(sfcTekst) {
       if (kall && /^use[A-Z]/.test(kall[1])) komposabler.push(kall[1])
       const bart = l.match(/^([A-Za-z_$][\w$]*)\s*\(/)
       if (bart && /^use[A-Z]/.test(bart[1])) komposabler.push(bart[1])
+      komposabler.push(...betingedeKall(l))
       for (const k of Object.keys(kroker)) if (l.startsWith(`${k}(`)) kroker[k] += 1
     }
     // Importerte navn regnes som deklarert (de er en del av flaten).

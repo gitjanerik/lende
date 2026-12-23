@@ -30,6 +30,7 @@ import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useKompassNord } from '../../composables/useKompassNord.js'
 import { useDemoFlagg, DEMO_NOKLER } from '../../composables/useDemoFlagg.js'
 import { useRutePreferanse } from '../../composables/useRutePreferanse.js'
+import { KARTFLATE_NOKKEL } from '../../composables/useKartflate.js'
 import PrefBryterRad from './PrefBryterRad.vue'
 
 const showFullNames = defineModel('showFullNames', { type: Boolean, default: false })
@@ -69,6 +70,10 @@ const { pa: nordlysDemo } = useDemoFlagg(DEMO_NOKLER.nordlys)
 // samlet linje under seksjonen framfor å gjenta «overstyrer varselet» i to
 // forklaringer: den som har glemt en demo på, lurer på hvorfor været er feil.
 const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
+
+// Kartflata fra betaen, inne i appen (docs/PLAN_V10.md). MapView leser nøkkelen
+// når et kart åpnes, så et bytte gjelder neste kart.
+const { pa: nyKartflate } = useDemoFlagg(KARTFLATE_NOKKEL)
 </script>
 
 <template>
@@ -260,5 +265,18 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       3D-visningen.<span v-if="demoAktiv" class="text-orange-300/90">
       Vær- og nordlys-demoen overstyrer det ekte varselet så lenge de står på.</span>
     </p>
+
+    <div class="mt-4 mb-1.5 text-[11px] font-semibold text-ink-3 uppercase tracking-wide">
+      Under utprøving
+    </div>
+    <PrefBryterRad v-model="nyKartflate"
+                   tittel="Ny kartflate"
+                   aria-av="Slå av ny kartflate"
+                   aria-pa="Slå på ny kartflate">
+      Kartet tegner bare det som står i bildet, så store ark flyter lettere når
+      du drar og zoomer. Dette er kartflata fra betaen, og den blir standard i
+      versjon 10. Slå den av igjen om noe ikke virker. Byttet gjelder neste kart
+      du åpner.
+    </PrefBryterRad>
   </div>
 </template>

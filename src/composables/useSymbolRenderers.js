@@ -24,6 +24,9 @@ export function useSymbolRenderers({
   sti, onSelectRoute, annot, tracker, userPos,
   // GPS-merkets kurs-nese og puls (v9.0.0) — se lib/brukerPrikk.js.
   brukerKurs = null, brukerPulsStart = null,
+  // Kartflata (lib/kartflate) reiser sine egne blader. Da tas bare det som
+  // ligger over arket her: markører og merker utenfor flisene.
+  iFlis = null,
 }) {
   // Pulsering tegnes som SVG-circle i et eget overlay-lag, lik annoteringer.
   // Holder konstant skjerm-størrelse ved å konvertere CSS-px til user-units via
@@ -543,6 +546,7 @@ export function useSymbolRenderers({
         el.__indefs = inDefs
       }
       if (inDefs) continue
+      if (iFlis?.(el)) continue
       // v12.0.16 — Veinummer-skilt håndteres som HEL gruppe (rect + tekst)
       // lenger ned: å counter-rotere teksten alene skjevstiller den mot
       // skilt-boksen (rapportert etter v12.0.15).
@@ -578,6 +582,7 @@ export function useSymbolRenderers({
     // topp — samme mønster.
     const grupper = svg.querySelectorAll('[data-annot-type="stedsmerke"], [data-upright="1"]')
     for (const el of grupper) {
+      if (iFlis?.(el)) continue
       if (kunSynlige && erSkjult(el)) continue
       // Bevar translate, bytt ut/sett rotate-segmentet. Translaten settes ved
       // opprettelsen og endres aldri i etterkant (en flyttet pin bygges om), så
@@ -594,6 +599,7 @@ export function useSymbolRenderers({
     // på kart generert før denne fiksen).
     const badges = svg.querySelectorAll('[data-layer="veinummer"] > g')
     for (const el of badges) {
+      if (iFlis?.(el)) continue
       if (el.__deg === undefined) {
         const t = el.getAttribute('transform') ?? ''
         el.__trans = t.match(/translate\([^)]+\)/)?.[0] ?? ''
