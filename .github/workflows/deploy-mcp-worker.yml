@@ -57,7 +57,7 @@ jobs:
           # Må matche MCP_SERVER_VERSJON i src/index.js — begge pollene under
           # venter på at DENNE versjonen svarer, så gamle edge-noder rett etter
           # deploy ikke gir falske røde (fase B attempt 2 feilet på akkurat det).
-          VERSJON='2.4.1'
+          VERSJON='2.4.2'
           MCP_HDR=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
           echo "— venter på /health med versjon $VERSJON (maks ~2 min) —"
           OK=""
@@ -120,10 +120,13 @@ jobs:
             REF=$(echo "$BYGG" | grep -o 'ci-røyk-[a-f0-9]\{8\}' | head -1)
             test -n "$REF" || { echo "::error::bygg_kart ga ingen kartRef"; exit 1; }
             echo "kartRef: $REF"
-            # Hvem som svarte på OSM. Ikke en port: et N50-ark er et gyldig svar
-            # når Overpass henger, men det skal stå i loggen at det var det vi fikk.
+            # Hvem som svarte på OSM. Flisene er våre egne og hentes gjennom
+            # service-bindingen til lende-proxy, så de er en port. Overpass er
+            # ikke det: et N50-ark er et gyldig svar når en tredjepart henger.
             OSM=$(echo "$BYGG" | grep -oE '\\"osm\\": *\{[^}]*\}' | head -1 || true)
             echo "OSM: ${OSM:-ukjent}"
+            echo "$BYGG" | grep -qE '\\"kilde\\": *\\"fliser\\"' || {
+              echo "::error::bygg_kart: OSM kom ikke fra flisene — når Workeren lende-proxy gjennom service-bindingen?"; exit 1; }
             if echo "$BYGG" | grep -qE '\\"utenOsm\\": *true'; then
               echo "::warning::bygg_kart bygde N50-arket — OSM svarte ikke (se OSM-linja i loggen)"
             fi

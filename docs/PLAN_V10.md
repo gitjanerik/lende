@@ -201,3 +201,54 @@ OSM-flisene og nabo-varmingen har alt tatt ventetida ned. Det som må måles fø
 noe bygges: minnet per flis som bare ligger i indeksen, hvor fort lagringen
 vokser, og hvilken regel som utløser et bygg (retning og dveling, ikke
 geometri). Pilene blir stående: de sier hvor og hva det koster.
+
+### Målt i v10.0.3 (`npm run probe:autofliser`)
+
+Ekte 8 km-fliser bygd headless fra OSM-flisene og Kartverket, lagt i IndexedDB
+og åpnet i mobil-Chromium (412 × 915, uten GPU) som ark på 1, 4, 9 og 16 fliser.
+Minnet er PSS for renderer-prosessen etter GC; «per flis» er stigningen fra én
+til full ark.
+
+| Sted | SVG | DEM | Lagring per flis | Minne, 1 flis | Minne, fullt ark | Minne per flis | JS-heap per flis | Blader per flis |
+|---|---|---|---|---|---|---|---|---|
+| Oslo (by) | 4,6 MB | 2,7 MB | 5,0 MB | 270 MB | 604 MB (16) | 22 MB | 2,2 MB | 9 195 |
+| Vardåsen (skog, forstad) | 3,3 MB | 2,7 MB | 6,0 MB | 209 MB | 383 MB (16) | 12 MB | 1,2 MB | 4 639 |
+| Rondvassbu (høyfjell) | 1,9 MB | 2,6 MB | 4,5 MB | 176 MB | 335 MB (16) | 11 MB | 1,2 MB | 5 575 |
+| Henningsvær (skjærgård) | 1,6 MB | 3,0 MB | 1,5 MB | 167 MB | 255 MB (14) | 7–11 MB | 0,9 MB | 3 881 |
+
+**Minnet.** En flis i indeksen er ikke gratis: 11–22 MB, og nesten alt ligger
+utenfor JS-heapen — bladene er løsrevne DOM-elementer (4 600–17 500 noder per
+flis), pluss det utpakkede DEM-et (2,7 MB Float32). Antall MONTERTE noder står
+stille (Vardåsen: 3 100 → 4 600 fra 1 til 16 fliser), så tegnekostnaden følger
+ikke arket; minnet gjør det. De tre første naboene er dyrest (Vardåsen: 23 MB
+hver, deretter ~9), fordi de står i margen rundt utsnittet. Et fullt byark er
+600 MB i rendereren, mot 270 for én flis. Det er dagens tak (32 × 32 km) som
+gir det tallet, og pilene kan alt nå det; autofliser ville nådd det uten et
+trykk.
+
+**Lagringen.** 4,5–6 MB per 8 km-flis på land, 1,5 MB der DEM-et er mest sjø
+(IndexedDB komprimerer det flate). Et fullt ark er 72–95 MB. Arket har et tak;
+lagringen har ikke: `pruneAutoTiles` ble ukalt i v8.0.6 og er slettet, så flisene blir
+liggende til brukeren sletter kartet. Med autofliser er det ikke lenger
+brukeren som har bestilt dem.
+
+**Det som utløser et bygg er ikke målt i lab, og kan ikke måles der.** Regelen
+finnes alt, i nabo-varmingen (`velgVarmeRetninger`: en arkkant i bildet, kartet
+i ro i 1,5 s, høyst to retninger, ikke i oversikt). Spørsmålet er hvor ofte den
+peker på en flis brukeren faktisk ville hatt. Fra v10.0.3 teller appen det
+(`lib/autoflisMaaling.js`): hver flis regelen peker på, hver flis som bestilles
+med en pil, og hvor mange av de bestilte regelen hadde pekt på først.
+Utvikler-fana viser «N foreslått · M bygd · K treff». K / N er andelen av
+autobyggene som ville vært ønsket; K / M er hvor mange pil-trykk de ville spart.
+
+**Det tallene sier før feltmålingen er inne:**
+1. Indeksen må kunne slippe en flis. I dag holdes alle flisene på arket til
+   kartet lukkes. Med autofliser trengs en regel som tar flisene lengst fra
+   utsnittet ut av indeksen (de ligger i IndexedDB og settes inn igjen på
+   0,1–0,3 s per flis her, mer på en telefon), ellers er det byarket på 600 MB som blir normalen.
+2. DEM-et til en flis utenfor utsnittet trenger ikke stå utpakket.
+3. Auto-bygde fliser må kunne ryddes uten at brukeren gjør det — men ikke med
+   den gamle `pruneAutoTiles`, som slettet kanten av andre ark. Merket `isAuto`
+   skiller dem ikke fra pil-bygde i dag.
+4. Regelen bør ikke bygge før K / N er kjent. Er den lav, er svaret å varme
+   (som nå) og la pila bygge.

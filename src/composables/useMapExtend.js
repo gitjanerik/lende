@@ -7,6 +7,7 @@
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
 import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { tellForeslatt, tellBygd } from '../lib/autoflisMaaling.js'
 import { VARM_VENT_MS, velgVarmeRetninger, plukkVarmeFliser, bboxNokkel, alleVarmet } from '../lib/naboVarming.js'
 import { BYGG_SAMTIDIG, kjorMedTak, lagFramdrift } from '../lib/parallellBygg.js'
 import { rectOverlapFraction, findGridGaps, findRectangleGaps, plassIArket, arkCelleAntall, MAKS_ARK_KM2 } from '../lib/tileCache.js'
@@ -561,6 +562,8 @@ export function useMapExtend({
     }
     const fliser = plukkVarmeFliser(kandidater, new Set([...varmet, ...varmes]))
     if (!fliser.length) return
+    // Samme regel er kandidaten for autofliser: tell hva den ville bygd.
+    tellForeslatt(fliser.map(bboxNokkel))
     varmAvbryter ??= new AbortController()
     for (const utmBbox of fliser) {
       const n = bboxNokkel(utmBbox)
@@ -933,6 +936,7 @@ export function useMapExtend({
         : `Arket er fullt (${ARK_MAAL})`)
       return
     }
+    tellBygd(toBuild.map(t => bboxNokkel(t.utmBbox)))
     extendingMap = true
     buildingOnTheFly.value = true
     byggerFlisRetning.value = direction

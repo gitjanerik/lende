@@ -204,9 +204,12 @@ probene `krev` — de måler OSM-pipelinen og skal ikke få et N50-ark i stedet.
 **`fallback` har en FRIST (v10.0.1, `OSM_FRIST_FALLBACK_MS` = 45 s, flisene og
 Overpass til sammen).** Et Overpass som henger feiler ikke: fire forsøk à 60 s
 er over fire minutter, og «Deploy MCP-worker» var rød ni ganger på rad på det.
-MCP-Workeren når dessuten ikke flisene (et kall fra én workers.dev-Worker til en
-annen gir 404), så den er alltid på Overpass. `bygg_kart` svarer med
-`osm: { kilde, flisFeil, feil }`, og røyktesten skriver linja i loggen.
+**MCP-Workeren henter flisene gjennom en SERVICE-BINDING (v10.0.3, `PROXY` →
+`lende-proxy` i `wrangler.toml`, `osmFlisHent` i headless):** et vanlig `fetch`
+fra én workers.dev-Worker til en annen gir 404, og fram til v10.0.3 var den
+derfor alltid på Overpass. `bygg_kart` svarer med `osm: { kilde, flisFeil,
+feil }`, og røyktesten etter deploy KREVER `kilde: fliser` — flisene er våre
+egne. Lokalt i workerd finnes ikke bindingen, og da er det Overpass.
 **Røyktesten maskerer HVERT token i `LENDE_AI_TOKENS` (`::add-mask::`, v10.0.2):**
 GitHub maskerer hemmeligheten bare som helhet, og svarene bærer `?token=` i
 fil-adressene.
@@ -3154,6 +3157,10 @@ avløste (`usePinchZoom`, `usePanGrenser`, `useGestPerf`, `useNavnLod`,
 avsnitt i denne fila som navngir dem beskriver begrunnelser, ikke filer.
 **Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
 av eieren, des. 2026 — se «Etter v10» i planen). Ikke før.
+**Lab-målingene er tatt i v10.0.3** (`npm run probe:autofliser`, tabellen i
+planen): en flis i indeksen koster 11–22 MB minne og 4,5–6 MB lagring. Det som
+utløser et bygg telles i felt (`lib/autoflisMaaling.js`, Utvikler-fana): les
+tallene der før regelen får bygge noe.
 **Porten er `npm run royk:kartflate`** (`scripts/royk-kartflate.mjs`, i
 `royktest.yml`): ni fliser i appen med ekte berøring (CDP), og den måler noder
 i DOM-en og skrivinger per bilde — ikke millisekunder, som er en påstand om

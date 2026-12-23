@@ -194,9 +194,11 @@ export function registerKartVerktoy(server, ctx) {
         n50VannBase: env.N50_VANN_BASE,
         n50VegBase: env.N50_VEG_BASE,
         osm: 'fallback',
-        // Flisene først. Et kall fra én workers.dev-Worker til en annen kan bli
-        // nektet av Cloudflare; da faller fetchOsm til Overpass som før.
+        // Flisene først, gjennom service-bindingen til lende-proxy: et vanlig
+        // fetch fra én workers.dev-Worker til en annen gir 404 (målt i v10.0.1).
+        // Uten bindingen (lokal workerd) faller fetchOsm til Overpass.
         osmKilde: 'auto',
+        osmFlisHent: env.PROXY ? (url, init) => env.PROXY.fetch(url, init) : undefined,
       })
 
       const ref = nyKartRef(navn)

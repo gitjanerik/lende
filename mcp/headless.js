@@ -199,6 +199,8 @@ export async function buildMapHeadless({
   // URL-en til flisene, f.eks. en lokal bake i CI.
   osmKilde = 'overpass',
   osmFlisBase,
+  // Bytter ut `fetch` for flisene (MCP-Workerens service-binding til proxyen).
+  osmFlisHent,
   // Samlet frist for flisene og Overpass. Standard bare i 'fallback': der er
   // et OSM som henger det samme som et OSM som feiler. Se OSM_FRIST_FALLBACK_MS.
   osmFristMs,
@@ -247,7 +249,7 @@ export async function buildMapHeadless({
   let osmFeil = null
   let osmFlisFeil = null
   const [overpass, n50Water, dem, turruteRoutes, skiloyper, n50StiLinjer, n50Areal, n50Rivers, n50VegLinjer] = await Promise.all([
-    osm === 'av' ? Promise.resolve(null) : fetchOsm(bbox, { kilde: osmKilde, flisBase: osmFlisBase, signal: osmSignal }).catch((e) => {
+    osm === 'av' ? Promise.resolve(null) : fetchOsm(bbox, { kilde: osmKilde, flisBase: osmFlisBase, flisHent: osmFlisHent, signal: osmSignal }).catch((e) => {
       if (osm !== 'fallback') throw e
       osmFlisFeil = e?.flisFeil ?? null
       osmFeil = osmSignal?.aborted

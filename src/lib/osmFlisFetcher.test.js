@@ -115,6 +115,22 @@ describe('uten nett', () => {
 })
 
 describe('fetchOsm', () => {
+  it('en egen `hent` bærer alle kallene, og det globale fetch røres ikke', async () => {
+    const globalt = settNett({})
+    const kall = []
+    const flisHent = async (url, init) => {
+      kall.push(String(url))
+      const sti = String(url).slice(BASE.length + 1).split('?')[0]
+      if (sti === 'manifest.json') return svar(200, JSON.stringify(manifest))
+      return svar(200, gzipSync(JSON.stringify({ elements: [vei] })))
+    }
+    const ut = await fetchOsm(bbox, { flisBase: BASE, flisHent })
+    expect(ut.meta.kilde).toBe('fliser')
+    expect(ut.elements).toHaveLength(1)
+    expect(kall).toHaveLength(2)
+    expect(globalt).toHaveLength(0)
+  })
+
   it('bare fliser kaster når flisene ikke kan leses', async () => {
     settNett({})
     await expect(fetchOsm(bbox, { kilde: 'fliser', flisBase: BASE })).rejects.toThrow(/manifest/)

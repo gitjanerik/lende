@@ -28,3 +28,10 @@ N50_VEG_BASE = "https://gitjanerik.github.io/lende/data/n50-veg/"
 [[r2_buckets]]
 binding = "LENDE_R2"
 bucket_name = "lende-mcp"
+
+# OSM-flisene ligger bak lende-proxy (/osm/). Et vanlig fetch fra én
+# workers.dev-Worker til en annen gir 404, så de hentes gjennom en
+# service-binding. lende-proxy må være deployet før denne.
+[[services]]
+binding = "PROXY"
+service = "lende-proxy"
