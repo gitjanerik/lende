@@ -18,9 +18,8 @@ describe('trengerEktekart — må-lista', () => {
     expect(ekte(['src/views/MapView.vue'])).toBe(true)
   })
   it('composable-ene røyk-sjekkene trykker på', () => {
-    for (const f of ['useNavnLod', 'useViewportCull', 'useGhostTiles',
-                     'useKartSok', 'useKartEksport', 'useGestPerf',
-                     'useSymbolRenderers']) {
+    for (const f of ['useKartflate', 'useArkFliser', 'useKartSok',
+                     'useKartEksport', 'useSymbolRenderers', 'useTemaBytte']) {
       expect(ekte([`src/composables/${f}.js`]), f).toBe(true)
     }
   })

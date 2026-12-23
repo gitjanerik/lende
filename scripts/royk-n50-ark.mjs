@@ -16,8 +16,6 @@
 //   7. gjennom appen: «Kart der du står» viser terrenget straks, N50-arket
 //      byttes inn uten omlasting, og kameraet blir der brukeren har flyttet det.
 //
-// `--flate=ny` kjører punkt 4 og 7 på den nye kartflata (docs/PLAN_V10.md).
-//
 // Krever nett (Kartverket WCS, NVE) — kjøres i CI, ikke fra sandkassa.
 
 import { spawn } from 'node:child_process'
@@ -25,8 +23,7 @@ import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 
-const NY_FLATE = process.argv.includes('--flate=ny')
-const PORT = NY_FLATE ? 5190 : 5189
+const PORT = 5189
 const BASE = `http://localhost:${PORT}/lende`
 // Vardåsen i Asker: innlands, N50-stifliser, kjent fra fasiten.
 const SENTER = { lat: 59.8416, lon: 10.4107, name: 'N50-ark-røyk' }
@@ -71,10 +68,7 @@ const ctx = await browser.newContext({
   geolocation: { latitude: SENTER.lat - 0.02, longitude: SENTER.lon },
   permissions: ['geolocation'],
 })
-await ctx.addInitScript((ny) => {
-  if (ny) localStorage.setItem('lende-kartflate', '1')
-  localStorage.setItem('lende-map-size-km', '4')
-}, NY_FLATE)
+await ctx.addInitScript(() => localStorage.setItem('lende-map-size-km', '4'))
 let blokkert = 0
 await ctx.route(/api\/interpreter/, (route) => { blokkert++; return route.abort('connectionrefused') })
 // OSM-flisene (v8.0.0) er den andre veien til OSM. Uten denne ville testen målt

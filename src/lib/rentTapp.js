@@ -8,7 +8,7 @@
 
 export const TAPP_MAKS_PX = 8
 export const TAPP_MAKS_MS = 450
-/** Dobbelttrykk-vinduet i usePinchZoom er 300 ms; vippen venter det ut. */
+/** Dobbelttrykk-vinduet i kartflatas kamera er 300 ms; vippen venter det ut. */
 export const DOBBEL_VENT_MS = 320
 export const DOBBEL_AVSTAND_PX = 40
 

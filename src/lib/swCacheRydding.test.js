@@ -61,10 +61,10 @@ describe('public/sw.js', () => {
     expect(kilde).toMatch(/caches\.open\(SHELL_CACHE\)\.then\(\(c\) => c\.match\(skall\)\)/)
   })
 
-  it('gir betaen sin egen plass i skallet, så den aldri bytter ut appens index.html', () => {
-    expect(kilde).toMatch(/const skall = url\.pathname\.startsWith\(`\$\{BASE\}beta\/`\) \? `\$\{BASE\}beta\/index\.html` : `\$\{BASE\}index\.html`/)
+  it('har ETT skall — appens index.html — også for en adresse under beta/', () => {
+    expect(kilde).toMatch(/const skall = `\$\{BASE\}index\.html`/)
     expect(kilde).toMatch(/c\.put\(skall, copy\)/)
-    expect(kilde).not.toMatch(/c\.put\(`\$\{BASE\}index\.html`, copy\)/)
+    expect(kilde).not.toMatch(/beta\//)
   })
 
   it('holder kartdata i en UVERSJONERT cache, så en deploy ikke tar offline-kartet', () => {

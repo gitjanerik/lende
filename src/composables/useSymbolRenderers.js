@@ -626,13 +626,11 @@ export function useSymbolRenderers({
     }
   }
 
-  // Skjult av viewport-culling eller navne-LOD (begge klasser er display:none i
-  // MapViews CSS). Brukes KUN av den live snapshoten: en transform på noe som
-  // ikke tegnes er en frame-kostnad uten et eneste piksel å vise for seg, og
-  // culling står stille under en gest. Den autoritative passeringen ved
-  // gest-slutt tar dem igjen.
+  // Skjult av navnevalget (display:none i MapViews CSS). Brukes bare av den
+  // live snapshoten: en transform på noe som ikke tegnes er en bildekostnad
+  // uten et eneste piksel å vise for seg.
   function erSkjult(el) {
-    return !!el.closest('.vp-cull, .name-lod-off')
+    return !!el.closest('.name-lod-off')
   }
 
   // Skilt-vinkel som holder veinummer-teksten lesbar: behold bygge-vinkelen

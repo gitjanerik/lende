@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  declutter, heltUnderHindring, hindringsBoks, makeMinZoomOf, underHindring,
+  declutter, makeMinZoomOf,
 } from './labelDeclutter.js'
 
 // Hjelper: kandidat med fornuftige defaults.
@@ -69,26 +69,6 @@ describe('declutter — hindringer (overlegg på arket)', () => {
     const tulle = [null, { minX: 0, minY: 0, maxX: 0, maxY: 0 },
       { minX: 300, minY: 300, maxX: 100, maxY: 100 }]
     expect(declutter([c], { ...allVisibleZoom, hindringer: tulle }).has('A')).toBe(true)
-  })
-})
-
-describe('hindringsBoks — overleggets boks i wrapper-rom', () => {
-  const wrap = { left: 20, top: 100 }
-
-  it('trekker fra kartflatas origo', () => {
-    expect(hindringsBoks({ left: 40, top: 160, right: 300, bottom: 220 }, wrap))
-      .toEqual({ minX: 20, minY: 60, maxX: 280, maxY: 120 })
-  })
-
-  it('krymper inn mot midten, ikke ut', () => {
-    const b = hindringsBoks({ left: 40, top: 160, right: 300, bottom: 220 }, wrap, 4)
-    expect(b).toEqual({ minX: 24, minY: 64, maxX: 276, maxY: 116 })
-  })
-
-  it('gir null for en boks krympen spiser opp, og for manglende input', () => {
-    expect(hindringsBoks({ left: 0, top: 0, right: 6, bottom: 40 }, wrap, 4)).toBe(null)
-    expect(hindringsBoks(null, wrap)).toBe(null)
-    expect(hindringsBoks({ left: 0, top: 0, right: 9, bottom: 9 }, null)).toBe(null)
   })
 })
 
@@ -242,78 +222,3 @@ describe('declutter — stickiness (ingen «kommer og går»)', () => {
   })
 })
 
-// Høydetallene på navnløse topper eies ikke av declutteren — de har verken
-// score eller kvote — så hindrings-testen deres er denne ene funksjonen.
-describe('underHindring — høydetall mot overlegg', () => {
-  const rad = [{ minX: 80, minY: 0, maxX: 280, maxY: 60 }]
-
-  it('sier ja når boksene overlapper', () => {
-    expect(underHindring({ minX: 100, minY: 40, maxX: 130, maxY: 55 }, rad)).toBe(true)
-  })
-
-  it('sier nei når tallet står under raden på skjermen', () => {
-    expect(underHindring({ minX: 100, minY: 80, maxX: 130, maxY: 95 }, rad)).toBe(false)
-  })
-
-  it('sier nei når tallet står ved siden av raden', () => {
-    expect(underHindring({ minX: 10, minY: 20, maxX: 40, maxY: 35 }, rad)).toBe(false)
-  })
-
-  it('teller berøring i kanten som utenfor — en boks som så vidt tangerer dekker ingenting', () => {
-    expect(underHindring({ minX: 280, minY: 20, maxX: 310, maxY: 35 }, rad)).toBe(false)
-    expect(underHindring({ minX: 100, minY: 60, maxX: 130, maxY: 75 }, rad)).toBe(false)
-  })
-
-  it('uten hindringer er svaret alltid nei', () => {
-    const b = { minX: 100, minY: 40, maxX: 130, maxY: 55 }
-    expect(underHindring(b, [])).toBe(false)
-    expect(underHindring(b, null)).toBe(false)
-    expect(underHindring(null, rad)).toBe(false)
-  })
-
-  it('hopper over null-hindringer i stedet for å kaste', () => {
-    expect(underHindring({ minX: 100, minY: 40, maxX: 130, maxY: 55 }, [null, ...rad])).toBe(true)
-  })
-})
-
-// Bygningene merges av mapBuilder til én path per rutenett-celle, så en
-// overlapp-test ville tatt bort opptil en kvadratkilometer med hus fordi ett
-// hjørne lå under raden. Full dekning er den ene regelen der det som forsvinner
-// per definisjon ikke kan være synlig utenfor overlegget.
-describe('heltUnderHindring — bygg mot overlegg', () => {
-  const rad = [{ minX: 80, minY: 0, maxX: 280, maxY: 60 }]
-
-  it('sier ja bare når boksen ligger helt inne i hindringen', () => {
-    expect(heltUnderHindring({ minX: 100, minY: 10, maxX: 130, maxY: 50 }, rad)).toBe(true)
-  })
-
-  it('sier nei på delvis overlapp — der ville halve cella blitt borte', () => {
-    expect(heltUnderHindring({ minX: 100, minY: 40, maxX: 130, maxY: 200 }, rad)).toBe(false)
-    expect(heltUnderHindring({ minX: 40, minY: 10, maxX: 130, maxY: 50 }, rad)).toBe(false)
-  })
-
-  it('godtar en boks som deler kant med hindringen', () => {
-    expect(heltUnderHindring({ minX: 80, minY: 0, maxX: 280, maxY: 60 }, rad)).toBe(true)
-  })
-
-  it('en boks som er større enn hindringen er aldri dekket', () => {
-    expect(heltUnderHindring({ minX: 0, minY: -10, maxX: 400, maxY: 100 }, rad)).toBe(false)
-  })
-
-  it('krever dekning av ÉN hindring, ikke av unionen', () => {
-    const to = [
-      { minX: 0, minY: 0, maxX: 100, maxY: 60 },
-      { minX: 100, minY: 0, maxX: 200, maxY: 60 },
-    ]
-    expect(heltUnderHindring({ minX: 50, minY: 10, maxX: 150, maxY: 50 }, to)).toBe(false)
-    expect(heltUnderHindring({ minX: 110, minY: 10, maxX: 150, maxY: 50 }, to)).toBe(true)
-  })
-
-  it('uten hindringer, og på null-inndata, er svaret nei', () => {
-    const b = { minX: 100, minY: 10, maxX: 130, maxY: 50 }
-    expect(heltUnderHindring(b, [])).toBe(false)
-    expect(heltUnderHindring(b, null)).toBe(false)
-    expect(heltUnderHindring(null, rad)).toBe(false)
-    expect(heltUnderHindring(b, [null, ...rad])).toBe(true)
-  })
-})

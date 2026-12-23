@@ -36,6 +36,10 @@ const RUTER = [
   // bar ruta i query-en; den skal lande på forsiden og ikke på en tom side.
   ['/rute',           '/lende/',               'body'],
   ['/ruteplanlegger?fra=a', '/lende/',         'body'],
+  // Betaen (v9.0.64–v9.0.72) var en egen side med kartet i hash-en. Adressen
+  // skal lande på forsiden, uten hash-en.
+  ['/beta/',          '/lende/',               'body'],
+  ['/beta/#vardasen', '/lende/',               'body'],
   // Query MÅ bevares gjennom funksjons-redirecten — den er skrevet som
   // `redirect: to => ({ name, query: to.query })`, og det er den formen en
   // major-oppgradering av ruteren typisk rører.
@@ -97,7 +101,7 @@ try {
     await page.goto(`${BASE}${fra}`, { waitUntil: 'domcontentloaded', timeout: 45_000 })
     await sov(600)
     const url = new URL(page.url())
-    const faktisk = url.pathname + url.search
+    const faktisk = url.pathname + url.search + url.hash
     let rendret = false
     try {
       await page.locator(bevis).first().waitFor({ state: 'attached', timeout: 6000 })

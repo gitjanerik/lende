@@ -2,7 +2,7 @@
 // (8 trekanter rett utenfor arkets kant) utvider bruttokartet i valgt retning; flisa
 // under skjermsenter auto-promoteres til aktiv etter litt ro. Composablen eier
 // bygge-/toast-tilstanden og håndtaks-geometrien; forelderen eier SVG-verten,
-// transform-tilstanden og mosaikken (useGhostTiles), destrukturert inn.
+// transform-tilstanden og mosaikken (useArkFliser), destrukturert inn.
 // Watchene som driver re-render/aktiverings-sjekk ligger fortsatt i MapView.
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
@@ -397,7 +397,7 @@ export function useMapExtend({
   )
 
   // Yttergrensa for det som vises nå = aktiv flis ∪ alle spøkelses-rekter (samme
-  // union som clampPan). Håndtakene ankres til DENNE kanten, ikke bare aktiv flis,
+  // union som kameraets pan-grenser). Håndtakene ankres til DENNE kanten, ikke bare aktiv flis,
   // så de alltid står ytterst på arket — også etter at man har bygd et 2×2 brutto-kart.
   function extendZonesBounds() {
     const m = meta.value
@@ -625,7 +625,7 @@ export function useMapExtend({
   // Wrapper-rekta, cachet gjennom en gest (v6.5.72). getBoundingClientRect() er
   // en LAYOUT-LESNING: den tvinger nettleseren til å flushe stil og layout for et
   // dokument kart-transformen nettopp skitnet. transformView kalles fra
-  // pointermove-stien (clampPan → visibleCenterSvg) og betalte den flushen på
+  // pointermove-stien (visibleCenterSvg) og betalte den flushen på
   // hvert eneste touchmove. Wrapperen kan ikke flytte seg MENS en gest pågår —
   // den endrer seg av resize, orientering og desktop-panelet, som alle lander
   // utenfor en gest — så under gest leses siste måling, ellers måles det ferskt.
@@ -657,8 +657,8 @@ export function useMapExtend({
   // det ingen flis du ser på — du ser fire — og en promotering der gjør ekte
   // skade (rapportert v5.19.4): den navigerer (router.replace), MapView
   // remonteres, hele mosaikken tegnes på nytt (synlig flimmer), og i vinduet før
-  // renderGhostTiles er ferdig er ghostRects tom. Da tror mosaicMinScale at du
-  // har én flis, setter zoom-gulvet til 0,5 — og neste zoom-interaksjon klamper
+  // renderGhostTiles er ferdig er ghostRects tom. Da tror zoom-gulvet at du
+  // har én flis, settes til 0,5 — og neste zoom-interaksjon klamper
   // deg opp dit. Brukeren mister utsnittet sitt midt i en oversikts-zoom.
   //
   // Målet er utsnittets bredde i meter mot flisbredden: får mer enn én flis
@@ -1000,7 +1000,7 @@ export function useMapExtend({
         showAutoMapToast('Kunne ikke lage nytt utsnitt')
       } else {
         // Tegn de nye flisene som mosaikk-naboer (fullopake, full detalj) og utvid
-        // pan-grensa til mosaikken (renderGhostTiles → clampPan), så panTo ikke
+        // pan-grensa til mosaikken (renderGhostTiles), så panTo ikke
         // klampes tilbake til aktiv-flisas grenser.
         await renderGhostTiles()
         tegnet = true

@@ -6,12 +6,11 @@
 // med det sporede demo-kartet i repoet.
 //
 // Gaten er IKKE «rører endringen kart-pipelinen». Det var den første
-// formuleringen, og den er feil: sjekkene dekker useNavnLod,
-// useViewportCull, useGhostTiles, useKartSok, useKartEksport, useGestPerf og
-// Viewer3D + vaerHimmel — altså composables og komponenter, ikke pipelinen. En
-// ren pipeline-gate ville derfor hoppet STILLE over navn-LOD-sjekken på en PR
-// som endrer nettopp useNavnLod, og en sjekk som ikke virker er verre enn ingen
-// sjekk.
+// formuleringen, og den er feil: sjekkene dekker kartflata, useArkFliser,
+// useKartflate, useKartSok, useKartEksport og Viewer3D + vaerHimmel — altså
+// composables og komponenter, ikke pipelinen. En ren pipeline-gate ville derfor
+// hoppet STILLE over navnevalg-sjekken på en PR som endrer nettopp navnevalget,
+// og en sjekk som ikke virker er verre enn ingen sjekk.
 //
 // To regler, i rekkefølge:
 //   1. Rører endringen noe på MÅ-lista → ekte kart.
@@ -30,8 +29,8 @@ export const MAA_HA_EKTEKART = [
   /^src\/lib\//,
   /^src\/views\/MapView\.vue$/,
   /^src\/components\/tour3d\//,
-  /^src\/composables\/use(NavnLod|ViewportCull|GhostTiles|KartSok|KartEksport|GestPerf|SymbolRenderers|TemaBytte|ReliefRender)\.js$/,
-  /^scripts\/royk-mapview\.mjs$/,
+  /^src\/composables\/use(Kartflate|ArkFliser|KartSok|KartEksport|SymbolRenderers|TemaBytte)\.js$/,
+  /^scripts\/royk-(mapview|kartflate)\.mjs$/,
   /^scripts\/build-vardasen-svg\.js$/,
   /^scripts\/trenger-ektekart\.(mjs|test\.js)$/,
 ]

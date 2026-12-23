@@ -464,6 +464,13 @@ function tilPersonvern() {
             <li>Alt tegnes med orienteringskartenes symboler. Flere detaljer
               kommer fram jo nærmere du zoomer, og kartlagene kan slås av og på
               hver for seg.</li>
+            <li><strong class="text-ink">Bare det du ser, tegnes.</strong>
+              Fra versjon 10 holder appen hele kartet klart i minnet, men
+              setter bare utsnittet på skjermen inn i tegningen — resten kommer
+              til i det du panorerer eller zoomer. Derfor er et stort kart med
+              mange utsnitt like lett å flytte på som et lite. I oversikten
+              utelates det som er for smått til å ses, og eksport, utskrift og
+              3D får alltid hele kartet.</li>
           </ul>
         </div>
         <div class="space-y-2">

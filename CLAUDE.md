@@ -55,11 +55,10 @@ npm run royk       # Røyktest: monterer MapView i Chromium og trykker på domen
                    # navnet matcher — til feilsøking av én sjekk, ikke som gate)
 npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
 npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett);
-                   # bygger også gjennom appen (`-- --flate=ny` for ny kartflate)
-npm run royk:beta  # Betaen (beta/) i Chromium med berøring, mot dist/ — kjør
-                   # `npm run build` først
-npm run paritet:beta  # Appen mot kartflata i fem utsnitt, piksel for piksel,
-                   # mot dist/ (`-- --kart=<svg> --ut=<mappe>` for et annet ark)
+                   # bygger også gjennom appen
+npm run royk:kartflate # Porten for kartflata: ni fliser i appen med berøring,
+                   # noder i DOM-en og skrivinger per bilde, og utsnittet mot
+                   # hele arket piksel for piksel. Mot dist/ — `npm run build` først
 npm run navnediff  # Hva forsvant ut av MapView i denne endringen — og hvem overtok
 npm run frie -- <fil>  # Refererer en fersk composable noe den ikke har fått inn?
 npm run vedlikehold    # Sårbarheter, utdaterte pakker og versjonsdrift mellom
@@ -692,7 +691,7 @@ ren og enhetstestet i `tileCache.test.js`.
 arket kan tettes så lenge det finnes plass, og de bannerne bærer kostnaden sin
 selv og går gjennom samme port.
 
-**Merk at `useGhostTiles`' node-tak er `max(MAX_GHOST_NODER = 12, maxTiles)`**,
+**Merk at `useArkFliser`' flis-tak er `max(12, maxTiles)`**,
 og radien den modellerer er `max(3, maxTiles)` flis-bredder — chatten
 (`velgMosaikkFliser`) regner likt. Modellen skal rekke minst like langt som arket
 — den skal aldri være det som begrenser. Ikke «forenkle» maks-en bort fordi den
@@ -700,7 +699,7 @@ ene siden vinner i dag. **Taket kappes ETTER gitter-sjekken**: et kart i nærhet
 med annen størrelse tok før en plass og dyttet en av arkets egne fliser ut.
 
 **SØKET DEKKER HELE ARKET, også fliser uten node (v8.0.6).**
-`useGhostTiles.alleArkNavn` leser navnene per flis og cacher dem (små, mens
+`useArkFliser.alleArkNavn` leser navnene per flis og cacher dem (små, mens
 flisa er megabyte); en flis uten node parses én gang, leses og kastes. Svaret
 kommer i deler — billig først, så én flis om gangen — og cachen tømmes ved
 `renderGhostTiles`, fordi koordinatene er i AKTIV flis' meter-rom.
@@ -887,7 +886,7 @@ hele skjermen, men en gest gjør det. Fire ting må stå:
 1. **Et trykk er ikke slutten på et drag.** En mus-panorering ender også i
    `click`, så vakta i `lib/rentTapp.js` krever under 8 px og 450 ms fra
    `pointerdown`.
-2. **Vippen venter 320 ms** (dobbelttrykk-vinduet i `usePinchZoom` er 300) og
+2. **Vippen venter 320 ms** (dobbelttrykk-vinduet i kartflatas kamera er 300) og
    avlyses av neste `pointerdown`; det ANDRE trykket i et par er aldri «rent».
    Et dobbelttrykk skal zoome, ikke blinke med krommet.
 3. **Tilstanden lagres ikke**, og alt som trenger krommet henter det tilbake
@@ -1128,7 +1127,7 @@ IKKE en spinner-sak.** Eieren meldte at «Natt» brukte 2–3 sekunder. Ingentin
 var tregt i seg selv — alt lå i SAMME synkrone watch-flush, og en nettleser
 maler ikke midt i en oppgave, så trykket ga ingen kvittering før hele jobben var
 ferdig. Tungvekteren er relieffet: blend-modusen snur på hvert lys↔mørke-bytte
-(`reliefBlendMode` leser bakgrunnens luminans), så båndene bygges om med
+(`relieffBlanding` leser bakgrunnens luminans), så båndene bygges om med
 d3-contour over hele DEM-et — 130–170 ms på en rask maskin, det mangedobbelte på
 en telefon — og på toppen rev tema-byttet HELE spøkelses-mosaikken og leste den
 inn igjen fra IndexedDB. `useTemaBytte` gjør nå det GRATIS synkront (CSS-vars,
@@ -1138,11 +1137,11 @@ etter. `nextTick` duger ikke: den venter på Vues kø, ikke på et bilde. Tre ti
 henger i det, og alle tre er lette å «rydde» bort:
 1. **Et nytt bytte AVBRYTER et ventende etterspill.** Uten det stabler den som
    vipper fram og tilbake opp relieff-bygginger for temaer som alt er forlatt.
-2. **Spøkelsene RE-TONES, de rives ikke** (`retoneGhostRelieff` i
-   `useGhostTiles`). Temaets CSS-variabler arves ned i flisene av seg selv; det
-   eneste som må bygges om er båndene. En `renderGhostTiles` betalte for
-   teardown + ny IndexedDB-lesing + DOMParser på inntil tolv multi-MB-fliser for
-   å oppnå nettopp det.
+2. **Naboflisene RE-TONES, de rives ikke** (`settTema` i `lib/kartflate`).
+   Temaets CSS-variabler arves ned i flisene av seg selv; det eneste som må
+   bygges om er båndene. En `renderGhostTiles` betalte for teardown + ny
+   IndexedDB-lesing + DOMParser på inntil tolv multi-MB-fliser for å oppnå
+   nettopp det.
 3. **Båndene caches PER BLEND-MODUS**, ikke bare som «nøkkelen til det som står
    i DOM-en» — ellers bygges de om i BEGGE retninger av en vipp. Relieff-PNG-en
    beholder sin ene slot: den er megabyte, båndene er path-strenger.
@@ -1172,7 +1171,7 @@ er dumme med vilje: de viser trinnet de får og sier fra når brukeren drar.
 hovedkart» og «Bygg på nytt» gir en ny id, og init-prefs bærer tema og lag men
 ikke relieff. Valget står bare i Kartstil-fana (Format-fanas globale kopi er
 borte), og gamle per-kart-verdier leses ikke og ryddes ved neste valg.
-Naboflisene følger stilen fra v8.0.30 (`useGhostTiles` får `reliefMode`).
+Naboflisene følger stilen fra v8.0.30 (kartflatas `settRelieff` gjelder hele arket).
 De var alltid vektor fra v5.19.0 fordi raster var den eneste kostnaden som
 skalerte med flisetallet; eieren la det hensynet bort, fordi skjøten mellom en
 mjuk aktiv flis og skarpe naboer var synlig. Hillshaden caches per flis og
@@ -1511,16 +1510,19 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   trukket ut i v5.8.0 — `use3dEntry.js` (3D-inngangen), `useKartDeling.js`
   (utgående deling), `useDeltTur.js` (innkommende tur-lenke),
   `useLagStyring.js` (lag/presets/dybde), `useGpsSpor.js` (GPS, opptak,
-  høydeprofil), og to i v5.9.0 — `useNavnLod.js` (navne-declutter) og
-  `useViewportCull.js` (skjul vektorer utenfor utsnittet), og `useKartKnotter.js`
+  høydeprofil), og `useKartKnotter.js`
   i v5.10.0 (strek/relieff/tekst-skala/font + FAB-panelene), og i v5.11.0
   `useNaerhetsvarsel.js` + `useMaaling.js`, og i v5.12.0 `useKartEksport.js`,
   `useTemaBytte.js` + `useGpsTips.js`, og `useKartSok.js` i v5.13.0 (fritekst-søk,
-  highlight, panToSettled), og i v5.15.0 `useGestPerf.js` (gest-perf-modus +
-  jank-måler) og `usePanGrenser.js` (pan-clamp + zoom-ut-gulv).
+  highlight, panToSettled).
+  **Sju av uttrekkene er SLETTET i v10.0.0**, fordi kartflata
+  (`src/lib/kartflate/`) gjør jobben deres: `usePinchZoom`, `usePanGrenser`,
+  `useGestPerf`, `useNavnLod`, `useViewportCull`, `useReliefRender` og
+  `useGhostTiles`. Avsnitt lenger opp som navngir dem beskriver begrunnelser
+  som fortsatt gjelder, ikke filer som finnes — se «Kartflata» nederst.
   **Opprydningen er ferdig, og fila har et kart øverst — les det først.**
-  Sytten domener er ute; det som står igjen er montering, livssyklus,
-  komposisjonen av 50 composable-kall, modus-glue-en og malen.
+  Det som står igjen er montering, livssyklus, komposisjonen av
+  composable-kallene, modus-glue-en og malen.
 
   **Og én ting eieren la til (v5.16.0), som er en bedre begrunnelse enn
   «for mange avhengigheter»:** kode som møtes på tvers av domener HJELPER
@@ -1703,7 +1705,7 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
 - **TDZ-regelen:** sender du en verdi inn i en composable som deklareres lenger
   ned i fila, send en getter (`() => x`) — ikke verdien. To av de tre feilene
   over var dette. Må kallet stå etter en annen composable, skriv HVORFOR på
-  kallstedet (se `useDeltTur`-kallet, som må stå etter `useGhostTiles`).
+  kallstedet (se `useDeltTur`-kallet, som må stå etter `useArkFliser`).
 - **`mapBuilder.js` er ~3 350 linjer** og gjør henting, klassifisering,
   geometri-sying og SVG-emittering i én fil. Ikke del den opp uten grunn, men
   legg nye kilder som egne `*Fetcher.js` + et lite klassifiseringssteg.
@@ -2150,7 +2152,7 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   og `pointer-events: none` — ikke `sr-only` — så de beholder en ekte boks for
   tastatur, hjelpemidler og Playwright; rosa arver `blikk-skyv`-klassen slik at
   røyk-sjekken fra v6.3.2 fortsatt måler noe. **Zoom-området LESES** (`zoomGrenser`
-  i `usePinchZoom`, `avstandsGrenser` i `freeRig`) og skrives aldri av: gulvet i
+  i `useKartflate`, `avstandsGrenser` i `freeRig`) og skrives aldri av: gulvet i
   kartet er mosaikk-avhengig. **Og søyla står 34 px innenfor viewportkanten** i
   MapView, fordi de åtte lende-pilene dokker i et bånd der ute og nordøst-dokka
   havnet under den — røyktesten fanget det, og den måler med `elementFromPoint`
@@ -2561,7 +2563,7 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   (useKartEksport) deler arket i fliser med hver sin rute; `mapTexture` dekoder
   hver for seg og tegner dem inn i lerretet. Ett samlet SVG for hele arket brakk
   ved ni fliser — bildet lastet ikke, og terrenget fikk gråtone-fallbacken.
-  Naboflisene har ikke eget stilark (useGhostTiles fjerner det), så løsrevne
+  Naboflisene har ikke eget stilark (kartflata har ett for hele arket), så løsrevne
   fliser MÅ få aktiv flis' `<style>` + `#ghost-isom-style` med seg, ellers
   rendres de svarte. Alt relieff strippes ut av flisene og bakes fra utsnittets
   DEM — én sømløs belysning, og megabyte med base64 mindre å dekode.
@@ -2575,8 +2577,8 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   (Stifinneren ruter over Gjende; 3D tegner stier over vann). Leser du geometri
   ut av en LIVE kart-SVG, bruk den fila.
 - **«Hva er arket mitt?» besvares to steder, og de MÅ svare likt (v5.19.9).**
-  Kartflaten bruker `useGhostTiles` (`GHOST_RENDER_RADIUS_TILES` = 3,
-  `MAX_GHOST_NODER` = 12, `utmBbox` + `tilesAreGridCompatible`). Lende-chatten
+  Kartflaten bruker `useArkFliser` (`radiusFliser` = 3, `MIN_TAK` = 12,
+  `utmBbox` + `tilesAreGridCompatible`). Lende-chatten
   bruker `velgMosaikkFliser` i `lendeAiTools.js` (`MOSAIKK_RADIUS_FLISER`,
   `MOSAIKK_MAKS_NABOER`). Chatten hadde en helt annen regel — WGS84-bbox innen
   0,3 km, altså bare fliser som RØRTE den aktive — og da svarte den «fant ingen
@@ -3037,7 +3039,7 @@ d3-contour. Målt på telefon var båndene 3–4,5 s per 8 km-flis mot 0,2 s for
 mjukt; `grovM` overstyrer.
 
 **Skarpt relieff regnes i en worker (v9.0.28, `lib/relieffBandKlient.js`).**
-Én langlivet worker deles av `useReliefRender` og `useGhostTiles`; cache-treff
+Én langlivet worker deles av hele arket (`lib/kartflate/relieff.js`); cache-treff
 svarer synkront, ellers et løfte. Etter ventinga MÅ kalleren sjekke at svaret
 fortsatt gjelder (DEM, tema, stil, `relieffGen` på naboflisa) — den som byttet
 har kalt på nytt og eier DOM-en. Mjukt relieff står på hovedtråden.
@@ -3107,32 +3109,40 @@ lette å «rydde» bort:
    deler dem med arket (service worker-cachen); å hente dem her ville vært en
    dekoding på hovedtråden uten et trykk.
 
-## Betaen: virtualisert SVG (v9.0.64)
+## Kartflata: virtualisert SVG (beta i v9.0.64, appens eneste fra v10.0.0)
 
-`beta/` er en egen side (`/lende/beta/`, egen inngang i `vite.config.js`) uten
-Vue og Tailwind. Den åpner de samme kartene fra `lende-maps`, men bare det som
-ligger i utsnittet står i DOM-en. **Kartflata er en modul fra v9.0.67,
+Bare det som ligger i utsnittet står i DOM-en. **Kartflata er en modul,
 `src/lib/kartflate/`:** `virtuellArk.js` er indeksen (ren, testet — arket
 indekseres i et R-tre, og et blad settes inn igjen på sin OPPRINNELIGE
 søskenplass, fordi dokumentrekkefølgen er tegnerekkefølgen), `kamera.js`
-gestene (pekerhendelser), `flis.js` flis-byggeren, og `kartflate.js` inngangen:
+gestene (pekerhendelser), `flis.js` flis-byggeren, `relieff.js` relieffet,
+`eksport.js` utpakkingen for alt som kloner arket, og `kartflate.js` inngangen:
 `apneKartflate({ flate, lag, svg, id })` gir fliser inn og ut, lag, tema,
 hendelser (`endring`, `ro`, `trykk`, `montert`), omregning mellom skjerm og kart
 og `overlegg(navn)` å tegne i. Modulen rører ingenting utenfor de to elementene
 den får (en test holder `document` ute), og mappa er ute av røyk-kartets
-cache-nøkkel, som `tour3d`. `beta/visning.js` er sida rundt: knapper, søk,
-posisjon, linjal. Betaen er et forsøk: ikke 3D, Stifinner, relieff eller ark,
-og naboflisene er fulle ark.
-**Veien videre er `docs/PLAN_V10.md` (vedtatt des. 2026):** kartflata byttes med
-denne i åtte steg, panelene blir stående, og v10.0.0 er byttet.
+cache-nøkkel, som `tour3d`. Vue-siden er `useKartflate.js` (kameraet som refer)
+og `useArkFliser.js` (naboflisene).
+**Historikken står i `docs/PLAN_V10.md`:** betaen (`/lende/beta/`, v9.0.64) ble
+appens kartflate i åtte steg, bak en bryter fra v9.0.69, og byttet er v10.0.0.
+`beta/` er slettet og `/beta` sender til forsiden. De sju composablene den
+avløste (`usePinchZoom`, `usePanGrenser`, `useGestPerf`, `useNavnLod`,
+`useViewportCull`, `useReliefRender`, `useGhostTiles`) er slettet; eldre
+avsnitt i denne fila som navngir dem beskriver begrunnelser, ikke filer.
 **Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
 av eieren, des. 2026 — se «Etter v10» i planen). Ikke før.
+**Porten er `npm run royk:kartflate`** (`scripts/royk-kartflate.mjs`, i
+`royktest.yml`): ni fliser i appen med ekte berøring (CDP), og den måler noder
+i DOM-en og skrivinger per bilde — ikke millisekunder, som er en påstand om
+runnerens fart. Den leser kartflata gjennom et håndtak på elementet:
+`document.querySelector('[data-kartflate]').kartflate` (satt i
+`useKartflate.monter`, bare til diagnose og test).
 Fem ting er målt og lette å «rydde» bort:
 1. **`will-change: transform` slippes i ett bilde når zoomen er under 1/1,5 av
    der gesten startet** (`#ankre` i kamera). Chrome låser lagets
    raster-oppløsning ved gest-start, så en zoom UT rasteriserer hvert nytt
    utsnitt i den gamle, høye oppløsningen: 4,4 s blokkert i to zoom-ut, mot
-   0,4 s med omankring. Appens zoom er bundet av stil-omregning, ikke av dette.
+   0,4 s med omankring.
 2. **Under en gest monteres alt i ETT kall; i ro porsjoneres det** (`maksInn`).
    Hvert bilde med en DOM-endring koster en maling over alt som står montert,
    så mange små porsjoner under en panorering var dyrere enn få store.
@@ -3142,20 +3152,20 @@ Fem ting er målt og lette å «rydde» bort:
    skrivingen: det som koster er layout og maling etterpå.
 5. **Knipet regnes én gang per bilde og følger appens regler (v9.0.66,
    `#knipSteg`).** Pekerhendelser kommer én finger om gangen, så vridningen
-   måles mellom bilder: under 1,5° kastes, som i `usePinchZoom`. En samlet
+   måles mellom bilder: under 1,5° kastes. En samlet
    terskel (11,5°) lot et vanlig knip vri arket 6°. Fingeren som blir igjen
    etter et knip flytter ikke kartet. Grensene gjelder skjermens MIDTPUNKT med
-   en halv flis slakk, og gulvet er appens (`gulv`): en grense på flatas kanter
+   en halv flis slakk, og zoom-gulvet er `gulv`: en grense på flatas kanter
    dyttet kartet fra fingrene og lot en vridning endre zoomen.
-6. **Uttrykket er appens (v9.0.68), og `npm run paritet:beta` måler det.**
-   Appen og kartflata åpner samme kart i samme nettleser, appen flyttes med
-   berøring til fem utsnitt, og bildene sammenliknes piksel for piksel uten
-   navn (tak 1 %; målt 0,02 %). Fire ting holder det likt: relieffet
-   (`relieff.js`, samme bånd-worker og `relieffBlanding` som appen),
-   tema-byttet i to bilder, hvilevinkelen `kamera.nord` (appen hviler i SANN
-   nord, ~1,2° på Vardåsen — nåla og N-tasten måler mot den), og navnebudsjettet
-   fra `lib/navneLod.js`, som appens composables leser de samme tallene fra.
-   Budsjettet gjelder navnene I BILDET; margen velges for seg, bak dem.
+6. **Utsnittet er samme bilde som hele arket, og porten måler det.**
+   `royk:kartflate` tar et skjermbilde med bare utsnittet montert og ett mens
+   hele arket holdes (`medHeleArketAsync`), og krever under 0,1 % ulike piksler.
+   Fire ting bar pariteten mot den gamle flata (målt til 0,02 % i v9.0.68, da
+   begge fantes) og må stå: relieffet (`relieff.js`, bånd-workeren og
+   `relieffBlanding`), tema-byttet i to bilder, hvilevinkelen `kamera.nord`
+   (arket hviler i SANN nord, ~1,2° på Vardåsen — nåla og N-tasten måler mot
+   den), og navnebudsjettet fra `lib/navneLod.js`. Budsjettet gjelder navnene I
+   BILDET; margen velges for seg, bak dem.
 7. **Oversikten monterer ikke det som er for smått til å ses** (`minst` i
    `VirtueltArk.oppdater`, under `OVERSIKT_S` = 0,5): punktsymboler under 8 px
    og streker og flater kortere enn 0,75 px. Grunnen er målt med sporing i
@@ -3165,26 +3175,18 @@ Fem ting er målt og lette å «rydde» bort:
    `contain`, `isolation` og `translateZ` er prøvd og endrer ingenting; det
    eneste som hjelper er å montere mindre. Ni fliser i oversikt: 35 700 → 14 500
    noder, og 0,09 % av pikslene endret.
-Pikselparitet mot fullt montert ark (`?alt=1` etter ruta, i hash-en) er målt til
-null avvik i fem utsnitt over oversikts-grensa. Service workeren har en egen
-skall-nøkkel for `beta/`.
 
-**KARTFLATA STÅR I APPEN BAK EN BRYTER (v9.0.69, steg 3 i planen).**
-Preferanser → «Ny kartflate» setter `localStorage['lende-kartflate']`, og
-MapView leser den ÉN gang per montering (`nyFlate`). Med bryteren av er appen
-den samme som før. Sju ting er lette å «rydde» bort:
+**KARTFLATA I APPEN (v9.0.69 bak en bryter, eneste flate fra v10.0.0).**
+Ti ting er lette å «rydde» bort:
 1. **Composablene rundt kjører mot den virtualiserte rota.**
    `svgHostRef.value.querySelector('svg')` er kartflatas `svg.ark.isom-map`;
    flisene er nestede `svg.isom-map` under den, og overleggene (`#user-layer`,
    kulturminne-lagene) ligger på rota som før. Det som trenger HELE arket leser
    lesedokumentet (`flate.lesedok`, den parsede kartfila) — søkeindeksen og
    første stjernemerke gjør det.
-2. **Det som er byttet har en `nyFlate ? … : gammel`-gren i MapView**, ikke en
-   egen fil: `usePinchZoom`/`usePanGrenser` → `useKartflate`, `useGhostTiles` →
-   `useArkFliser`, og `useNavnLod`, `useViewportCull`, `useReliefRender`,
-   `useGestPerf` og zoom-trinn-klassene er av. `useKartflate` speiler kameraet
-   i de samme refene (`scale`, `translateX`, `rotation` …) resten av MapView
-   alt leser.
+2. **`useKartflate` speiler kameraet i refer** (`scale`, `translateX`,
+   `translateY`, `rotation` …), og en skriving til dem flytter det. Resten av
+   MapView leser de refene og vet ikke at flata er virtualisert.
 3. **Kameraet fanger pekeren, så `click` når aldri kartlaget.** Kartflata
    melder `trykk`, og MapView sender et syntetisk `click` til elementet under
    fingeren. Trykk som starter på en KNAPP oppå kartet (lende-pilene,
@@ -3193,11 +3195,12 @@ den samme som før. Sju ting er lette å «rydde» bort:
    bakte elementer må høre på `montert` (stjerneringen gjør det) eller lese
    lesedokumentet. `useSymbolRenderers` hopper over alt inne i en flis
    (`iFlis`): kartflata reiser navnene selv.
-5. **Røyktesten har `--flate=ny`** og en egen kjøring i `royktest.yml`.
-   `NY_FLATE_VENTER` i `scripts/royk-mapview.mjs` er ventelista; en sjekk som
-   måler det samme på en annen måte får en gren (`NY_FLATE`), ikke en plass på
-   lista. Syntetiske `TouchEvent`-er videresendes som pekerhendelser, og ett
-   hjul-hakk er 64 (kartflata zoomer med utslaget, den gamle 1,1× per hakk).
+5. **I røyktesten videresendes syntetiske `TouchEvent`-er som
+   pekerhendelser**, og ett hjul-hakk er 64 (kartflata zoomer med utslaget).
+   **En sjekk som måler navnevalget stiller utsnittet selv**
+   (`stillUtsnitt(page, zoom)`): valget i oversikten har budsjett og hysterese,
+   så svaret følger hvor forrige sjekk forlot kartet — og rundgangen i
+   `--del=N/M` flytter rekkefølgen hver gang lista endres.
 6. **Det som viker for snarvei-raden uten å være navn** (høydetall på navnløse
    topper, skilt, parkering, holdeplass, småbygg helt under) er `viker` på
    bladet i `virtuellArk.js` og `dekket` i `oppdater`. Tallet på en topp
@@ -3210,22 +3213,22 @@ den samme som før. Sju ting er lette å «rydde» bort:
    `kf.byttArk`), og kameraet står. En naboflis som bygges om beholder id og
    plass, så `useArkFliser` sammenlikner `flisVersjon` (plass, størrelse,
    `utenOsm`) — ellers blir N50-arket stående når OSM-arket er lagret.
-   `npm run royk:n50ark -- --flate=ny` bygger gjennom appen på den nye flata.
+   `npm run royk:n50ark` bygger gjennom appen.
 9. **Det som spør om HELE arket, spør ikke DOM-en (v9.0.71).** To veier:
    lesedokumentet (`flate.lesedok`, kartfila for aktiv flis — `heltArk()` i
    MapView, `lesSvg` til `useKartSok` og `useHeritageLayers`), eller
-   `medAlleSpokelserFestet(fn)` / `…Async(fn)`, som på den nye flata er
+   `medAlleSpokelserFestet(fn)` / `…Async(fn)`, som er
    `kf.medHeleArket` / `kf.medHeleArketAsync`. Den synkrone tar alt ut igjen
    i det `fn` returnerer; en `fn` som venter (3D-lagene venter på en import)
    MÅ gjennom den asynkrone, som holder arket til løftet er avgjort. Begge
    monterer også avslåtte lag og navn, skjult med `display:none`
    (`helt` i `VirtuellArk.oppdater`, ryddet av `slippHelt`), så en leser ser
-   det den gamle flata hadde i DOM-en. Naboflisene er `svg[data-nabo]` rett
+   hele arket slik kartfila har det. Naboflisene er `svg[data-nabo]` rett
    under rota (`lesSpokelsesNavn`), og `nestedSvgOffset` trekker flisas
    `viewBox`-start fra `x`/`y`: flisene blør et halvt meter ut over cellen.
 10. **Det som KLONER arket, pakker det ut først (v9.0.72).** Eksporten og
    3D-teksturen tar klonen inne i `kf.medHeleArket(fn, { grader })` (hooken
-   `heltArk` i `useKartEksport`), som monterer alt og reiser navnene mot
+   `heltArk` i `useKartEksport`, som er PÅKREVD), som monterer alt og reiser navnene mot
    vinkelen fila får. `pakkUtArk` (`lib/kartflate/eksport.js`) gjør klonen til
    kartfilas form: aktiv flis pakket ut på rota og klippet mot arket
    (`klippTilArket`), naboene løftet ut med de delte `<defs>`, og `xmlns` satt
@@ -3268,9 +3271,9 @@ dekket det det navnga. Fire ting skiller teksten fra streken:
 2. **Veksten er 0,15 og ikke 0.** Høydetallene er 8 px i knekket og må få bli
    større når man zoomer inn mot dem; de store navnene blir likevel aldri mer
    enn ~1,5× knekk-størrelsen.
-3. **`labelBoxCache` TØMMES når faktoren flytter seg mer enn 3 %**, og
-   navne-LOD-en kjøres på nytt — samme vei som tekst-slideren alltid har gått.
-   Skrives når zoomen har satt seg, sammen med streken.
+3. **Navnevalget kjøres på nytt når faktoren flytter seg** — samme vei som
+   tekst-slideren (`kf.settTekstSkala`). Skrives når zoomen har satt seg,
+   sammen med streken.
 4. **Gloria er bakt i mm og følger IKKE `--label-scale`.** Kompensert skrift
    får den som fast skjermbredde: klassen `navn-komp` på SVG-rota +
    `--navn-glorie`, med regelen i MapViews globale stilark (ikke i arkets, så
@@ -3282,8 +3285,10 @@ glir litt fra hverandre ved dyp zoom.
 
 ## Zoom-trappet detalj-LOD
 
-`.zoomed-in`/`.zoom-near`-klasser settes av MapView (`applyZoomTierClasses`);
-symbolizer-CSS gater lag mot disse VED BYGGING. Terskler + navnebudsjett er
+`.zoomed-in`/`.zoom-near`-klasser settes av kartflata på hver flis (`trinn` i
+`lib/kartflate/kartflate.js`); symbolizer-CSS gater lag mot disse VED BYGGING,
+og `virtuellArk.js` leser de samme reglene ut av arkets stilark for å la være
+å montere det et trinn skjuler. Terskler + navnebudsjett er
 RUNTIME (`src/lib/useLodTuning.js`, Utvikler-fanen, localStorage). Å flytte
 et lag mellom trinn krever kode-endring + nybygd kart.
 

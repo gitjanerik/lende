@@ -5,13 +5,11 @@
 // fortjene en egen fil:
 //
 //   • Eksport = det OPPRINNELIGE kartet (én print-tilpasset flis), ikke
-//     mosaikken. Spøkelses-nabofliser klippes bort før serialisering.
+//     mosaikken. Naboflisene tas ut før serialisering.
+//   • Bare utsnittet står i DOM-en. Klonen tas mens kartflata holder HELE arket
+//     montert (`hooks.heltArk`), og pakkes ut til kartfilas form (`pakkUtArk`).
 //   • Temaet BAKES inn i klonen. 3D-vieweren ber om 'dark' uansett hva 2D
-//     viser, og kolofonen droppes der (linjal og målestokk skal ikke drapes
-//     over terrenget).
-//   • `extent` (utvidet 3D-tur) beholder nabo-flisene og utvider viewBoxen. Da
-//     må width/height settes i PIKSLER med nytt aspekt — print-mm-attributtene
-//     har flisas gamle aspekt og ville letterboxe rasteret, som gir UV-feil i 3D.
+//     viser, og får arket som én flis per kartflis (`mapSvgTilesFor3d`).
 //
 // Alt går gjennom `runExport`, som holder én busy-tilstand så to samtidige
 // eksporter ikke kan tråkke på hverandre.
@@ -39,11 +37,8 @@ import { byggEksportMerker, byggStiForklaring, limInnFoerSlutt } from '../lib/ek
  * }} deps
  */
 export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoMapToast, hooks }) {
-  // Print- / eksport-handlers. 3D-vieweren gjenbruker samme markup som
-  // eksporten (tema baket inn) men uten kolofon — linjal/målestokk skal ikke
-  // drapes på terrenget. `theme` overstyrer gjeldende tema (3D-nattmodus baker
-  // 'dark'-temaet uansett 2D-valg). `extent` (utvidet tur, se tourExtent.js)
-  // beholder nabo-flisene og utvider viewBoxen så teksturen dekker hele turen.
+  // Print- / eksport-handlers. `theme` overstyrer gjeldende tema (3D-nattmodus
+  // baker 'dark'-temaet uansett 2D-valg).
   const SVG_NS = 'http://www.w3.org/2000/svg'
   const XLINK_NS = 'http://www.w3.org/1999/xlink'
 
@@ -66,21 +61,20 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
   // stjernemerkene beholder ringen uten puls. Uten `innhold` (pakka, 3D) står
   // ingen av dem i arket.
   function mapSvgMarkupForExport({
-    colophon = true, theme = null, extent = null, sannNord = null, innhold = null,
+    colophon = true, theme = null, sannNord = null, innhold = null,
   } = {}) {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg) return ''
-    // Eksport/print = det OPPRINNELIGE kartet (én A-format-flis), ikke mosaikken.
-    // Klon og fjern spøkelses-naboflisene (#ghost-tiles) før serialisering så
-    // utskriften blir det print-tilpassede utsnittet brukeren genererte — med
-    // viewBox/print-mm fra den aktive flisa alene. (user-layer m.fl. strippes av
+    // Eksport/print = det OPPRINNELIGE kartet (én A-format-flis), ikke mosaikken:
+    // `pakkUtArk` under tar naboflisene ut av klonen, så utskriften blir det
+    // print-tilpassede utsnittet brukeren genererte — med viewBox/print-mm fra
+    // den aktive flisa alene. (user-layer m.fl. strippes av
     // printExport.stripRuntimeOverlays.)
     //
-    // Roter arket til sann nord? `extent` er 3D-teksturen og skal ALDRI roteres.
-    // Avgjørelsen må tas FØR kloningen, fordi labels-rettingen under trenger
-    // svaret.
+    // Roter arket til sann nord? Avgjørelsen må tas FØR kloningen, fordi
+    // labels-rettingen under trenger svaret.
     const avvik = nordavvikForMeta(meta.value)
-    const rotert = sannNord && !extent && Math.abs(avvik) > 0.05
+    const rotert = sannNord && Math.abs(avvik) > 0.05
     const nordRot = rotert ? sannNordRotasjonForMeta(meta.value) : 0
     // Labels må rettes opp FØR kloningen: på skjermen counter-roteres de mot
     // brukerens egen rotasjon, og den skal ikke følge med ut. Men fila er ikke
@@ -90,7 +84,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // 0 når arket ikke roteres. Begge kallene er synkrone med kloningen
     // imellom, så nettleseren rekker aldri å tegne mellomtilstanden.
     const clone = klonArk(svg, nordRot)
-    if (hooks.heltArk) pakkUtArk(clone)
+    pakkUtArk(clone)
     // Stjernemerke-ringene er en SKJERM-affordanse (pulsen bor i app-CSS, ikke
     // i kartets stilark). En fil, et ark eller 3D-teksturen har ingen animasjon
     // å vise, og tre stillestående sirkler utenpå hverandre leses som en feil i
@@ -103,19 +97,8 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     }
     // Skjerm-laget har strek i skjerm-piksler; fila får sitt eget i mm.
     clone.querySelector('#lagrede-stier-layer')?.remove()
-    if (innhold && !extent) leggInnMerker(clone, innhold, nordRot)
-    if (extent) {
-      // Utvidet 3D-tur: behold nabo-flisene og utvid viewBoxen til union-
-      // utsnittet. width/height settes i px med nytt aspekt — print-mm-attrs
-      // har flisas gamle aspekt og ville letterboxe rasteret (UV-feil i 3D).
-      clone.setAttribute('viewBox', `${extent.minX} ${extent.minY} ${extent.widthM} ${extent.heightM}`)
-      const k = Math.min(1, 3000 / Math.max(extent.widthM, extent.heightM))
-      clone.setAttribute('width', String(Math.round(extent.widthM * k)))
-      clone.setAttribute('height', String(Math.round(extent.heightM * k)))
-    } else {
-      clone.querySelector('#ghost-tiles')?.remove()
-      clone.querySelector('style[data-nabostil]')?.remove()
-    }
+    if (innhold) leggInnMerker(clone, innhold, nordRot)
+    clone.querySelector('style[data-nabostil]')?.remove()
     // Temaet lever som CSS-variabler på mapInnerRef og bakgrunnsfarge på
     // wrapperRef — begge UTENFOR <svg>, så en ren klone falt tilbake på
     // symbolizerens lyse ISOM-defaults uansett valgt tema. Bak derfor temaet inn
@@ -129,12 +112,10 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     const bg = isomCatalog.themes?.[themeKey]?.background
     if (bg) {
       const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
-      // %-verdier posisjonerer fra (0,0) — et extent-viewBox starter på minX/minY,
-      // så bakgrunnen må settes i absolutte koordinater der.
-      rect.setAttribute('x', String(extent?.minX ?? 0))
-      rect.setAttribute('y', String(extent?.minY ?? 0))
-      rect.setAttribute('width', extent ? String(extent.widthM) : '100%')
-      rect.setAttribute('height', extent ? String(extent.heightM) : '100%')
+      rect.setAttribute('x', '0')
+      rect.setAttribute('y', '0')
+      rect.setAttribute('width', '100%')
+      rect.setAttribute('height', '100%')
       rect.setAttribute('fill', bg)
       clone.insertBefore(rect, clone.firstChild)
     }
@@ -167,8 +148,8 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
   }
 
   // Klonen tas med navnene reist mot `grader` og skjermens rotasjon tilbake
-  // før nettleseren rekker å tegne. På den nye kartflata står bare utsnittet i
-  // DOM-en, så hele arket monteres mens klonen tas.
+  // før nettleseren rekker å tegne. Bare utsnittet står i DOM-en, så hele
+  // arket monteres mens klonen tas.
   function klonArk(svg, grader) {
     const ta = () => {
       hooks.applyUprightLabels(grader)
@@ -176,13 +157,13 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
       hooks.applyUprightLabels()
       return klon
     }
-    const klon = hooks.heltArk ? hooks.heltArk(ta, { grader }) : ta()
+    const klon = hooks.heltArk(ta, { grader })
     nullstillZoomKomp(klon)
     return klon
   }
 
-  // Aktiv flis er rota på den gamle flata og en nestet <svg> på den nye.
-  // `data-areal` og den åpne bakgrunnen står på flisa.
+  // Aktiv flis er en nestet <svg> under kartflatas rot. `data-areal` og den
+  // åpne bakgrunnen står på flisa.
   function levendeArk() {
     const rot = svgHostRef.value?.querySelector('svg')
     if (!rot) return null
@@ -261,9 +242,9 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
   // hver for seg, med ruta hver av dem dekker, og motoren dekoder og tegner dem
   // én om gangen.
   //
-  // Naboflisene ligger i DOM-en som nestede <svg x y> UTEN eget stilark
-  // (useGhostTiles fjerner det med vilje, så de farges av aktiv flis). Løsrevet
-  // fra arket må de derfor få stilarkene med seg, ellers rendres de svarte.
+  // Naboflisene ligger i DOM-en som nestede <svg x y> UTEN eget stilark og
+  // egne <defs> (kartflata har ett sett for hele arket). Løsrevet fra arket må
+  // de derfor få begge med seg, ellers rendres de svarte.
 
 
   function bakeTile(el, { css, bg, viewBox }) {
@@ -303,7 +284,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     // Samme grunn som i eksporten: labelene counter-roteres på skjermen, og den
     // rotasjonen skal ikke følge med inn i teksturen.
     const clone = klonArk(svg, 0)
-    const pakket = hooks.heltArk ? pakkUtArk(clone) : null
+    const { naboer, defs } = pakkUtArk(clone)
     // Samme grunn som i eksporten over: ringen er en skjerm-affordanse.
     for (const r of clone.querySelectorAll('.stjerne-ring')) r.remove()
     clone.querySelector('#lagrede-stier-layer')?.remove()
@@ -311,19 +292,13 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
     const themeKey = theme ?? currentTheme.value
     const themeCss = buildThemeCss(themeKey)
     const bg = isomCatalog.themes?.[themeKey]?.background ?? isomCatalog.background.color
-    // Aktiv flis' stilark, inkludert supplementene naboflisene trenger
-    // (#ghost-isom-style for koder aktiv flis ikke selv bruker, #ghost-stroke-style).
+    // Arkets stilark, inkludert supplementet for koder aktiv flis ikke selv
+    // bruker (`style[data-nabostil]`).
     const delteStiler = [...clone.children]
       .filter((c) => (c.tagName ?? '').toLowerCase() === 'style')
       .map((s) => s.textContent ?? '').join('\n')
 
-    const ghostHost = clone.querySelector('#ghost-tiles')
-    const ghosts = pakket?.naboer ?? (ghostHost
-      ? [...ghostHost.children].filter((e) => e.tagName?.toLowerCase() === 'svg')
-      : [])
-    ghostHost?.remove()
-    // Kartflata har ett sett <defs> for hele arket; en løsrevet nabo må få sitt.
-    if (pakket?.defs) for (const g of ghosts) g.insertBefore(pakket.defs.cloneNode(true), g.firstChild)
+    if (defs) for (const g of naboer) g.insertBefore(defs.cloneNode(true), g.firstChild)
 
     const minX = extent?.minX ?? 0
     const minY = extent?.minY ?? 0
@@ -331,7 +306,7 @@ export function useKartEksport({ svgHostRef, meta, mapTitle, currentTheme, autoM
       svg: bakeTile(clone, { css: themeCss, bg, viewBox: [0, 0, m.widthM, m.heightM] }),
       x: -minX, y: -minY, w: m.widthM, h: m.heightM,
     }]
-    for (const g of ghosts) {
+    for (const g of naboer) {
       const x = parseFloat(g.getAttribute('x')) || 0
       const y = parseFloat(g.getAttribute('y')) || 0
       const w = parseFloat(g.getAttribute('width')) || m.widthM

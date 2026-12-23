@@ -40,7 +40,7 @@ const themeObj = computed(() => isomCatalog.themes?.[currentTheme.value])
 const bgColor = computed(() => themeObj.value?.background ?? isomCatalog.background.color)
 
 // UI-et rundt prøvene (kort, overskrifter) følger temaets bakgrunnsluminans —
-// samme terskel som relieffets blend-valg i useReliefRender.
+// samme terskel som relieffets blend-valg (lib/kartflate/relieff.js).
 function hexLuminance(hex) {
   const m = /^#?([0-9a-fA-F]{6})$/.exec(hex ?? '')
   if (!m) return 1

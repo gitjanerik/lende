@@ -17,7 +17,7 @@
  *      svart. Å bare kopiere hex-en over ville altså latt dem sprike igjen i
  *      nøyaktig den situasjonen `mork`-propen finnes for.
  *
- * Derfor bor paret her, i ÉN ren modul, og begge flatene spør den. Skal en
+ * Derfor bor paret her, i ÉN ren modul, og alle flatene spør den. Skal en
  * tredje ting legge seg på arket, spør den samme funksjonene.
  *
  * FRA v9.0.2 FØLGER KNAPPENE UI-TEMAET, IKKE ARKET — og det er en bestilling.
@@ -76,7 +76,7 @@ export const KART_SKIVE = {
  * en strek som tilfeldigvis ligger under en etikett, altså nøyaktig unntaket
  * avsnittet over beskriver. Ett knepp tettere (0,68) tar bakgrunnsstøyen —
  * kurver og skravur — mens det STORE svarte er tatt der det hører hjemme, i
- * kartet: `useNavnLod` mater raden inn som en hindring i navne-declutteren, så
+ * kartet: kartflata får raden inn som en hindring i navne-declutteren, så
  * et navn ikke plasseres under den i det hele tatt. To grep mot to ulike
  * problemer; ingen av dem er en uskarphet, som ville gjort uttrykket tyngre enn
  * begge.

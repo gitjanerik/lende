@@ -11,7 +11,7 @@
 // like utenfor det du ser, og panorering føles kontinuerlig fra første frame.
 //
 // Prisen, sagt tydelig: du ser ikke lenger hele arket ved åpning. Oversikten er
-// fortsatt ett trykk unna — «Sentrer»-FAB-en og zoom-ut-gulvet (mosaicMinScale)
+// fortsatt ett trykk unna — «Sentrer»-FAB-en og zoom-ut-gulvet (kameraets `gulv`)
 // er begge bygget for nettopp å vise hele arket — men den er ikke lenger det
 // første du møter.
 

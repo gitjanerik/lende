@@ -1,5 +1,5 @@
-// Navne-LOD-ens tall, delt av appen (useLodTuning, useLabelDensity, useNavnLod)
-// og kartflata (lib/kartflate), så de to velger navn etter samme regel.
+// Navne-LOD-ens tall: innstillingene (useLodTuning, useLabelDensity) skriver
+// dem, og kartflata (lib/kartflate) velger navn etter dem.
 
 // Zoom-terskelen for nærmeste trinn og navnebudsjettet per trinn.
 export const LOD_DEFAULTS = Object.freeze({ near: 2.5, budgetFar: 60, budgetMid: 130, budgetNear: 250 })

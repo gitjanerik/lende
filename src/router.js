@@ -34,6 +34,10 @@ const routes = [
   // forsiden, ikke på ingenting. Redirecten er ren opprydding og har ingen
   // framtid: den kan fjernes når ingen lenger har `/fritt` liggende.
   { path: '/fritt',          redirect: { name: 'kart-hjem' } },
+  // Betaen (v9.0.64–v9.0.72) var en egen side under beta/, med kartet i
+  // hash-en. Kartflata derfra er appens fra v10.0.0, og adressen lander på
+  // forsiden.
+  { path: '/beta',           redirect: { name: 'kart-hjem', query: {}, hash: '' } },
   // MÅ stå sist. GitHub Pages svarer med en kopi av index.html på hver ukjent
   // adresse, så uten denne starter appen og tegner en tom side.
   { path: '/:sti(.*)*',      name: 'ikke-funnet',    component: IkkeFunnetView },

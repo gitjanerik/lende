@@ -60,19 +60,9 @@ const KARTCACHE = (() => {
 // stopper. CI kjører den i en egen forjobb, slik at de parallelle delene kan
 // dele ETT kart i stedet for å bygge hvert sitt fra Overpass samtidig.
 const LAGKART = !!flagg('lagkart')
-const NY_FLATE = flagg('flate') === 'ny'
-// Ett hjul-hakk er 1,1× på den gamle flata uansett utslag. Kartflata zoomer
-// med utslaget (exp(Δ · 0,0015)); 64 gir samme 1,1× per hakk.
-const HJUL = NY_FLATE ? 64 : 260
-// VENTELISTA (docs/PLAN_V10.md): sjekker som ikke kan bli grønne på kartflata
-// ennå, med grunnen. De tre første måler den gamle flatas egne mekanismer og
-// slettes sammen med den i v10.0.0; resten skal ut av lista steg for steg.
-// v10.0.0 merges ikke før lista bare har sjekker som slettes i samme PR.
-const NY_FLATE_VENTER = new Map([
-  ['spøkelses-fliser culles — hel flis og per element', 'måler useViewportCull, som kartflata erstatter'],
-  ['dyp zoom culler vektorer', 'måler useViewportCull, som kartflata erstatter'],
-  ['gest slår på perf-modus og rydder etter seg', 'måler useGestPerf, som kartflata erstatter'],
-])
+// Ett hjul-hakk: kartflata zoomer med utslaget (exp(Δ · 0,0015)), og 64 gir
+// 1,1× per hakk.
+const HJUL = 64
 // --ikkebyggkart: bruk et cachet kart hvis det finnes, men rør ALDRI nettet.
 // Delene kjører med den, så et tapt artefakt gir sju hoppede sjekker og ikke tre
 // samtidige bygg mot Overpass — og delene svarer i det minste likt.
@@ -648,56 +638,40 @@ const SJEKKER = [
   },
   {
     navn: 'zoom rører navn-LOD',
-    domene: 'useNavnLod',
-    // Demo-kartet i repoet har 7 labels og ingen data-bbox — verken LOD eller
-    // culling har noe å gjøre der. Disse to sjekkene krever et ekte kart.
+    domene: 'kartflate (navnevalget)',
+    // Demo-kartet i repoet har 7 labels — navnevalget har ingenting å gjøre der.
     krever: 'ektekart',
     async kjør(page) {
       await lukkDrawer(page)
+      // Geometri skal ALDRI skjules av navnevalget. Da forsvant innsjøene
+      // (2026-07-21): navngitte polygoner står i søkeindeksen med selve
+      // polygonet som `el`.
       const tell = () => page.evaluate(() => ({
-        lod: document.querySelectorAll('svg.isom-map .name-lod-off').length,
-        // Bygg (521) som ligger helt under krommet viker med vilje (useNavnLod,
-        // `helt: true`), så de telles ikke: uten unntaket var sjekken rød hver
-        // gang et hus tilfeldigvis sto under dokka.
         geometri: document.querySelectorAll(
           'svg.isom-map path.name-lod-off:not(g[data-layer="bygning"][data-iso="521"] > path)').length,
       }))
-      if (NY_FLATE) {
-        // Kartflata monterer bare navnene den har valgt. Innzoomet utsnitt
-        // ligger inne i det forrige, så et navn som er nytt der, er et navn
-        // oversikten holdt tilbake.
-        const navn = () => page.evaluate(() => {
-          const W = innerWidth, H = innerHeight
-          return [...document.querySelectorAll('svg.isom-map text[data-label]')]
-            .filter((t) => {
-              const r = t.getBoundingClientRect()
-              return r.width > 0 && r.right > 0 && r.left < W && r.bottom > 0 && r.top < H
-            })
-            .map((t) => `${t.getAttribute('data-label')}|${t.textContent.trim()}|${t.getAttribute('x')},${t.getAttribute('y')}`)
-        })
-        const foer = new Set(await navn())
-        await zoomInn(page, 6)
-        const naa = await navn()
-        const nye = naa.filter((n) => !foer.has(n))
-        if (!nye.length) {
-          throw new Error(`zoom hentet ingen nye navn fram (${foer.size} i oversikten, ${naa.length} innzoomet)`)
-        }
-        const geometri = (await tell()).geometri
-        if (geometri) throw new Error(`${geometri} <path> fikk name-lod-off — navn-LOD toggler geometri`)
-        return `${foer.size} navn i oversikten, ${nye.length} nye av ${naa.length} etter innzooming`
-      }
-      const før = await tell()
+      // Kartflata monterer bare navnene den har valgt. Innzoomet utsnitt ligger
+      // inne i det forrige, så et navn som er nytt der, er et navn oversikten
+      // holdt tilbake.
+      const navn = () => page.evaluate(() => {
+        const W = innerWidth, H = innerHeight
+        return [...document.querySelectorAll('svg.isom-map text[data-label]')]
+          .filter((t) => {
+            const r = t.getBoundingClientRect()
+            return r.width > 0 && r.right > 0 && r.left < W && r.bottom > 0 && r.top < H
+          })
+          .map((t) => `${t.getAttribute('data-label')}|${t.textContent.trim()}|${t.getAttribute('x')},${t.getAttribute('y')}`)
+      })
+      const foer = new Set(await navn())
       await zoomInn(page, 6)
-      const etter = await tell()
-      if (etter.lod === før.lod) {
-        throw new Error(`zoom endret ikke navne-LOD (${før.lod} → ${etter.lod})`)
+      const naa = await navn()
+      const nye = naa.filter((n) => !foer.has(n))
+      if (!nye.length) {
+        throw new Error(`zoom hentet ingen nye navn fram (${foer.size} i oversikten, ${naa.length} innzoomet)`)
       }
-      // Geometri skal ALDRI LOD-skjules. Da forsvant innsjøene (2026-07-21):
-      // navngitte polygoner står i søkeindeksen med selve polygonet som `el`.
-      if (etter.geometri) {
-        throw new Error(`${etter.geometri} <path> fikk name-lod-off — navn-LOD toggler geometri`)
-      }
-      return `${før.lod} → ${etter.lod} skjulte navn`
+      const geometri = (await tell()).geometri
+      if (geometri) throw new Error(`${geometri} <path> fikk name-lod-off — navn-LOD toggler geometri`)
+      return `${foer.size} navn i oversikten, ${nye.length} nye av ${naa.length} etter innzooming`
     },
   },
   {
@@ -719,99 +693,14 @@ const SJEKKER = [
     // enn å påstå noe. Derfor zoomes det inn først: på oversikt er
     // navnetettheten lav, og toppen av arket kan være tom.
     navn: 'snarvei-raden skyver stedsnavn unna',
-    domene: 'useNavnLod + labelDeclutter',
+    domene: 'kartflate (navnevalget) + labelDeclutter',
     krever: 'ektekart',
     async kjør(page) {
       await lukkDrawer(page)
       await apneSnarveiRad(page)   // størst mulig hindring — flere rader
-      await zoomInn(page, 8)
+      await stillUtsnitt(page, 2.14)
       await page.waitForTimeout(600)   // declutteren er debouncet 120 ms
-      if (NY_FLATE) return stedsnavnUnderDokka(page)
-      const maal = () => page.evaluate(() => {
-        const pille = document.querySelector('.snarvei-pille')
-        if (!pille) return { feil: 'fant ikke snarvei-pilla' }
-        const p = pille.getBoundingClientRect()
-        // Samme krymp som `HINDRING_KRYMP_PX` i useNavnLod: raden er en ramme,
-        // og et navn som så vidt stikker under ytterkanten er ikke problemet.
-        const k = 4
-        const boks = { l: p.left + k, t: p.top + k, r: p.right - k, b: p.bottom - k }
-
-        const stil = document.createElement('style')
-        stil.textContent = '.isom-map .name-lod-off { display: inline !important; }'
-        document.head.appendChild(stil)
-        let under = 0, synlige = 0, verste = null
-        try {
-          // KANDIDATSETTET MÅ SPEILE SØKEINDEKSEN, ikke navne-laget. Navn-LOD-en
-          // toggler nøyaktig de elementene `buildSearchIndex` la inn — og den
-          // hopper over mer enn man tror. Målt lokalt: et drag av «100» (et
-          // kontur-tall) under pilla ga «synlig navn under raden», men tallet er
-          // aldri i indeksen, så ingen mekanisme eier det. En sjekk som krever at
-          // et element skjules av noe som ikke eier det er en sjekk som feiler på
-          // et grønt kart. Reglene under er `buildSearchIndex`s egne:
-          // spøkelses-fliser hører til nabo-indeksen, SKIP_LABELS er tall-etiketter
-          // (kontur, høyde, dybde), og NUMERIC_RE kaster rene tall uansett etikett.
-          const HOPP = new Set(['kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall'])
-          const TALL = /^[\s-]*\d+([.,]\d+)?(\s*(m|moh|km))?$/i
-          for (const el of document.querySelectorAll('svg.isom-map text[data-label]')) {
-            if (el.closest('#ghost-tiles')) continue
-            if (HOPP.has(el.getAttribute('data-label') ?? '')) continue
-            const navn = (el.getAttribute('data-name-full') ?? el.textContent ?? '').trim()
-            if (!navn || TALL.test(navn)) continue
-            const r = el.getBoundingClientRect()
-            if (!(r.width > 0) || !(r.height > 0)) continue
-            if (r.left >= boks.r || r.right <= boks.l) continue
-            if (r.top >= boks.b || r.bottom <= boks.t) continue
-            under++
-            if (!el.classList.contains('name-lod-off')) {
-              synlige++
-              if (!verste) verste = (el.textContent || '').trim().slice(0, 40)
-            }
-          }
-        } finally {
-          stil.remove()
-        }
-        return { under, synlige, verste, radH: Math.round(p.height) }
-      })
-      let m = await maal()
-      if (m.feil) throw new Error(m.feil)
-      // DOKKA STÅR I BUNNEN (v9.0.0), og hva som tilfeldigvis ligger under den
-      // etter et zoom mot midten følger arket. Ligger det ikke et navn der, dras
-      // det nærmeste SYNLIGE navnet inn under pilla — samme grep som sjekken
-      // for høydetall under bruker. Uten det er sjekken avhengig av geografien.
-      let dratt = null
-      if (!m.under) {
-        dratt = await page.evaluate(() => {
-          const p = document.querySelector('.snarvei-pille').getBoundingClientRect()
-          const HOPP = new Set(['kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall', 'veinummer'])
-          let best = null
-          for (const el of document.querySelectorAll('svg.isom-map text[data-label]')) {
-            if (el.closest('#ghost-tiles') || el.classList.contains('name-lod-off')) continue
-            if (HOPP.has(el.getAttribute('data-label') ?? '')) continue
-            const r = el.getBoundingClientRect()
-            if (!(r.width > 0) || !(r.height > 0)) continue
-            const dx = (p.left + p.right) / 2 - (r.left + r.right) / 2
-            const dy = (p.top + p.bottom) / 2 - (r.top + r.bottom) / 2
-            const d = Math.hypot(dx, dy)
-            if (!best || d < best.d) best = { dx, dy, d }
-          }
-          return best
-        })
-        if (dratt) {
-          await draKart(page, dratt.dx, dratt.dy)
-          m = await maal()
-        }
-      }
-      if (!m.under) {
-        throw new Error('fant ingen stedsnavn i radens felt — sjekken målte '
-          + 'ingenting, og «null synlige» ville vært en gratis grønn')
-      }
-      if (m.synlige) {
-        throw new Error(`${m.synlige} av ${m.under} stedsnavn står SYNLIG under `
-          + `snarvei-raden (f.eks. «${m.verste}») — hindringen nådde ikke declutteren`)
-      }
-      if (dratt) await draKart(page, -dratt.dx, -dratt.dy)   // nøytral tilstand
-      await lukkSnarveiRad(page)
-      return `${m.under} navn i radens felt (${m.radH} px høy), alle skjult`
+      return stedsnavnUnderDokka(page)
     },
   },
   {
@@ -826,12 +715,12 @@ const SJEKKER = [
     // er synlig havner under raden. Det gir samtidig motretningen gratis —
     // kandidaten må stå SYNLIG før draget, ellers måler vi ingenting.
     navn: 'snarvei-raden skjuler høydetall (moh)',
-    domene: 'useNavnLod + labelDeclutter',
+    domene: 'kartflate (navnevalget) + labelDeclutter',
     krever: 'ektekart',
     async kjør(page) {
       await lukkDrawer(page)
       await apneSnarveiRad(page)
-      await zoomInn(page, 6)
+      await stillUtsnitt(page, 1.77)
       await page.waitForTimeout(600)
 
       const før = await page.evaluate(() => {
@@ -908,142 +797,6 @@ const SJEKKER = [
     },
   },
   {
-    navn: 'dyp zoom culler vektorer',
-    domene: 'useViewportCull',
-    krever: 'ektekart',
-    async kjør(page) {
-      // Culling gjør INGENTING på oversiktszoom — cull-rekta dekker hele kartet
-      // og det er meningen («null arbeid ved oversikts-zoom»). Målt på Vardåsen:
-      // første treff ved ~10 hjul-tikk, 289 ved 15, 809 ved 30. Vi zoomer godt
-      // forbi terskelen så sjekken ikke står og vipper på den.
-      await zoomInn(page, 16)
-      const cullet = await page.evaluate(() =>
-        document.querySelectorAll('svg.isom-map .vp-cull').length)
-      if (!cullet) throw new Error('ingenting cullet etter dyp zoom — ble indeksen bygget?')
-      return `${cullet} elementer cullet`
-    },
-  },
-  {
-    navn: 'spøkelses-fliser culles — hel flis og per element',
-    domene: 'useViewportCull (mosaikk)',
-    krever: 'ektekart',
-    async kjør(page) {
-      // HVORFOR SJEKKEN FABRIKKERER NABOFLISENE: royktesten bygger ETT ark, og
-      // en ekte mosaikk krever to lagrede fliser side om side — flere minutter
-      // Overpass og Kartverket til. Nodene lages derfor her, med NØYAKTIG
-      // attributtene buildGhostSvg skriver (x/y = dx − blø, viewBox med
-      // blø-offset, data-layer → data-ghost-layer), og den EKTE cull-koden
-      // avgjør resten. Feilmodusene sjekken finnes for — en bommet forskyvning,
-      // en selektor som ikke treffer data-ghost-layer, en hel flis som blir
-      // stående — slår ut uansett hvem som bygde noden.
-      //
-      // Den NÆRE flisa legges rett oppå aktiv flis (dx = dy = 0). Da er den per
-      // konstruksjon delvis inne i cull-rekta i akkurat de utsnittene der aktiv
-      // flis selv culles, og sjekken slipper å gjette hvor rekta går.
-      await lukkDrawer(page)
-      await zoomInn(page, 14)
-      const bygget = await page.evaluate(() => {
-        const svg = document.querySelector('svg.isom-map')
-        if (!svg) return 'fant ingen kart-SVG'
-        const vb = svg.viewBox?.baseVal
-        if (!vb?.width) return 'kart-SVG-en mangler viewBox'
-        const ns = 'http://www.w3.org/2000/svg'
-        const W = vb.width, H = vb.height, blo = 0.5
-        const settRom = (el, dx, dy) => {
-          el.setAttribute('x', String(dx - blo))
-          el.setAttribute('y', String(dy - blo))
-          el.setAttribute('width', String(W + 2 * blo))
-          el.setAttribute('height', String(H + 2 * blo))
-          el.setAttribute('viewBox', `${-blo} ${-blo} ${W + 2 * blo} ${H + 2 * blo}`)
-          el.setAttribute('class', 'isom-map')
-          el.setAttribute('pointer-events', 'none')
-        }
-        let cont = svg.querySelector('#ghost-tiles')
-        const lagetCont = !cont
-        if (!cont) {
-          cont = document.createElementNS(ns, 'g')
-          cont.setAttribute('id', 'ghost-tiles')
-          const bg = svg.querySelector('#bakgrunn')
-          svg.insertBefore(cont, bg ?? svg.firstChild)
-        }
-        cont.setAttribute('data-royk-cont', lagetCont ? 'laget' : 'fantes')
-
-        const naer = svg.cloneNode(true)
-        naer.querySelector('#ghost-tiles')?.remove()
-        for (const st of naer.querySelectorAll(':scope > style')) st.remove()
-        for (const el of naer.querySelectorAll('[data-layer]')) {
-          el.setAttribute('data-ghost-layer', el.getAttribute('data-layer'))
-          el.removeAttribute('data-layer')
-        }
-        // Klonen bærer aktiv flis' egne cull-klasser og id-er. Klassene ville
-        // gjort tellingen under falsk grønn (den ville telt forrige pass' arbeid),
-        // og id-ene ville skygget for originalene — spøkelses-containeren står
-        // FØR #bakgrunn, så klonen kommer først i dokumentrekkefølgen.
-        for (const el of naer.querySelectorAll('.vp-cull')) el.classList.remove('vp-cull')
-        for (const el of naer.querySelectorAll('[id]')) el.removeAttribute('id')
-        naer.removeAttribute('id')
-        settRom(naer, 0, 0)
-        naer.setAttribute('data-royk-ghost', 'naer')
-        cont.appendChild(naer)
-
-        // Den FJERNE trenger ikke innhold: hel-flis-kuttet skjer på rota, og en
-        // tom flis beviser nettopp at det ikke er per-element-passet som gjør det.
-        const fjern = document.createElementNS(ns, 'svg')
-        settRom(fjern, 8 * W, 0)
-        fjern.setAttribute('data-royk-ghost', 'fjern')
-        cont.appendChild(fjern)
-        return null
-      })
-      if (bygget) throw new Error(bygget)
-
-      const rydd = () => page.evaluate(() => {
-        for (const el of document.querySelectorAll('[data-royk-ghost]')) el.remove()
-        const cont = document.querySelector('#ghost-tiles[data-royk-cont]')
-        if (cont?.getAttribute('data-royk-cont') === 'laget') cont.remove()
-        else cont?.removeAttribute('data-royk-cont')
-      })
-
-      try {
-        // Cull-passet er debounced og hysterese-gated, så nodene må følges av
-        // noe som FAKTISK utløser en ny beregning. TRE feller ligger her, og
-        // alle tre har smelt:
-        //   • Kartet panorerer bare på `touchstart` (usePinchZoom), så en
-        //     mus-drag flytter ingenting og watcheren fyrer aldri.
-        //   • Etter zoom-sjekken over står zoomen på taket, så et hjul-tikk INN
-        //     endrer heller ikke skalaen.
-        //   • Og en tur UT og inn igjen ender der den startet: hysteresen måler
-        //     mot forrige KJØRTE pass, og de mellomliggende tikkene spises av
-        //     debouncen — så netto null er netto ingen re-beregning.
-        // Vi zoomer derfor UT og blir der. Hvert tikk er ~1,25×, altså er tre
-        // godt over RECULL_SCALE_RATIO, og kartet er fortsatt dypt zoomet.
-        await pekMidtPaaKartet(page)
-        for (let i = 0; i < 3; i++) {
-          await page.mouse.wheel(0, HJUL)
-          await page.waitForTimeout(160)
-        }
-        await page.waitForTimeout(900)
-
-        const res = await page.evaluate(() => {
-          const naer = document.querySelector('[data-royk-ghost="naer"]')
-          const fjern = document.querySelector('[data-royk-ghost="fjern"]')
-          return {
-            fjernSkjult: !!fjern?.classList.contains('vp-cull'),
-            naerSkjult: !!naer?.classList.contains('vp-cull'),
-            naerElementer: naer ? naer.querySelectorAll('[data-ghost-layer] .vp-cull, [data-ghost-layer].vp-cull').length : -1,
-          }
-        })
-        if (!res.fjernSkjult) throw new Error('naboflis langt utenfor utsnittet fikk ikke vp-cull på rota')
-        if (res.naerSkjult) throw new Error('naboflis midt i utsnittet ble skjult i sin helhet')
-        if (res.naerElementer <= 0) {
-          throw new Error('ingen elementer cullet inne i naboflisa — traff indekseringen data-ghost-layer?')
-        }
-        return `hel flis skjult, ${res.naerElementer} elementer cullet i naboen`
-      } finally {
-        await rydd()
-      }
-    },
-  },
-  {
     navn: 'zoom-skyven og retningsrosa styrer kartet uten hjul (desktop)',
     domene: 'ZoomSkyv + RetningsRose',
     async kjør(page) {
@@ -1106,7 +859,7 @@ const SJEKKER = [
   },
   {
     navn: 'relieff-knotten kjører mosaikk-render og relieff-passet',
-    domene: 'useGhostTiles',
+    domene: 'kartflate (relieff) + useArkFliser',
     // Krever et kart med ekte DEM: applyHillshade returnerer tidlig uten, og
     // stub-kartet har ingen høydedata (samme grunn som 3D melder «ingen DEM»).
     krever: 'ektekart',
@@ -1999,7 +1752,7 @@ const SJEKKER = [
     // faktisk er rettet er at bakgrunnen skifter i FØRSTE bilde etter trykket og
     // relieffet i et SENERE. Var de i samme bilde, sto vi tilbake der vi startet.
     navn: 'tema-byttet maler paletten før relieffet bygges om',
-    domene: 'useTemaBytte + lib/etterMaling + useReliefRender',
+    domene: 'useTemaBytte + kartflate (settTema)',
     krever: 'ektekart',
     async kjør(page) {
       await lukkDrawer(page)
@@ -3784,12 +3537,9 @@ const SJEKKER = [
       // Finn et navn som faktisk står i kartet, og søk på de fire første
       // bokstavene — da er sjekken uavhengig av hvilke stedsnavn Vardåsen har.
       const navn = await page.evaluate(async () => {
-        // Kartflata har bare utsnittet i DOM-en: der leses navnene av arkfila.
-        let tekster = document.querySelectorAll('svg.isom-map text')
-        if (document.querySelector('[data-kartflate]')) {
-          const fil = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
-          tekster = new DOMParser().parseFromString(fil, 'image/svg+xml').querySelectorAll('text')
-        }
+        // Kartflata har bare utsnittet i DOM-en, så navnene leses av arkfila.
+        const fil = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+        const tekster = new DOMParser().parseFromString(fil, 'image/svg+xml').querySelectorAll('text')
         const t = [...tekster]
           .map((e) => (e.textContent || '').trim())
           .filter((s) => /^[A-Za-zÆØÅæøå][A-Za-zÆØÅæøå\s-]{4,}$/.test(s))
@@ -4124,8 +3874,8 @@ const SJEKKER = [
         if (!hvile.synlig) throw new Error('kompassknappen finnes i DOM-en, men har ingen boks')
         if (!hvile.rod) throw new Error('kompassnåla mangler den røde nordspissen eller den hvite sørenden')
 
-        // Kartet dreies med syntetiske TouchEvents (usePinchZoom lytter med
-        // { passive: false }); vi slipper fingrene igjen, for her måles
+        // Kartet dreies med syntetiske TouchEvents, som harnesset sender videre
+        // som pekerhendelser; vi slipper fingrene igjen, for her måles
         // hviletilstanden etter gesten.
         const dreid = await p2.evaluate(async () => {
           const inner = document.querySelector('[data-map-inner]')
@@ -5142,7 +4892,7 @@ const SJEKKER = [
       // finnes — en sjekk som leser av etterpå ville vært grønn også før.
       //
       // Gesten er syntetiske TouchEvents: FabCluster-lærdommen gjelder her også,
-      // og usePinchZoom lytter på touchstart/touchmove med { passive: false }.
+      // og harnesset sender dem videre som pekerhendelser til kartflatas kamera.
       // To fingre 180° fra hverandre roteres i steg på 6° — over dødsonen på
       // 1,5° som beskytter mot skjelving.
       await lukkDrawer(page)
@@ -5172,20 +4922,17 @@ const SJEKKER = [
           const mm = /rotate\((-?[\d.]+)deg\)/.exec(inner.style.transform || '')
           return mm ? Number(mm[1]) : 0
         }
-        // Bare det som faktisk tegnes: culling og navne-LOD skjuler resten, og
-        // den live passeringen hopper over dem med vilje.
         // Kartflata reiser bare det som står I BILDET mens gesten varer; margen
         // rundt tas når kartet er i ro.
-        const nyFlate = !!document.querySelector('[data-kartflate]')
         const iBildet = (t) => {
           const b = t.getBoundingClientRect()
           return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom
         }
         const synligeTekster = () => [...document.querySelectorAll('svg.isom-map text')]
-          .filter((t) => !t.closest('defs, .vp-cull, .name-lod-off')
+          .filter((t) => !t.closest('defs, .name-lod-off')
                       && t.dataset.label !== 'veinummer'
                       && t.closest('[data-layer]')?.style.display !== 'none'
-                      && (!nyFlate || iBildet(t)))
+                      && iBildet(t))
         const tekstRot = (t) => {
           const mm = /rotate\((-?[\d.]+)/.exec(t.getAttribute('transform') || '')
           return mm ? Number(mm[1]) : 0
@@ -5235,7 +4982,7 @@ const SJEKKER = [
       // GPU sprekker det på et ekte ark. Da er beviset på at de ble reist MENS
       // kartet vred seg at de står samlet på en vinkel arket har passert — og
       // at flata sa fra om hvorfor den stoppet.
-      const stoppetAvBudsjett = NY_FLATE && m.sprakk && m.stoppet >= m.antall * 0.9
+      const stoppetAvBudsjett = m.sprakk && m.stoppet >= m.antall * 0.9
         && m.stoppetPå > 3 && m.stoppetPå < m.rotUnder
       if (m.følger < m.antall * 0.9 && !stoppetAvBudsjett) {
         throw new Error(`bare ${m.følger}/${m.antall} labels stod vannrett MIDT I gesten `
@@ -5260,58 +5007,6 @@ const SJEKKER = [
         ? `${m.følger}/${m.antall} vannrett under gest (${m.rotUnder.toFixed(0)}°)`
         : `${m.stoppet}/${m.antall} reist til ${m.stoppetPå}° under gest (${m.rotUnder.toFixed(0)}°) før bildebudsjettet sprakk`
       return `${under}, ${m.følgerEtter}/${m.antallEtter} etter`
-    },
-  },
-  {
-    navn: 'gest slår på perf-modus og rydder etter seg',
-    domene: 'useGestPerf',
-    krever: 'ektekart',
-    async kjør(page) {
-      // Dette er sjekken som gjør at perf-tiltakene ikke kan «ryddes bort» ved
-      // et uhell: de er usynlige når de virker, så ingenting brekker visuelt om
-      // de forsvinner — kartet blir bare hakkete igjen på mobil.
-      await lukkDrawer(page)
-      // Dash-en måles COMPUTED og ikke som inline stil (v6.5.72): fra da av er
-      // det en CSS-regel som gjør strekene solide, og en sjekk som leser
-      // `style.strokeDasharray` ville stått grønn på en regel som ikke virket.
-      // Vi finner først en path som FAKTISK er stiplet i hvile — en heltrukken
-      // strek computer også til «none», og ville gjort sjekken meningsløs.
-      const finnStiplet = () => page.evaluate(() => {
-        const svg = document.querySelector('svg.isom-map')
-        if (!svg) return null
-        const paths = svg.querySelectorAll('[data-layer] path')
-        for (let i = 0; i < paths.length; i++) {
-          const d = getComputedStyle(paths[i]).strokeDasharray
-          if (d && d !== 'none') {
-            paths[i].setAttribute('data-royk-dash', '1')
-            return d
-          }
-        }
-        return null
-      })
-      const iHvile = await finnStiplet()
-      if (!iHvile) throw new Error('fant ingen stiplet strek å måle dash-overstyringen på')
-      const les = () => page.evaluate(() => {
-        const svg = document.querySelector('svg.isom-map')
-        const p = svg?.querySelector('[data-royk-dash]')
-        return {
-          zoomer: !!svg?.classList.contains('is-zooming'),
-          dash: p ? getComputedStyle(p).strokeDasharray : null,
-        }
-      })
-      await pekMidtPaaKartet(page)
-      // Midt i gesten: hjul-zoom holder isGesturing i 200 ms etter siste tikk.
-      await page.mouse.wheel(0, -200)
-      await page.waitForTimeout(60)
-      const under = await les()
-      if (!under.zoomer) throw new Error('.is-zooming ble ikke satt under gest')
-      if (under.dash !== 'none') throw new Error(`stiplede streker ble ikke gjort solide under gest (${under.dash})`)
-      // Etter gesten (200 ms wheel-end + 120 ms utsatt gjenoppretting + slakk).
-      await page.waitForTimeout(1200)
-      const etter = await les()
-      if (etter.zoomer) throw new Error('.is-zooming ble ikke fjernet etter gest')
-      if (etter.dash === 'none') throw new Error('dash-overstyringen ble ikke ryddet etter gest')
-      return `is-zooming + solid dash under gest (${iHvile} → none), ryddet etterpå`
     },
   },
   {
@@ -7533,19 +7228,17 @@ const SJEKKER = [
         await page.goto(`${BASE}/kart/${ID}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
           null, { timeout: 30_000 })
-        if (NY_FLATE) {
-          // Kartflata har bare utsnittet i DOM-en, og markørene står utenfor
-          // åpningsbildet: zoom ut til hele arket, så får den ringen der.
-          await ventPåFerdigKart(page)
-          await pekMidtPaaKartet(page)
-          for (let i = 0; i < 12; i++) {
-            await page.mouse.wheel(0, HJUL)
-            await page.waitForTimeout(60)
-          }
-          // Ringen legges på i det markøren monteres; skjermgulvet følger når
-          // zoomen har satt seg.
-          await page.waitForTimeout(900)
+        // Kartflata har bare utsnittet i DOM-en, og markørene står utenfor
+        // åpningsbildet: zoom ut til hele arket, så får den ringen der.
+        await ventPåFerdigKart(page)
+        await pekMidtPaaKartet(page)
+        for (let i = 0; i < 12; i++) {
+          await page.mouse.wheel(0, HJUL)
+          await page.waitForTimeout(60)
         }
+        // Ringen legges på i det markøren monteres; skjermgulvet følger når
+        // zoomen har satt seg.
+        await page.waitForTimeout(900)
         await page.waitForFunction(
           () => !!document.querySelector('[data-kulturminne-id="royk-1"] > .stjerne-ring'),
           null, { timeout: 15_000 })
@@ -9196,7 +8889,7 @@ const SJEKKER = [
     },
   },
   {
-    // v9.0.71. På den nye kartflata står bare utsnittet i DOM-en, og alt som
+    // v9.0.71. Bare utsnittet står i DOM-en, og alt som
     // spør «hva finnes i arket?» må lese hele arket. Sjekken legger to
     // kulturminner og en parkering i hvert sitt hjørne, zoomer inn på midten så
     // ingen av dem er i bildet, og spør de fire som leste DOM-en: søket,
@@ -9229,10 +8922,8 @@ const SJEKKER = [
             + '<circle r="1.5" fill="#1f5d8a"/></g></g>',
         }, async () => {
           await zoomInn(page, 14)
-          if (NY_FLATE) {
-            const montert = await page.evaluate(() => !!document.querySelector('[data-kulturminne-id="royk-fjern"]'))
-            if (montert) throw new Error('markøren i hjørnet står i DOM-en etter innzoomingen — sjekken måler ikke det den skal')
-          }
+          const montert = await page.evaluate(() => !!document.querySelector('[data-kulturminne-id="royk-fjern"]'))
+          if (montert) throw new Error('markøren i hjørnet står i DOM-en etter innzoomingen — sjekken måler ikke det den skal')
 
           await klikkTekst(page, /^Søk i kart$/)
           await page.waitForTimeout(500)
@@ -9310,60 +9001,57 @@ const SJEKKER = [
     },
   },
   {
-    // v9.0.72. Den nye kartflata har bare utsnittet i DOM-en og aktiv flis som
-    // en nestet <svg>; eksporten monterer hele arket og pakker flisa ut igjen.
-    // Sjekken tar samme fil fra begge flatene, zoomet inn og vridd, og krever
-    // at de er like: samme lag med samme innhold, samme navn i samme vinkel,
-    // og samme bilde. Relieffet og zoom-trinnet er tatt ut av sammenlikningen
-    // (de følger nettet og hvor langt inn man står), og nettet er sperret så
-    // overleggene ikke kommer til ulik tid i de to.
-    navn: 'eksporten er den samme fra begge kartflatene',
+    // Kartflata har bare utsnittet i DOM-en og aktiv flis som en nestet <svg>;
+    // eksporten monterer hele arket og pakker flisa ut igjen. Sjekken tar fila
+    // ut zoomet inn og vridd — altså med det meste av arket UTENFOR bildet — og
+    // krever at den bærer alt kartfila bærer: hvert lag med samme innhold og
+    // hvert navn, i filas form (SVG-navnerom, ingen nestet flis, arkets ramme).
+    // Nettet er sperret, så overleggene som hentes live ikke blander seg inn.
+    navn: 'eksporten bærer hele arket, også det som står utenfor bildet',
     domene: 'useKartEksport + kartflate',
     krever: 'ektekart',
-    maksMs: 200_000,
+    maksMs: 120_000,
     async kjør(page) {
-      if (!NY_FLATE) return 'måles i kjøringen med --flate=ny'
-      const hent = async (ny) => {
-        const ctx = await page.context().browser().newContext({
-          serviceWorkers: 'block', viewport: page.viewportSize(), acceptDownloads: true,
+      const ctx = await egenKontekst(page, { viewport: page.viewportSize(), acceptDownloads: true })
+      await ctx.route((url) => url.hostname !== 'localhost', (r) => r.abort())
+      const p = await ctx.newPage()
+      let fil = ''
+      let iBildet = null
+      try {
+        await p.goto(`${BASE}/kart/vardasen`)
+        await ventPåFerdigKart(p)
+        await zoomInn(p, 12)
+        const vridd = await p.evaluate(() => {
+          const sl = document.querySelector('input[aria-label*="Roter kartet"]')
+          if (!sl) return false
+          sl.value = '40'
+          sl.dispatchEvent(new Event('input', { bubbles: true }))
+          return true
         })
-        await velgFlate(ctx, ny)
-        await ctx.route((url) => url.hostname !== 'localhost', (r) => r.abort())
-        const p = await ctx.newPage()
-        try {
-          await p.goto(`${BASE}/kart/vardasen`)
-          await ventPåFerdigKart(p)
-          await zoomInn(p, 6)
-          const vridd = await p.evaluate(() => {
-            const sl = document.querySelector('input[aria-label*="Roter kartet"]')
-            if (!sl) return false
-            sl.value = '40'
-            sl.dispatchEvent(new Event('input', { bubbles: true }))
-            return true
-          })
-          if (!vridd) throw new Error('fant ingen rotasjons-slider')
-          await p.waitForTimeout(1200)
-          await åpneDrawer(p)
-          await klikkTekst(p, /^EKSPORT$/)
-          const last = p.waitForEvent('download', { timeout: 30_000 })
-          await klikkTekst(p, /Lagre \.svg/)
-          const sti = await (await last).path()
-          return sti ? readFileSync(sti, 'utf8') : ''
-        } finally {
-          await ctx.close()
-        }
+        if (!vridd) throw new Error('fant ingen rotasjons-slider')
+        await p.waitForTimeout(1200)
+        iBildet = await p.evaluate(() => {
+          const t = document.querySelector('[data-kartflate]')?.kartflate?.tilstand
+          return t ? { montert: t.montert, totalt: t.totalt } : null
+        })
+        await åpneDrawer(p)
+        await klikkTekst(p, /^EKSPORT$/)
+        const last = p.waitForEvent('download', { timeout: 30_000 })
+        await klikkTekst(p, /Lagre \.svg/)
+        const sti = await (await last).path()
+        fil = sti ? readFileSync(sti, 'utf8') : ''
+      } finally {
+        await ctx.close()
       }
-      const gammel = await hent(false)
-      const ny = await hent(true)
-      if (!gammel || !ny) throw new Error('fikk ikke begge filene')
+      if (!fil) throw new Error('fikk ingen fil')
+      if (!iBildet) throw new Error('fant ikke kartflata — målte sjekken noe?')
+      if (!(iBildet.montert < iBildet.totalt / 2)) {
+        throw new Error(`${iBildet.montert} av ${iBildet.totalt} elementer sto i DOM-en da fila ble tatt ut — utsnittet var ikke et utsnitt`)
+      }
 
-      const svar = await page.evaluate(async ({ a, b }) => {
-        const les = (txt) => {
-          const rot = new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement
-          for (const el of rot.querySelectorAll('#hillshade-layer, [data-ghost-relief]')) el.remove()
-          rot.setAttribute('class', 'isom-map zoomed-in zoom-near')
-          return rot
-        }
+      const svar = await page.evaluate(async ({ fil, base }) => {
+        const kilde = await fetch(`${base}/maps/vardasen.svg`).then((r) => r.text())
+        const les = (txt) => new DOMParser().parseFromString(txt, 'image/svg+xml').documentElement
         const lag = (rot) => {
           const ut = new Map()
           for (const g of rot.querySelectorAll('[data-layer]')) {
@@ -9372,85 +9060,70 @@ const SJEKKER = [
           }
           return ut
         }
-        const navn = (rot) => [...rot.querySelectorAll('text')].filter((t) => !t.closest('defs')).map((t) => {
-          const r = /rotate\((-?[\d.]+)/.exec(t.getAttribute('transform') || '')
-          return `${t.textContent.trim()}@${r ? Number(r[1]).toFixed(1) : '–'}`
-        }).sort()
-        const [ra, rb] = [les(a), les(b)]
+        const navn = (rot) => [...rot.querySelectorAll('text')].filter((t) => !t.closest('defs'))
+          .map((t) => t.textContent.trim()).sort()
+        const [ra, rb] = [les(kilde), les(fil)]
+        // Detalj-lagene (dybdetall og -kurver) løftes ut ved lasting og følger
+        // «Dybde»-laget, som er av her.
+        for (const g of ra.querySelectorAll('[data-detail="1"]')) g.remove()
         const [la, lb] = [lag(ra), lag(rb)]
-        const ulikeLag = [...new Set([...la.keys(), ...lb.keys()])]
-          .filter((k) => la.get(k) !== lb.get(k))
-          .map((k) => `${k}: ${la.get(k) ?? 0} mot ${lb.get(k) ?? 0}`)
-        const [na, nb] = [navn(ra), navn(rb)]
-        const fellesNavn = (() => {
-          const igjen = new Map()
-          for (const n of na) igjen.set(n, (igjen.get(n) ?? 0) + 1)
-          let like = 0
-          for (const n of nb) {
-            const c = igjen.get(n) ?? 0
-            if (c) { like++; igjen.set(n, c - 1) }
-          }
-          return like
-        })()
-        // Rammen regnes av arkets mål: kartfila har dem med to desimaler, meta
-        // med alle. Derav halvmeteren.
-        const attr = (rot) => [
-          rot.namespaceURI,
-          rot.getAttribute('viewBox').split(/[\s,]+/).map((v) => Math.round(Number(v))).join(' '),
-          ...['width', 'height', 'data-areal'].map((k) => rot.getAttribute(k)),
-          `nord ${rot.querySelector('[data-sann-nord]')?.getAttribute('data-sann-nord')}`,
-          `nestet ${rot.querySelectorAll('svg').length}`,
-        ].join(' | ')
+        const mangler = [...la.keys()].filter((k) => la.get(k) !== lb.get(k))
+          .map((k) => `${k}: ${la.get(k)} i kartfila, ${lb.get(k) ?? 0} i eksporten`)
+        const igjen = new Map()
+        for (const n of navn(rb)) igjen.set(n, (igjen.get(n) ?? 0) + 1)
+        let savnet = 0
+        const na = navn(ra)
+        for (const n of na) {
+          const c = igjen.get(n) ?? 0
+          if (c) igjen.set(n, c - 1); else savnet++
+        }
+        const ramme = (rot) => rot.getAttribute('viewBox').split(/[\s,]+/).map(Number)
 
-        const B = 1400
-        const tegn = async (rot) => {
-          const [, , w, h] = rot.getAttribute('viewBox').split(/[\s,]+/).map(Number)
-          const H = Math.round((B * h) / w)
-          rot.setAttribute('width', String(B))
-          rot.setAttribute('height', String(H))
-          const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(rot)], { type: 'image/svg+xml' }))
-          const img = new Image()
-          await new Promise((ja, nei) => { img.onload = ja; img.onerror = () => nei(new Error('fila lot seg ikke tegne')); img.src = url })
+        const B = 1000
+        const [, , w, h] = rb.getAttribute('viewBox').split(/[\s,]+/).map(Number)
+        const H = Math.round((B * h) / w)
+        rb.setAttribute('width', String(B))
+        rb.setAttribute('height', String(H))
+        const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(rb)], { type: 'image/svg+xml' }))
+        const img = new Image()
+        const tegnet = await new Promise((ja) => { img.onload = () => ja(true); img.onerror = () => ja(false); img.src = url })
+        let farger = 0
+        if (tegnet) {
           const c = document.createElement('canvas')
           c.width = B; c.height = H
           const g = c.getContext('2d', { willReadFrequently: true })
           g.drawImage(img, 0, 0, B, H)
-          URL.revokeObjectURL(url)
-          return g.getImageData(0, 0, B, H).data
+          const d = g.getImageData(0, 0, B, H).data
+          const sett = new Set()
+          for (let i = 0; i < d.length; i += 4 * 97) sett.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2])
+          farger = sett.size
         }
-        const [pa, pb] = [await tegn(ra), await tegn(rb)]
-        let ulike = pa.length === pb.length ? 0 : -1
-        let farget = 0
-        if (ulike === 0) {
-          for (let i = 0; i < pa.length; i += 4) {
-            if (pa[i + 3]) farget++
-            if (Math.abs(pa[i] - pb[i]) > 24 || Math.abs(pa[i + 1] - pb[i + 1]) > 24 || Math.abs(pa[i + 2] - pb[i + 2]) > 24) ulike++
-          }
-        }
+        URL.revokeObjectURL(url)
         return {
-          attrA: attr(ra), attrB: attr(rb), ulikeLag, lag: la.size,
-          navnA: na.length, navnB: nb.length, fellesNavn,
-          ulike, piksler: pa.length / 4, farget,
+          mangler, lag: la.size, navn: na.length, savnet,
+          navnerom: rb.namespaceURI, nestet: rb.querySelectorAll('svg').length,
+          rammeA: ramme(ra), rammeB: ramme(rb), tegnet, farger,
         }
-      }, { a: gammel, b: ny })
+      }, { fil, base: BASE })
 
-      if (svar.attrA !== svar.attrB) throw new Error(`rota er ulik: gammel «${svar.attrA}», ny «${svar.attrB}»`)
-      if (svar.ulikeLag.length) {
-        throw new Error(`${svar.ulikeLag.length} av ${svar.lag} lag har ulikt innhold (gammel mot ny): ${svar.ulikeLag.slice(0, 6).join(', ')}`)
+      if (svar.navnerom !== 'http://www.w3.org/2000/svg') throw new Error(`rota har navnerommet «${svar.navnerom}» — fila er ikke en SVG`)
+      if (svar.nestet) throw new Error(`${svar.nestet} nestede <svg> i fila — flisa er ikke pakket ut`)
+      // Fila har en ramme rundt arket (kolofon og marg), så den er minst like stor.
+      if (!(svar.rammeB[2] >= svar.rammeA[2] && svar.rammeB[3] >= svar.rammeA[3])) {
+        throw new Error(`fila er ${svar.rammeB[2]} × ${svar.rammeB[3]} m, arket er ${svar.rammeA[2]} × ${svar.rammeA[3]} m`)
       }
-      if (svar.navnA !== svar.navnB || svar.fellesNavn !== svar.navnA) {
-        throw new Error(`navnene er ulike: ${svar.navnA} i gammel, ${svar.navnB} i ny, ${svar.fellesNavn} like med samme vinkel`)
+      if (svar.mangler.length) {
+        throw new Error(`${svar.mangler.length} av ${svar.lag} lag har annet innhold enn kartfila: ${svar.mangler.slice(0, 6).join('; ')}`)
       }
-      if (svar.ulike < 0) throw new Error('bildene har ulik størrelse')
-      if (!svar.farget) throw new Error('bildet er tomt — målte den noe?')
-      const andel = svar.ulike / svar.piksler
-      if (andel > 0.005) throw new Error(`${(andel * 100).toFixed(2)} % av pikslene er ulike (tak 0,5 %)`)
-      return `${svar.lag} lag og ${svar.navnA} navn like, ${(andel * 100).toFixed(3)} % av pikslene ulike`
+      if (svar.savnet) throw new Error(`${svar.savnet} av ${svar.navn} navn i kartfila mangler i eksporten`)
+      if (!svar.tegnet) throw new Error('fila lot seg ikke tegne som bilde')
+      if (svar.farger < 8) throw new Error(`bildet av fila har ${svar.farger} farger — er det tomt?`)
+      return `${svar.lag} lag og ${svar.navn} navn som i kartfila, tatt ut med ${iBildet.montert} av ${iBildet.totalt} elementer i DOM-en`
     },
   },
   {
     // v9.0.72. 3D drapererer kartet over terrenget ved å tegne arkets fliser
-    // hver for seg. På den nye kartflata er naboene nestede <svg> under samme
+    // hver for seg. Naboene er nestede <svg> under samme
     // rot som aktiv flis, med ett sett <defs> og stilark for hele arket: uten
     // utpakkingen fikk 3D ÉN flis, klippet til aktiv flis, og naboene manglet i
     // terrenget. Sjekken lagrer et kart med en naboflis, åpner 3D og leser
@@ -9714,20 +9387,15 @@ async function stedsnavnUnderDokka(page) {
 
 async function egenKontekst(page, opts) {
   const ctx = await page.context().browser().newContext({ serviceWorkers: 'block', ...opts })
-  await velgFlate(ctx)
+  await beroringSomPekere(ctx)
   return ctx
 }
 
-// --flate=ny: kartflata fra lib/kartflate (docs/PLAN_V10.md). Init-skriptet
-// kjører før appen ved hver navigasjon, så valget overlever en sjekk som
-// tømmer localStorage.
-async function velgFlate(ctx, ny = NY_FLATE) {
-  if (!ny) return
+// Sjekkene kniper og vrir med syntetiske TouchEvents. Kartflata lytter på
+// pekerhendelser, så samme koreografi sendes videre som pekere. Init-skriptet
+// kjører før appen ved hver navigasjon.
+async function beroringSomPekere(ctx) {
   await ctx.addInitScript(() => {
-    localStorage.setItem('lende-kartflate', '1')
-    // Sjekkene kniper og vrir med syntetiske TouchEvents, som den gamle flata
-    // lytter på. Kartflata lytter på pekerhendelser: samme koreografi sendes
-    // videre som pekere, så sjekkene måler det samme på begge.
     const nede = new Map()
     const send = (type, t, maal) => maal.dispatchEvent(new PointerEvent(type, {
       bubbles: true, cancelable: true, pointerId: 100 + t.identifier, pointerType: 'touch',
@@ -9887,14 +9555,25 @@ async function klikkTekst(page, re, innenfor = null) {
 // koster ikke noe å si hvilken av de to man mener.
 const SKUFF = '[role="dialog"][aria-label="Valg"]'
 
-// Hjul = zoom i denne appen (usePinchZoom.onWheel, 1.1× pr tikk — ingen
-// ctrl-tast). Små pauser fordi både LOD og culling er debouncet 120 ms.
+// Hjul = zoom i denne appen (kartflatas kamera zoomer med utslaget — ingen
+// ctrl-tast). Små pauser fordi monteringen og navnevalget følger zoomen.
 // Midt i VIEWPORTEN — ikke midt i elementets bbox. Etter en dyp zoom er SVG-ens
 // bbox langt større enn skjermen, og senteret havner utenfor vinduet: musen
 // flyttes dit, og hjul-eventet treffer ingenting. Kostet én feilsøkt sjekk.
 async function pekMidtPaaKartet(page) {
   const vp = page.viewportSize()
   await page.mouse.move(Math.round(vp.width / 2), Math.round(vp.height / 2))
+}
+
+// Arkets midtpunkt i en fast zoom (1 = hele arkbredden i flata). Navnevalget
+// har et budsjett og husker hva som sto sist, så sjekker som måler det starter
+// fra samme utsnitt uansett hva som kjørte før dem.
+async function stillUtsnitt(page, zoom) {
+  await page.evaluate((s) => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    k.sentrer(k.breddeM / 2, k.hoydeM / 2, s)
+  }, zoom)
+  await page.waitForTimeout(900)
 }
 
 async function zoomInn(page, tikk) {
@@ -10301,7 +9980,7 @@ try {
     permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
     geolocation: { latitude: 59.8412, longitude: 10.4123 },   // Vardåsen, Asker
   })
-  await velgFlate(ctx)
+  await beroringSomPekere(ctx)
   const page = await ctx.newPage()
 
   const jsFeil = []
@@ -10348,16 +10027,7 @@ try {
     throw new Error(BARE ? `--bare=${BARE.source} valgte ingen sjekker`
       : `del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
   }
-  for (const navn of NY_FLATE_VENTER.keys()) {
-    if (!SJEKKER.some((s) => s.navn === navn)) throw new Error(`ventelista nevner en sjekk som ikke finnes: «${navn}»`)
-  }
   for (const s of mine) {
-    const venter = NY_FLATE && NY_FLATE_VENTER.get(s.navn)
-    if (venter) {
-      resultat.push({ ...s, hoppet: true, obs: `venter på kartflata: ${venter}` })
-      console.log(`⊘ ${s.navn} — venter på kartflata: ${venter}`)
-      continue
-    }
     // Legger du til en NY `krever: 'ektekart'`-sjekk: sjekk at domenets filer
     // står på MAA_HA_EKTEKART i scripts/trenger-ektekart.mjs. Den lista styrer
     // om CI i det hele tatt bygger et ekte kart for en gitt PR, og står domenet

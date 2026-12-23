@@ -7,8 +7,8 @@
 // Løsning: merge per stil × grid-celle i stedet for globalt. Buckets forblir
 // i samme <g data-layer>-forelder (painter's order/lag-toggles urørt), og
 // hver bucket-path får data-bbox="minX,minY,maxX,maxY" så både nettleserens
-// tile-culling og viewport-cullingen i MapView (lib/viewportCull.js) får
-// reelle, små bounds å jobbe med.
+// tile-culling og kartflatas R-tre (lib/kartflate/virtuellArk.js) får reelle,
+// små bounds å jobbe med.
 //
 // Tildelingsregel: HEL feature per bucket (cellen som inneholder featurens
 // bbox-senter), aldri geometri-splitting — bevarer evenodd-hull-semantikk,
