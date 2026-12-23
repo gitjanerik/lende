@@ -16,7 +16,7 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
 
 // ISOM-kodene som gjør et kart routbart («Naviger hit»).
 export const STI_ISO_KODER = ['501', '502', '503', '504', '505', '506', '507', '509']
-const STI_SELEKTOR = STI_ISO_KODER.map((k) => `[data-iso="${k}"]`).join(',')
+export const STI_SELEKTOR = STI_ISO_KODER.map((k) => `[data-iso="${k}"]`).join(',')
 
 export const ARK_KLIPP_ID = 'lende-ark-klipp'
 

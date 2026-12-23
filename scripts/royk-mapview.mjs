@@ -60,6 +60,20 @@ const KARTCACHE = (() => {
 // stopper. CI kjører den i en egen forjobb, slik at de parallelle delene kan
 // dele ETT kart i stedet for å bygge hvert sitt fra Overpass samtidig.
 const LAGKART = !!flagg('lagkart')
+const NY_FLATE = flagg('flate') === 'ny'
+// Ett hjul-hakk er 1,1× på den gamle flata uansett utslag. Kartflata zoomer
+// med utslaget (exp(Δ · 0,0015)); 64 gir samme 1,1× per hakk.
+const HJUL = NY_FLATE ? 64 : 260
+// VENTELISTA (docs/PLAN_V10.md): sjekker som ikke kan bli grønne på kartflata
+// ennå, med grunnen. De tre første måler den gamle flatas egne mekanismer og
+// slettes sammen med den i v10.0.0; resten skal ut av lista steg for steg.
+// v10.0.0 merges ikke før lista bare har sjekker som slettes i samme PR.
+const NY_FLATE_VENTER = new Map([
+  ['spøkelses-fliser culles — hel flis og per element', 'måler useViewportCull, som kartflata erstatter'],
+  ['dyp zoom culler vektorer', 'måler useViewportCull, som kartflata erstatter'],
+  ['gest slår på perf-modus og rydder etter seg', 'måler useGestPerf, som kartflata erstatter'],
+  ['eksport av rotert kart gir vannrette labels', 'eksporten leser hele arket — steg 6'],
+])
 // --ikkebyggkart: bruk et cachet kart hvis det finnes, men rør ALDRI nettet.
 // Delene kjører med den, så et tapt artefakt gir sju hoppede sjekker og ikke tre
 // samtidige bygg mot Overpass — og delene svarer i det minste likt.
@@ -83,7 +97,7 @@ const BARE = (() => {
   const v = flagg('bare')
   return typeof v === 'string' && v ? new RegExp(v, 'i') : null
 })()
-const PREVIEW_PORT = 4173
+const PREVIEW_PORT = Number(flagg('port')) || 4173
 const BASE = EGEN_URL || `http://localhost:${PREVIEW_PORT}/lende`
 
 // Nettverksfeil er ikke det vi tester. Kartet (public/maps/vardasen.svg) ligger
@@ -241,7 +255,7 @@ const SJEKKER = [
     navn: 'holdet som åpner punkt-arket markerer ikke teksten i det',
     domene: 'useContextLookups',
     async kjør(page) {
-      const kart = await page.locator('svg.isom-map').boundingBox()
+      const kart = await page.locator('svg.isom-map').first().boundingBox()
       const x = kart.x + kart.width / 2, y = kart.y + kart.height / 2
       const prov = () => page.evaluate(() => {
         const el = document.querySelector('button[aria-label="Kopier koordinater"]')?.closest('div')
@@ -689,6 +703,7 @@ const SJEKKER = [
       await apneSnarveiRad(page)   // størst mulig hindring — flere rader
       await zoomInn(page, 8)
       await page.waitForTimeout(600)   // declutteren er debouncet 120 ms
+      if (NY_FLATE) return stedsnavnUnderDokka(page)
       const maal = () => page.evaluate(() => {
         const pille = document.querySelector('.snarvei-pille')
         if (!pille) return { feil: 'fant ikke snarvei-pilla' }
@@ -980,7 +995,7 @@ const SJEKKER = [
         // godt over RECULL_SCALE_RATIO, og kartet er fortsatt dypt zoomet.
         await pekMidtPaaKartet(page)
         for (let i = 0; i < 3; i++) {
-          await page.mouse.wheel(0, 260)
+          await page.mouse.wheel(0, HJUL)
           await page.waitForTimeout(160)
         }
         await page.waitForTimeout(900)
@@ -3107,7 +3122,7 @@ const SJEKKER = [
       await page.waitForTimeout(700)
       // Tre tapp i kartflaten = to strekk. Ekte museklikk: måle-modus lytter på
       // kart-tappen, ikke på en knapp.
-      const boks = await page.locator('svg.isom-map').boundingBox()
+      const boks = await page.locator('svg.isom-map').first().boundingBox()
       const punkter = [[-70, -60], [40, -20], [10, 70]]
       for (const [dx, dy] of punkter) {
         await page.mouse.click(boks.x + boks.width / 2 + dx, boks.y + boks.height / 2 + dy)
@@ -3745,8 +3760,14 @@ const SJEKKER = [
       await lukkDrawer(page)
       // Finn et navn som faktisk står i kartet, og søk på de fire første
       // bokstavene — da er sjekken uavhengig av hvilke stedsnavn Vardåsen har.
-      const navn = await page.evaluate(() => {
-        const t = [...document.querySelectorAll('svg.isom-map text')]
+      const navn = await page.evaluate(async () => {
+        // Kartflata har bare utsnittet i DOM-en: der leses navnene av arkfila.
+        let tekster = document.querySelectorAll('svg.isom-map text')
+        if (document.querySelector('[data-kartflate]')) {
+          const fil = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+          tekster = new DOMParser().parseFromString(fil, 'image/svg+xml').querySelectorAll('text')
+        }
+        const t = [...tekster]
           .map((e) => (e.textContent || '').trim())
           .filter((s) => /^[A-Za-zÆØÅæøå][A-Za-zÆØÅæøå\s-]{4,}$/.test(s))
         return t[0] || ''
@@ -4905,7 +4926,7 @@ const SJEKKER = [
 
           // Punkt-arket åpner MIDTSTORT av et hold i kartet; peek nås med et
           // drag ned i håndtaket. Begge tilstandene er i bestillingen.
-          const kart = await p2.locator('svg.isom-map').boundingBox()
+          const kart = await p2.locator('svg.isom-map').first().boundingBox()
           await p2.mouse.move(kart.x + kart.width / 2, kart.y + kart.height * 0.55)
           await p2.mouse.down()
           await p2.waitForTimeout(800)
@@ -5130,15 +5151,30 @@ const SJEKKER = [
         }
         // Bare det som faktisk tegnes: culling og navne-LOD skjuler resten, og
         // den live passeringen hopper over dem med vilje.
+        // Kartflata reiser bare det som står I BILDET mens gesten varer; margen
+        // rundt tas når kartet er i ro.
+        const nyFlate = !!document.querySelector('[data-kartflate]')
+        const iBildet = (t) => {
+          const b = t.getBoundingClientRect()
+          return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom
+        }
         const synligeTekster = () => [...document.querySelectorAll('svg.isom-map text')]
           .filter((t) => !t.closest('defs, .vp-cull, .name-lod-off')
                       && t.dataset.label !== 'veinummer'
-                      && t.closest('[data-layer]')?.style.display !== 'none')
+                      && t.closest('[data-layer]')?.style.display !== 'none'
+                      && (!nyFlate || iBildet(t)))
         const tekstRot = (t) => {
           const mm = /rotate\((-?[\d.]+)/.exec(t.getAttribute('transform') || '')
           return mm ? Number(mm[1]) : 0
         }
 
+        const sprakk = () => {
+          try {
+            return JSON.parse(localStorage.getItem('lende-perflog') || '[]')
+              .filter((p) => /motrotasjonen sprakk/.test(p.msg)).length
+          } catch { return 0 }
+        }
+        const sprakkFør = sprakk()
         send('touchstart', 0)
         for (let d = 6; d <= 36; d += 6) {
           send('touchmove', d)
@@ -5148,6 +5184,12 @@ const SJEKKER = [
         const rotUnder = kartRot()
         const tekster = synligeTekster()
         const følger = tekster.filter((t) => Math.abs(tekstRot(t) + rotUnder) < 1).length
+        const telling = new Map()
+        for (const t of tekster) {
+          const g = Math.round(-tekstRot(t))
+          telling.set(g, (telling.get(g) ?? 0) + 1)
+        }
+        const [stoppetPå, stoppet] = [...telling].sort((a, b) => b[1] - a[1])[0] ?? [0, 0]
         send('touchend', null)
         await new Promise((res) => setTimeout(res, 500))
         const rotEtter = kartRot()
@@ -5157,6 +5199,7 @@ const SJEKKER = [
           rotUnder, rotEtter,
           antall: tekster.length, følger,
           antallEtter: etter.length, følgerEtter,
+          stoppetPå, stoppet, sprakk: sprakk() > sprakkFør,
         }
       })
       if (m.feil) throw new Error(m.feil)
@@ -5164,7 +5207,14 @@ const SJEKKER = [
       if (!m.antall) throw new Error('ingen synlige labels å måle på')
       // Ikke «alle»: et navn kan bli cullet bort mellom snapshot og måling, og
       // sjekken skal fange at counter-rotasjonen er BORTE, ikke jage én label.
-      if (m.følger < m.antall * 0.9) {
+      // Kartflata måler BILDET som maler motrotasjonen (40 ms) og lar navnene
+      // følge arket resten av gesten når nettleseren ikke holder følge. Uten
+      // GPU sprekker det på et ekte ark. Da er beviset på at de ble reist MENS
+      // kartet vred seg at de står samlet på en vinkel arket har passert — og
+      // at flata sa fra om hvorfor den stoppet.
+      const stoppetAvBudsjett = NY_FLATE && m.sprakk && m.stoppet >= m.antall * 0.9
+        && m.stoppetPå > 3 && m.stoppetPå < m.rotUnder
+      if (m.følger < m.antall * 0.9 && !stoppetAvBudsjett) {
         throw new Error(`bare ${m.følger}/${m.antall} labels stod vannrett MIDT I gesten `
                       + `(kart ${m.rotUnder.toFixed(1)}°) — myk rotasjon virker ikke`)
       }
@@ -5183,8 +5233,10 @@ const SJEKKER = [
       })
       if (!nullstilt) throw new Error('fant ingen rotasjons-slider å nullstille med')
       await page.waitForTimeout(600)
-      return `${m.følger}/${m.antall} vannrett under gest (${m.rotUnder.toFixed(0)}°), `
-           + `${m.følgerEtter}/${m.antallEtter} etter`
+      const under = m.følger >= m.antall * 0.9
+        ? `${m.følger}/${m.antall} vannrett under gest (${m.rotUnder.toFixed(0)}°)`
+        : `${m.stoppet}/${m.antall} reist til ${m.stoppetPå}° under gest (${m.rotUnder.toFixed(0)}°) før bildebudsjettet sprakk`
+      return `${under}, ${m.følgerEtter}/${m.antallEtter} etter`
     },
   },
   {
@@ -7458,6 +7510,19 @@ const SJEKKER = [
         await page.goto(`${BASE}/kart/${ID}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
           null, { timeout: 30_000 })
+        if (NY_FLATE) {
+          // Kartflata har bare utsnittet i DOM-en, og markørene står utenfor
+          // åpningsbildet: zoom ut til hele arket, så får den ringen der.
+          await ventPåFerdigKart(page)
+          await pekMidtPaaKartet(page)
+          for (let i = 0; i < 12; i++) {
+            await page.mouse.wheel(0, HJUL)
+            await page.waitForTimeout(60)
+          }
+          // Ringen legges på i det markøren monteres; skjermgulvet følger når
+          // zoomen har satt seg.
+          await page.waitForTimeout(900)
+        }
         await page.waitForFunction(
           () => !!document.querySelector('[data-kulturminne-id="royk-1"] > .stjerne-ring'),
           null, { timeout: 15_000 })
@@ -9022,8 +9087,100 @@ async function ventPåFerdigKart(page) {
 // svarer i det hele tatt, og godtar «Kan ikke sjekke her.» som et av fem
 // gyldige svar — det står i sjekkens egen kommentar, og var sant også før
 // blokkeringen (preview-serveren rakk ikke alltid å registrere noen SW).
+// Kartflata tar navnene som ikke vises UT av DOM-en, så «skjult under raden»
+// kan ikke leses av en klasse. Det samme måles fra den andre sida: et navn dras
+// inn under raden og skal være borte — og det skal komme tilbake når raden
+// ryddes vekk (H). Uten den siste halvdelen ville et navn som falt for
+// budsjettet gitt en gratis grønn.
+async function stedsnavnUnderDokka(page) {
+  const maal = await page.evaluate(() => {
+    const p = document.querySelector('.snarvei-pille').getBoundingClientRect()
+    const HOPP = new Set(['kontur-tall', 'peak-ele', 'vann-tall', 'dybde-tall', 'veinummer'])
+    let best = null
+    for (const el of document.querySelectorAll('svg.isom-map text[data-label]')) {
+      if (HOPP.has(el.getAttribute('data-label') ?? '')) continue
+      const navn = (el.getAttribute('data-name-full') ?? el.textContent ?? '').trim()
+      if (navn.length < 3) continue
+      const r = el.getBoundingClientRect()
+      if (!(r.width > 0) || !(r.height > 0)) continue
+      const dx = (p.left + p.right) / 2 - (r.left + r.right) / 2
+      const dy = (p.top + p.bottom) / 2 - (r.top + r.bottom) / 2
+      const d = Math.hypot(dx, dy)
+      if (!best || d < best.d) {
+        best = { dx, dy, d, navn, boks: { l: p.left + 4, t: p.top + 4, r: p.right - 4, b: p.bottom - 4 } }
+      }
+    }
+    return best
+  })
+  if (!maal) throw new Error('fant ingen synlige stedsnavn å dra inn under raden')
+  const iFeltet = () => page.evaluate(([navn, boks]) => {
+    let n = 0
+    for (const el of document.querySelectorAll('svg.isom-map text[data-label]')) {
+      if ((el.getAttribute('data-name-full') ?? el.textContent ?? '').trim() !== navn) continue
+      const r = el.getBoundingClientRect()
+      if (!(r.width > 0) || !(r.height > 0)) continue
+      if (r.left >= boks.r || r.right <= boks.l || r.top >= boks.b || r.bottom <= boks.t) continue
+      n++
+    }
+    return n
+  }, [maal.navn, maal.boks])
+  await draKart(page, maal.dx, maal.dy)
+  const under = await iFeltet()
+  await page.locator('[role="application"]').focus()
+  await page.keyboard.press('h')
+  await page.waitForTimeout(700)
+  const uten = await iFeltet()
+  await page.keyboard.press('h')
+  await page.waitForTimeout(500)
+  await draKart(page, -maal.dx, -maal.dy)
+  await lukkSnarveiRad(page)
+  if (under) {
+    throw new Error(`«${maal.navn}» står synlig under snarvei-raden — hindringen nådde ikke navnevalget`)
+  }
+  if (!uten) {
+    throw new Error(`«${maal.navn}» kom ikke fram da raden ble ryddet bort — det var ikke raden som `
+      + 'skjulte det, og sjekken målte ingenting')
+  }
+  return `«${maal.navn}» er borte under raden og tilbake uten den`
+}
+
 async function egenKontekst(page, opts) {
-  return page.context().browser().newContext({ serviceWorkers: 'block', ...opts })
+  const ctx = await page.context().browser().newContext({ serviceWorkers: 'block', ...opts })
+  await velgFlate(ctx)
+  return ctx
+}
+
+// --flate=ny: kartflata fra lib/kartflate (docs/PLAN_V10.md). Init-skriptet
+// kjører før appen ved hver navigasjon, så valget overlever en sjekk som
+// tømmer localStorage.
+async function velgFlate(ctx) {
+  if (!NY_FLATE) return
+  await ctx.addInitScript(() => {
+    localStorage.setItem('lende-kartflate', '1')
+    // Sjekkene kniper og vrir med syntetiske TouchEvents, som den gamle flata
+    // lytter på. Kartflata lytter på pekerhendelser: samme koreografi sendes
+    // videre som pekere, så sjekkene måler det samme på begge.
+    const nede = new Map()
+    const send = (type, t, maal) => maal.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 100 + t.identifier, pointerType: 'touch',
+      isPrimary: t.identifier === 0, clientX: t.clientX, clientY: t.clientY,
+      button: 0, buttons: type === 'pointerup' ? 0 : 1,
+    }))
+    const videre = (e) => {
+      if (e.isTrusted) return
+      const naa = new Map([...e.touches].map((t) => [t.identifier, t]))
+      for (const [id, t] of naa) {
+        send(nede.has(id) ? 'pointermove' : 'pointerdown', t, e.target)
+        nede.set(id, t)
+      }
+      for (const [id, t] of [...nede]) {
+        if (naa.has(id)) continue
+        send('pointerup', t, e.target)
+        nede.delete(id)
+      }
+    }
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) addEventListener(type, videre, true)
+  })
 }
 
 function medTak(løfte, ms, navn) {
@@ -9175,7 +9332,7 @@ async function pekMidtPaaKartet(page) {
 async function zoomInn(page, tikk) {
   await pekMidtPaaKartet(page)
   for (let i = 0; i < tikk; i++) {
-    await page.mouse.wheel(0, -260)
+    await page.mouse.wheel(0, -HJUL)
     await page.waitForTimeout(140)
   }
   await page.waitForTimeout(1000)
@@ -9195,6 +9352,9 @@ async function draKart(page, dx, dy) {
     await page.mouse.move(Math.round(x0 + (dx * i) / 12), Math.round(y0 + (dy * i) / 12))
     await page.waitForTimeout(16)
   }
+  // Pekeren står stille før den løftes: kartflata glir videre etter et drag
+  // som slippes i fart, og sjekkene måler hvor DRAGET endte.
+  await page.waitForTimeout(120)
   await page.mouse.up()
   await page.waitForTimeout(700)
 }
@@ -9572,6 +9732,7 @@ try {
     permissions: ['geolocation', 'clipboard-read', 'clipboard-write'],
     geolocation: { latitude: 59.8412, longitude: 10.4123 },   // Vardåsen, Asker
   })
+  await velgFlate(ctx)
   const page = await ctx.newPage()
 
   const jsFeil = []
@@ -9618,7 +9779,16 @@ try {
     throw new Error(BARE ? `--bare=${BARE.source} valgte ingen sjekker`
       : `del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
   }
+  for (const navn of NY_FLATE_VENTER.keys()) {
+    if (!SJEKKER.some((s) => s.navn === navn)) throw new Error(`ventelista nevner en sjekk som ikke finnes: «${navn}»`)
+  }
   for (const s of mine) {
+    const venter = NY_FLATE && NY_FLATE_VENTER.get(s.navn)
+    if (venter) {
+      resultat.push({ ...s, hoppet: true, obs: `venter på kartflata: ${venter}` })
+      console.log(`⊘ ${s.navn} — venter på kartflata: ${venter}`)
+      continue
+    }
     // Legger du til en NY `krever: 'ektekart'`-sjekk: sjekk at domenets filer
     // står på MAA_HA_EKTEKART i scripts/trenger-ektekart.mjs. Den lista styrer
     // om CI i det hele tatt bygger et ekte kart for en gitt PR, og står domenet

@@ -55,30 +55,37 @@ function skiltGrader(bakt, g) {
  * utenfor de to elementene den får.
  *
  * @param {{
- *   flate: HTMLElement, lag: HTMLElement, svg: string, id: string,
+ *   flate: HTMLElement, lag: HTMLElement, svg: string | SVGSVGElement, id: string,
  *   alt?: boolean,        monter hele arket (samme tegning uten virtualisering, til måling)
  *   tema?: string,        temaet arket åpner i
  *   synligeLag?: Iterable<string>,  lag-nøklene som er på; uten den gjelder arkets egne
  *   strekIdx?: number,    brukerens strek-trinn (lib/strekSkala.js)
  *   tekstSkala?: number,  brukerens tekstskala, 1 = som bakt
  *   dem?: object,         arkets høydemodell (utpakket); uten den tegnes ikke relieff
- *   navn?: { budsjett?: number[], cellPx?: number, K?: number },  navne-LOD, appens tall som standard
+ *   navn?: { budsjett?: number[], cellPx?: number, K?: number, naer?: number },  navne-LOD, appens tall som standard
  *   relieff?: { paa?: boolean, stil?: 'vektor'|'mjuk', styrke?: number },
+ *   taster?: boolean,     false lar verten eie tastaturet på flata
+ *   hindringer?: () => Array<{minX:number,minY:number,maxX:number,maxY:number}>,
+ *                         overlegg navn ikke skal stå under, i flatas piksler
  * }} o
  */
 export function apneKartflate({
   flate, lag, svg: tekst, id, alt = false, tema = null, synligeLag = null,
   strekIdx = STROKE_DEFAULT_IDX, tekstSkala = 1, dem = null, relieff: relieffValg = null, navn: navneValg = {},
+  taster = true, hindringer = null,
 }) {
-  const navneLod = { budsjett: NAVNE_BUDSJETT, cellPx: TETTHET.cellPx, K: TETTHET.K, ...navneValg }
+  const navneLod = { budsjett: NAVNE_BUDSJETT, cellPx: TETTHET.cellPx, K: TETTHET.K, naer: NAER, ...navneValg }
   const dok = flate.ownerDocument
   const lyttere = Object.fromEntries(HENDELSER.map((h) => [h, new Set()]))
   const si = (type, data) => { for (const fn of lyttere[type]) fn(data) }
 
-  const prim = byggFlis(tekst, { id })
+  let prim = byggFlis(tekst, { id })
+  prim.hoved = true
   const tIndeksert = performance.now()
   const svg = dok.createElementNS(NS, 'svg')
-  svg.setAttribute('class', 'ark')
+  // Rota bærer `isom-map` som flisene: det som tegnes over arket (ruter,
+  // merker) hører til samme stilark.
+  svg.setAttribute('class', 'ark isom-map')
   svg.setAttribute('viewBox', `0 0 ${prim.breddeM} ${prim.hoydeM}`)
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
   svg.setAttribute('aria-hidden', 'true')
@@ -104,6 +111,11 @@ export function apneKartflate({
     flis.rot.classList.toggle('zoom-near', trinn === TRINN.naer)
   }
 
+  function settAlleTrinnKlasser() {
+    settTrinnKlasser({ rot: svg })
+    fliser.forEach(settTrinnKlasser)
+  }
+
   function taInn(flis) {
     stil.taInn(flis)
     settTrinnKlasser(flis)
@@ -116,8 +128,8 @@ export function apneKartflate({
   lag.replaceChildren(svg)
   // Rutenettet peker mot kartnord. Arket hviler i sann nord, som i appen.
   const kamera = new Kamera(flate, lag, {
-    breddeM: prim.breddeM, hoydeM: prim.hoydeM,
-    nord: (sannNordRotasjonForMeta({ ...prim.meta, widthM: prim.breddeM, heightM: prim.hoydeM }) * Math.PI) / 180,
+    breddeM: prim.breddeM, hoydeM: prim.hoydeM, taster,
+    nord: (sannNordRotasjonForMeta({ ...prim.meta.utmBbox, widthM: prim.breddeM, heightM: prim.hoydeM }) * Math.PI) / 180,
   })
 
   // ---------- Zoom-trinn, strek og skrift ----------
@@ -132,18 +144,23 @@ export function apneKartflate({
     else svg.style.setProperty(navn, verdi)
   }
 
-  const trinnAv = (s) => (s >= NAER ? TRINN.naer : s >= MELLOM ? TRINN.mellom : TRINN.fjern)
+  const trinnAv = (s) => (s >= navneLod.naer ? TRINN.naer : s >= MELLOM ? TRINN.mellom : TRINN.fjern)
 
   function skrivTrinn() {
     const ny = trinnAv(kamera.s)
     if (ny !== trinn) {
       trinn = ny
-      fliser.forEach(settTrinnKlasser)
+      settAlleTrinnKlasser()
     }
     const k = kamera.pxPerM
-    settVar('--stroke-scale', (strekSkala(strekIdx, prim.breddeM) * strekZoomKomp(k)).toFixed(4))
+    // Brukerens egne verdier står ved siden av de kompenserte: det som kloner
+    // arket (eksport, 3D-tekstur) nullstiller til dem med nullstillZoomKomp.
+    const strek = strekSkala(strekIdx, prim.breddeM)
+    settVar('--strek-bruker', String(strek))
+    settVar('--stroke-scale', (strek * strekZoomKomp(k)).toFixed(4))
     const tk = tekstZoomKomp(k, prim.breddeM)
     tekstFaktor = tekstSkala * tk
+    settVar('--tekst-bruker', String(tekstSkala))
     settVar('--label-scale', tekstFaktor.toFixed(4))
     svg.classList.toggle('navn-komp', tk < 1)
     settVar('--navn-glorie', tk < 1 ? `${(TEKST_GLORIE_PX / k).toFixed(3)}px` : null)
@@ -151,7 +168,7 @@ export function apneKartflate({
 
   // ---------- Navn ----------
 
-  const minZoomOf = makeMinZoomOf(NAER)
+  let minZoomOf = makeMinZoomOf(navneLod.naer)
   let vist = new Set()
   let vistIder = new Set()
   let navnS = 0
@@ -175,16 +192,17 @@ export function apneKartflate({
         sx: n.venstre ? sx + halfW : sx, sy, halfW, halfH: h * 0.62,
       })
     }
+    const overlegg = hindringer?.() ?? []
     const valg = {
       scale: kamera.s, minZoomOf, prevShown: vistIder, maxVisible: navneLod.budsjett[trinn],
-      cellPx: navneLod.cellPx, K: navneLod.K,
+      cellPx: navneLod.cellPx, K: navneLod.K, hindringer: overlegg,
     }
     const inne = declutter(liste, valg)
-    const hindringer = []
+    const opptatt = [...overlegg]
     for (const c of liste) {
-      if (inne.has(c.id) && !c.forced) hindringer.push({ minX: c.sx - c.halfW, minY: c.sy - c.halfH, maxX: c.sx + c.halfW, maxY: c.sy + c.halfH })
+      if (inne.has(c.id) && !c.forced) opptatt.push({ minX: c.sx - c.halfW, minY: c.sy - c.halfH, maxX: c.sx + c.halfW, maxY: c.sy + c.halfH })
     }
-    const ute = declutter(rand, { ...valg, hindringer })
+    const ute = declutter(rand, { ...valg, hindringer: opptatt })
     vistIder = inne
     vist = new Set()
     for (const c of liste) if (inne.has(c.id)) vist.add(c.blad)
@@ -195,6 +213,29 @@ export function apneKartflate({
     }
     navnS = kamera.s
     return vist
+  }
+
+  // Samme krymp som navnevalget gir overleggene: kanten av raden er luft.
+  const HINDRING_KRYMP_PX = 4
+
+  function dekketAv(overlegg) {
+    if (!overlegg.length) return null
+    const k = kamera.pxPerM
+    const c = Math.abs(Math.cos(kamera.r)), s = Math.abs(Math.sin(kamera.r))
+    return (blad) => {
+      const v = blad.viker
+      const f = (v.tekst ? tekstFaktor : 1) * k / 2
+      const hw = v.tekst ? v.bw * f : (v.bw * c + v.bh * s) * f
+      const hh = v.tekst ? v.bh * f : (v.bw * s + v.bh * c) * f
+      const [sx, sy] = kamera.tilSkjerm(v.x, v.y)
+      for (const o of overlegg) {
+        const l = o.minX + HINDRING_KRYMP_PX, t = o.minY + HINDRING_KRYMP_PX
+        const r = o.maxX - HINDRING_KRYMP_PX, b = o.maxY - HINDRING_KRYMP_PX
+        if (v.helt ? sx - hw >= l && sx + hw <= r && sy - hh >= t && sy + hh <= b
+          : sx + hw > l && sx - hw < r && sy + hh > t && sy - hh < b) return true
+      }
+      return false
+    }
   }
 
   // ---------- Montering ----------
@@ -240,6 +281,7 @@ export function apneKartflate({
       minst: !alt && kamera.s < OVERSIKT_S
         ? { symbolMm: OVERSIKT_SYMBOL_PX / (MM * kamera.s), storM: OVERSIKT_STREK_PX / kamera.pxPerM }
         : undefined,
+      dekket: dekketAv(hindringer?.() ?? []),
     }
     kjor(zoomer ? () => vist : velgNavn)
     if (relieffKlar) relieff.folg(sisteValg, { bygg: ro })
@@ -257,7 +299,7 @@ export function apneKartflate({
     const { nye, ...resultat } = ark.oppdater({ ...sisteValg, kjerne: kamera.utsnitt(), velgNavn: velger })
     sist = resultat
     tattInn(nye)
-    si('montert', sist)
+    si('montert', { ...sist, nye })
     cancelAnimationFrame(restBedt)
     if (sist.rest) restBedt = requestAnimationFrame(() => kjor(() => vist))
   }
@@ -269,7 +311,7 @@ export function apneKartflate({
   let reistGrader = 0
   let oppLive = true
   let oppSprekk = 0
-  let oppSist = 0
+  let oppMaaler = false
 
   const grader = () => Math.round((kamera.r * 180) / Math.PI * 10) / 10
 
@@ -331,15 +373,28 @@ export function apneKartflate({
   function folgRotasjon() {
     if (Math.abs(kamera.r) > 0.005) harRotert = true
     if (!harRotert || !oppLive || Math.abs(grader() - reistGrader) < 0.5) return
-    const na = performance.now()
-    const siden = na - oppSist
-    oppSist = na
     reisOpp(kamera.utsnitt())
-    if (siden < 250) oppSprekk = siden > OPP_BUDSJETT_MS ? oppSprekk + 1 : 0
-    if (oppSprekk >= 3) {
-      oppLive = false
-      logPerf('[perf] kartflate: navnene følger arket til gesten er over (motrotasjonen sprakk bildebudsjettet)')
-    }
+    maalBildet()
+  }
+
+  // Budsjettet gjelder BILDET som maler skrivingen, ikke tida mellom to
+  // skrivinger: den følger fingerens fart, og en langsom vridning ville da
+  // sprukket budsjettet uten at noe var tregt. Skrivingen males enten i bildet
+  // den kom i (pekerhendelse) eller i det neste (rAF); det lengste av de to
+  // intervallene er bildet som bar den.
+  function maalBildet() {
+    if (oppMaaler) return
+    oppMaaler = true
+    const t0 = performance.now()
+    requestAnimationFrame((t1) => requestAnimationFrame((t2) => {
+      oppMaaler = false
+      const ms = Math.max(t1 - t0, t2 - t1)
+      oppSprekk = ms > OPP_BUDSJETT_MS ? oppSprekk + 1 : 0
+      if (oppSprekk >= 3 && oppLive) {
+        oppLive = false
+        logPerf('[perf] kartflate: navnene følger arket til gesten er over (motrotasjonen sprakk bildebudsjettet)')
+      }
+    }))
   }
 
   // ---------- Kobling til kameraet ----------
@@ -402,11 +457,21 @@ export function apneKartflate({
   oppdater({ ro: true, marg: 0 })
   relieffEtterMaling()
 
+  // Monterer alt, uten navnevalg og oversikts-kutt, kjører `fn` mot en DOM som
+  // er hel, og tar så utsnittet på nytt. Til det som må lese eller klone HELE
+  // arket (eksport, 3D-tekstur).
+  function medHeleArket(fn) {
+    cancelAnimationFrame(restBedt)
+    tattInn(ark.oppdater({ indre: HELE, trinn: TRINN.naer }).nye)
+    try { return fn(svg) } finally { oppdater({ ro: true }) }
+  }
+
   return {
     kamera, ark, fliser, svg, alt,
-    meta: prim.meta,
-    breddeM: prim.breddeM,
-    hoydeM: prim.hoydeM,
+    get meta() { return prim.meta },
+    get breddeM() { return prim.breddeM },
+    get hoydeM() { return prim.hoydeM },
+    get aktiv() { return prim },
     tider: { indeksert: tIndeksert, montert: performance.now() },
     marger: { inn: INN_MARG, ut: UT_MARG },
     tilSkjerm: (x, y) => kamera.tilSkjerm(x, y),
@@ -433,6 +498,58 @@ export function apneKartflate({
       if (flisDem) relieff.settDem(flis, flisDem)
       nyttArk()
       return flis
+    },
+
+    /**
+     * Bytter ut AKTIV flis med en ny utgave av samme kart (terreng → fullt ark).
+     * Kameraet, naboflisene og overleggene står.
+     */
+    byttArk(kilde, { dem: nyDem = null } = {}) {
+      const gammel = prim
+      const ny = byggFlis(kilde, { id })
+      ark.fjern(gammel.id)
+      relieff.fjern(gammel.id)
+      for (const b of gammel.blader) oppreiste.delete(b)
+      vist = new Set()
+      vistIder = new Set()
+      markert = null
+      ny.hoved = true
+      prim = ny
+      fliser[0] = ny
+      stil.byttForste(ny, fliser.slice(1))
+      settTrinnKlasser(ny)
+      gammel.rot.replaceWith(ny.rot)
+      ark.leggTil(ny)
+      if (nyDem) relieff.settDem(ny, nyDem)
+      skrivTrinn()
+      nyttArk()
+      return ny
+    },
+
+    medHeleArket,
+
+    /** Brukerens strek-trinn (lib/strekSkala.js). */
+    settStrek(idx) {
+      strekIdx = idx
+      skrevet.delete('--stroke-scale')
+      skrivTrinn()
+    },
+
+    /** Brukerens tekstskala, 1 = som bakt. */
+    settTekstSkala(x) {
+      tekstSkala = x
+      skrevet.delete('--label-scale')
+      skrevet.delete('--navn-glorie')
+      skrivTrinn()
+      oppdater({ ro: true })
+    },
+
+    /** Navne-LOD: budsjett per zoom-trinn, tetthet og terskelen for nær-trinnet. */
+    settNavneLod(nytt) {
+      Object.assign(navneLod, nytt)
+      minZoomOf = makeMinZoomOf(navneLod.naer)
+      skrivTrinn()
+      oppdater({ ro: true })
     },
 
     /** Høydemodellen til en flis som alt står i arket (hentet i ettertid). */
@@ -487,6 +604,11 @@ export function apneKartflate({
       g.setAttribute('id', navn)
       overleggRot.append(g)
       return g
+    },
+
+    /** Hvert blad i hele arket, montert eller ikke. */
+    *blader() {
+      for (const f of fliser) yield* f.blader
     },
 
     /** Alle blader med navn, i hele arket — også de som ikke står i DOM-en. */

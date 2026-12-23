@@ -102,6 +102,9 @@ export function useMapLoadPipeline(deps) {
     annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
     detachedDetailLayers, showAutoMapToast, armAutoMap,
     reliefStepIndex, FRESH_RELIEF_MIN_IDX,
+    // Kartflata (lib/kartflate): `monterArk` tar plassen til byggVertSvg, og
+    // `lesSvg` gir hele arket som dokument — i DOM-en står bare utsnittet.
+    monterArk = null, lesSvg = null,
   } = deps
   // Innebygde kart hentes som rå SVG-fil. Eldre service workers serverte denne
   // via stale-while-revalidate og kunne returnere en utdatert/avkuttet kopi på
@@ -283,7 +286,7 @@ export function useMapLoadPipeline(deps) {
       // første tunge painten) og silent finalize-swaps (masker DOM-byttet). En
       // vanlig åpning av et allerede-bygget kart får en kort enkelt-fade.
       const tDomStart = _now()
-      setupHostSvg(root, { staged: isFreshBuild || silent })
+      setupHostSvg(root, { staged: isFreshBuild || silent, silent })
       const tDom = _now()                  // adoptNode-innsetting + detalj-detach
       loading.value = false
       const steg = {}
@@ -525,7 +528,7 @@ export function useMapLoadPipeline(deps) {
       const tPaint = _now()
       // Bygg søkeindeks fra ferdig-loaded SVG-DOM (getBBox()+getCTM() krever
       // attached element).
-      mapSearch.rebuild(svg)
+      mapSearch.rebuild(lesSvg?.() ?? svg)
       // Tell POI pr type så «nærmeste»-snarveiene i PUNKT-arket kan gråes ut
       // når kartet mangler typen (f.eks. ingen holdeplass).
       computePoiAvailability()
@@ -586,7 +589,16 @@ export function useMapLoadPipeline(deps) {
     }))
   }
 
-  function setupHostSvg(sourceRoot, { staged = true } = {}) {
+  function setupHostSvg(sourceRoot, { staged = true, silent = false } = {}) {
+    if (monterArk) {
+      const { detaljLag, kulturminneAntall, harStier } = monterArk(sourceRoot, { silent })
+      detachedDetailLayers.length = 0
+      detachedDetailLayers.push(...detaljLag)
+      kulturminneCount.value = kulturminneAntall
+      if (sti.active.value) sti.cancel()
+      mapHasTrails.value = harStier
+      return
+    }
     const host = svgHostRef.value
     host.replaceChildren()
     // Ny SVG-DOM → element-referansene i culling-indeksen er foreldede.

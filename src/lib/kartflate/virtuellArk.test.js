@@ -257,6 +257,40 @@ describe('VirtuellArk', () => {
     expect(inne()).toBe(false)
   })
 
+  // Det som viker for et overlegg uten å være et navn. Tallet på en navnløs
+  // topp skjules alene: symbolet er det man navigerer etter.
+  it('lar `dekket` holde skilt og småbygg ute, og skjuler bare tallet på en topp', () => {
+    const { a, rot } = ark(`<g data-layer="veinummer">
+      <g id="skilt" transform="translate(100,100)"><rect width="9" height="9"/><text data-label="veinummer">E18</text></g></g>
+      <g data-layer="bygning" data-iso="521"><path id="hytte" d="M300,300L310,300L310,310Z"/></g>
+      <g data-layer="topp">
+      <g id="topp" transform="translate(500,500)"><use href="#p"/><text x="2mm" y="1.4mm" data-label="peak-ele">472</text></g></g>
+      <g data-layer="sti"><path id="sti" d="M0,0L900,900"/></g>`)
+    const inne = (id) => !!rot.querySelector(`#${id}`)
+    const sett = []
+    a.oppdater({ indre: HELE, dekket: (b) => { sett.push(b.el.getAttribute('id')); return true } })
+    expect([inne('skilt'), inne('hytte'), inne('topp'), inne('sti')]).toEqual([false, false, true, true])
+    expect(rot.querySelector('#topp text').classList.contains('name-lod-off')).toBe(true)
+    expect(new Set(sett)).toEqual(new Set(['skilt', 'hytte', 'topp']))
+
+    a.oppdater({ indre: HELE, dekket: () => false })
+    expect([inne('skilt'), inne('hytte')]).toEqual([true, true])
+    expect(rot.querySelector('#topp text').classList.contains('name-lod-off')).toBe(false)
+
+    a.oppdater({ indre: HELE, dekket: (b) => b.el.getAttribute('id') === 'hytte' })
+    expect([inne('skilt'), inne('hytte')]).toEqual([true, false])
+    expect(a.oppdater({ indre: HELE }).montert).toBe(4)
+  })
+
+  it('gir småbygg `helt`, så de bare viker når de ligger helt under', () => {
+    const rot = flis(`<g data-layer="bygning" data-iso="521"><path id="hytte" d="M300,300L320,300L320,310Z"/></g>
+      <g data-layer="parkering"><g id="p" transform="translate(100,100)"><use href="#p"/></g></g>`)
+    const { blader } = indekserFlis(rot, { breddeM: 4000, hoydeM: 4000 })
+    const viker = Object.fromEntries(blader.map((b) => [b.el.getAttribute('id'), b.viker]))
+    expect(viker.hytte).toMatchObject({ x: 310, y: 305, bw: 20, bh: 10, helt: true })
+    expect(viker.p).toMatchObject({ x: 100, y: 100, helt: false })
+  })
+
   it('tar en flis ut av indeksen uten å røre de andre', () => {
     const { a, rot } = ark('<g data-layer="sti"><path id="egen" d="M0,0L9,9"/></g>')
     const nabo = flis('<g data-layer="sti"><path id="nabo" d="M0,0L9,9"/></g>')

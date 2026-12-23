@@ -163,6 +163,39 @@ function navnAv(el, skrift) {
   }
 }
 
+const VIKENDE_LAG = new Set(['veinummer', 'parkering', 'holdeplass'])
+const SYMBOL_RESERVE_M = 26
+
+/**
+ * Det som viker for et overlegg (snarvei-raden) uten å være et navn: høydetall
+ * på navnløse topper, skilt og symboler, og småbygg som ligger HELT under.
+ * Boksen er i arkets meter; `tekst` følger tekstskalaen.
+ */
+function vikerAv(el, beh, b, skrift) {
+  const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2
+  if (el.localName === 'text' && el.getAttribute('data-label') === 'peak-ele') {
+    const h = skriftMm(skrift, 'peak-ele') * MM_TIL_ENHET
+    return { x: cx, y: cy - h * 0.35, bw: el.textContent.trim().length * h * 0.58, bh: h, tekst: true, helt: false }
+  }
+  if (el.localName === 'g') {
+    // En navnløs topp er symbolet pluss tallet ved siden av. Bare tallet viker.
+    for (const t of el.children) {
+      if (t.localName !== 'text' || t.getAttribute('data-label') !== 'peak-ele') continue
+      const h = skriftMm(skrift, 'peak-ele') * MM_TIL_ENHET
+      const bw = t.textContent.trim().length * h * 0.58
+      const mm = (n) => (parseFloat(t.getAttribute(n)) || 0) * MM_TIL_ENHET
+      return { x: cx + mm('x') + bw / 2, y: cy + mm('y') - h * 0.35, bw, bh: h, tekst: true, helt: false, tekstEl: t, av: false }
+    }
+  }
+  if (el.localName === 'g' && VIKENDE_LAG.has(beh.egetLag)) {
+    return { x: cx, y: cy, bw: SYMBOL_RESERVE_M, bh: SYMBOL_RESERVE_M, tekst: false, helt: false }
+  }
+  if (el.localName === 'path' && beh.egetLag === 'bygning' && beh.el.getAttribute('data-iso') === '521') {
+    return { x: cx, y: cy, bw: b[2] - b[0], bh: b[3] - b[1], tekst: false, helt: true }
+  }
+  return null
+}
+
 /**
  * Tømmer en parset flis for blader og gir tilbake skjelettet (gruppene) pluss
  * en indeks over bladene. Rota og gruppene beholder sine attributter, så arkets
@@ -217,7 +250,10 @@ export function indekserFlis(rot, { id = '', dx = 0, dy = 0, breddeM, hoydeM, sk
         navn: navnAv(c, skrift),
         montert: false, gen: 0,
       }
-      if (!blad.navn) blad.symbolMm = symbolMm(c)
+      if (!blad.navn) {
+        blad.symbolMm = symbolMm(c)
+        blad.viker = vikerAv(c, beh, [blad.minX, blad.minY, blad.maxX, blad.maxY], skrift)
+      }
       if (STREKER.has(c.localName)) blad.storM = Math.max(b[2] - b[0], b[3] - b[1])
       if (blad.navn) {
         blad.navn.id = `${id}:${blader.length}`
@@ -307,17 +343,19 @@ export class VirtuellArk {
    *   velgNavn?: (kandidater: object[]) => Set<object>,
    *   kjerne?: number[], maksInn?: number, innenfor?: (blad: object) => boolean,
    *   minst?: { symbolMm?: number, storM?: number },
+   *   dekket?: (blad: object) => boolean,
    * }} o  bokser som [minX, minY, maxX, maxY] i arkets meter. Med `maksInn`
    *   monteres høyst så mange blader utenfor `kjerne` per kall; `rest` sier hvor
    *   mange som står igjen, og kalleren tar dem i et senere bilde. `innenfor`
    *   snevrer inn `indre` til noe annet enn en akse-rett boks (et vridd utsnitt).
    *   `minst` holder smått ute av DOM-en i oversikten: punktsymboler under
    *   `symbolMm` print-mm, og streker og flater kortere enn `storM` meter.
+   *   `dekket` spørres for blader med `viker` og holder dem ute mens den svarer ja.
    * @returns {{ inn: number, ut: number, rest: number, nye: object[], montert: number, totalt: number }}
    */
   oppdater({
     indre, ytre = indre, navnBoks = indre, trinn = TRINN.naer, velgNavn = null, kjerne = indre, maksInn = Infinity,
-    innenfor = null, minst = undefined,
+    innenfor = null, minst = undefined, dekket = null,
   }) {
     const gen = ++this.gen
     const iBoks = this.tre.search({ minX: indre[0], minY: indre[1], maxX: indre[2], maxY: indre[3] })
@@ -336,6 +374,14 @@ export class VirtuellArk {
     const venter = []
     for (const b of treff) {
       if (!this.#synlig(b, trinn, minst)) continue
+      if (b.viker) {
+        const av = !!dekket?.(b)
+        if (!b.viker.tekstEl) { if (av) continue }
+        else if (av !== b.viker.av) {
+          b.viker.tekstEl.classList.toggle('name-lod-off', av)
+          b.viker.av = av
+        }
+      }
       if (b.navn && vist) {
         const pa = vist.has(b)
         if (b.navn.iGruppe) b.navn.tekstEl.classList.toggle('name-lod-off', !pa)
@@ -360,7 +406,8 @@ export class VirtuellArk {
     let antallUt = 0
     for (const b of this.montert) {
       if (b.gen === gen) continue
-      const beholdes = this.#synlig(b, trinn, minst) && overlapper(b, ytre) && !(b.navn && vist && !b.navn.iGruppe)
+      const beholdes = this.#synlig(b, trinn, minst) && overlapper(b, ytre) && !(b.navn && vist && !b.navn.iGruppe) &&
+        !(b.viker && !b.viker.tekstEl && dekket?.(b))
       if (beholdes) continue
       b.el.remove()
       b.montert = false

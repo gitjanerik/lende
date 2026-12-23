@@ -162,6 +162,10 @@ try {
   let t = await tilstand()
   sjekk('kartet åpner med alle ni flisene', t.fliser === 9, `${t.montert} av ${t.totalt} noder montert`)
   sjekk('bare en del av arket står i DOM-en', t.montert > 0 && t.montert < t.totalt)
+  // Vardåsen ligger øst for sentralmeridianen: sann nord er vridd drøyt én grad
+  // fra rutenettet, og arket skal hvile der — ikke i kartnord.
+  sjekk('arket hviler i sann nord', Math.abs(t.nord * 180 / Math.PI - 1.22) < 0.2 && Math.abs(t.r) < 1e-6,
+    `${(t.nord * 180 / Math.PI).toFixed(2)}°`)
 
   const orden = await page.evaluate(() => {
     const { ark, fliser } = window.__beta
@@ -328,7 +332,7 @@ try {
   sjekk('navnene står opp på et vridd kart', skjevhet !== null && skjevhet < 0.02,
     skjevhet === null ? 'navnet er ikke i DOM-en' : `${(skjevhet * 180 / Math.PI).toFixed(1)}° fra vannrett`)
   await page.locator('#kn-nord').tap()
-  await page.waitForFunction(() => Math.abs(window.__beta.kamera.r) < 1e-4)
+  await page.waitForFunction(() => Math.abs(window.__beta.kamera.r - window.__beta.kamera.nord) < 1e-4)
   await ro()
   sjekk('nord-knappen vender kartet tilbake', !(await page.locator('#kn-nord').isVisible()))
 

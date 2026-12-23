@@ -53,6 +53,10 @@ export function lagRelieff({ blanding, meld = () => {} }) {
     taUt(t)
     const el = t.flis.rot.ownerDocument.createElementNS(NS, navn)
     el.setAttribute('data-layer', 'hillshade')
+    // Navnene appen kjenner relieffet på: det som kloner arket (eksport,
+    // 3D-tekstur) stripper det ut på dem.
+    if (t.flis.hoved) el.setAttribute('id', 'hillshade-layer')
+    else el.setAttribute('data-ghost-relief', '')
     el.setAttribute('pointer-events', 'none')
     t.el = el
     return el

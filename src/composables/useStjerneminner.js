@@ -22,7 +22,7 @@ export function bestillStjerneFokus(kartId) {
   stjerneFokus.value = kartId ? { id: kartId } : null
 }
 
-export function useStjerneminner({ svgHostRef, mapId, isDark }) {
+export function useStjerneminner({ svgHostRef, mapId, isDark, lesSvg = null }) {
   const stjerner = ref([])
   let skala = 1
   const antall = computed(() => stjerneAntall(stjerner.value))
@@ -190,12 +190,16 @@ export function useStjerneminner({ svgHostRef, mapId, isDark }) {
   function forsteIKartet() {
     const svg = svgHostRef.value?.querySelector('svg')
     if (!svg) return undefined
+    // Med kartflata står bare utsnittet i DOM-en; markørene som er bakt i
+    // arket leses da av hele dokumentet.
+    const hele = lesSvg?.()
+    const finn = (n) => elementFor(svg, n) ?? (hele ? elementFor(hele, n) : null)
     const ferdig = (n) => (n.startsWith(`${KILDE_FREDET}:`)
       ? !!svg.querySelector('#fredet-km-layer')
-      : !!svg.querySelector('[data-kulturminne-id], #km-fallback-layer'))
-    const nokkel = forsteStjerneIKartet(stjerner.value, (n) => !!elementFor(svg, n), ferdig)
+      : !!(svg.querySelector('[data-kulturminne-id], #km-fallback-layer') || hele?.querySelector('[data-kulturminne-id]')))
+    const nokkel = forsteStjerneIKartet(stjerner.value, (n) => !!finn(n), ferdig)
     if (!nokkel) return nokkel
-    const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(elementFor(svg, nokkel).getAttribute('transform') || '')
+    const m = /translate\(\s*(-?[\d.]+)[\s,]+(-?[\d.]+)/.exec(finn(nokkel).getAttribute('transform') || '')
     return m ? { nokkel, x: +m[1], y: +m[2] } : null
   }
 

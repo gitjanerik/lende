@@ -3168,6 +3168,47 @@ Pikselparitet mot fullt montert ark (`?alt=1` etter ruta, i hash-en) er målt ti
 null avvik i fem utsnitt over oversikts-grensa. Service workeren har en egen
 skall-nøkkel for `beta/`.
 
+**KARTFLATA STÅR I APPEN BAK EN BRYTER (v9.0.69, steg 3 i planen).**
+Preferanser → «Ny kartflate» setter `localStorage['lende-kartflate']`, og
+MapView leser den ÉN gang per montering (`nyFlate`). Med bryteren av er appen
+den samme som før. Sju ting er lette å «rydde» bort:
+1. **Composablene rundt kjører mot den virtualiserte rota.**
+   `svgHostRef.value.querySelector('svg')` er kartflatas `svg.ark.isom-map`;
+   flisene er nestede `svg.isom-map` under den, og overleggene (`#user-layer`,
+   kulturminne-lagene) ligger på rota som før. Det som trenger HELE arket leser
+   lesedokumentet (`flate.lesedok`, den parsede kartfila) — søkeindeksen og
+   første stjernemerke gjør det.
+2. **Det som er byttet har en `nyFlate ? … : gammel`-gren i MapView**, ikke en
+   egen fil: `usePinchZoom`/`usePanGrenser` → `useKartflate`, `useGhostTiles` →
+   `useArkFliser`, og `useNavnLod`, `useViewportCull`, `useReliefRender`,
+   `useGestPerf` og zoom-trinn-klassene er av. `useKartflate` speiler kameraet
+   i de samme refene (`scale`, `translateX`, `rotation` …) resten av MapView
+   alt leser.
+3. **Kameraet fanger pekeren, så `click` når aldri kartlaget.** Kartflata
+   melder `trykk`, og MapView sender et syntetisk `click` til elementet under
+   fingeren. Trykk som starter på en KNAPP oppå kartet (lende-pilene,
+   innsjø-knappene) tar kameraet ikke.
+4. **Et blad som ikke står i bildet, står ikke i DOM-en.** Det som pynter
+   bakte elementer må høre på `montert` (stjerneringen gjør det) eller lese
+   lesedokumentet. `useSymbolRenderers` hopper over alt inne i en flis
+   (`iFlis`): kartflata reiser navnene selv.
+5. **Røyktesten har `--flate=ny`** og en egen kjøring i `royktest.yml`.
+   `NY_FLATE_VENTER` i `scripts/royk-mapview.mjs` er ventelista; en sjekk som
+   måler det samme på en annen måte får en gren (`NY_FLATE`), ikke en plass på
+   lista. Syntetiske `TouchEvent`-er videresendes som pekerhendelser, og ett
+   hjul-hakk er 64 (kartflata zoomer med utslaget, den gamle 1,1× per hakk).
+6. **Det som viker for snarvei-raden uten å være navn** (høydetall på navnløse
+   topper, skilt, parkering, holdeplass, småbygg helt under) er `viker` på
+   bladet i `virtuellArk.js` og `dekket` i `oppdater`. Tallet på en topp
+   skjules med klasse; resten tas ut av DOM-en.
+7. **Motrotasjonens budsjett måler BILDET som maler skrivingen**
+   (`maalBildet`), ikke tida mellom to skrivinger — den følger fingerens fart,
+   og en langsom vridning slo da live-modus av. Uten GPU sprekker budsjettet
+   på et ekte ark, og røyk-sjekken godtar begge utfall.
+Eksporten er ikke ført over (et rotert kart gir skjeve navn i fila): steg 6.
+Det som kloner arket går gjennom `medAlleSpokelserFestet`, som på den nye
+flata er `kf.medHeleArket` — alt monteres mens klonen tas.
+
 ## 404-siden (v9.0.65)
 
 Oppsamlingsruta `/:sti(.*)*` står SIST i `router.js` og er EAGER: GitHub Pages

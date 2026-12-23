@@ -25,7 +25,8 @@ const kortesteVinkel = (a) => Math.atan2(Math.sin(a), Math.cos(a))
  */
 export class Kamera {
   // `nord` er arkets hvilevinkel: vridningen som setter sann nord opp.
-  constructor(flate, lag, { breddeM, hoydeM, nord = 0 }) {
+  // `taster: false` lar verten eie tastaturet på flata.
+  constructor(flate, lag, { breddeM, hoydeM, nord = 0, taster = true }) {
     this.flate = flate
     this.lag = lag
     this.breddeM = breddeM
@@ -62,7 +63,7 @@ export class Kamera {
     flate.addEventListener('pointerup', (e) => this.#opp(e), o)
     flate.addEventListener('pointercancel', (e) => this.#opp(e, true), o)
     flate.addEventListener('wheel', (e) => this.#hjul(e), { ...o, passive: false })
-    flate.addEventListener('keydown', (e) => this.#tast(e), o)
+    if (taster) flate.addEventListener('keydown', (e) => this.#tast(e), o)
     this.observer = new ResizeObserver(() => this.#nyStorrelse())
     this.observer.observe(flate)
     this.skriv()
@@ -128,13 +129,17 @@ export class Kamera {
     return klem(helt, GULV_MIN, GULV_MAKS)
   }
 
+  /** Taket man kan zoome inn til. */
+  get tak() {
+    return Math.max(this.gulv, MAKS_PX_PER_M / this.fit)
+  }
+
   // Grensene gjelder skjermens MIDTPUNKT, med en halv flis slakk, og avhenger
   // verken av zoom eller rotasjon. En grense på flatas KANTER dyttet kartet
   // bort fra fingrene hver gang et knip nådde arkkanten, og lot en vridning
   // endre zoomen.
   #klem() {
-    const gulv = this.gulv
-    this.s = klem(this.s, gulv, Math.max(gulv, MAKS_PX_PER_M / this.fit))
+    this.s = klem(this.s, this.gulv, this.tak)
     const [x0, y0, x1, y1] = this.grenser
     const mx = this.breddeM / 2, my = this.hoydeM / 2
     this.cx = klem(this.cx, x0 - mx, x1 + mx)
@@ -201,6 +206,68 @@ export class Kamera {
       this.cx = fra.cx + (til.cx - fra.cx) * k
       this.cy = fra.cy + (til.cy - fra.cy) * k
     })
+  }
+
+  /**
+   * Flytter kameraet så kartpunktet (x, y) står i skjermpunktet (px, py) —
+   * midt i flata uten dem — med zoom `s` og vridning `r`. Det som utelates står.
+   * Svarer med transformen kameraet ender i.
+   */
+  gaTil({ x = null, y = null, s = this.s, r = this.r, px = this.W / 2, py = this.H / 2, ms = 200 } = {}) {
+    const fra = { s: this.s, cx: this.cx, cy: this.cy, r: this.r }
+    const [mx, my] = x == null || y == null ? this.tilKart(px, py) : [x, y]
+    this.s = s
+    this.r = r
+    this.#klem()
+    this.#fest(mx, my, px, py)
+    this.#klem()
+    const til = { s: this.s, cx: this.cx, cy: this.cy, r: this.r }
+    const maal = this.transform
+    if (this.rolig || !(ms > 0)) {
+      cancelAnimationFrame(this.anim)
+      this.anim = 0
+      this.#start()
+      this.#rort()
+      return maal
+    }
+    Object.assign(this, fra)
+    const dr = kortesteVinkel(til.r - fra.r)
+    this.#animer(ms, (t) => {
+      const k = utMykt(t)
+      this.s = fra.s + (til.s - fra.s) * k
+      this.cx = fra.cx + (til.cx - fra.cx) * k
+      this.cy = fra.cy + (til.cy - fra.cy) * k
+      this.r = t === 1 ? til.r : fra.r + dr * k
+    })
+    return maal
+  }
+
+  /** Transformen `skriv` setter, som tall: translate(tx, ty) rotate(grader) scale(s). */
+  get transform() {
+    const lx = this.ox + this.fit * this.cx, ly = this.oy + this.fit * this.cy
+    const c = Math.cos(this.r), n = Math.sin(this.r)
+    return {
+      tx: this.W / 2 - this.s * (lx * c - ly * n),
+      ty: this.H / 2 - this.s * (lx * n + ly * c),
+      s: this.s,
+      grader: (this.r * 180) / Math.PI,
+    }
+  }
+
+  /** Setter kameraet fra en transform på samme form, uten animasjon. */
+  settTransform({ tx, ty, s, grader }) {
+    cancelAnimationFrame(this.anim)
+    this.anim = 0
+    const t = this.transform
+    this.s = s ?? t.s
+    this.r = ((grader ?? t.grader) * Math.PI) / 180
+    const c = Math.cos(this.r), n = Math.sin(this.r)
+    const ax = (this.W / 2 - (tx ?? t.tx)) / this.s, ay = (this.H / 2 - (ty ?? t.ty)) / this.s
+    this.cx = (ax * c + ay * n - this.ox) / this.fit
+    this.cy = (ay * c - ax * n - this.oy) / this.fit
+    this.#klem()
+    this.#start()
+    this.#rort()
   }
 
   roterTil(r, ms = 300) {
@@ -272,11 +339,11 @@ export class Kamera {
     })
   }
 
+  // Samme form som hovedappen alltid har skrevet: én translate utenfor
+  // rotasjonen, så «venstre» er venstre på skjermen.
   skriv() {
-    const lx = this.ox + this.fit * this.cx, ly = this.oy + this.fit * this.cy
-    this.lag.style.transform =
-      `translate(${this.W / 2}px, ${this.H / 2}px) rotate(${this.r.toFixed(5)}rad) ` +
-      `scale(${this.s.toFixed(5)}) translate(${(-lx).toFixed(3)}px, ${(-ly).toFixed(3)}px)`
+    const { tx, ty, s, grader } = this.transform
+    this.lag.style.transform = `translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) rotate(${grader.toFixed(4)}deg) scale(${s.toFixed(5)})`
   }
 
   #punkt(e) {
@@ -286,9 +353,12 @@ export class Kamera {
 
   #ned(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    // Knapper som ligger på flata (piler, merker) eier sine egne trykk.
+    if (e.target !== this.flate && !this.lag.contains(e.target)) return
     cancelAnimationFrame(this.anim)
     this.anim = 0
-    this.flate.setPointerCapture(e.pointerId)
+    // En peker som alt er sluppet kan ikke fanges; gesten virker uten.
+    try { this.flate.setPointerCapture(e.pointerId) } catch { /* ikke aktiv */ }
     const p = this.#punkt(e)
     this.pekere.set(e.pointerId, p)
     if (this.pekere.size === 1) {
