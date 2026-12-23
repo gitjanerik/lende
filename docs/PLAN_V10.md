@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0–5 LEVERT (v9.0.71).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0–6 LEVERT (v9.0.72).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -129,11 +129,18 @@ hele arket og fikk utsnittet. De leser nå lesedokumentet, eller holder arket
 helt montert mens de leser (`kf.medHeleArketAsync`, som også monterer det som
 er slått av — skjult, slik den gamle flata hadde det).
 
-**6. Ut av arket.** Eksport til bilde og PDF og 3D-teksturen kloner HELE
-arket, ikke det som er montert. (Stifinnerens stinett og 3D-lagene leser alt
-hele arket; chatten leser de lagrede kartene, ikke DOM-en.)
-*Ferdig når* «eksport av rotert kart» er ute av ventelista, og en eksport fra
-den nye flata er lik en eksport fra den gamle.
+**6. Ut av arket — levert i v9.0.72.** Eksporten (SVG, PNG, PDF, utskrift og
+reserven i offline-fila) og 3D-teksturen kloner HELE arket: `kf.medHeleArket(fn,
+{ grader })` monterer alt og reiser navnene mot vinkelen fila får, og
+`pakkUtArk` (`lib/kartflate/eksport.js`) gjør klonen til et flatt ark i
+kartfilas form — aktiv flis pakket ut og klippet mot arket, naboene løftet ut.
+3D får én flis per flis i arket, hver med arkets `<defs>` og stilark.
+Tre feil kom ut av det: fila hadde bare utsnittet og navnene i skjermens
+vinkel, rota manglet SVG-navnerommet (PNG og PDF lot seg ikke lage), og 3D
+fikk arket som én flis klippet til aktiv flis, uten naboene. Røyktesten tar
+samme fil fra begge flatene og sammenlikner lag, navn og bilde: 45 lag og 528
+navn like, 0,11 % av pikslene ulike (kantutjevning i kolofonen). Ventelista
+har tre sjekker igjen, alle for det kartflata erstatter.
 
 **7. Byttet — v10.0.0.** Bryteren fjernes og kartflata er eneste flate.
 Composablene som bare tjente den gamle slettes (`usePinchZoom`,

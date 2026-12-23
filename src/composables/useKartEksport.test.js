@@ -55,6 +55,87 @@ afterEach(() => {
   forrigeDocument = undefined
 })
 
+// Den nye kartflata: aktiv flis og naboene er nestede <svg> rett under rota,
+// med ett sett <defs> og stilark for hele arket.
+function kartflateMedNaboer(naboer = '') {
+  const { document } = parseHTML(`<html><body>
+    <div id="vert"><svg class="ark isom-map" viewBox="0 0 4000 3000" aria-hidden="true">
+      <defs><symbol id="iso-sym-hytte"><path d="M0,0"/></symbol></defs>
+      <style data-nabostil="">.isom-map [data-iso="522"]{fill:#f0f}</style>
+      <style>.isom-map [data-iso="301"]{fill:#8cf}</style>
+      <svg class="isom-map" x="-0.5" y="-0.5" width="4001" height="3001" viewBox="-0.5 -0.5 4001 3001">
+        <g id="bakgrunn"><rect x="-0.5" y="-0.5" width="4001" height="3001" fill="#fffbf0"/></g>
+        <g data-layer="vann" data-iso="301"><path d="M10,10 L20,20"/></g>
+      </svg>
+      ${naboer}
+      <g id="user-layer"><circle r="3"/></g>
+    </svg></div>
+  </body></html>`)
+  forrigeDocument = globalThis.document
+  globalThis.document = document
+  return document.querySelector('#vert')
+}
+
+const KF_NABO = (dx, dy) =>
+  `<svg class="isom-map" data-nabo="" x="${dx - 0.5}" y="${dy - 0.5}" width="4001" height="3001"
+        viewBox="-0.5 -0.5 4001 3001" preserveAspectRatio="none">
+     <g data-layer="bymasse" data-iso="522"><use href="#iso-sym-hytte"/></g>
+   </svg>`
+
+function lagEksportKartflate(vert) {
+  const kall = []
+  const eksport = useKartEksport({
+    svgHostRef: ref(vert),
+    meta: ref(META),
+    mapTitle: ref('Testkart'),
+    currentTheme: ref('dark'),
+    autoMapToast: ref(''),
+    hooks: {
+      applyUprightLabels: () => {},
+      heltArk: (fn, valg) => { kall.push(valg); return fn() },
+    },
+  })
+  return { ...eksport, kall }
+}
+
+describe('eksport fra den nye kartflata', () => {
+  it('fila er et flatt ark: flisa er pakket ut, naboene og stilarket deres er borte', () => {
+    const { mapSvgMarkupForExport, kall } = lagEksportKartflate(kartflateMedNaboer(KF_NABO(4000, 0)))
+    const fil = mapSvgMarkupForExport({ colophon: false })
+    expect(fil.slice(0, fil.indexOf('>'))).toContain('xmlns="http://www.w3.org/2000/svg"')
+    expect(fil.match(/<svg\b/g)).toHaveLength(1)
+    expect(fil).toContain('data-iso="301"')
+    expect(fil).not.toContain('data-iso="522"')
+    expect(kall).toEqual([{ grader: 0 }])
+  })
+
+  it('navnene reises mot vinkelen fila får når den vris til sann nord', () => {
+    const { mapSvgMarkupForExport, kall } = lagEksportKartflate(kartflateMedNaboer())
+    mapSvgMarkupForExport({ colophon: false, sannNord: true })
+    expect(kall[0].grader).toBeCloseTo(sannNordRotasjonForMeta(META), 9)
+  })
+
+  it('3D får én flis per nabo, med arkets defs og stilark i hver', () => {
+    const { mapSvgTilesFor3d, kall } = lagEksportKartflate(kartflateMedNaboer(KF_NABO(4000, 0) + KF_NABO(0, -3000)))
+    const spec = mapSvgTilesFor3d({ extent: { minX: 0, minY: -3000, widthM: 8000, heightM: 6000 } })
+    expect(kall).toEqual([{ grader: 0 }])
+    expect(spec.tiles).toHaveLength(3)
+    expect(spec.tiles[0]).toMatchObject({ y: 3000, w: 4000, h: 3000 })
+    expect(spec.tiles[0].x).toBeCloseTo(0, 9)
+    expect(spec.tiles[0].svg.match(/<svg\b/g)).toHaveLength(1)
+    expect(spec.tiles[1]).toMatchObject({ x: 3999.5, y: 2999.5, w: 4001, h: 3001 })
+    expect(spec.tiles[2]).toMatchObject({ x: -0.5, y: -0.5 })
+    for (const t of spec.tiles.slice(1)) {
+      expect(t.svg).toContain('xmlns="http://www.w3.org/2000/svg"')
+      expect(t.svg.slice(0, t.svg.indexOf('>'))).not.toMatch(/\sx="/)
+      expect(t.svg).toContain('id="iso-sym-hytte"')
+      expect(t.svg).toContain('[data-iso="522"]')
+      expect(t.svg).toContain('[data-iso="301"]')
+      expect(t.svg).toContain('--bg')
+    }
+  })
+})
+
 describe('mapSvgTilesFor3d', () => {
   it('ett kart uten naboer gir én flis som dekker hele utsnittet', () => {
     const { mapSvgTilesFor3d } = lagEksport(arkMedNaboer())

@@ -3223,7 +3223,16 @@ den samme som før. Sju ting er lette å «rydde» bort:
    det den gamle flata hadde i DOM-en. Naboflisene er `svg[data-nabo]` rett
    under rota (`lesSpokelsesNavn`), og `nestedSvgOffset` trekker flisas
    `viewBox`-start fra `x`/`y`: flisene blør et halvt meter ut over cellen.
-Eksporten er ikke ført over (et rotert kart gir skjeve navn i fila): steg 6.
+10. **Det som KLONER arket, pakker det ut først (v9.0.72).** Eksporten og
+   3D-teksturen tar klonen inne i `kf.medHeleArket(fn, { grader })` (hooken
+   `heltArk` i `useKartEksport`), som monterer alt og reiser navnene mot
+   vinkelen fila får. `pakkUtArk` (`lib/kartflate/eksport.js`) gjør klonen til
+   kartfilas form: aktiv flis pakket ut på rota og klippet mot arket
+   (`klippTilArket`), naboene løftet ut med de delte `<defs>`, og `xmlns` satt
+   på rota — serialisert fra et HTML-dokument har den det ikke, og da er fila
+   ikke en SVG. `data-areal` og `--bg` står på FLISA, ikke på rota
+   (`levendeArk`). `monterAlt` melder `montert`, så stjerneringene tegnes også
+   på det som aldri har stått i bildet.
 
 ## 404-siden (v9.0.65)
 

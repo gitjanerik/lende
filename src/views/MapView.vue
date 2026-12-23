@@ -3565,6 +3565,9 @@ const {
   hooks: {
     applyUprightLabels: (rot) => applyUprightLabels(rot),
     eksportInnhold: () => eksportInnhold(),
+    // Den nye kartflata har bare utsnittet i DOM-en: klonen tas med hele arket
+    // montert og navnene reist mot filas vinkel.
+    heltArk: nyFlate ? (fn, valg) => flate.kf.value.medHeleArket(fn, valg) : null,
   },
 })
 
