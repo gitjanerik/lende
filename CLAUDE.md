@@ -54,7 +54,8 @@ npm run royk       # Røyktest: monterer MapView i Chromium og trykker på domen
                    # (`-- --bare=<regex> --hoppbygg` kjører bare de sjekkene
                    # navnet matcher — til feilsøking av én sjekk, ikke som gate)
 npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
-npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett)
+npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett);
+                   # bygger også gjennom appen (`-- --flate=ny` for ny kartflate)
 npm run royk:beta  # Betaen (beta/) i Chromium med berøring, mot dist/ — kjør
                    # `npm run build` først
 npm run paritet:beta  # Appen mot kartflata i fem utsnitt, piksel for piksel,
@@ -3205,6 +3206,11 @@ den samme som før. Sju ting er lette å «rydde» bort:
    (`maalBildet`), ikke tida mellom to skrivinger — den følger fingerens fart,
    og en langsom vridning slo da live-modus av. Uten GPU sprekker budsjettet
    på et ekte ark, og røyk-sjekken godtar begge utfall.
+8. **Terreng-først bytter aktiv flis** (`flate.monter(…, { bytt })` →
+   `kf.byttArk`), og kameraet står. En naboflis som bygges om beholder id og
+   plass, så `useArkFliser` sammenlikner `flisVersjon` (plass, størrelse,
+   `utenOsm`) — ellers blir N50-arket stående når OSM-arket er lagret.
+   `npm run royk:n50ark -- --flate=ny` bygger gjennom appen på den nye flata.
 Eksporten er ikke ført over (et rotert kart gir skjeve navn i fila): steg 6.
 Det som kloner arket går gjennom `medAlleSpokelserFestet`, som på den nye
 flata er `kf.medHeleArket` — alt monteres mens klonen tas.

@@ -490,6 +490,9 @@ export class Kamera {
     e.preventDefault()
     const p = this.#punkt(e)
     const enhet = e.deltaMode === 1 ? 16 : 1
+    // En flytur som fortsatte ville kastet zoomen brukeren nettopp ga.
+    cancelAnimationFrame(this.anim)
+    this.anim = 0
     this.#start()
     this.zoomRundt(p.x, p.y, Math.exp(-e.deltaY * enhet * (e.ctrlKey ? 0.01 : 0.0015)))
     this.#rort()

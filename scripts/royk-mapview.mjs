@@ -663,6 +663,30 @@ const SJEKKER = [
         geometri: document.querySelectorAll(
           'svg.isom-map path.name-lod-off:not(g[data-layer="bygning"][data-iso="521"] > path)').length,
       }))
+      if (NY_FLATE) {
+        // Kartflata monterer bare navnene den har valgt. Innzoomet utsnitt
+        // ligger inne i det forrige, så et navn som er nytt der, er et navn
+        // oversikten holdt tilbake.
+        const navn = () => page.evaluate(() => {
+          const W = innerWidth, H = innerHeight
+          return [...document.querySelectorAll('svg.isom-map text[data-label]')]
+            .filter((t) => {
+              const r = t.getBoundingClientRect()
+              return r.width > 0 && r.right > 0 && r.left < W && r.bottom > 0 && r.top < H
+            })
+            .map((t) => `${t.getAttribute('data-label')}|${t.textContent.trim()}|${t.getAttribute('x')},${t.getAttribute('y')}`)
+        })
+        const foer = new Set(await navn())
+        await zoomInn(page, 6)
+        const naa = await navn()
+        const nye = naa.filter((n) => !foer.has(n))
+        if (!nye.length) {
+          throw new Error(`zoom hentet ingen nye navn fram (${foer.size} i oversikten, ${naa.length} innzoomet)`)
+        }
+        const geometri = (await tell()).geometri
+        if (geometri) throw new Error(`${geometri} <path> fikk name-lod-off — navn-LOD toggler geometri`)
+        return `${foer.size} navn i oversikten, ${nye.length} nye av ${naa.length} etter innzooming`
+      }
       const før = await tell()
       await zoomInn(page, 6)
       const etter = await tell()

@@ -380,6 +380,11 @@ jobs:
       - name: Røyktest — N50-arket uten Overpass
         run: npm run royk:n50ark
 
+      # Det samme på den nye kartflata (docs/PLAN_V10.md, steg 4): arket byttes
+      # inn i flata som alt står, uten at kameraet flytter seg.
+      - name: Røyktest — N50-arket uten Overpass (ny kartflate)
+        run: npm run royk:n50ark -- --flate=ny
+
       - name: Røyktest — betaen (virtualisert SVG, berøring)
         run: npm run royk:beta
 
