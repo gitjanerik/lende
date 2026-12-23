@@ -3155,8 +3155,7 @@ appens kartflate i åtte steg, bak en bryter fra v9.0.69, og byttet er v10.0.0.
 avløste (`usePinchZoom`, `usePanGrenser`, `useGestPerf`, `useNavnLod`,
 `useViewportCull`, `useReliefRender`, `useGhostTiles`) er slettet; eldre
 avsnitt i denne fila som navngir dem beskriver begrunnelser, ikke filer.
-**Autofliser som supplement til pilene skal vurderes på nytt i v10.1.0** (bestilt
-av eieren, des. 2026 — se «Etter v10» i planen). Ikke før.
+**Autofliser som supplement til pilene kom i v10.1.0** — se «Autofliser» nederst.
 **Lab-målingene er tatt i v10.0.3** (`npm run probe:autofliser`, tabellen i
 planen): en flis i indeksen koster 11–22 MB minne og 4,5–6 MB lagring. Det som
 utløser et bygg telles i felt (`lib/autoflisMaaling.js`, Utvikler-fana): les
@@ -3285,8 +3284,31 @@ inn). En flis i indeksen er 11–22 MB; et byark på 16 fliser gikk fra 604 til
 4. **Søket leser navn i fliser som ikke står inne**: `alleArkNavn` parser dem
    én gang, leser navnene og kaster flisa.
 `autoBygd` (ikke `isAuto`, som pil-bygde fliser også har) merker fliser ingen
-har bestilt; `velgAutoRydding` sletter dem per ark nær taket. Ingenting setter
-merket før v10.1.0.
+har bestilt; `velgAutoRydding` sletter dem per ark nær taket. Autobygget
+(v10.1.0, under) setter merket.
+
+## Autofliser (v10.1.0): pilas bygg uten trykket, bak en preferanse
+
+«Utvid kartet av seg selv» i Preferanser (`useAutofliser`, `lende-autofliser`,
+AV som standard). Der eldre avsnitt sier at pilene er ENESTE vei til en flis,
+gjelder det med preferansen av. Regelen er `velgAutoBygg` i `lib/autoBygg.js`
+(ren), og bygget er `extendMap(dir, { auto: true })` i `useMapExtend`. Fem ting
+er lette å «rydde» bort:
+1. **Det bygges det pila i retningen ville bygd** (hele raden eller kolonnen),
+   så arket holder seg firkantet og «Gjør arket firkantet» ikke dukker opp av
+   noe brukeren ikke har gjort. En rad på over `AUTO_MAKS_FLISER` (4) bygges
+   ikke: den står til pila.
+2. **Utløseren er varme-regelen pluss varmet data**: kardinal kant i bildet,
+   ikke oversikt, hver flis i raden i `varmet`, og kartet i ro `AUTO_VENT_MS`
+   etter det. Et håndtak man holder på utløser ikke — da er trykket på vei.
+3. **Kartet må flyttes mellom to autobygg** (`autoRort`). Autobygget panorerer
+   ikke, så kanten kan fortsatt stå i bildet etterpå, og arket ville vokst av
+   seg selv. Taket per økt er `AUTO_MAKS_OKT` (12).
+4. **X-en på bygge-chipen stopper autobygget for økta** (`autoPause`).
+5. **`autoBygd` står ikke i bokføringen** (`leggTilVentende`): en flis «Fyll
+   hullene» bygger etter et avbrudd er bestilt og skal ikke ryddes.
+Mens et autobygg går er `buildingOnTheFly` sann, så pilene er skjult som under
+et pil-bygg. Feltmålingen teller ikke autobygg som «bygd».
 
 ## Modus-panelene har ETT nøytralt materiale (v10.0.2)
 

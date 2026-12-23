@@ -4352,6 +4352,44 @@ const SJEKKER = [
     },
   },
   {
+    // Autofliser (v10.1.0) er av til brukeren slår dem på: et autobygg bruker
+    // nett og lagring uten et trykk. Selve bygget krever nett og er prøvd for
+    // hånd; her måles bryteren og at den forlater standarden etter seg.
+    navn: 'autofliser er av som standard, og bryteren i Preferanser lagrer valget',
+    domene: 'DrawerPrefsTab + useAutofliser',
+    async kjør(page) {
+      await åpneDrawer(page)
+      await page.locator('#drawer-fane-pref').first().click()
+      await page.waitForTimeout(400)
+      const bryter = page.locator('[data-autofliser] button[role="switch"]')
+      if (!(await bryter.count())) throw new Error('fant ikke bryteren «Utvid kartet av seg selv»')
+      const les = async () => ({
+        pa: await bryter.getAttribute('aria-checked'),
+        lagret: await page.evaluate(() => localStorage.getItem('lende-autofliser')),
+      })
+      const for_ = await les()
+      if (for_.pa !== 'false' || for_.lagret) {
+        throw new Error(`standarden er ikke av (aria-checked ${for_.pa}, lagret ${for_.lagret})`)
+      }
+      await bryter.click()
+      await page.waitForTimeout(200)
+      const pa = await les()
+      if (pa.pa !== 'true' || pa.lagret !== '1') {
+        throw new Error(`trykket slo ikke på (aria-checked ${pa.pa}, lagret ${pa.lagret})`)
+      }
+      await bryter.click()
+      await page.waitForTimeout(200)
+      const av = await les()
+      if (av.pa !== 'false' || av.lagret) {
+        throw new Error(`trykket slo ikke av igjen (aria-checked ${av.pa}, lagret ${av.lagret})`)
+      }
+      await page.locator('#drawer-fane-lag').first().click()
+      await page.waitForTimeout(200)
+      await lukkDrawer(page)
+      return 'av som standard, på lagres som 1, av fjerner nøkkelen'
+    },
+  },
+  {
     // ALLE SNARVEIER ER LIKEVERDIGE (v7.3.0), OG POSISJONEN BÆRER TILSTANDEN.
     //
     // Raden hadde en FAST venstregruppe — posisjon + «nord opp» — foran en

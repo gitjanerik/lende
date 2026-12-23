@@ -1,3 +1,13 @@
+## 2026-12-23 — v10.1.0: Autofliser — kartet kan utvide seg selv
+
+Ny preferanse, «Utvid kartet av seg selv», av som standard. Med den på bygges flisene utenfor en arkkant uten et trykk: står en kant i bildet (ikke i oversikt), er OSM og høydedata for flisene alt varmet, og kartet har ligget i ro 2,5 sekunder til, bygges det pila i den retningen ville bygd. Regelen bor i `lib/autoBygg.js` og bygget er `extendMap` med `auto`: samme fliser og samme port som pila, men ingen panorering, og meldingen er «La til N utsnitt mot øst». Den bygger hele raden eller kolonnen, så arket holder seg firkantet; en rad på over fire fliser står til pila.
+
+Tre grenser holder det i sjakk. Høyst tolv fliser per økt. Kartet må flyttes mellom to autobygg, ellers ville et ark der kanten fortsatt står i bildet vokst av seg selv. Og X-en på bygge-chipen stopper autobygget til kartet åpnes på nytt. Ingenting bygges uten nett eller med datasparing på. Flisene merkes `autoBygd`, så ryddingen fra v10.0.4 gjelder dem: usett i sju dager og arket nær taket. Pilene virker som før, og er skjult mens et autobygg går, som under et pil-bygg.
+
+Prøvd i Chromium (uten GPU) på et 3 × 3-ark ved Vardåsen: tre fliser bygd uten trykk på 17 sekunder, merket `autoBygd`, og arket sto stille de neste 15 sekundene. Ikke prøvd på telefon. Røyktesten måler bryteren; selve bygget krever nett og er ikke i CI.
+
+---
+
 ## 2026-12-23 — v10.0.4: Kartflata slipper fliser langt fra utsnittet
 
 Første del av forarbeidet til autofliser (v10.1.0), og ingenting bygges automatisk ennå. Målingene i v10.0.3 viste at en flis som bare ligger i kartflatas indeks koster 11–22 MB, og at et fullt byark er 600 MB i rendereren. Nå står bare flisene nær utsnittet i indeksen (`lib/arkRekkevidde.js`): en flis hentes inn fra lagringen når utsnittet er innen en kvart flisbredde fra den, og tas ut når den er over tre kvart unna. Høydemodellen følger flisa, så den står heller ikke utpakket for fliser utenfor rekkevidde. Målt med `npm run probe:autofliser` på ark med 16 fliser à 8 km: Oslo 604 → 355 MB og Vardåsen 383 → 271 MB, med tre fliser i indeksen. Arkets grenser, lende-pilene, søket og «Fyll hullene» regner fortsatt med hele arket. Stifinneren, 3D og eksporten trenger alle flisene og holder arket helt mens de er i bruk (`holdHeleArket`); å følge en rute gjør det ikke. Oversikten viser hele arket og holder derfor alt, som før. En flis som kommer inn igjen får relieffet regnet på nytt, og under en rask panorering kan en flis stå tom et øyeblikk før den er hentet.

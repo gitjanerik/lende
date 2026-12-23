@@ -31,6 +31,7 @@ import { useKompassNord } from '../../composables/useKompassNord.js'
 import { useDemoFlagg, DEMO_NOKLER } from '../../composables/useDemoFlagg.js'
 import { useRutePreferanse } from '../../composables/useRutePreferanse.js'
 import PrefBryterRad from './PrefBryterRad.vue'
+import { useAutofliser } from '../../composables/useAutofliser.js'
 
 const showFullNames = defineModel('showFullNames', { type: Boolean, default: false })
 const densityId = defineModel('densityId', { type: String, default: 'normal' })
@@ -39,6 +40,7 @@ const densityApplyToAll = defineModel('densityApplyToAll', { type: Boolean, defa
 // Begge er modulnivå-singletons, så fana leser og skriver den samme tilstanden
 // som kartet og hver utgående lenke. Ingen props, ingen kabling i MapView.
 const { zoomUt: kompassZoomUt } = useKompassNord()
+const { pa: autofliser } = useAutofliser()
 const { nyFane } = useEksterneLenker()
 
 // Underlag for Stifinneren og Runde. Også en singleton, så valget her er det
@@ -156,6 +158,16 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       Kompassnåla øverst til høyre vender kartet mot nord. Av: zoomen står som den
       er, så du beholder nærbildet. På: kartet zoomes samtidig ut til hele arket
       vises. Hold nåla inne for å gjøre det motsatte av valget her, én gang.
+    </PrefBryterRad>
+    <PrefBryterRad v-model="autofliser" data-autofliser
+                   tittel="Utvid kartet av seg selv"
+                   aria-av="Ikke utvid kartet av seg selv"
+                   aria-pa="Utvid kartet av seg selv">
+      Står kanten av kartet i bildet og kartet ligger i ro noen sekunder, bygges
+      flisene utenfor uten at du trykker på en pil. Høyst fire fliser om gangen
+      og tolv per økt, og aldri uten nett eller med datasparing på. Bruker
+      mobildata og lagring. Fliser du ikke ser på igjen, ryddes når kartet blir
+      fullt. Pilene virker som før.
     </PrefBryterRad>
     <!-- Flerspråklige navn (norsk - samisk - kvensk) i Nord-Norge.
          Default AV = vis kun det norske navnet for et renere kart. -->

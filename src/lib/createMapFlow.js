@@ -292,6 +292,8 @@ export async function buildMapFromCenter({
   // `osmArk` — se useMapExtend.
   n50Ark = false,
   isAuto = false,
+  // Bygd av autofliser, ikke bestilt: kan ryddes (lib/arkRekkevidde.js).
+  autoBygd = false,
   utmBbox: explicitUtmBbox = null,
   // Ferdig sondering fra kalleren (pickeren sonderer allerede for å vise
   // slider-taket). Sparer én runde. `undefined` ⇒ sonder her.
@@ -844,6 +846,7 @@ export async function buildMapFromCenter({
     // Auto-genererte fliser markeres så tileCache kan kappe dem (de fjerneste
     // først) uten å røre brukerens egne kart fra picker/hjem-FAB.
     isAuto: !!isAuto,
+    ...(autoBygd ? { autoBygd: true } : {}),
     // App-versjonen flisa ble bygd med. Auto-fliser fra ANDRE versjoner
     // gjenbrukes aldri (useArkFliser hopper over + rydder dem) — en cache av
     // ark bygd med gammel kode serverte ellers gamle data i «helt nye» kart
