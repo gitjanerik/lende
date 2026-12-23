@@ -17,6 +17,12 @@ function flisBytes(e) {
   return (e?.svg?.length ?? 0) + (e?.dem?.buffer?.byteLength ?? 0)
 }
 
+// En flis som bygges om beholder id og plass: N50-arket blir OSM-arket. Uten
+// størrelsen og `utenOsm` i nøkkelen ville flata beholdt det gamle arket.
+export function flisVersjon(e, rekt) {
+  return `${rekt.x},${rekt.y}|${flisBytes(e)}|${e?.utenOsm ? 'n50' : 'osm'}`
+}
+
 function pakkUt(dem) {
   if (!dem) return null
   try { return unpackDem(dem) } catch { return null }
@@ -78,7 +84,7 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
       navnCache.delete(post.id)
       return false
     }
-    plass.set(post.id, `${rekt.x},${rekt.y}`)
+    plass.set(post.id, flisVersjon(post, rekt))
     return true
   }
 
@@ -106,7 +112,7 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
     for (const { t } of naer) {
       if (rekter.length >= flisTak()) break
       const rekt = rektFraBbox(t.utmBbox, m)
-      if (rekt) rekter.push({ id: t.id, isAuto: !!t.isAuto, bytes: flisBytes(t), ...rekt })
+      if (rekt) rekter.push({ id: t.id, isAuto: !!t.isAuto, bytes: flisBytes(t), versjon: flisVersjon(t, rekt), ...rekt })
     }
 
     const skalSta = new Set(rekter.map((r) => r.id))
@@ -123,7 +129,7 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, hooks = {} })
     let nye = 0
     for (const r of rekter) {
       if (iFlata(r.id)) {
-        if (plass.get(r.id) === `${r.x},${r.y}`) continue
+        if (plass.get(r.id) === r.versjon) continue
         flate.fjernFlis(r.id)
       }
       let post

@@ -521,6 +521,23 @@ try {
     ut.ok && ut.fliser === ut.for_.fliser - 1 && ut.totalt === ut.for_.totalt - ut.blader && !ut.iDom && !ut.aktiv,
     `${ut.for_.fliser} → ${ut.fliser} fliser, ${ut.for_.totalt} → ${ut.totalt} blader`)
 
+  // ---------- Hjulet mot en flytur ----------
+  // Åpningen av et kart er en flytur. Et hjul-hakk midt i den skal vinne;
+  // ellers fortsetter flyturen til målet sitt og kaster zoomen.
+  const forFly = await page.evaluate(() => {
+    const k = window.__beta.kamera
+    const s = k.s
+    k.gaTil({ s: Math.min(k.tak, s * 2), ms: 900 })
+    return { s, maal: Math.min(k.tak, s * 2) }
+  })
+  await page.waitForTimeout(150)
+  await page.mouse.move(206, 500)
+  await page.mouse.wheel(0, 64)
+  await page.waitForTimeout(1100)
+  const etterFly = await page.evaluate(() => window.__beta.kamera.s)
+  sjekk('et hjul-hakk avbryter en flytur', etterFly < forFly.maal * 0.9,
+    `${forFly.s.toFixed(2)} → ${etterFly.toFixed(2)}, målet var ${forFly.maal.toFixed(2)}`)
+
   // ---------- Tilbake ----------
   await page.locator('.topprad a').tap()
   await page.waitForSelector('#liste:not([hidden])')

@@ -1,6 +1,6 @@
 # Plan — v10: kartflata byttes ut med den virtualiserte
 
-**Status: STEG 0–3 LEVERT (v9.0.69).** Avtalt med eieren 22. desember 2026, etter
+**Status: STEG 0–4 LEVERT (v9.0.70).** Avtalt med eieren 22. desember 2026, etter
 at betaen (`/lende/beta/`, v9.0.64) var prøvd på telefon.
 
 ## Beslutningen
@@ -109,11 +109,15 @@ Fire ting kom ut av at appens sjekker ble kjørt mot kartflata:
 - **Pekerfangsten tok trykkene til knapper som ligger PÅ kartet** (lende-pilene,
   innsjø-knappene). Kameraet tar nå bare trykk som starter på flata eller laget.
 
-**4. Bygging.** Terreng-først på den nye flata uten omlasting: previewen, så
-N50-arket, så OSM-arket (`byttArk` beholder kameraet), med bannerne for et
-ufullstendig kart. `royk:n50ark` kjøres også med `--flate=ny`.
-*Ferdig når* «Nytt turkart» bygger og viser kartet på den nye flata, og
-N50-ark-testen er grønn på den.
+**4. Bygging — levert i v9.0.70.** Terreng-først på den nye flata uten
+omlasting: previewen, så N50-arket, så OSM-arket (`byttArk` bytter aktiv flis
+og lar kameraet stå), med bannerne for et ufullstendig kart. `royk:n50ark`
+bygger nå også GJENNOM APPEN («Kart der du står»), på begge flatene: terrenget
+står før stiene, N50-arket byttes inn uten omlasting, kameraet blir der
+brukeren flyttet det, og «Prøv på nytt» åpner det nye kartet i samme zoom.
+To feil kom ut av det: et hjul-hakk under åpnings-flyturen ble kastet (flyturen
+fortsatte til målet sitt), og en naboflis som fikk OSM-arket sitt i bakgrunnen
+ble stående som N50-ark på den nye flata (`flisVersjon` i `useArkFliser`).
 
 **5. Overleggene.** Det som tegner i den monterte SVG-en og ikke alt har en
 grønn sjekk på den nye flata: kulturminne- og stasjonslagene, GPS-sporet,

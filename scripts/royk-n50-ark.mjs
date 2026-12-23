@@ -13,6 +13,10 @@
 //      kommer fra havmasken (lib/havmaske.js), ikke fra kystlinje-proben.
 //   6. kant-utvidelsen (n50Ark uten terreng-først) leverer N50-arket som flisa,
 //      lagret som partial, og OSM-arket feiler i bakgrunnen.
+//   7. gjennom appen: «Kart der du står» viser terrenget straks, N50-arket
+//      byttes inn uten omlasting, og kameraet blir der brukeren har flyttet det.
+//
+// `--flate=ny` kjører punkt 4 og 7 på den nye kartflata (docs/PLAN_V10.md).
 //
 // Krever nett (Kartverket WCS, NVE) — kjøres i CI, ikke fra sandkassa.
 
@@ -21,7 +25,8 @@ import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 
-const PORT = 5189
+const NY_FLATE = process.argv.includes('--flate=ny')
+const PORT = NY_FLATE ? 5190 : 5189
 const BASE = `http://localhost:${PORT}/lende`
 // Vardåsen i Asker: innlands, N50-stifliser, kjent fra fasiten.
 const SENTER = { lat: 59.8416, lon: 10.4107, name: 'N50-ark-røyk' }
@@ -60,7 +65,16 @@ for (let i = 0; i < 120; i++) {
 const browser = await chromium.launch({
   executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
 })
-const ctx = await browser.newContext({ serviceWorkers: 'block' })
+const ctx = await browser.newContext({
+  serviceWorkers: 'block',
+  viewport: { width: 412, height: 800 },
+  geolocation: { latitude: SENTER.lat - 0.02, longitude: SENTER.lon },
+  permissions: ['geolocation'],
+})
+await ctx.addInitScript((ny) => {
+  if (ny) localStorage.setItem('lende-kartflate', '1')
+  localStorage.setItem('lende-map-size-km', '4')
+}, NY_FLATE)
 let blokkert = 0
 await ctx.route(/api\/interpreter/, (route) => { blokkert++; return route.abort('connectionrefused') })
 // OSM-flisene (v8.0.0) er den andre veien til OSM. Uten denne ville testen målt
@@ -139,6 +153,61 @@ try {
     kant.utenOsm === true && kant.partial === true, JSON.stringify(kant))
   sjekk('kant-utvidelsens OSM-ark går i bakgrunnen, og det feiler', kant.harOsmArk && !!kant.osmFeil,
     kant.osmFeil)
+
+  await page.goto(`${BASE}/`)
+  await page.locator('button[aria-label="Åpne meny"]').click()
+  await page.locator('.am-snarvei').click()
+  await page.waitForURL(/\/kart\//, { timeout: 90000 })
+  const adresse = page.url()
+  const les = () => page.evaluate(() => ({
+    kamera: document.querySelector('[data-map-inner]')?.style.transform ?? '',
+    kurver: document.querySelectorAll('svg.isom-map [data-layer="kontur"] path').length,
+    veinett: document.querySelectorAll('svg.isom-map [data-layer="sti"] path, svg.isom-map [data-layer^="vei-"] path').length,
+    merke: window.__roykMerke === 1,
+  }))
+  await page.waitForFunction(() => document.querySelector('svg.isom-map [data-layer="kontur"] path'), null, { timeout: 30000 })
+  await page.evaluate(() => { window.__roykMerke = 1 })
+  const preview = await les()
+  sjekk('terrenget står før stiene er hentet', preview.kurver > 0 && preview.veinett === 0,
+    `${preview.kurver} kurver, ${preview.veinett} stier og veger`)
+
+  await page.mouse.move(206, 400)
+  await page.mouse.wheel(0, -120)
+  await sov(400)
+  await page.mouse.down()
+  await page.mouse.move(160, 340, { steps: 6 })
+  await sov(150)
+  await page.mouse.up()
+  await sov(400)
+  const flyttet = await les()
+
+  await page.waitForFunction(() => document.querySelector(
+    'svg.isom-map [data-layer="sti"] path, svg.isom-map [data-layer^="vei-"] path'), null, { timeout: 90000 })
+  const ark = await les()
+  sjekk('N50-arket byttes inn uten omlasting', ark.merke && page.url() === adresse && ark.veinett > 0,
+    `${ark.veinett} stier og veger i bildet`)
+  sjekk('kameraet står der brukeren flyttet det',
+    flyttet.kamera !== preview.kamera && ark.kamera === flyttet.kamera, ark.kamera)
+  const osmFeilet = await page.getByText('Fikk ikke lastet detaljer fra OpenStreetMap')
+    .waitFor({ timeout: 90000 }).then(() => true, () => false)
+  sjekk('banneret sier at kartet viser Kartverkets data', osmFeilet)
+
+  // «Prøv på nytt» bygger kartet om under en ny id og åpner det i samme zoom.
+  const skala = (t) => Number(/scale\(([\d.]+)\)/.exec(t)?.[1])
+  // Det gamle arket står i DOM-en til det nye er lastet, så det merkes.
+  await page.evaluate(() => document.querySelector('svg.isom-map')?.setAttribute('data-royk-forrige', ''))
+  await page.getByRole('button', { name: 'Prøv på nytt' }).click()
+  await page.waitForURL((u) => /\/kart\//.test(u.pathname) && u.href !== adresse, { timeout: 90000 })
+  await page.waitForFunction(() => {
+    const rot = document.querySelector('svg.isom-map')
+    return rot && !rot.hasAttribute('data-royk-forrige')
+      && rot.querySelector('[data-layer="sti"] path, [data-layer^="vei-"] path')
+  }, null, { timeout: 90000 })
+  await sov(600)
+  const paNytt = await les()
+  sjekk('«Prøv på nytt» åpner det nye kartet i samme zoom',
+    Math.abs(skala(paNytt.kamera) / skala(flyttet.kamera) - 1) < 0.02 && paNytt.veinett > 0,
+    `${skala(flyttet.kamera).toFixed(2)} → ${skala(paNytt.kamera).toFixed(2)}`)
 
   await page.goto(`${BASE}/kart/${svar.id}`)
   const banner = page.getByText('mangler detaljene fra OpenStreetMap')
