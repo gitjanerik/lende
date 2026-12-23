@@ -118,7 +118,14 @@ if (brudd) {
   console.log(`✗ ${brudd} brudd/avvik. Er endringen bevisst: les diffen, og kjør --oppdater.`)
   process.exit(1)
 }
-console.log(oppdater ? '✓ fasit oppdatert' : '✓ ingen brudd, ingen avvik')
+const bygget = steder.length - byggFeil
+if (!bygget) {
+  console.log(`✗ ingen av ${steder.length} kart kunne bygges — ingenting er målt`)
+  process.exit(2)
+}
+if (oppdater) console.log('✓ fasit oppdatert')
+else if (byggFeil) console.log(`✓ ingen brudd eller avvik i ${bygget} av ${steder.length} kart — resten er ikke målt`)
+else console.log('✓ ingen brudd, ingen avvik')
 if (byggFeil) process.exit(2)
 
 function lesFasit() {

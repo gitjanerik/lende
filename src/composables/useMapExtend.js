@@ -12,7 +12,7 @@ import { BYGG_SAMTIDIG, kjorMedTak, lagFramdrift } from '../lib/parallellBygg.js
 import { rectOverlapFraction, findGridGaps, findRectangleGaps, plassIArket, arkCelleAntall, MAKS_ARK_KM2 } from '../lib/tileCache.js'
 import {
   lesVentende, leggTilVentende, fjernVentende,
-  cellenokkel, ventendeSenter, ventendePaaArket, VENTENDE_RADIUS_TILES,
+  cellenokkel, ventendePaaArket,
 } from '../lib/ventendeFliser.js'
 
 // Taket slik brukeren tenker på det: et ark på 32 × 32 km.
@@ -321,11 +321,6 @@ export function useMapExtend({
   const autoMapToast = ref('')      // transient melding (offline, flyttet, utvidet)
   let autoMapToastTimer = null
   let autoMapOfflineNotified = false   // offline-toast vises kun én gang
-  let autoMapArmed = true              // bygge-lås (extendMap/promoteTile)
-  // loadMap re-armerer låsen etter hvert kart-bytte (flyttet hit v1.0.9 —
-  // v1.0.8 mistet variabelen ut av forelder-scopet: «autoMapArmed is not
-  // defined» ved kart-lasting).
-  function armAutoMap() { autoMapArmed = true }
   // Rydd timerne ved unmount (kalles fra MapViews onUnmounted).
   function teardownMapExtend() {
     if (activatableTimer) clearTimeout(activatableTimer)
@@ -939,7 +934,6 @@ export function useMapExtend({
       return
     }
     extendingMap = true
-    autoMapArmed = false
     buildingOnTheFly.value = true
     byggerFlisRetning.value = direction
     buildingProgress.value = 'Forbereder …'
@@ -1037,7 +1031,6 @@ export function useMapExtend({
       buildingOnTheFly.value = false
       byggerFlisRetning.value = null
       buildingProgress.value = ''
-      autoMapArmed = true
       extendingMap = false
       refreshMosaicGaps()
       tegnOsmArkNaarDeKommer(osmArk)
@@ -1148,7 +1141,6 @@ export function useMapExtend({
       return
     }
     extendingMap = true
-    autoMapArmed = false
     buildingOnTheFly.value = true
     buildingProgress.value = 'Forbereder …'
     closeDrawer()
@@ -1205,7 +1197,6 @@ export function useMapExtend({
       if (builtIds.length) void refreshAutoTileCount()
       buildingOnTheFly.value = false
       buildingProgress.value = ''
-      autoMapArmed = true
       extendingMap = false
       refreshMosaicGaps()
       tegnOsmArkNaarDeKommer(osmArk)
@@ -1283,7 +1274,7 @@ export function useMapExtend({
     edgeHandles, hoveredDir, previewExtend, clearExtendPreview, avslorHandtak,
     showAutoMapToast,
     visibleCenterSvg, clientToSvg, svgToClient, scheduleActivatableCheck, autoMapModeBusy,
-    autoMapBuildOpts, promoteTile, extendMap, armAutoMap,
+    autoMapBuildOpts, promoteTile, extendMap,
     extendZonesBounds, arkRutenett, teardownMapExtend,
     refreshMosaicGaps, repairMosaicGaps,
     firkantAntall, firkantNokkel, gjorArketFirkantet,

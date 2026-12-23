@@ -21,12 +21,7 @@ import { stripBalancedGroups, stripGroupsById } from '../svgLayerStrip.js'
 
 const RUNTIME_LAYER_IDS = ['user-layer', 'annotation-layer', 'track-layer', 'measure-layer', 'stifinner-layer', 'hydro-layer']
 
-// Nabofliser i en mosaikk merker lagene sine `data-ghost-layer` (useGhostTiles
-// renavner dem for å holde dem utenfor lag-queries og perf-reglene i 2D). Alt
-// som strippes ut av 3D-teksturen må derfor treffe BEGGE navnene — ellers fikk
-// aktiv flis rene kurver mens naboflisene sto med kurvene bakt inn i bildet, og
-// «Kurver»-knappen styrte bare den ene niendedelen (v5.18.0).
-const LAG = 'data-(?:ghost-)?layer'
+const LAG = 'data-layer'
 
 // Fjern kartets innbakte høydekurver (<g data-layer="kontur"> med nestede
 // data-iso-/kontur-tall-grupper) fra teksturen: i 3D er vektorkurve-laget

@@ -207,6 +207,9 @@ er over fire minutter, og «Deploy MCP-worker» var rød ni ganger på rad på d
 MCP-Workeren når dessuten ikke flisene (et kall fra én workers.dev-Worker til en
 annen gir 404), så den er alltid på Overpass. `bygg_kart` svarer med
 `osm: { kilde, flisFeil, feil }`, og røyktesten skriver linja i loggen.
+**Røyktesten maskerer HVERT token i `LENDE_AI_TOKENS` (`::add-mask::`, v10.0.2):**
+GitHub maskerer hemmeligheten bare som helhet, og svarene bærer `?token=` i
+fil-adressene.
 
 **Kritisk sti er OSM + DEM + VANN, og bare det.** Sekundærkildene (Sjøkart,
 kulturminner, Turrutebasen, N50-sti, N50-areal) får et RESTBUDSJETT på 5 s målt
@@ -681,7 +684,7 @@ To lagrede kart i samme rutenett-celle — et «Nytt turkart» bygd to ganger p�
 samme sted — er én flis på arket. Eieren fikk «bare plass til 2 av 3» på et ark
 med seks synlige fliser og ni plasser.
 
-**pruneAutoTiles KALLES IKKE LENGER (v8.0.6).** Den telte auto-fliser i HELE
+**pruneAutoTiles ER SLETTET (ukalt fra v8.0.6, fjernet i v10.0.2).** Den telte auto-fliser i HELE
 lagringen og slettet de fjerneste over taket, altså kanten av et ANNET ark man
 hadde bygd et annet sted. Porten holder arket under taket, og flisene er bygd
 på bestilling — det finnes ingen cache å kappe.
@@ -954,7 +957,13 @@ skjermen, så starten lå ofte utenfor og resten bak rute-panelet. Når
 forslagene kommer, legges ALLE forslagene i den frie flata under panelet — et
 alternativ nord for start lå ellers bak panelet man velger det fra — og på
 nytt om panelet vokser de første sekundene (høydemeter-radene kommer sent). Kartet zoomes
-bare UT, og ei rute som alt ligger fritt flytter ingenting. **3D-pinnene i
+bare UT, og ei rute som alt ligger fritt flytter ingenting. **Panelet kan
+MINIMERES (v10.0.2):** pilla viser valgt rutes farge, lengde og tid, og
+`visHeleRuta({ fyll: true })` zoomer INN til ruta fyller flata — men aldri
+forbi zoomen brukeren hadde da forslagene kom (`ruteTak`), og ikke i det hele
+tatt om brukeren har rørt kartet siden (`ruteRort`, satt av `isGesturing`).
+Minimerknappen står 46 px fra høyre kant, så de to 44 px-trefflatene ikke
+overlapper. **3D-pinnene i
 rutas ender er borte:** de var tredje og fjerde inngang til «Vis turen i 3D» og
 lå oppå nettopp start og mål.
 
@@ -2570,8 +2579,8 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   hver for seg og tegner dem inn i lerretet. Ett samlet SVG for hele arket brakk
   ved ni fliser — bildet lastet ikke, og terrenget fikk gråtone-fallbacken.
   Naboflisene har ikke eget stilark (kartflata har ett for hele arket), så løsrevne
-  fliser MÅ få aktiv flis' `<style>` + `#ghost-isom-style` med seg, ellers
-  rendres de svarte. Alt relieff strippes ut av flisene og bakes fra utsnittets
+  fliser MÅ få arkets `<style>`-elementer og de delte `<defs>` med seg (`pakkUtArk`),
+  ellers rendres de svarte. Alt relieff strippes ut av flisene og bakes fra utsnittets
   DEM — én sømløs belysning, og megabyte med base64 mindre å dekode.
 - **Stinett-lesing finnes i tre varianter** med ulikt formål og det er med
   vilje: `stinettAnalyse.stinettFeaturesFromSvgEl` (nettleser, DOM),
@@ -2733,6 +2742,9 @@ Gjende (stor innsjø, DEM-nedskalering), Henningsvær (skjærgård/kystlinje),
 Rondvassbu (høyfjell uten vegetasjon). Selve sjekkene bor i
 `src/lib/kartFasit.js` og er enhetstestet offline — en sjekk som ikke virker
 er verre enn ingen sjekk.
+
+**Sluttlinja sier hvor mange kart som ble MÅLT (v10.0.2).** Feiler alle byggene,
+står det «ingen av N kart kunne bygges — ingenting er målt», ikke «ingen brudd».
 
 **Endrer du pipelinen og tallene flytter seg: LES DIFFEN før du kjører
 `--oppdater`.** Fasiten er ikke noe som skal gjøres grønn; den er spørsmålet
@@ -3242,6 +3254,21 @@ Ti ting er lette å «rydde» bort:
    ikke en SVG. `data-areal` og `--bg` står på FLISA, ikke på rota
    (`levendeArk`). `monterAlt` melder `montert`, så stjerneringene tegnes også
    på det som aldri har stått i bildet.
+
+## Modus-panelene har ETT nøytralt materiale (v10.0.2)
+
+Måling, rutevalg, «Følger rute», nærhetsvarsel, søketreff og
+stedsmerke-indikatoren bruker `.modus-panel` i `MapModeChips.vue`
+(`--color-overlay` 92 %, `text-ink`, kant og uskarphet — info-chipenes flate).
+De var gule, rosa, blå og grå, og eieren meldte fargene som forstyrrende. I 3D
+har nålefilteret (`Tour3dPinPanel`) og kryss-boksen Info-pillas
+`bg-black/72`–`/75`. To ting er lette å «rydde» bort:
+1. **Fargen bæres av INNHOLDET**: ruteprikken, primærknappen
+   (`bg-aksent-600 text-on-aksent`) og haken i nålefilteret. Sekundær tekst er
+   `text-ink-2`/`-3` og varsler `text-orange-300` (remappet i lyst tema) — ikke
+   `text-aksent-100` o.l., som var valgt for fargede flater.
+2. **Panelene har ikke `on-aksent`/`on-accent`.** De klassene låser blekket til
+   en farget flate og ville gitt mørk tekst på mørk flate.
 
 ## 404-siden (v9.0.65)
 

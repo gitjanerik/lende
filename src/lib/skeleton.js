@@ -113,7 +113,6 @@ export function vectorizeSkeleton(skeleton, cols, rows, opts = {}) {
 function traceLine(startX, startY, skeleton, visited, cols, rows, degree) {
   const line = []
   let x = startX, y = startY
-  let prevX = -1, prevY = -1
   while (true) {
     line.push([x, y])
     visited[y * cols + x] = 1
@@ -138,7 +137,6 @@ function traceLine(startX, startY, skeleton, visited, cols, rows, degree) {
       if (nextX !== -1) break
     }
     if (nextX === -1) break
-    prevX = x; prevY = y
     x = nextX; y = nextY
   }
   return line

@@ -89,10 +89,9 @@ describe('buildSettingsCss', () => {
     expect(buildSettingsCss({ lag: { lysloype: true, vannstasjon: true }, strekSkala: 1 })).toBe('')
   })
 
-  it('lag av → display:none-regel scoped til .isom-map (også ghost-fliser)', () => {
+  it('lag av → display:none-regel scoped til .isom-map', () => {
     const css = buildSettingsCss({ lag: { kontur: false } })
     expect(css).toContain('.isom-map [data-layer="kontur"]')
-    expect(css).toContain('[data-ghost-layer="kontur"]')
     expect(css).toContain('display: none !important')
     expect(css).not.toContain('[data-layer="sti"]')
   })

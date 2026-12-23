@@ -70,7 +70,7 @@ export function realElevationAt(dem) {
  * @returns {{svgX: number, svgY: number, elevation: number} | null}
  */
 export function findHighestPoint(dem) {
-  const { data, cols, rows, transform, noData } = dem
+  const { data, cols, transform, noData } = dem
   let maxIdx = -1
   let maxZ = -Infinity
   for (let i = 0; i < data.length; i++) {

@@ -900,7 +900,7 @@ server.registerTool(
     const pref = normaliserRutePref({ underlag, krav: underlagKrav, slakkM: underlagSlakkM })
     const viaPts = via ?? []
     const points = [start, ...viaPts, maal]
-    const { found, meta, snaps, rg } = planThrough(points, pref)
+    const { found, snaps, rg } = planThrough(points, pref)
     state.routes = found
 
     const sel = Math.min(ruteIndeks, found.length - 1)

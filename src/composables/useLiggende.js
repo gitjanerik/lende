@@ -39,6 +39,3 @@ if (typeof document !== 'undefined') {
 export function useLiggende() {
   return { erLiggende: computed(() => liggende.value) }
 }
-
-// Bare for test: la en sjekk styre flagget uten en ekte skjermrotasjon.
-export function _settLiggende(v) { liggende.value = !!v }

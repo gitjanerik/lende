@@ -6,7 +6,6 @@
 //
 // API:
 //   buildContours(dem, intervalM, indexEvery)
-//   computeSlope(dem)
 //   detectCliffs(dem, slopeDegThreshold, minLengthM)
 //   syntheticDEM(bbox, options)            for testing uten ekte data
 //
@@ -330,22 +329,6 @@ export function buildContours(dem, intervalM = 20, indexEvery = 5, options = {})
   return { features, intervalM, indexEvery, minElevM: minE, maxElevM: maxE }
 }
 
-export function computeSlope(dem) {
-  const { data, cols, rows, transform, noData } = dem
-  const cellSize = Math.abs(transform.pixelWidth)
-  const out = new Float32Array(data.length)
-  for (let y = 1; y < rows - 1; y++) {
-    for (let x = 1; x < cols - 1; x++) {
-      const i = y * cols + x
-      if (data[i] === noData) { out[i] = 0; continue }
-      const dzDx = (data[i + 1] - data[i - 1]) / (2 * cellSize)
-      const dzDy = (data[i + cols] - data[i - cols]) / (2 * cellSize)
-      out[i] = Math.atan(Math.hypot(dzDx, dzDy)) * 180 / Math.PI
-    }
-  }
-  return { ...dem, data: out }
-}
-
 /**
  * Detekter EKTE topper (lokale høyde-maksima) direkte fra DEM-en. I motsetning
  * til kontur-etiketter — som bare er ekvidistanse-tall langs en kurve og like
@@ -450,7 +433,7 @@ export function detectCliffs(dem, slopeDegThreshold = 45, minLengthM = 10) {
   const { data, cols, rows, transform, noData } = dem
 
   // Terskelen settes rett på gradienten: helning ≥ θ ⇔ |∇z|² ≥ tan²θ. Da
-  // slipper hver celle en atan og en hypot (computeSlope), som var en
+  // slipper hver celle en atan og en hypot, som var en
   // tredjedel av stup-passet.
   let mask = new Uint8Array(data.length)
   const tan = Math.tan(slopeDegThreshold * Math.PI / 180)
