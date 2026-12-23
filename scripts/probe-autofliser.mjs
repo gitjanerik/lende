@@ -136,8 +136,12 @@ async function maal(navn, n) {
   const t0 = Date.now()
   await page.goto(`${BASE}/kart/${ID}`)
   await page.waitForFunction(() => !!document.querySelector('[data-kartflate]')?.kartflate, null, { timeout: 60000 })
-  const kom = await page.waitForFunction((n) => document.querySelector('[data-kartflate]').kartflate.fliser.length >= n,
-    n, { timeout: 180000 }).then(() => true, () => false)
+  // Arket telles i celler: i indeksen står bare flisene nær utsnittet (v10.0.4).
+  const kom = await page.waitForFunction((n) => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    const celler = ((k.grenser[2] - k.grenser[0]) / k.breddeM) * ((k.grenser[3] - k.grenser[1]) / k.hoydeM)
+    return Math.round(celler) >= n
+  }, n, { timeout: 180000 }).then(() => true, () => false)
   const innS = (Date.now() - t0) / 1000
   await sov(6000)   // relieff og navnevalg setter seg
   await cdp.send('HeapProfiler.collectGarbage')
@@ -171,14 +175,15 @@ try {
   preview.kill()
 }
 
-// Per flis: stigningen fra minste til største ark.
-console.log('\nPer flis utover den første:')
+// Per celle: stigningen fra minste til største ark. `fliser` er de som står i
+// indeksen; resten av arket ligger bare i lagringen.
+console.log('\nPer celle i arket utover den første:')
 for (const navn of valgt) {
   const mine = rader.filter((r) => r.sted === navn && r.kom)
   if (mine.length < 2) continue
-  const a = mine[0], b = mine[mine.length - 1], d = b.fliser - a.fliser
+  const a = mine[0], b = mine[mine.length - 1], d = b.bedt - a.bedt
   const per = (k) => Math.round((b[k] - a[k]) / d * 10) / 10
   console.log(`  ${navn.padEnd(13)} renderer ${per('rendererMB')} MB · JS-heap ${per('heapMB')} MB · lagring ${per('lagringMB')} MB · ` +
-    `${Math.round((b.noderIMinnet - a.noderIMinnet) / d)} noder i minnet · ${Math.round((b.blader - a.blader) / d)} blader`)
+    `${Math.round((b.noderIMinnet - a.noderIMinnet) / d)} noder i minnet · ${b.fliser} av ${b.bedt} i indeksen`)
 }
 writeFileSync(join(UT, 'resultat.json'), JSON.stringify(rader, null, 2))

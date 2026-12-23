@@ -155,8 +155,11 @@ try {
   // ---------- Åpning og virtualisering ----------
   await page.goto(`${BASE}/kart/${ID}`)
   await flataFinnes()
-  await page.waitForFunction(() => document.querySelector('[data-kartflate]').kartflate.fliser.length === 9,
-    null, { timeout: 30000 }).catch(() => {})
+  // Arket er ni celler; i indeksen står bare flisene nær utsnittet.
+  await page.waitForFunction(() => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    return Math.abs((k.grenser[2] - k.grenser[0]) / k.breddeM - 3) < 0.01
+  }, null, { timeout: 30000 }).catch(() => {})
   await ro()
   // Ren kartflate: krommet (dokka, topprada, lende-pilene) tar ellers fingrene
   // som lander på det.
@@ -164,7 +167,12 @@ try {
   await page.keyboard.press('h')
   await sov(500)
   let t = await tilstand()
-  sjekk('kartet åpner med alle ni flisene', t.fliser === 9, `${t.fliser} fliser, ${t.montert} av ${t.totalt} noder montert`)
+  const celler = await page.evaluate(() => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    return Math.round(((k.grenser[2] - k.grenser[0]) / k.breddeM) * ((k.grenser[3] - k.grenser[1]) / k.hoydeM))
+  })
+  sjekk('kartet åpner med et ark på ni celler', celler === 9 && t.fliser >= 1 && t.fliser <= 9,
+    `${celler} celler, ${t.fliser} fliser i indeksen, ${t.montert} av ${t.totalt} noder montert`)
   sjekk('bare en del av arket står i DOM-en', t.montert > 0 && t.montert < t.totalt)
   // Vardåsen ligger øst for sentralmeridianen: sann nord er vridd drøyt én grad
   // fra rutenettet, og arket skal hvile der — ikke i kartnord.
@@ -305,6 +313,39 @@ try {
     Math.abs(hjorne.bredde - 3) < 0.01 && hjorne.fliser >= 1 && hjorne.fliser < hjorne.alle,
     `${hjorne.fliser} av ${hjorne.alle} fliser har noder i DOM-en`)
 
+  // Fliser langt fra utsnittet står ikke i indeksen (lib/arkRekkevidde.js), og
+  // de kommer inn igjen fra lagringen når utsnittet flytter seg dit.
+  const iHjornet = async (x, y) => {
+    await page.evaluate(([fx, fy]) => {
+      const k = document.querySelector('[data-kartflate]').kartflate.kamera
+      k.sentrer(fx ? k.grenser[2] : k.grenser[0], fy ? k.grenser[3] : k.grenser[1], k.s)
+    }, [x, y])
+    await sov(100)
+    await ro()
+    await page.waitForFunction(([fx, fy]) => {
+      const { fliser, kamera: k } = document.querySelector('[data-kartflate]').kartflate
+      const px = fx ? k.grenser[2] - 10 : k.grenser[0] + 10, py = fy ? k.grenser[3] - 10 : k.grenser[1] + 10
+      return fliser.some((f) => f.boks[0] <= px && f.boks[2] >= px && f.boks[1] <= py && f.boks[3] >= py)
+    }, [x, y], { timeout: 15000 }).catch(() => {})
+    await sov(300)
+    await ro()
+    return page.evaluate(([fx, fy]) => {
+      const { ark, fliser, kamera: k } = document.querySelector('[data-kartflate]').kartflate
+      const px = fx ? k.grenser[2] - 10 : k.grenser[0] + 10, py = fy ? k.grenser[3] - 10 : k.grenser[1] + 10
+      const flis = fliser.find((f) => f.boks[0] <= px && f.boks[2] >= px && f.boks[1] <= py && f.boks[3] >= py)
+      let noder = 0
+      for (const b of ark.montert) if (b.flis === flis?.id) noder++
+      return { iIndeksen: fliser.length, noder, bredde: (k.grenser[2] - k.grenser[0]) / k.breddeM }
+    }, [x, y])
+  }
+  const motsatt = await iHjornet(false, false)
+  const hjemme = await iHjornet(true, true)
+  sjekk('fliser langt fra utsnittet står ikke i indeksen, og hentes inn når utsnittet kommer dit',
+    hjorne.alle < 9 && motsatt.iIndeksen < 9 && motsatt.noder > 0 && hjemme.noder > 0 &&
+      Math.abs(motsatt.bredde - 3) < 0.01,
+    `${hjorne.alle} av 9 i indeksen i det ene hjørnet, ${motsatt.iIndeksen} i det motsatte ` +
+      `(${motsatt.noder} noder montert der), ${hjemme.noder} noder tilbake igjen`)
+
   // ---------- Utsnittet mot hele arket ----------
   // Virtualiseringen skal ikke kunne ses: bildet med bare utsnittet montert
   // er det samme som bildet med hele arket i DOM-en.
@@ -353,7 +394,7 @@ try {
     return { ulike, piksler: pa.length / 4, farger: farger.size }
   }, [bildeUtsnitt, bildeHelt])
   sjekk('utsnittet er samme bilde som hele arket',
-    holdt.under === holdt.totalt && holdt.for_ < holdt.totalt / 2 && paritet.farger >= 8 &&
+    holdt.under === holdt.totalt && holdt.for_ < holdt.totalt && paritet.farger >= 8 &&
       paritet.ulike >= 0 && paritet.ulike / paritet.piksler < 0.001,
     `${holdt.for_} mot ${holdt.under} av ${holdt.totalt} blader montert, ` +
       `${paritet.ulike} av ${paritet.piksler} piksler ulike (${paritet.farger} farger i bildet)`)

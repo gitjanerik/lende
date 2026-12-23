@@ -437,9 +437,12 @@ export function apneKartflate({
     return erMorktTema(navn)
   }
 
+  // Arket er større enn flisene som står i indeksen: `plasser` er cellene til
+  // fliser som er tatt ut (eller ikke hentet inn ennå), og de holder grensene.
+  let plasser = []
   function grenser() {
-    return fliser.reduce((g, f) => [
-      Math.min(g[0], f.boks[0]), Math.min(g[1], f.boks[1]), Math.max(g[2], f.boks[2]), Math.max(g[3], f.boks[3]),
+    return [...fliser.map((f) => f.boks), ...plasser].reduce((g, b) => [
+      Math.min(g[0], b[0]), Math.min(g[1], b[1]), Math.max(g[2], b[2]), Math.max(g[3], b[3]),
     ], [Infinity, Infinity, -Infinity, -Infinity])
   }
 
@@ -608,6 +611,12 @@ export function apneKartflate({
     },
 
     get relieff() { return { ...relieff.valg, montert: relieff.montert } },
+
+    /** Cellene arket dekker utover flisene i indeksen, som [x0, y0, x1, y1]. */
+    settPlasser(bokser) {
+      plasser = bokser
+      kamera.settGrenser(grenser())
+    },
 
     /** Tar en naboflis ut. Aktiv flis kan ikke fjernes. */
     fjernFlis(flisId) {

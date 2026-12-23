@@ -252,3 +252,15 @@ autobyggene som ville vært ønsket; K / M er hvor mange pil-trykk de ville spar
    skiller dem ikke fra pil-bygde i dag.
 4. Regelen bør ikke bygge før K / N er kjent. Er den lav, er svaret å varme
    (som nå) og la pila bygge.
+
+### Gjort i v10.0.4
+
+Punkt 1–3 over, uten at noe bygges automatisk. Bare flisene nær utsnittet står
+i indeksen (`lib/arkRekkevidde.js`: inn innen 0,25 flisbredder, ut over 0,75),
+og høydemodellen følger flisa. Målt på ark med 16 fliser à 8 km: Oslo 604 →
+355 MB, Vardåsen 383 → 271 MB, med tre fliser i indeksen. Oversikten holder
+fortsatt hele arket. Stifinneren, 3D og eksporten holder arket helt mens de
+er i bruk. Auto-bygde fliser har merket `autoBygd` og ryddes per ark når det
+nærmer seg taket (usett i sju dager); ingenting setter merket ennå.
+
+Punkt 4 står: regelen bygger ikke før K / N fra felt er kjent.
