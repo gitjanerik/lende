@@ -213,6 +213,9 @@ export function registerKartVerktoy(server, ctx) {
         // Overpass nede → kartet er bygget av Kartverket-data (N50) alene.
         // Sies eksplisitt, ellers ser et ark uten veger og bygg ut som et svar.
         utenOsm: !!built.utenOsm,
+        // Hvem som svarte, og hvorfor ikke de andre. Uten dette kan verken
+        // klienten eller røyktesten se om Workeren når flisene i det hele tatt.
+        osm: { kilde: built.osmKilde ?? null, flisFeil: built.osmFlisFeil ?? null, feil: built.osmFeil ?? null },
         kartStorrelseM: { bredde: Math.round(meta.widthM), hoyde: Math.round(meta.heightM) },
         terreng: {
           kilde: meta.demSource,

@@ -29,10 +29,17 @@ export async function fetchOsm(bbox, { signal, onProgress, kilde = 'auto', flisB
     return await hentOsm(bbox, { signal: medFrist(signal, FLIS_FRIST_MS), base: flisBase })
   } catch (e) {
     if (kilde === 'fliser' || signal?.aborted) throw e
-    console.warn(`[OSM] fliser utilgjengelige (${e?.message ?? e}) — henter fra Overpass`)
-    const ut = merk(await fetchOverpass(bbox, { signal, onProgress }), 'overpass')
-    ut.meta.flisFeil = String(e?.message ?? e)
-    return ut
+    const flisFeil = String(e?.message ?? e)
+    console.warn(`[OSM] fliser utilgjengelige (${flisFeil}) — henter fra Overpass`)
+    try {
+      const ut = merk(await fetchOverpass(bbox, { signal, onProgress }), 'overpass')
+      ut.meta.flisFeil = flisFeil
+      return ut
+    } catch (o) {
+      // Feiler Overpass også, skal kalleren fortsatt få vite hvorfor flisene ikke svarte.
+      if (o && typeof o === 'object') o.flisFeil = flisFeil
+      throw o
+    }
   }
 }
 

@@ -34,7 +34,7 @@ import { serveFil } from './kartlager.js'
 // Bumpes ved hver verktøy-endring — røyktesten poller initialize til denne
 // versjonen svarer, så gamle edge-noder ikke gir falske røde (sett fase B).
 // (Ikke eksporter: workerd krever at entry-modulens eksporter er handlere.)
-const MCP_SERVER_VERSJON = '2.4.0'
+const MCP_SERVER_VERSJON = '2.4.1'
 
 const GEOCODE_UA = 'lende-mcp-remote/1.0 (turkart-generator)'
 const MAX_HALF_KM = 20

@@ -163,6 +163,12 @@ export function demResolutionForArea(utmBbox, maxCells = DEM_MAX_CELLS) {
   return 25
 }
 
+// 'fallback' lover N50-arket når OSM feiler, men et Overpass som HENGER feiler
+// ikke: fire forsøk à 60 s med backoff er over fire minutter, lenger enn noen
+// MCP-klient venter (røyktesten i deploy-mcp-worker.yml gir opp etter 180 s).
+// Fristen gjelder flisene og Overpass til sammen, og starter når hentingen gjør det.
+export const OSM_FRIST_FALLBACK_MS = 45000
+
 /**
  * Bygg et komplett turkart headless.
  *
@@ -193,6 +199,9 @@ export async function buildMapHeadless({
   // URL-en til flisene, f.eks. en lokal bake i CI.
   osmKilde = 'overpass',
   osmFlisBase,
+  // Samlet frist for flisene og Overpass. Standard bare i 'fallback': der er
+  // et OSM som henger det samme som et OSM som feiler. Se OSM_FRIST_FALLBACK_MS.
+  osmFristMs,
 }) {
   let effHalfKm = halfKm
   let bbox = bboxFromCenter(lat, lon, effHalfKm)
@@ -233,10 +242,18 @@ export async function buildMapHeadless({
 
   let n50ArealStatus = null
   let n50VannStatus = null
+  const osmFrist = osmFristMs ?? (osm === 'fallback' ? OSM_FRIST_FALLBACK_MS : null)
+  const osmSignal = osmFrist ? AbortSignal.timeout(osmFrist) : undefined
+  let osmFeil = null
+  let osmFlisFeil = null
   const [overpass, n50Water, dem, turruteRoutes, skiloyper, n50StiLinjer, n50Areal, n50Rivers, n50VegLinjer] = await Promise.all([
-    osm === 'av' ? Promise.resolve(null) : fetchOsm(bbox, { kilde: osmKilde, flisBase: osmFlisBase }).catch((e) => {
+    osm === 'av' ? Promise.resolve(null) : fetchOsm(bbox, { kilde: osmKilde, flisBase: osmFlisBase, signal: osmSignal }).catch((e) => {
       if (osm !== 'fallback') throw e
-      console.error(`[buildMapHeadless] OSM feilet (${e?.message ?? e}) — bygger N50-arket`)
+      osmFlisFeil = e?.flisFeil ?? null
+      osmFeil = osmSignal?.aborted
+        ? `OSM svarte ikke innen ${Math.round(osmFrist / 1000)} s`
+        : String(e?.message ?? e)
+      console.error(`[buildMapHeadless] OSM feilet (${osmFeil}) — bygger N50-arket`)
       return null
     }),
     fetchN50Water(bbox).catch(() => []),
@@ -347,7 +364,12 @@ export async function buildMapHeadless({
       ? { kilde: overpass.meta.kilde, osmTid: overpass.meta.osmTid ?? null, flisFeil: overpass.meta.flisFeil ?? null }
       : null,
   })
-  return { svg, counts, meta, dem, bbox, halfKm: effHalfKm, tetthet, utenOsm, osmKilde: overpass?.meta?.kilde ?? null }
+  return {
+    svg, counts, meta, dem, bbox, halfKm: effHalfKm, tetthet, utenOsm,
+    osmKilde: overpass?.meta?.kilde ?? null,
+    osmFlisFeil: overpass?.meta?.flisFeil ?? osmFlisFeil,
+    osmFeil,
+  }
 }
 
 /**

@@ -201,6 +201,12 @@ ferdig, og mosaikken tegnes på nytt ÉN gang når alle OSM-arkene har svart
 mellomtida, ellers ville kappingen blitt opphevet av et bakgrunnsbygg. Headless har
 `osm: 'krev' | 'fallback' | 'av'`; MCP-verktøyene bruker `fallback`, fasit og
 probene `krev` — de måler OSM-pipelinen og skal ikke få et N50-ark i stedet.
+**`fallback` har en FRIST (v10.0.1, `OSM_FRIST_FALLBACK_MS` = 45 s, flisene og
+Overpass til sammen).** Et Overpass som henger feiler ikke: fire forsøk à 60 s
+er over fire minutter, og «Deploy MCP-worker» var rød ni ganger på rad på det.
+MCP-Workeren når dessuten ikke flisene (et kall fra én workers.dev-Worker til en
+annen gir 404), så den er alltid på Overpass. `bygg_kart` svarer med
+`osm: { kilde, flisFeil, feil }`, og røyktesten skriver linja i loggen.
 
 **Kritisk sti er OSM + DEM + VANN, og bare det.** Sekundærkildene (Sjøkart,
 kulturminner, Turrutebasen, N50-sti, N50-areal) får et RESTBUDSJETT på 5 s målt
