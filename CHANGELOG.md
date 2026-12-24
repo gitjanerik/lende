@@ -1,3 +1,9 @@
+## 2026-12-24 — v10.1.4: Ingen strand heter «uten navn»
+
+En navnløs strand ved en elv får elvas navn: elveflata bærer sjelden navn selv, så navnet hentes fra senterlinja som går i den (innen 300 m). Har vannet ikke noe navn — en navnløs tjern, fjorden eller havet uten et sjønavn i nærheten — eller ligger stranda ikke ved noe vann i kartet, heter den det nærmeste stedsnavnet. «Strand uten navn» og «Strand ved sjøen» er borte fra søket.
+
+---
+
 ## 2026-12-24 — v10.1.3: Navnløse strender heter det vannet heter
 
 En strand uten eget navn står nå med navnet på innsjøen, tjernet eller fjorden den ligger ved, i stedet for «Strand uten navn» (ved sjø uten navn: «Strand ved sjøen»). Linja under viser hvor lang stranda er, målt som største avstand mellom to hjørner i flata, både i søkelista og i markerings-brikka på kartet. «Spør Lende» i markerings-brikka står på en egen linje under navnet, så navnet får hele bredden.
