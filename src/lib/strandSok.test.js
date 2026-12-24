@@ -75,3 +75,14 @@ describe('ringSenter', () => {
     expect(ringSenter(firkant(0, 0, 10))).toEqual({ x: 5, y: 5 })
   })
 })
+
+describe('strandLengde', () => {
+  it('er største avstand mellom to hjørner, og skrives i meter eller km', async () => {
+    const { strandLengde, lengdeTekst } = await import('./strandSok.js')
+    expect(strandLengde([[[0, 0], [120, 0], [120, 10], [0, 10]]])).toBeCloseTo(Math.hypot(120, 10))
+    expect(lengdeTekst(63.2)).toBe('63 m')
+    expect(lengdeTekst(124)).toBe('120 m')
+    expect(lengdeTekst(1440)).toBe('1,4 km')
+    expect(lengdeTekst(0)).toBeNull()
+  })
+})

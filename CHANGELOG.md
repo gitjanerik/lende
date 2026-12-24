@@ -1,3 +1,9 @@
+## 2026-12-24 — v10.1.3: Navnløse strender heter det vannet heter
+
+En strand uten eget navn står nå med navnet på innsjøen, tjernet eller fjorden den ligger ved, i stedet for «Strand uten navn» (ved sjø uten navn: «Strand ved sjøen»). Linja under viser hvor lang stranda er, målt som største avstand mellom to hjørner i flata, både i søkelista og i markerings-brikka på kartet. «Spør Lende» i markerings-brikka står på en egen linje under navnet, så navnet får hele bredden.
+
+---
+
 ## 2026-12-24 — v10.1.2: Søkeordet «strand»
 
 Søket i kartet har fått søkeordet «strand» (også «strender», «badeplass» og «badestrand»), som lister strendene i kartet. Hver rad viser navnet på vannet stranda ligger ved: innsjøen, tjernet eller elva innen 150 meter fra strandkanten, og ved sjøen nærmeste sjønavn, ellers «Sjøen». Har vannet en NVE-målestasjon som måler vanntemperatur (i vannet eller innen 500 meter fra strandlinja), står siste måling på raden, for eksempel «17,3 °C i vannet». En måling eldre enn to døgn vises ikke. Temperaturen hentes når søket åpnes, gjennom samme cache som målestasjons-laget, og virker uten at laget er slått på. Strender uten navn i OpenStreetMap står som «Strand uten navn». Søket på et strandnavn gir nå stranda som egen rad ved siden av stedet med samme navn. Tipset om søkeordet vises bare i kart som har en strand. Strendene i naboflisene er ikke med i lista; den dekker aktiv flis. Regningen bor i `lib/strandSok.js`, og stasjons-cachen er trukket ut i `lib/hydroMaaling.js`.

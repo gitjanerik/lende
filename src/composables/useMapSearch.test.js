@@ -828,15 +828,17 @@ describe('strand-søket', () => {
     expect(strender).toHaveLength(4)
     const vann = Object.fromEntries(strender.map(r => [`${r.name}@${Math.round(r.x)}`, r.vann]))
     expect(vann['Hvalstrand@1490']).toBe('Oslofjorden')
-    expect(vann['Strand uten navn@410']).toBe('Semsvannet')
+    // En navnløs strand heter det vannet heter, og gjentar det ikke under.
+    expect(vann['Semsvannet@410']).toBeNull()
     // Flata har ikke data-name; navnet er etiketten som står i den.
-    expect(vann['Strand uten navn@1208']).toBe('Lilletjern')
+    expect(vann['Lilletjern@1208']).toBeNull()
     expect(vann['Strand uten navn@710']).toBeNull()
+    expect(strender.find(r => r.name === 'Hvalstrand').lengde).toBe('63 m')
   })
 
   it('bare ferskvann bærer flata en målestasjon kan måles mot', () => {
     const strender = indeks().filter(r => r.kind === 'strand')
-    expect(strender.find(r => r.vann === 'Semsvannet').vannflate).toBeTruthy()
+    expect(strender.find(r => r.name === 'Semsvannet').vannflate).toBeTruthy()
     expect(strender.find(r => r.vann === 'Oslofjorden').vannflate).toBeNull()
   })
 
