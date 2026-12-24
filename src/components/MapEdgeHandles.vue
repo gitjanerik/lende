@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 
 // Kanthåndtak — de 8 vinklene på kartarkets kant som henter nye kartfliser
 // (v2.4.13, erstatter kompassrosene i kart-rommet; runde knapper til v5.25.5).
@@ -56,12 +56,33 @@ import { ref, onBeforeUnmount } from 'vue'
 const props = defineProps({
   handles: { type: Array, default: () => [] },   // { dir, name, count, x, y, knobDeg, lx, ly, dokket, hjorne }
   hovered: { type: String, default: null },
+  // Retningen autofliser står for tur til å bygge: pila pulserer og pilla
+  // står framme, så ventinga har et svar på skjermen.
+  auto: { type: String, default: null },
   // KARTETS tema, ikke app-chromets. Streken ligger oppå kart-SVG-en, og
   // turkart/print/padling er lyse kart også når app-chromet står mørkt — så
   // --color-ink ville gitt hvit strek på papir. Se MapView-kallstedet.
   isDark: { type: Boolean, default: false },
 })
 const emit = defineEmits(['preview', 'clear', 'commit'])
+
+// Pilla er midtstilt på håndtaket. Står håndtaket ved en sidekant, festes den
+// til kanten i stedet, ellers klippes teksten av overleggets `overflow-hidden`.
+const rot = ref(null)
+const PILLE_HALV = 110
+const PILLE_LUFT = 8
+function pilleX(h) {
+  const midt = h.x + h.lx
+  const w = rot.value?.clientWidth ?? 0
+  if (midt < PILLE_HALV) return `${PILLE_LUFT - h.x}px`
+  if (w && midt > w - PILLE_HALV) return `calc(-100% + ${w - PILLE_LUFT - h.x}px)`
+  return `calc(-50% + ${h.lx}px)`
+}
+
+const autoTekst = computed(() => {
+  const h = props.auto && props.handles.find((x) => x.dir === props.auto)
+  return h ? `Kartet utvides snart mot ${h.name}` : ''
+})
 
 // Trykk-og-hold på touch: hold for å se navn og kostnad, slipp for å hente. Et
 // rent tapp går rett til commit (holdet rekker ikke å fyre). pointerenter er
@@ -111,10 +132,12 @@ function onClick(h, ev) {
 </script>
 
 <template>
-  <div class="absolute inset-0 z-[7] pointer-events-none overflow-hidden">
+  <div ref="rot" class="absolute inset-0 z-[7] pointer-events-none overflow-hidden">
     <button v-for="h in props.handles" :key="h.dir" type="button"
             class="edge-handle pointer-events-auto"
-            :class="{ 'is-on': props.hovered === h.dir, 'is-dokket': h.dokket, 'er-morkt': props.isDark }"
+            :class="{ 'is-on': props.hovered === h.dir, 'is-auto': props.auto === h.dir,
+                      'is-dokket': h.dokket, 'er-morkt': props.isDark }"
+            :data-auto="props.auto === h.dir ? '' : null"
             :style="{ left: h.x + 'px', top: h.y + 'px' }"
             :aria-label="`Hent kartfliser mot ${h.name}`"
             @pointerenter="onEnter(h, $event)"
@@ -146,10 +169,12 @@ function onClick(h, ev) {
         </svg>
       </span>
       <span class="edge-label"
-            :style="{ transform: `translate(calc(-50% + ${h.lx}px), calc(-50% + ${h.ly}px))` }">
+            :style="{ transform: `translate(${pilleX(h)}, calc(-50% + ${h.ly}px))` }">
         {{ h.name }}<span class="edge-count"> +{{ h.count }}</span>
+        <span v-if="props.auto === h.dir && props.hovered !== h.dir" class="edge-auto"> utvides snart</span>
       </span>
     </button>
+    <p class="sr-only" role="status">{{ autoTekst }}</p>
   </div>
 </template>
 
@@ -239,11 +264,19 @@ function onClick(h, ev) {
   opacity: 0;
   transition: opacity 0.18s;
 }
-.edge-handle.is-on .edge-label { opacity: 1; }
+.edge-handle.is-on .edge-label,
+.edge-handle.is-auto .edge-label { opacity: 1; }
+.edge-auto { color: var(--color-ink-2); }
+.edge-handle.is-auto:not(.is-on) .edge-tri { animation: pil-puls 1s ease-in-out infinite; }
+@keyframes pil-puls {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  50%      { transform: translateY(-4px); opacity: 0.55; }
+}
 .edge-count { color: var(--pil-farge); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   .edge-knob, .edge-tri path { transition: none; }
   .edge-handle.is-dokket { animation: none; }
+  .edge-handle.is-auto:not(.is-on) .edge-tri { animation: none; }
 }
 </style>

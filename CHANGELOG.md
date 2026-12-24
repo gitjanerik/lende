@@ -1,3 +1,9 @@
+## 2026-12-23 — v10.1.1: Pila viser at kartet er i ferd med å utvides
+
+Med «Utvid kartet av seg selv» på gikk det flere sekunder fra kartet lå i ro til bygget startet, uten at noe på skjermen sa at det var på vei. Nå viser pila i retningen som står for tur seg fram så snart kartet har ligget i ro halvannet sekund: den pulserer utover, og pilla står framme med retning, antall fliser og «utvides snart». Varselet står mens dataene lastes ned og til bygget starter, og går bort i det kartet flyttes. Et trykk på pila bygger med en gang, som før. Pilla festes til skjermkanten når pila står helt i siden, så teksten ikke klippes — det gjelder også når man holder på en pil. Med redusert bevegelse står pilla uten puls, og skjermlesere får beskjeden som en statuslinje.
+
+---
+
 ## 2026-12-23 — v10.1.0: Autofliser — kartet kan utvide seg selv
 
 Ny preferanse, «Utvid kartet av seg selv», av som standard. Med den på bygges flisene utenfor en arkkant uten et trykk: står en kant i bildet (ikke i oversikt), er OSM og høydedata for flisene alt varmet, og kartet har ligget i ro 2,5 sekunder til, bygges det pila i den retningen ville bygd. Regelen bor i `lib/autoBygg.js` og bygget er `extendMap` med `auto`: samme fliser og samme port som pila, men ingen panorering, og meldingen er «La til N utsnitt mot øst». Den bygger hele raden eller kolonnen, så arket holder seg firkantet; en rad på over fire fliser står til pila.

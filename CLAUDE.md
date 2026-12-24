@@ -3307,6 +3307,10 @@ er lette å «rydde» bort:
 4. **X-en på bygge-chipen stopper autobygget for økta** (`autoPause`).
 5. **`autoBygd` står ikke i bokføringen** (`leggTilVentende`): en flis «Fyll
    hullene» bygger etter et avbrudd er bestilt og skal ikke ryddes.
+**Pila varsler (v10.1.1, `autoVarsel` → `auto`-propen på `MapEdgeHandles`).**
+Varselet settes når varmingen starter og spør ikke om flisene er varmet
+(`autoRetning(ALT_VARMET)`): nedlastingen er en del av ventinga. Det nulles av
+hver bevegelse, i `planleggNaboVarming`.
 Mens et autobygg går er `buildingOnTheFly` sann, så pilene er skjult som under
 et pil-bygg. Feltmålingen teller ikke autobygg som «bygd».
 
