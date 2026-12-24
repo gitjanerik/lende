@@ -8,6 +8,38 @@ export const NS = 'http://www.w3.org/2000/svg'
 // cellen sin, som i hovedappens mosaikk.
 const BLO_M = 0.5
 
+// Et lag som bare bærer tekst: hvert blad er en tekst, eller en gruppe med en.
+function bareTekst(beh) {
+  let antall = 0
+  const ga = (b) => {
+    for (const e of b.barn) {
+      if (e.fast) { if (!ga(e)) return false; continue }
+      if (e.el.localName !== 'text' && !e.el.querySelector?.('text')) return false
+      antall++
+    }
+    return true
+  }
+  return ga(beh) && antall > 0
+}
+
+/**
+ * Løfter navne-lagene ut av flisa til en egen, uklippet <svg> på samme plass.
+ * Flisa klipper alt i kanten, og kartflata legger navnelaget over ALLE flisene,
+ * så et navn som stikker ut over kanten står helt, oppå naboflisa.
+ */
+function loftNavn(flis) {
+  const rot = flis.rot
+  const navnRot = rot.ownerDocument.createElementNS(NS, 'svg')
+  navnRot.setAttribute('data-navnelag', '')
+  navnRot.setAttribute('style', 'overflow:visible')
+  for (const beh of flis.rotBeholder.barn) {
+    if (!beh.fast || beh.el.hasAttribute('data-iso') || !bareTekst(beh)) continue
+    beh.loftet = true
+    navnRot.append(beh.el)
+  }
+  return navnRot
+}
+
 /**
  * Gjør en lagret kart-SVG til en flis: rota blir en nestet <svg> på sin plass i
  * arkets meter, tømt for blader og indeksert. `kilde` er teksten eller en
@@ -42,6 +74,10 @@ export function byggFlis(kilde, { id, dx = 0, dy = 0 }) {
   rot.setAttribute('height', hoydeM + 2 * BLO_M)
   rot.setAttribute('viewBox', `${-BLO_M} ${-BLO_M} ${breddeM + 2 * BLO_M} ${hoydeM + 2 * BLO_M}`)
   rot.setAttribute('preserveAspectRatio', 'none')
+  const navnRot = loftNavn(flis)
+  for (const n of ['class', 'x', 'y', 'width', 'height', 'viewBox', 'preserveAspectRatio']) {
+    navnRot.setAttribute(n, rot.getAttribute(n))
+  }
   const bunn = flis.beholdere.find((b) => b.el.getAttribute('id') === 'bakgrunn')?.barn[0]?.el
   if (bunn?.localName === 'rect') {
     bunn.setAttribute('x', -BLO_M)
@@ -49,7 +85,7 @@ export function byggFlis(kilde, { id, dx = 0, dy = 0 }) {
     bunn.setAttribute('width', breddeM + 2 * BLO_M)
     bunn.setAttribute('height', hoydeM + 2 * BLO_M)
   }
-  return { ...flis, meta, breddeM, hoydeM, detaljLag }
+  return { ...flis, navnRot, meta, breddeM, hoydeM, detaljLag }
 }
 
 function regler(css) {

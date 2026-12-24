@@ -2061,7 +2061,7 @@ watch(storedDem, (dem) => {
 const {
   buildingOnTheFly, buildingProgress, byggerFlisRetning, avbrytUtvidelse, autoMapToast, currentMapIsAuto,
   extendZonesVisible, mosaicGapCount,
-  edgeHandles, hoveredDir, previewExtend, clearExtendPreview, avslorHandtak,
+  edgeHandles, hoveredDir, autoVarsel, previewExtend, clearExtendPreview, avslorHandtak,
   showAutoMapToast,
   visibleCenterSvg, clientToSvg, svgToClient, scheduleActivatableCheck,
   extendMap,
@@ -3903,6 +3903,7 @@ onUnmounted(() => {
                       :handles="edgeHandles"
                       :is-dark="isDark"
                       :hovered="hoveredDir"
+                      :auto="autoVarsel"
                       @preview="previewExtend"
                       @clear="clearExtendPreview"
                       @commit="extendMap" />

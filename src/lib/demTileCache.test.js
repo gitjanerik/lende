@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   snapUtmBboxToGrid, tilesCovering, boundingBoxOfTiles,
-  copyGridInto, assembleDem, sliceIntoTiles, fetchDEMWithCache, TILE_M,
+  copyGridInto, assembleDem, sliceIntoTiles, fetchDEMWithCache, skjaerMedKant, TILE_M,
 } from './demTileCache.js'
 
 // fetchDEM mockes som ren syntetisk fallback (ingen nett i test) — brukes av
@@ -143,5 +143,20 @@ describe('fetchDEMWithCache — syntetisk fallback', () => {
       expect(dem?.source).toMatch(/^synthetic/)
       expect(dem?.cols).toBe(100)
     } finally { warn.mockRestore() }
+  })
+})
+
+describe('skjaerMedKant', () => {
+  it('skjærer én celle av hver kant og legger dem ved', () => {
+    // 4 × 3, verdien er 10 · rad + kolonne
+    const data = Float32Array.from({ length: 12 }, (_, i) => 10 * Math.floor(i / 4) + (i % 4))
+    const dem = skjaerMedKant({ data, cols: 4, rows: 3, noData: -9999, source: 'flis-cache' })
+    expect([dem.cols, dem.rows]).toEqual([2, 1])
+    expect([...dem.data]).toEqual([11, 12])
+    expect([...dem.kant.n]).toEqual([0, 1, 2, 3])
+    expect([...dem.kant.s]).toEqual([20, 21, 22, 23])
+    expect([...dem.kant.v]).toEqual([10])
+    expect([...dem.kant.o]).toEqual([13])
+    expect(dem.source).toBe('flis-cache')
   })
 })

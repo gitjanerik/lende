@@ -437,13 +437,14 @@ export class VirtuellArk {
       liste.sort((a, b) => b.rekke - a.rekke)
       const barn = beh.barn
       // `foran` og `hale` er noder kartflata selv har satt inn (relieffet):
-      // rett foran en gruppe, eller sist i den.
+      // rett foran en gruppe, eller sist i den. Et `loftet` lag står ikke i
+      // flisa (navnelaget, se flis.js) og kan ikke være anker.
       let p = barn.length - 1
       let neste = beh.hale ?? null
       for (const b of liste) {
         for (; p > b.rekke; p--) {
           const e = barn[p]
-          if (e.fast) neste = e.foran ?? e.el
+          if (e.fast) { if (!e.loftet) neste = e.foran ?? e.el }
           else if (e.montert) neste = e.el
         }
         beh.el.insertBefore(b.el, neste)

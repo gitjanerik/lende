@@ -1,3 +1,13 @@
+## 2026-12-24 — v10.1.1: Varsel før kartet utvides, og skjøtene mellom fliser
+
+Med «Utvid kartet av seg selv» på gikk det flere sekunder fra kartet lå i ro til bygget startet, uten at noe på skjermen sa at det var på vei. Nå viser pila i retningen som står for tur seg fram så snart kartet har ligget i ro halvannet sekund: den pulserer utover, og pilla står framme med retning, antall fliser og «utvides snart». Varselet står mens dataene lastes ned og til bygget starter, og går bort i det kartet flyttes. Et trykk på pila bygger med en gang, som før. Pilla festes til skjermkanten når pila står helt i siden, så teksten ikke klippes — det gjelder også når man holder på en pil. Med redusert bevegelse står pilla uten puls, og skjermlesere får beskjeden som en statuslinje.
+
+To feil i skjøten mellom fliser er rettet. Høydekurvene sluttet 10–30 meter fra flis-kanten på hver side, fordi kurvene ble regnet av flisas egne celler og kanten klippet bort. Høydedata hentes nå med én celle ekstra rundt utsnittet (`fetchDEMMedKant`, lagt ved DEM-et som `kant`), kurvene regnes over kanten og klippes mot utsnittet (`klippLinje`). To nabofliser bruker dermed de samme cellene i skjøten, og kurvene ender i samme punkt. Det gjelder fliser bygd fra og med denne versjonen: en eldre flis må bygges på nytt for å møte naboen. Ligger den ene flisa ved kysten, har den finere høydedata (5/10 m mot 20 m), og da møtes kurvene bare omtrent (målt til 9 m i median).
+
+Stedsnavn ble klippet i flis-kanten, fordi hver flis er en nestet SVG som klipper alt den inneholder. Lagene som bare bærer tekst løftes nå ut i et eget, uklippet navnelag per flis (`svg[data-navnelag]`, `loftNavn` i `flis.js`), og navnelagene står etter alle flisene. Et navn som stikker ut over kanten står helt, oppå naboflisa. Dette gjelder alle kart, også lagrede. Eksporten legger navnene tilbake i flisa, så fila er som før.
+
+---
+
 ## 2026-12-23 — v10.1.0: Autofliser — kartet kan utvide seg selv
 
 Ny preferanse, «Utvid kartet av seg selv», av som standard. Med den på bygges flisene utenfor en arkkant uten et trykk: står en kant i bildet (ikke i oversikt), er OSM og høydedata for flisene alt varmet, og kartet har ligget i ro 2,5 sekunder til, bygges det pila i den retningen ville bygd. Regelen bor i `lib/autoBygg.js` og bygget er `extendMap` med `auto`: samme fliser og samme port som pila, men ingen panorering, og meldingen er «La til N utsnitt mot øst». Den bygger hele raden eller kolonnen, så arket holder seg firkantet; en rad på over fire fliser står til pila.

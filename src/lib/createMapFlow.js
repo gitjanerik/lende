@@ -38,7 +38,7 @@ export { filterOsmWaterElements }
 import { fillDemVoidsFromTerrarium } from './terrariumDem.js'
 import { utm32ToWgs84, utm32BboxFromWgs84 } from './utm.js'
 import { saveMap, loadMap, generateMapId } from './mapStorage.js'
-import { snapUtmBboxToGrid, fetchDEMWithCache } from './demTileCache.js'
+import { snapUtmBboxToGrid, fetchDEMMedKant } from './demTileCache.js'
 import { logPerf } from './perfLog.js'
 import { cacheGet, cacheSet, TTL, kulturminneBboxKey } from './protectedAreaCache.js'
 import { probeDensityCached } from './densityProbe.js'
@@ -256,7 +256,7 @@ export async function forhaandshentKartdata({ center, halfKm, aspect, utmBbox: g
   }
   const [osm, dem] = await Promise.allSettled([
     varmOsm(bbox, { signal }),
-    fetchDEMWithCache(utmBbox, { resolutionM, signal, rejectSynthetic: true }),
+    fetchDEMMedKant(utmBbox, { resolutionM, signal, rejectSynthetic: true }),
   ])
   return {
     osm: osm.status === 'fulfilled' && osm.value === true,
@@ -464,7 +464,7 @@ export async function buildMapFromCenter({
 
   // DEM-henting via flis-cache: gjenbruker overlappende fliser mellom kart, og
   // degraderer til én full fetch ved enhver feil (se demTileCache).
-  const fetchDemFor = (res) => fetchDEMWithCache(utmBbox, { resolutionM: res, signal })
+  const fetchDemFor = (res) => fetchDEMMedKant(utmBbox, { resolutionM: res, signal })
 
   // Vann-strategi:
   //   - SJØ: DEM (Kartverket NHM_DTM_25832). 0 m elevasjon = sjø.

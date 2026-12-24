@@ -108,8 +108,10 @@ export function apneKartflate({
   let avbrytRelieff = () => {}
 
   function settTrinnKlasser(flis) {
-    flis.rot.classList.toggle('zoomed-in', trinn >= TRINN.mellom)
-    flis.rot.classList.toggle('zoom-near', trinn === TRINN.naer)
+    for (const el of [flis.rot, flis.navnRot]) {
+      el?.classList.toggle('zoomed-in', trinn >= TRINN.mellom)
+      el?.classList.toggle('zoom-near', trinn === TRINN.naer)
+    }
   }
 
   function settAlleTrinnKlasser() {
@@ -120,7 +122,9 @@ export function apneKartflate({
   function taInn(flis) {
     stil.taInn(flis)
     settTrinnKlasser(flis)
-    svg.insertBefore(flis.rot, overleggRot)
+    // Navnelagene står samlet etter alle flisene, så de males over dem.
+    svg.insertBefore(flis.rot, fliser[0]?.navnRot ?? overleggRot)
+    svg.insertBefore(flis.navnRot, overleggRot)
     ark.leggTil(flis)
     fliser.push(flis)
   }
@@ -537,6 +541,7 @@ export function apneKartflate({
     leggTilFlis(svgTekst, { id: flisId, dx, dy, dem: flisDem = null }) {
       const flis = byggFlis(svgTekst, { id: flisId, dx, dy })
       flis.rot.setAttribute('data-nabo', '')
+      flis.navnRot.setAttribute('data-nabo', '')
       taInn(flis)
       if (flisDem) relieff.settDem(flis, flisDem)
       nyttArk()
@@ -562,6 +567,7 @@ export function apneKartflate({
       stil.byttForste(ny, fliser.slice(1))
       settTrinnKlasser(ny)
       gammel.rot.replaceWith(ny.rot)
+      gammel.navnRot.replaceWith(ny.navnRot)
       ark.leggTil(ny)
       if (nyDem) relieff.settDem(ny, nyDem)
       skrivTrinn()
@@ -626,6 +632,7 @@ export function apneKartflate({
       ark.fjern(flisId)
       relieff.fjern(flisId)
       flis.rot.remove()
+      flis.navnRot.remove()
       nyttArk()
       return true
     },

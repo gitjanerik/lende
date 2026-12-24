@@ -42,6 +42,7 @@ vi.mock('./demFetcher.js', () => ({
 vi.mock('./demTileCache.js', async (importOriginal) => ({
   ...(await importOriginal()),
   fetchDEMWithCache: vi.fn(async () => makeMockDem()),
+  fetchDEMMedKant: vi.fn(async () => makeMockDem()),
 }))
 vi.mock('./terrariumDem.js', () => ({
   fillDemVoidsFromTerrarium: vi.fn(async (dem) => ({ dem, filled: false, replaced: 0 })),

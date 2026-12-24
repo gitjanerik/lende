@@ -256,6 +256,48 @@ export async function fetchDEMWithCache(snappedUtmBbox, opts = {}) {
 
 const demUnderveis = new Map()
 
+/**
+ * Skjærer én celle av hver kant på et DEM og legger de avskårne cellene ved som
+ * `kant` ({ n, s, v, o }; n og s har hjørnene med). Høydekurvene regnes da
+ * over flis-skjøten med de samme cellene som naboflisa bruker, så kurvene møtes.
+ */
+export function skjaerMedKant(pad) {
+  const cols = pad.cols - 2, rows = pad.rows - 2
+  if (cols < 1 || rows < 1) return null
+  const data = new Float32Array(cols * rows)
+  for (let r = 0; r < rows; r++) {
+    const fra = (r + 1) * pad.cols + 1
+    data.set(pad.data.subarray(fra, fra + cols), r * cols)
+  }
+  const v = new Float32Array(rows), o = new Float32Array(rows)
+  for (let r = 0; r < rows; r++) {
+    v[r] = pad.data[(r + 1) * pad.cols]
+    o[r] = pad.data[(r + 2) * pad.cols - 1]
+  }
+  const kant = {
+    n: pad.data.slice(0, pad.cols),
+    s: pad.data.slice((pad.rows - 1) * pad.cols, pad.rows * pad.cols),
+    v, o,
+  }
+  return { ...pad, data, cols, rows, kant }
+}
+
+/**
+ * Som `fetchDEMWithCache`, men henter én celle ekstra rundt utsnittet og gir
+ * den tilbake som `kant`. Kan ikke kanten hentes, er svaret DEM-et uten.
+ */
+export async function fetchDEMMedKant(snappedUtmBbox, opts = {}) {
+  const res = opts.resolutionM
+  const b = snappedUtmBbox
+  const pad = await fetchDEMWithCache({ minE: b.minE - res, minN: b.minN - res, maxE: b.maxE + res, maxN: b.maxN + res }, opts)
+  if (!pad) return pad
+  const cols = Math.round((b.maxE - b.minE) / res), rows = Math.round((b.maxN - b.minN) / res)
+  if (pad.cols !== cols + 2 || pad.rows !== rows + 2) return fetchDEMWithCache(b, opts)
+  const dem = skjaerMedKant(pad)
+  if (dem.source?.startsWith('synthetic')) delete dem.kant
+  return dem
+}
+
 async function hentDemMedCache(snappedUtmBbox, { resolutionM, signal, rejectSynthetic = false } = {}) {
   const res = resolutionM
   try {

@@ -544,6 +544,7 @@ export function useMapExtend({
   function planleggNaboVarming() {
     if (varmTimer) clearTimeout(varmTimer)
     if (autoTimer) { clearTimeout(autoTimer); autoTimer = null }
+    autoVarsel.value = null
     varmTimer = setTimeout(() => { varmTimer = null; varmNaboer() }, VARM_VENT_MS)
   }
   function varmNaboer() {
@@ -555,6 +556,7 @@ export function useMapExtend({
       hover: hoveredDir.value,
       oversikt: serHeleArket(),
     })
+    if (!hoveredDir.value) autoVarsel.value = autoRetning(ALT_VARMET)
     const m = meta.value
     const kandidater = []
     for (const dir of retninger) {
@@ -594,10 +596,12 @@ export function useMapExtend({
     if (autoTimer) clearTimeout(autoTimer)
     autoTimer = setTimeout(() => { autoTimer = null; provAutoBygg() }, AUTO_VENT_MS)
   }
-  function provAutoBygg() {
-    if (isGesturing?.value || !extendZonesVisible.value || !meta.value || hoveredDir.value) return
-    if (typeof navigator !== 'undefined' &&
-        (navigator.onLine === false || navigator.connection?.saveData)) return
+  // Retningen som står for tur, vist på pila fra kartet har ligget i ro til
+  // bygget starter. Varselet spør ikke om flisene er varmet: nedlastingen er
+  // en del av ventinga.
+  const autoVarsel = ref(null)
+  const ALT_VARMET = { has: () => true }
+  function autoRetning(varmetSett) {
     const m = meta.value
     const kandidater = velgVarmeRetninger({
       naere: edgeHandles.value.filter(h => !h.dokket).map(h => h.dir),
@@ -612,9 +616,16 @@ export function useMapExtend({
         plass: plassIArket({ arkFliser: arkFlisAntall.value, nye: nokler.length, max: maxTiles.value }).ok,
       }
     })
-    const dir = velgAutoBygg({
-      pa: autoflisPa.value, pause: autoPause, rort: autoRort, kandidater, varmet, bygdIOkta: autoBygdIOkta,
+    return velgAutoBygg({
+      pa: autoflisPa.value, pause: autoPause, rort: autoRort, kandidater, varmet: varmetSett, bygdIOkta: autoBygdIOkta,
     })
+  }
+  function provAutoBygg() {
+    if (isGesturing?.value || !extendZonesVisible.value || !meta.value || hoveredDir.value) return
+    if (typeof navigator !== 'undefined' &&
+        (navigator.onLine === false || navigator.connection?.saveData)) return
+    const dir = autoRetning(varmet)
+    autoVarsel.value = dir
     if (dir) extendMap(dir, { auto: true })
   }
   onMounted(() => {
@@ -1340,7 +1351,7 @@ export function useMapExtend({
   return {
     buildingOnTheFly, buildingProgress, byggerFlisRetning, avbrytUtvidelse, autoMapToast, currentMapIsAuto,
     drawerCoversCanvas, extendZonesVisible, activatableTile, mosaicGapCount,
-    edgeHandles, hoveredDir, previewExtend, clearExtendPreview, avslorHandtak,
+    edgeHandles, hoveredDir, autoVarsel, previewExtend, clearExtendPreview, avslorHandtak,
     showAutoMapToast,
     visibleCenterSvg, clientToSvg, svgToClient, scheduleActivatableCheck, autoMapModeBusy,
     autoMapBuildOpts, promoteTile, extendMap,

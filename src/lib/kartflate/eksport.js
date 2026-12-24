@@ -10,7 +10,15 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
  * de delte <defs> en nabo trenger for å stå alene.
  */
 export function pakkUtArk(klon) {
-  const fliser = [...klon.children].filter((c) => c.localName === 'svg')
+  const plass = (el) => `${el.getAttribute('x')}|${el.getAttribute('y')}`
+  const alle = [...klon.children].filter((c) => c.localName === 'svg')
+  const fliser = alle.filter((c) => !c.hasAttribute('data-navnelag'))
+  // Navnelagene står løftet ut over flisene (flis.js). Fila har dem i flisa.
+  for (const navn of alle) {
+    if (!navn.hasAttribute('data-navnelag')) continue
+    fliser.find((f) => plass(f) === plass(navn))?.append(...navn.childNodes)
+    navn.remove()
+  }
   const aktiv = fliser.find((f) => !f.hasAttribute('data-nabo'))
   const naboer = fliser.filter((f) => f !== aktiv)
   for (const n of naboer) n.remove()

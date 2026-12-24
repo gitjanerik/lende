@@ -62,4 +62,24 @@ describe('pakkUtArk', () => {
     const bunn = svg.querySelector('#bakgrunn rect')
     expect([bunn.getAttribute('x'), bunn.getAttribute('width'), bunn.getAttribute('height')]).toEqual([null, '4000', '3000'])
   })
+
+  it('legger navnelagene tilbake i flisa de hører til', () => {
+    const svg = rot()
+    const lag = (x, nabo) => {
+      const n = svg.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      n.setAttribute('data-navnelag', '')
+      if (nabo) n.setAttribute('data-nabo', '')
+      n.setAttribute('x', x)
+      n.setAttribute('y', '-0.5')
+      n.innerHTML = `<g data-layer="navn"><text>${nabo ? 'Nabo' : 'Aktiv'}</text></g>`
+      svg.insertBefore(n, svg.querySelector('#user-layer'))
+    }
+    lag('-0.5', false)
+    lag('3999.5', true)
+    const { naboer } = pakkUtArk(svg)
+    expect(svg.querySelector('[data-navnelag]')).toBeNull()
+    expect([...svg.children].find((c) => c.getAttribute('data-layer') === 'navn')?.textContent).toBe('Aktiv')
+    expect(naboer).toHaveLength(1)
+    expect(naboer[0].querySelector('[data-layer="navn"]').textContent).toBe('Nabo')
+  })
 })
