@@ -748,6 +748,7 @@ export function buildSearchIndex(svgEl) {
 
 const MAX_STRENDER_UTEN_NAVN = 60
 const SJONAVN_MAKS_M = 3000
+const ELVENAVN_MAKS_M = 300
 const FERSK_ISO = ['301', '302']
 const SALT_ISO = ['303', '307']
 const ELV_ISO = ['304', '305']
@@ -802,7 +803,26 @@ function indekserStrender(svgEl, out) {
       const d = Math.hypot(r.x - punkt.x, r.y - punkt.y)
       if (d < bestD) { bestD = d; best = r }
     }
-    return best?.name ?? (flate.salt ? 'Sjøen' : null)
+    if (best) return best.name
+    if (flate.salt) return null
+    // En elveflate bærer sjelden navn; det gjør senterlinja som går i den.
+    let elv = null, elvD = ELVENAVN_MAKS_M
+    for (const f of vannflater) {
+      if (!f.linje || !f.navn) continue
+      const d = avstandTilFlate(f, punkt.x, punkt.y)
+      if (d < elvD) { elvD = d; elv = f }
+    }
+    return elv?.navn ?? null
+  }
+
+  const steder = out.filter(r => r.kind === 'stedsnavn')
+  const naermesteSted = (punkt) => {
+    let best = null, bestD = Infinity
+    for (const r of steder) {
+      const d = Math.hypot(r.x - punkt.x, r.y - punkt.y)
+      if (d < bestD) { bestD = d; best = r }
+    }
+    return best?.name ?? null
   }
 
   let utenNavn = 0
@@ -812,12 +832,11 @@ function indekserStrender(svgEl, out) {
     if (!pos) continue
     const flate = finnStrandVann(s.ringer, vannflater)
     const vann = flate ? navnFor(flate, pos) : null
-    // En navnløs strand bærer vannets navn; da gjentas det ikke på linja under.
-    const vannSomNavn = !s.navn && vann && vann !== 'Sjøen'
-    const navn = s.navn ?? (vannSomNavn ? vann : flate?.salt ? 'Strand ved sjøen' : 'Strand uten navn')
+    // En navnløs strand heter det vannet heter, ellers det nærmeste stedet.
+    const navn = s.navn ?? vann ?? naermesteSted(pos) ?? 'Strand'
     pushRaw(out, navn, 'strand', pos, s.el, {
       categories: ['strand'],
-      vann: vannSomNavn || (!s.navn && flate?.salt) ? null : vann,
+      vann: s.navn ? vann ?? (flate?.salt ? 'Sjøen' : null) : null,
       vannflate: flate && !flate.salt ? flate : null,
     })
     out[out.length - 1].lengde = lengdeTekst(strandLengde(s.ringer))

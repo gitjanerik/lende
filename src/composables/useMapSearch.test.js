@@ -805,15 +805,18 @@ describe('strand-søket', () => {
       <g data-iso="301">
         <path data-name="Semsvannet" d="M0,0 L400,0 L400,400 L0,400 Z"/>
         <path d="M1000,1000 L1200,1000 L1200,1200 L1000,1200 Z"/>
+        <path d="M100,1500 L140,1500 L140,1900 L100,1900 Z"/>
       </g>
+      <g data-iso="304"><path data-name="Storelva" d="M120,1400 L120,2000"/></g>
       <g data-iso="303" data-src="dem-sea">
         <path d="M1500,0 L2000,0 L2000,2000 L1500,2000 Z"/>
       </g>
       <g data-iso="556">
         <path data-name="Hvalstrand" d="M1480,500 L1500,500 L1500,560 L1480,560 Z"/>
-        <path d="M400,100 L420,100 L420,140 L400,140 Z M1200,1100 L1215,1100 L1215,1130 L1200,1130 Z M700,1700 L720,1700 L720,1730 L700,1730 Z"/>
+        <path d="M400,100 L420,100 L420,140 L400,140 Z M1200,1100 L1215,1100 L1215,1130 L1200,1130 Z M700,1700 L720,1700 L720,1730 L700,1730 Z M140,1600 L150,1600 L150,1640 L140,1640 Z"/>
       </g>
       <text data-label="stedsnavn" x="1400" y="520">Hvalstrand</text>
+      <text data-label="stedsnavn" x="760" y="1750">Sandvika</text>
       <text data-label="vann-navn" x="1100" y="1100">Lilletjern</text>
       <g data-layer="sjo-navn"><text data-label="vann-navn" x="1700" y="600">Oslofjorden</text></g>
     </svg>`
@@ -825,14 +828,18 @@ describe('strand-søket', () => {
   it('«strand» lister navngitte og navnløse strender med vannet de ligger ved', () => {
     const treff = filterIndex(indeks(), 'strand')
     const strender = treff.filter(r => r.kind === 'strand')
-    expect(strender).toHaveLength(4)
+    expect(strender).toHaveLength(5)
     const vann = Object.fromEntries(strender.map(r => [`${r.name}@${Math.round(r.x)}`, r.vann]))
     expect(vann['Hvalstrand@1490']).toBe('Oslofjorden')
     // En navnløs strand heter det vannet heter, og gjentar det ikke under.
     expect(vann['Semsvannet@410']).toBeNull()
     // Flata har ikke data-name; navnet er etiketten som står i den.
     expect(vann['Lilletjern@1208']).toBeNull()
-    expect(vann['Strand uten navn@710']).toBeNull()
+    // Elveflata har ikke navn; senterlinja i den har.
+    expect(vann['Storelva@145']).toBeNull()
+    // Uten vann i nærheten: nærmeste sted.
+    expect(vann['Sandvika@710']).toBeNull()
+    expect(strender.some(r => /uten navn/.test(r.name))).toBe(false)
     expect(strender.find(r => r.name === 'Hvalstrand').lengde).toBe('63 m')
   })
 
@@ -845,7 +852,7 @@ describe('strand-søket', () => {
   it('stranda står ved siden av stedet med samme navn, og «badeplass» er samme liste', () => {
     const navn = filterIndex(indeks(), 'hvalstrand')
     expect(navn.map(r => r.kind).sort()).toEqual(['stedsnavn', 'strand'])
-    expect(filterIndex(indeks(), 'badeplass').filter(r => r.kind === 'strand')).toHaveLength(4)
+    expect(filterIndex(indeks(), 'badeplass').filter(r => r.kind === 'strand')).toHaveLength(5)
   })
 
   it('tipset tilbys bare når kartet har en strand', () => {
