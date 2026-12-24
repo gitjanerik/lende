@@ -1,3 +1,9 @@
+## 2026-12-24 — v10.1.5: Stranda heter bukta den ligger i
+
+En navnløs strand ved sjøen får navnet på bukta, pollen, vika, kilen eller vågen den ligger i (innen 600 m), foran både nærmeste sjønavn og nærmeste sted på land. Sjønavn-laget bærer også nes, grunner og skjær, og kartet skiller dem ikke fra bukter, så det er navnet som avgjør. Ved en innsjø eller elv går vannets eget navn fortsatt først; bukta brukes der vannet er navnløst.
+
+---
+
 ## 2026-12-24 — v10.1.4: Ingen strand heter «uten navn»
 
 En navnløs strand ved en elv får elvas navn: elveflata bærer sjelden navn selv, så navnet hentes fra senterlinja som går i den (innen 300 m). Har vannet ikke noe navn — en navnløs tjern, fjorden eller havet uten et sjønavn i nærheten — eller ligger stranda ikke ved noe vann i kartet, heter den det nærmeste stedsnavnet. «Strand uten navn» og «Strand ved sjøen» er borte fra søket.

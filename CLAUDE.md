@@ -3036,7 +3036,8 @@ regningen er `lib/strandSok.js` (ren). To ting er lette å «rydde» bort:
 1. **Strendene har `kind: 'strand'` og dedupes for seg** (`strand:<navn>`), så
    en strand står ved siden av stedet med samme navn. Pass 2 hopper over 556.
    En navnløs strand bærer VANNETS navn (v10.1.3; elvas navn fra senterlinja, og
-   ellers nærmeste stedsnavn, v10.1.4) og dedupes på id; `vann` er
+   ellers nærmeste stedsnavn, v10.1.4; ved sjøen går bukta/pollen foran, valgt på
+   NAVNET med `BUKT_RE`, v10.1.5) og dedupes på id; `vann` er
    da null, så navnet ikke gjentas. `lengde` er største avstand mellom to hjørner.
 2. **Temperaturen legges på radene i `useKartSok`** (`strandTemp`), ikke i
    indeksen, og bare ferskvann bærer `vannflate`. Stasjonslista og målingene
