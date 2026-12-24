@@ -1,3 +1,9 @@
+## 2026-12-24 — v10.1.6: Tellere og ledetekster tåler stor tekst
+
+Tellerne i «Mine kart» (stier, stedsmerker, stjerner) har en minstebredde og krymper ikke lenger, så en teller blir aldri klippet. Får ikke tellerne og de tre knappene (last ned, nytt navn, slett) plass på samme linje ved stor tekststørrelse, går knappene samlet ned på en egen linje. I punkt-arket står ledeteksten (Høyde, Nærmest, Kartdata, Vær …) nå over verdien den beskriver, så verdien får hele bredden.
+
+---
+
 ## 2026-12-24 — v10.1.5: Stranda heter bukta den ligger i
 
 En navnløs strand ved sjøen får navnet på bukta, pollen, vika, kilen eller vågen den ligger i (innen 600 m), foran både nærmeste sjønavn og nærmeste sted på land. Sjønavn-laget bærer også nes, grunner og skjær, og kartet skiller dem ikke fra bukter, så det er navnet som avgjør. Ved en innsjø eller elv går vannets eget navn fortsatt først; bukta brukes der vannet er navnløst.

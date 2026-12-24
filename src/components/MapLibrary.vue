@@ -516,18 +516,20 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
     <!-- Handlingsraden ligger UTENFOR kart-knappen, ikke oppå den: en knapp i
          en knapp er ugyldig markup, og @click.stop er en avtale man må huske
          hver gang det kommer en knapp til. -->
-    <div class="flex items-center justify-end gap-1 px-3 pb-2">
+    <!-- Raden BRYTER (v10.1.6): tellerne krymper ikke, og de tre knappene går
+         samlet ned på en egen linje når stor tekst ikke gir plass til begge. -->
+    <div class="flex flex-wrap items-center justify-end gap-1 px-3 pb-2" data-kart-handlinger>
       <!-- Innholdet brukeren har lagt i kartet (v9.0.43): stier, stedsmerker og
            stjernemerkede kulturminner som ÉN gruppe, hver del borte ved null — en
            kolonne med «0 ★» ville drukna kartene som har noe. Hver del har sin egen
            FORM (sti, dråpe, stjerne), så fargen aldri bærer alene. -->
       <div v-if="m.antallStier || m.antallStedsmerker || stjerneAntall(m.stjerneminner)"
-           class="mr-auto h-9 rounded-full inline-flex items-stretch overflow-hidden
+           class="mr-auto shrink-0 h-9 rounded-full inline-flex items-stretch overflow-hidden
                   bg-ink/5 border border-ink/15 divide-x divide-ink/15" data-kart-innhold>
         <button v-if="m.antallStier" type="button" @click="openArk(m.id, 'stier')"
                 :aria-label="`${stiAntallTittel(m.antallStier)} på ${m.navn} – vis i kartet`"
                 :title="stiAntallTittel(m.antallStier)"
-                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                class="px-2.5 min-w-12 shrink-0 inline-flex items-center justify-center gap-1 text-ink-2 text-[12px] font-medium
                        leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
                        focus-visible:outline-aksent-400">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" :stroke="STI_FARGE" stroke-width="2.4"
@@ -540,7 +542,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
         <button v-if="m.antallStedsmerker" type="button" @click="openArk(m.id, 'stedsmerker')"
                 :aria-label="`${stedsmerkeAntallTittel(m.antallStedsmerker)} på ${m.navn} – vis i kartet`"
                 :title="stedsmerkeAntallTittel(m.antallStedsmerker)"
-                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                class="px-2.5 min-w-12 shrink-0 inline-flex items-center justify-center gap-1 text-ink-2 text-[12px] font-medium
                        leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
                        focus-visible:outline-aksent-400">
           <svg viewBox="0 0 24 24" class="w-4 h-4" fill="#dc2626" aria-hidden="true">
@@ -551,7 +553,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
         <button v-if="stjerneAntall(m.stjerneminner)" type="button" @click="openStjerne(m.id)"
                 :aria-label="`${stjerneTittel(stjerneAntall(m.stjerneminner))} på ${m.navn} – vis i kartet`"
                 :title="stjerneTittel(stjerneAntall(m.stjerneminner))"
-                class="px-2.5 inline-flex items-center gap-1 text-ink-2 text-[12px] font-medium
+                class="px-2.5 min-w-12 shrink-0 inline-flex items-center justify-center gap-1 text-ink-2 text-[12px] font-medium
                        leading-none active:bg-ink/10 focus-visible:outline-2 focus-visible:-outline-offset-2
                        focus-visible:outline-aksent-400">
           <svg viewBox="0 0 24 24" class="w-4 h-4 text-amber-400" fill="currentColor" aria-hidden="true">
@@ -560,47 +562,49 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
           {{ stjerneAntall(m.stjerneminner) }}
         </button>
       </div>
-      <button type="button" @click="onLastNed(m)" :disabled="!!lasterNed"
-              :aria-label="`Last ned ${m.navn} som fil`"
-              :aria-busy="lasterNed === m.id ? 'true' : undefined"
-              class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
-                     active:bg-ink/10 active:text-ink disabled:opacity-40
-                     focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-aksent-400">
-        <span v-if="lasterNed === m.id"
-              class="w-4 h-4 rounded-full border-2 border-ink/20 border-t-ink/70 animate-spin"></span>
-        <svg v-else viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="3" x2="12" y2="15"/>
-        </svg>
-      </button>
-      <button type="button" @click="onRename(m.id, m.navn)"
-              :aria-label="`Gi ${m.navn} nytt navn`"
-              class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
-                     active:bg-ink/10 active:text-ink
-                     focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-aksent-400">
-        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 20h9"/>
-          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-        </svg>
-      </button>
-      <button type="button" @click="onDelete(m.id, m.navn)"
-              :aria-label="`Slett ${m.navn}`"
-              class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
-                     active:bg-ink/10 active:text-ink
-                     focus-visible:outline-2 focus-visible:outline-offset-1
-                     focus-visible:outline-aksent-400">
-        <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="3 6 5 6 21 6"/>
-          <path d="M19 6 L18 20 a2 2 0 0 1 -2 2 H8 a2 2 0 0 1 -2 -2 L5 6"/>
-          <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
-        </svg>
-      </button>
+      <div class="ml-auto shrink-0 flex items-center gap-1" data-kart-knapper>
+        <button type="button" @click="onLastNed(m)" :disabled="!!lasterNed"
+                :aria-label="`Last ned ${m.navn} som fil`"
+                :aria-busy="lasterNed === m.id ? 'true' : undefined"
+                class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
+                       active:bg-ink/10 active:text-ink disabled:opacity-40
+                       focus-visible:outline-2 focus-visible:outline-offset-1
+                       focus-visible:outline-aksent-400">
+          <span v-if="lasterNed === m.id"
+                class="w-4 h-4 rounded-full border-2 border-ink/20 border-t-ink/70 animate-spin"></span>
+          <svg v-else viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </button>
+        <button type="button" @click="onRename(m.id, m.navn)"
+                :aria-label="`Gi ${m.navn} nytt navn`"
+                class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
+                       active:bg-ink/10 active:text-ink
+                       focus-visible:outline-2 focus-visible:outline-offset-1
+                       focus-visible:outline-aksent-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/>
+            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+        </button>
+        <button type="button" @click="onDelete(m.id, m.navn)"
+                :aria-label="`Slett ${m.navn}`"
+                class="w-9 h-9 rounded-lg flex items-center justify-center text-ink-3
+                       active:bg-ink/10 active:text-ink
+                       focus-visible:outline-2 focus-visible:outline-offset-1
+                       focus-visible:outline-aksent-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"/>
+            <path d="M19 6 L18 20 a2 2 0 0 1 -2 2 H8 a2 2 0 0 1 -2 -2 L5 6"/>
+            <line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 
