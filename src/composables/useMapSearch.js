@@ -749,6 +749,8 @@ export function buildSearchIndex(svgEl) {
 const MAX_STRENDER_UTEN_NAVN = 60
 const SJONAVN_MAKS_M = 3000
 const ELVENAVN_MAKS_M = 300
+const BUKT_MAKS_M = 600
+const BUKT_RE = /(bukt|poll|vik|kil|våg|botn)(a|en)?$/i
 const FERSK_ISO = ['301', '302']
 const SALT_ISO = ['303', '307']
 const ELV_ISO = ['304', '305']
@@ -825,6 +827,18 @@ function indekserStrender(svgEl, out) {
     return best?.name ?? null
   }
 
+  // Bukta eller pollen stranda ligger i går foran både fjordnavnet og stedet
+  // på land. Laget skiller ikke bukt fra nes og skjær, så navnet avgjør.
+  const bukter = out.filter(r => (r.kind === 'vann-navn' || r.kind === 'stedsnavn') && BUKT_RE.test(r.name))
+  const bukt = (punkt) => {
+    let best = null, bestD = BUKT_MAKS_M
+    for (const r of bukter) {
+      const d = Math.hypot(r.x - punkt.x, r.y - punkt.y)
+      if (d < bestD) { bestD = d; best = r }
+    }
+    return best?.name ?? null
+  }
+
   let utenNavn = 0
   for (const s of strender) {
     if (!s.navn && ++utenNavn > MAX_STRENDER_UTEN_NAVN) continue
@@ -832,8 +846,8 @@ function indekserStrender(svgEl, out) {
     if (!pos) continue
     const flate = finnStrandVann(s.ringer, vannflater)
     const vann = flate ? navnFor(flate, pos) : null
-    // En navnløs strand heter det vannet heter, ellers det nærmeste stedet.
-    const navn = s.navn ?? vann ?? naermesteSted(pos) ?? 'Strand'
+    // En navnløs strand heter bukta eller vannet den ligger i, ellers nærmeste sted.
+    const navn = s.navn ?? (flate?.salt ? bukt(pos) ?? vann : vann ?? bukt(pos)) ?? naermesteSted(pos) ?? 'Strand'
     pushRaw(out, navn, 'strand', pos, s.el, {
       categories: ['strand'],
       vann: s.navn ? vann ?? (flate?.salt ? 'Sjøen' : null) : null,

@@ -843,6 +843,22 @@ describe('strand-søket', () => {
     expect(strender.find(r => r.name === 'Hvalstrand').lengde).toBe('63 m')
   })
 
+  it('en navnløs strand ved sjøen heter bukta den ligger i, foran neset og stedet på land', () => {
+    const sjo = `
+      <svg viewBox="0 0 2000 2000">
+        <g data-iso="303" data-src="dem-sea"><path d="M1500,0 L2000,0 L2000,2000 L1500,2000 Z"/></g>
+        <g data-iso="556"><path d="M1480,500 L1500,500 L1500,560 L1480,560 Z"/></g>
+        <text data-label="stedsnavn" x="1450" y="530">Løvøya</text>
+        <g data-layer="sjo-navn">
+          <text data-label="vann-navn" x="1560" y="540">Vealøsodden</text>
+          <text data-label="vann-navn" x="1700" y="700">Østre Veggbukt</text>
+        </g>
+      </svg>`
+    const { document } = parseHTML(`<html><body>${sjo}</body></html>`)
+    const strender = buildSearchIndex(document.querySelector('svg')).filter(r => r.kind === 'strand')
+    expect(strender.map(r => r.name)).toEqual(['Østre Veggbukt'])
+  })
+
   it('bare ferskvann bærer flata en målestasjon kan måles mot', () => {
     const strender = indeks().filter(r => r.kind === 'strand')
     expect(strender.find(r => r.name === 'Semsvannet').vannflate).toBeTruthy()
