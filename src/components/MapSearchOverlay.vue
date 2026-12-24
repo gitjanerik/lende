@@ -144,6 +144,7 @@ const { isSupported: micSupported, isListening: micListening, toggle: toggleMic 
                  kartet er én flis eller trettiseks, og lista er sortert på det. -->
             <div class="text-[10px] text-ink-4 uppercase tracking-wide">
               {{ r.label }}<span v-if="r.areal"> · <span class="normal-case">{{ r.areal }}</span></span><span
+                v-if="r.lengde" data-sok-lengde> · <span class="normal-case">{{ r.lengde }} lang</span></span><span
                 v-if="r.vann" data-sok-vann> · {{ r.vann }}</span><span
                 v-if="r.temp" data-sok-temp> · <span class="normal-case">{{ r.temp }} i vannet</span></span><span
                 v-if="r.ele != null"> · {{ r.ele }} moh</span><span

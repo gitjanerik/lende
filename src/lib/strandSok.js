@@ -53,6 +53,27 @@ export function ringSenter(ringer) {
   return { x: x / storst.length, y: y / storst.length }
 }
 
+/** Strandas lengde i meter: største avstand mellom to hjørner. */
+export function strandLengde(ringer) {
+  const pkt = (ringer ?? []).flat()
+  const steg = Math.max(1, Math.ceil(pkt.length / 400))
+  let best = 0
+  for (let i = 0; i < pkt.length; i += steg) {
+    for (let j = i + steg; j < pkt.length; j += steg) {
+      const d = Math.hypot(pkt[i][0] - pkt[j][0], pkt[i][1] - pkt[j][1])
+      if (d > best) best = d
+    }
+  }
+  return best
+}
+
+/** «120 m», «1,4 km»; null under én meter. */
+export function lengdeTekst(m) {
+  if (!(m >= 1)) return null
+  if (m < 1000) return `${m < 100 ? Math.round(m) : Math.round(m / 10) * 10} m`
+  return `${(m / 1000).toFixed(1).replace('.', ',')} km`
+}
+
 /** Avstand fra punktet til flata; 0 når punktet ligger i vannet. */
 export function avstandTilFlate(flate, x, y) {
   let inne = false

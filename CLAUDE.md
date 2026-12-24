@@ -3035,6 +3035,8 @@ utgangene, også nedlastingen i «Mine kart». To ting er lette å «rydde» bor
 regningen er `lib/strandSok.js` (ren). To ting er lette å «rydde» bort:
 1. **Strendene har `kind: 'strand'` og dedupes for seg** (`strand:<navn>`), så
    en strand står ved siden av stedet med samme navn. Pass 2 hopper over 556.
+   En navnløs strand bærer VANNETS navn (v10.1.3) og dedupes på id; `vann` er
+   da null, så navnet ikke gjentas. `lengde` er største avstand mellom to hjørner.
 2. **Temperaturen legges på radene i `useKartSok`** (`strandTemp`), ikke i
    indeksen, og bare ferskvann bærer `vannflate`. Stasjonslista og målingene
    går gjennom `lib/hydroMaaling.js`, delt med målestasjons-laget: samme

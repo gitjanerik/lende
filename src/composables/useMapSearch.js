@@ -2,7 +2,7 @@ import { ref, computed, shallowRef } from 'vue'
 import { lesSpokelsesNavn, readPeakLabel, NUMERIC_RE } from '../lib/kartNavn.js'
 import { parkCoversBbox } from '../lib/nasjonalparkData.js'
 import { wgs84ToSvg } from '../lib/utm.js'
-import { ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate } from '../lib/strandSok.js'
+import { ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate, strandLengde, lengdeTekst } from '../lib/strandSok.js'
 
 // readPeakLabel bodde her til v5.19.x. Den flyttet til lib/kartNavn.js fordi
 // spøkelses-lesingen trenger den også, og re-eksporteres for de som allerede
@@ -811,11 +811,16 @@ function indekserStrender(svgEl, out) {
     const pos = ringSenter(s.ringer)
     if (!pos) continue
     const flate = finnStrandVann(s.ringer, vannflater)
-    pushRaw(out, s.navn ?? 'Strand uten navn', 'strand', pos, s.el, {
+    const vann = flate ? navnFor(flate, pos) : null
+    // En navnløs strand bærer vannets navn; da gjentas det ikke på linja under.
+    const vannSomNavn = !s.navn && vann && vann !== 'Sjøen'
+    const navn = s.navn ?? (vannSomNavn ? vann : flate?.salt ? 'Strand ved sjøen' : 'Strand uten navn')
+    pushRaw(out, navn, 'strand', pos, s.el, {
       categories: ['strand'],
-      vann: flate ? navnFor(flate, pos) : null,
+      vann: vannSomNavn || (!s.navn && flate?.salt) ? null : vann,
       vannflate: flate && !flate.salt ? flate : null,
     })
+    out[out.length - 1].lengde = lengdeTekst(strandLengde(s.ringer))
     if (!s.navn) out[out.length - 1].utenNavn = true
   }
 }

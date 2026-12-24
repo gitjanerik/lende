@@ -280,7 +280,11 @@ export function useKartSok({
   }
 
   function selectSearchResult(r) {
-    highlightedFeature.value = { name: r.name, x: r.x, y: r.y, kind: r.kind }
+    highlightedFeature.value = {
+      name: r.name, x: r.x, y: r.y, kind: r.kind,
+      ...(r.kind === 'strand' && r.lengde
+        ? { sub: `Strand · ${r.lengde} lang${r.temp ? ` · ${r.temp} i vannet` : ''}` } : {}),
+    }
     // Navnet som velges tvinges fram av kartflata (`marker`), som følger
     // `highlightedFeature`.
     if (meta.value) {

@@ -157,37 +157,39 @@ function formatElevationDiff(m) {
     <div v-if="highlightedFeature && !searchOpen"
          class="absolute top-[var(--ovl-top)] left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-2xl
                 modus-panel text-[12px] font-medium
-                flex items-center gap-2 pointer-events-auto
+                flex flex-col items-stretch gap-1.5 pointer-events-auto
                 transition-[left] duration-200"
          :style="[mapCenterStyle, maksBredde(85)]">
-      <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0 text-pink-400" fill="none" stroke="currentColor"
-           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="12" cy="10" r="3"/>
-        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
-      </svg>
-      <span class="min-w-0 flex flex-col leading-tight" :style="{ zoom: uiTextScale }">
-        <span class="truncate font-semibold">{{ highlightedFeature.name }}</span>
-        <span v-if="highlightedFeature.sub"
-              class="truncate text-[11px] font-normal text-ink-2">{{ highlightedFeature.sub }}</span>
-      </span>
+      <div class="flex items-center gap-2 min-w-0">
+        <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0 text-pink-400" fill="none" stroke="currentColor"
+             stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="10" r="3"/>
+          <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/>
+        </svg>
+        <span class="min-w-0 flex flex-col leading-tight" :style="{ zoom: uiTextScale }">
+          <span class="truncate font-semibold">{{ highlightedFeature.name }}</span>
+          <span v-if="highlightedFeature.sub"
+                class="truncate text-[11px] font-normal text-ink-2">{{ highlightedFeature.sub }}</span>
+        </span>
+        <button @click="$emit('clearHighlight')" aria-label="Fjern markering"
+                class="treff-44 w-5 h-5 -mr-1 rounded-full flex items-center justify-center
+                       text-ink active:bg-ink/20 shrink-0">
+          <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor"
+               stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
+          </svg>
+        </button>
+      </div>
       <!-- «Spør Lende» ved markeringen: pillen skjuler snarvei-raden, og
            dermed chat-knappen. Stedet ligger i chat-konteksten (markertSted). -->
-      <button v-if="chatAktiv" @click="$emit('chat')" aria-label="Spør Lende om stedet"
-              class="flex items-center gap-1 rounded-full bg-ink/15 px-2 py-1 -my-0.5
-                     text-[11px] font-semibold text-ink active:scale-95 shrink-0">
+      <button v-if="chatAktiv" @click="$emit('chat')" aria-label="Spør Lende om stedet" data-markering-chat
+              class="flex items-center gap-1 rounded-full bg-ink/15 px-3 py-1.5
+                     text-[11px] font-semibold text-ink active:scale-95 self-center">
         <svg viewBox="0 0 24 24" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor"
              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>
         </svg>
         <span :style="{ zoom: uiTextScale }">Spør Lende</span>
-      </button>
-      <button @click="$emit('clearHighlight')" aria-label="Fjern markering"
-              class="treff-44 w-5 h-5 -mr-1 rounded-full flex items-center justify-center
-                     text-ink active:bg-ink/20 shrink-0">
-        <svg viewBox="0 0 24 24" class="w-3 h-3" fill="none" stroke="currentColor"
-             stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/>
-        </svg>
       </button>
     </div>
   </Transition>
