@@ -490,76 +490,76 @@ function formatDistance(m) {
       <div class="px-4 pt-3 space-y-1.5">
         <!-- Innsjø med ekte data fra NVE Innsjødatabase (+ HydAPI sanntid). -->
         <template v-if="lakeQuery?.status === 'done'">
-          <div class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Vannflate</span>
+          <div class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Vannflate</span>
             <span class="text-ink font-medium tabular-nums">
               {{ Math.round(lakeQuery.lake.hoyde) }} moh<template v-if="lakeQuery.lake.navn"><span class="text-ink-3 font-normal"> · {{ lakeQuery.lake.navn }}</span></template>
             </span>
           </div>
           <!-- Dyp (bathymetri) — kun for oppmålte innsjøer. -->
           <div v-if="lakeQuery.lake.maxDybde != null"
-               class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Dyp</span>
+               class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Dyp</span>
             <span class="text-ink tabular-nums">
               maks {{ Math.round(lakeQuery.lake.maxDybde) }} m<template v-if="lakeQuery.lake.midDybde != null"><span class="text-ink-3"> · snitt {{ Math.round(lakeQuery.lake.midDybde) }} m</span></template>
             </span>
           </div>
           <!-- Areal / volum når NVE har det. -->
           <div v-if="lakeQuery.lake.arealKm2 != null || lakeQuery.lake.volumMillM3 != null"
-               class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Areal</span>
+               class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Areal</span>
             <span class="text-ink-2 tabular-nums">
               <template v-if="lakeQuery.lake.arealKm2 != null">{{ formatAreaKm2(lakeQuery.lake.arealKm2) }} km²</template><template v-if="lakeQuery.lake.volumMillM3 != null"><span class="text-ink-3"><template v-if="lakeQuery.lake.arealKm2 != null"> · </template>{{ formatVolum(lakeQuery.lake.volumMillM3) }}</span></template>
             </span>
           </div>
           <!-- Regulert vannkraftmagasin. -->
           <div v-if="lakeQuery.lake.magasin"
-               class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Magasin</span>
+               class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Magasin</span>
             <span class="text-ink-2">
               Regulert<template v-if="lakeQuery.lake.magasin.navn"><span class="text-ink-3"> · {{ lakeQuery.lake.magasin.navn }}</span></template>
             </span>
           </div>
           <!-- Sanntid fra HydAPI (vannstand / temperatur) når tilgjengelig. -->
           <div v-if="lakeQuery.live?.waterLevel"
-               class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Vannstand</span>
+               class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Vannstand</span>
             <span class="text-ink-2 tabular-nums">
               {{ lakeQuery.live.waterLevel.value.toFixed(2) }} moh<span class="text-ink-4"> · {{ lakeQuery.live.stationName }}</span>
             </span>
           </div>
           <div v-if="lakeQuery.live?.waterTemp"
-               class="flex items-baseline gap-2 text-[12px]">
-            <span class="text-ink-4 w-20 shrink-0">Vanntemp</span>
+               class="flex flex-col text-[12px]">
+            <span class="text-ink-4">Vanntemp</span>
             <span class="text-ink-2 tabular-nums">{{ lakeQuery.live.waterTemp.value.toFixed(1) }} °C</span>
           </div>
         </template>
         <!-- Vann, men NVE ennå ikke svart. -->
         <div v-else-if="contextMenuInfo.isWater && lakeQuery?.status === 'loading'"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Vannflate</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vannflate</span>
           <span class="text-ink-4">henter innsjøhøyde …</span>
         </div>
         <!-- Vann, men NVE har ingen registrert innsjøhøyde her (eller var
              utilgjengelig) — ærlig svar, aldri en falsk 0. -->
         <div v-else-if="contextMenuInfo.isWater"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Høyde</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Høyde</span>
           <span class="text-ink-2">
             Vannflate-høyde ikke tilgjengelig
           </span>
         </div>
         <!-- Land: DEM-høyde. -->
         <div v-else-if="contextMenuInfo.elevationM != null"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Høyde</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Høyde</span>
           <span class="text-ink font-medium tabular-nums">
             {{ Math.round(contextMenuInfo.elevationM) }} moh
           </span>
         </div>
         <div v-if="contextMenuInfo.place"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">{{ contextMenuInfo.place.onFeature ? 'Sted' : 'Nærmest' }}</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">{{ contextMenuInfo.place.onFeature ? 'Sted' : 'Nærmest' }}</span>
           <span class="text-ink truncate">
             {{ contextMenuInfo.place.name }}
             <span v-if="!contextMenuInfo.place.onFeature" class="text-ink-3 tabular-nums">
@@ -568,8 +568,8 @@ function formatDistance(m) {
           </span>
         </div>
         <div v-if="contextMenuInfo.fromUser"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Fra deg</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Fra deg</span>
           <span class="text-ink">
             {{ contextMenuInfo.fromUser.compass }}
             <span class="text-ink-3 tabular-nums">
@@ -577,11 +577,13 @@ function formatDistance(m) {
             </span>
           </span>
         </div>
+        <!-- Ledeteksten står OVER verdien i alle radene her (v10.1.6): ved siden
+             av hverandre fikk verdien under halve bredden ved stor tekst. -->
         <!-- Arkets egne fakta samlet: størrelse, målestokk, ekvidistanse og
              kilder. De sto under detaljkartet til det ble fjernet (v9.0.1). -->
         <div v-if="mapDataLabel || printScaleLabel || equidistanceLabel || mapSourceLabel"
-             data-kartfakta class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Kartdata</span>
+             data-kartfakta class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Kartdata</span>
           <span class="min-w-0 tabular-nums">
             <span v-if="mapDataLabel" class="block text-ink">{{ mapDataLabel }}</span>
             <span v-if="printScaleLabel || equidistanceLabel"
@@ -598,8 +600,8 @@ function formatDistance(m) {
         <!-- Vær fra MET Norway. Nedbøren skriver PERIODEN med («0,4 mm/1 t» vs
              «/6 t») fordi MET slutter å levere 1-times-oppløsning etter et
              døgn-to, og «4,8 mm» uten periode leser som mm/time. -->
-        <div v-if="vaerQuery?.status === 'done'" class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Vær</span>
+        <div v-if="vaerQuery?.status === 'done'" class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vær</span>
           <span class="text-ink flex items-baseline gap-1.5 min-w-0">
             <VaerIkon :symbol="vaerQuery.naa.symbol" :size="18" class="self-center -my-0.5"/>
             <span v-if="vaerQuery.naa.temperaturC != null" class="font-medium tabular-nums">
@@ -618,8 +620,8 @@ function formatDistance(m) {
              Retningen står med himmelretning fordi «210°» ikke er noe man leser
              i farten; grader beholdes i title for den som vil ha tallet. -->
         <div v-if="vaerQuery?.status === 'done' && vaerQuery.naa.vindMs != null"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Vind</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vind</span>
           <span class="text-ink font-medium tabular-nums">
             {{ vaerQuery.naa.vindMs.toFixed(1).replace('.', ',') }} m/s<template
               v-if="vindFra(vaerQuery.naa.vindRetningGrader)"><span
@@ -629,14 +631,14 @@ function formatDistance(m) {
           </span>
         </div>
         <div v-else-if="vaerQuery?.status === 'loading'"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Vær</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vær</span>
           <span class="text-ink-4">henter værvarsel …</span>
         </div>
         <!-- Ærlig svar framfor et oppdiktet vær. Samme regel som vannflate-høyden. -->
         <div v-else-if="vaerQuery?.status === 'error'"
-             class="flex items-baseline gap-2 text-[12px]">
-          <span class="text-ink-4 w-20 shrink-0">Vær</span>
+             class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vær</span>
           <span class="text-ink-2">Værvarsel ikke tilgjengelig</span>
         </div>
         <!-- Lisenskravet: MET-data krever synlig attribusjon (NLOD / CC BY 4.0).
@@ -667,12 +669,12 @@ function formatDistance(m) {
             </div>
           </div>
           <div class="space-y-1 text-[12px]">
-            <div v-if="park.vernedato" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Vernet</span>
+            <div v-if="park.vernedato" class="flex flex-col">
+              <span class="text-aksent-200/55">Vernet</span>
               <span class="text-aksent-50 tabular-nums">{{ formatVernedato(park.vernedato) }}</span>
             </div>
-            <div v-if="park.forvaltning" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Forvaltning</span>
+            <div v-if="park.forvaltning" class="flex flex-col">
+              <span class="text-aksent-200/55">Forvaltning</span>
               <span class="text-aksent-50/90 truncate">{{ park.forvaltning }}</span>
             </div>
           </div>
@@ -704,16 +706,16 @@ function formatDistance(m) {
           </div>
 
           <div class="space-y-1 text-[12px]">
-            <div v-if="verneQuery.area.vernedato" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Vernet</span>
+            <div v-if="verneQuery.area.vernedato" class="flex flex-col">
+              <span class="text-aksent-200/55">Vernet</span>
               <span class="text-aksent-50 tabular-nums">{{ formatVernedato(verneQuery.area.vernedato) }}</span>
             </div>
-            <div v-if="verneQuery.area.arealKm2 != null" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Areal</span>
+            <div v-if="verneQuery.area.arealKm2 != null" class="flex flex-col">
+              <span class="text-aksent-200/55">Areal</span>
               <span class="text-aksent-50 tabular-nums">{{ formatAreaKm2(verneQuery.area.arealKm2) }} km²</span>
             </div>
-            <div v-if="verneQuery.area.forvaltning" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Forvaltning</span>
+            <div v-if="verneQuery.area.forvaltning" class="flex flex-col">
+              <span class="text-aksent-200/55">Forvaltning</span>
               <span class="text-aksent-50/90 truncate">{{ verneQuery.area.forvaltning }}</span>
             </div>
 
@@ -723,8 +725,8 @@ function formatDistance(m) {
                  observasjoner (f.eks. en lomvi på en innlands-øy) dukke opp.
                  Trykk en kategori (CR/EN/VU/NT) for å folde ut artene,
                  gruppert etter dyre-/plantegruppe. -->
-            <div v-if="verneQuery.species === 'loading'" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Rødlistet</span>
+            <div v-if="verneQuery.species === 'loading'" class="flex flex-col">
+              <span class="text-aksent-200/55">Rødlistet</span>
               <span class="text-aksent-200/50">vurderer arter …</span>
             </div>
             <template v-else-if="verneQuery.species && verneQuery.species.redListNo && verneQuery.species.redListNo.count > 0">
@@ -760,8 +762,8 @@ function formatDistance(m) {
                 </div>
               </div>
             </template>
-            <div v-else-if="verneQuery.species" class="flex items-baseline gap-2">
-              <span class="text-aksent-200/55 w-20 shrink-0">Rødlistet</span>
+            <div v-else-if="verneQuery.species" class="flex flex-col">
+              <span class="text-aksent-200/55">Rødlistet</span>
               <span class="text-aksent-200/50">ingen observerte rødlistearter</span>
             </div>
           </div>
