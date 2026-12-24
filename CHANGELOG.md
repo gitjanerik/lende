@@ -1,3 +1,9 @@
+## 2026-12-24 — v10.1.2: Søkeordet «strand»
+
+Søket i kartet har fått søkeordet «strand» (også «strender», «badeplass» og «badestrand»), som lister strendene i kartet. Hver rad viser navnet på vannet stranda ligger ved: innsjøen, tjernet eller elva innen 150 meter fra strandkanten, og ved sjøen nærmeste sjønavn, ellers «Sjøen». Har vannet en NVE-målestasjon som måler vanntemperatur (i vannet eller innen 500 meter fra strandlinja), står siste måling på raden, for eksempel «17,3 °C i vannet». En måling eldre enn to døgn vises ikke. Temperaturen hentes når søket åpnes, gjennom samme cache som målestasjons-laget, og virker uten at laget er slått på. Strender uten navn i OpenStreetMap står som «Strand uten navn». Søket på et strandnavn gir nå stranda som egen rad ved siden av stedet med samme navn. Tipset om søkeordet vises bare i kart som har en strand. Strendene i naboflisene er ikke med i lista; den dekker aktiv flis. Regningen bor i `lib/strandSok.js`, og stasjons-cachen er trukket ut i `lib/hydroMaaling.js`.
+
+---
+
 ## 2026-12-24 — v10.1.1: Varsel før kartet utvides, og skjøtene mellom fliser
 
 Med «Utvid kartet av seg selv» på gikk det flere sekunder fra kartet lå i ro til bygget startet, uten at noe på skjermen sa at det var på vei. Nå viser pila i retningen som står for tur seg fram så snart kartet har ligget i ro halvannet sekund: den pulserer utover, og pilla står framme med retning, antall fliser og «utvides snart». Varselet står mens dataene lastes ned og til bygget starter, og går bort i det kartet flyttes. Et trykk på pila bygger med en gang, som før. Pilla festes til skjermkanten når pila står helt i siden, så teksten ikke klippes — det gjelder også når man holder på en pil. Med redusert bevegelse står pilla uten puls, og skjermlesere får beskjeden som en statuslinje.

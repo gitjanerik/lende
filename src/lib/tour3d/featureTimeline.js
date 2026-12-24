@@ -16,6 +16,7 @@ const KIND_META = {
   'vann-navn':     { type: 'vann',          radiusM: 120, priority: 3, area: true },
   'vann-omrade':   { type: 'vann',          radiusM: 120, priority: 3, area: true },
   omrade:          { type: 'område',        radiusM: 120, priority: 2, area: true },
+  strand:          { type: 'strand',        radiusM: 120, priority: 2 },
   stedsnavn:       { type: 'sted',          radiusM: 120, priority: 2 },
   'hytte-navn':    { type: 'hytte',         radiusM: 150, priority: 4 },
   kirke:           { type: 'kirke',         radiusM: 150, priority: 4 },

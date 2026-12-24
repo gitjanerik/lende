@@ -11,8 +11,8 @@
 // En VITE_NVE_HYDAPI_KEY brukes kun i lokal dev mot NVE direkte.
 import { ref } from 'vue'
 import { wgs84ToSvg, wgs84BboxFromMeta } from '../lib/utm.js'
-import { fetchStationsForBbox, fetchStationLatest, sildreStationUrl, pickStationInfo } from '../lib/nveHydApi.js'
-import { cacheGet, cacheGetStale, cacheSet, hydroBboxKey, hydroLatestKey, TTL } from '../lib/protectedAreaCache.js'
+import { sildreStationUrl, pickStationInfo } from '../lib/nveHydApi.js'
+import { stasjonerForBbox as hentStasjoner, sisteMaalinger } from '../lib/hydroMaaling.js'
 
 export function useHydroStations({
   svgHostRef, visibleLayers, meta, applyUprightLabels,
@@ -35,20 +35,9 @@ export function useHydroStations({
   // og offline-pakkingen, som må treffe NØYAKTIG samme cache-nøkkel).
   const bboxFromMeta = wgs84BboxFromMeta
 
-  // Stasjonslista via IndexedDB-cachen (protectedAreaCache) før nett. To grunner:
-  // laget skal virke uten dekning etter en offline-import (offlinePakke pakker
-  // nøyaktig denne nøkkelen), og stasjonslista fra NVE er stor nok til at det
-  // lønner seg uansett. Tomt svar caches IKKE — fetchStationsForBbox svelger
-  // nettfeil og returnerer [], så «ingen stasjoner» og «fikk ikke kontakt» ser
-  // like ut, og vi vil ikke fryse en nettfeil som sannhet i 7 døgn.
-  async function stasjonerForBbox(bbox) {
-    const key = hydroBboxKey(bbox)
-    const cached = await cacheGet(key)
-    if (Array.isArray(cached)) return cached
-    const stations = await fetchStationsForBbox(bbox, { apiKey: HYDAPI_KEY })
-    if (stations.length) cacheSet(key, stations, TTL.hydro)
-    return stations
-  }
+  // Stasjonslista og målingene går gjennom IndexedDB-cachen før nett — se
+  // lib/hydroMaaling.js, som strand-søket deler.
+  const stasjonerForBbox = (bbox) => hentStasjoner(bbox, HYDAPI_KEY)
 
   // Stasjons-ikon: rund blå medaljong med to hvite bølger (vann-nivå). Rund og
   // sentrert i en symmetrisk viewBox — i motsetning til den gamle vanndråpen
@@ -157,18 +146,7 @@ export function useHydroStations({
       // en gammel rad med synlig måletidspunkt fortsatt langt bedre enn et tomt
       // ark på et fjell. Den leses KUN når nettet kom tomhendt tilbake — ellers
       // ville vi vært tilbake til å vise gårsdagen med full dekning.
-      const latestKey = hydroLatestKey(stationId)
-      let latest = stationId ? await cacheGet(latestKey) : null
-      if (!latest) {
-        latest = await fetchStationLatest({ stationId, seriesList: [
-          { parameter: 1001 }, { parameter: 1000 }, { parameter: 1003 },
-        ] }, { apiKey: HYDAPI_KEY })
-        if (stationId && latest && Object.keys(latest).length) {
-          cacheSet(latestKey, latest, TTL.hydroMaaling)
-        } else if (stationId) {
-          latest = await cacheGetStale(latestKey)
-        }
-      }
+      const latest = await sisteMaalinger(stationId, HYDAPI_KEY)
       // Skuffen kan være lukket / byttet til en annen stasjon mens vi hentet.
       if (reqId !== detailSeq || hydroDetail.value?.stationId !== stationId) return
       hydroDetail.value = { ...hydroDetail.value, ...latest }
