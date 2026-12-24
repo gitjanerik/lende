@@ -3314,6 +3314,36 @@ hver bevegelse, i `planleggNaboVarming`.
 Mens et autobygg går er `buildingOnTheFly` sann, så pilene er skjult som under
 et pil-bygg. Feltmålingen teller ikke autobygg som «bygd».
 
+## Skjøtene mellom fliser (v10.1.1)
+
+**Høydekurvene regnes med én celle `kant` rundt utsnittet.** `fetchDEMMedKant`
+(`demTileCache.js`) henter utsnittet pluss én celle og legger de avskårne
+cellene ved som `dem.kant` (`{ n, s, v, o }`); `buildContours` setter dem på
+igjen, regner kurvene og klipper mot utsnittet (`klippLinje`). To fliser på
+samme rutenett har da de samme cellene i skjøten, og kurvene ender i samme
+punkt. Tre ting er lette å «rydde» bort:
+1. **Bare `buildContours` leser `kant`.** DEM-et selv dekker utsnittet eksakt,
+   som alt annet antar. Uten `kant` (headless, syntetisk DEM, eldre kart) er
+   oppførselen som før: kurvene slutter en celle fra kanten.
+2. **Minstelengden måles FØR klippingen.** En kurve som fortsetter i naboflisa
+   skal ikke falle fordi biten på denne sida er kort.
+3. **Forhåndshentingen henter samme utvidede utsnitt** (`forhaandshentKartdata`),
+   ellers deler ikke bygget nedlastingen med varmingen.
+Fliser i ulik oppløsning (kyst-oppgradert 5/10 m mot 20 m) møtes bare omtrent.
+
+**Navnene står i et eget navnelag per flis** (`svg[data-navnelag]`, `navnRot`
+på flisa, `loftNavn` i `lib/kartflate/flis.js`). Flisa er en nestet `<svg>` og
+klipper alt i kanten; lagene som bare bærer tekst løftes derfor ut i en
+uklippet `<svg>` på samme plass, og navnelagene står etter ALLE flisene. Tre
+ting er lette å «rydde» bort:
+1. **Navnelaget er en nestet `<svg>` med flisas `x`, `y` og `viewBox`**, og
+   `data-nabo` på naboene. Da virker `iFlis`, `nestedSvgOffset` og
+   `lesSpokelsesNavn` uendret.
+2. **Et løftet lag kan ikke være innsettings-anker i flisa** (`loftet` i
+   `VirtuellArk.oppdater`): `insertBefore` kaster på en node som ikke er barn.
+3. **`pakkUtArk` legger navnene tilbake i flisa** (paret på `x`/`y`), så
+   eksporten og 3D-teksturen får kartfilas form.
+
 ## Modus-panelene har ETT nøytralt materiale (v10.0.2)
 
 Måling, rutevalg, «Følger rute», nærhetsvarsel, søketreff og

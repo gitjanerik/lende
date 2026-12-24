@@ -176,6 +176,16 @@ export function smoothGridGaussian(data, cols, rows, sigmaCells) {
  */
 export function buildContours(dem, intervalM = 20, indexEvery = 5, options = {}) {
   const { smoothingM = 0 } = options
+  // Med `kant` (én celle rundt utsnittet, se demTileCache) regnes kurvene på
+  // det utvidede rutenettet og klippes mot utsnittet. Naboflisa gjør det samme
+  // med de samme cellene, så kurvene ender i samme punkt på hver side av skjøten.
+  const utvidet = medKant(dem)
+  const klipp = utvidet
+    ? [dem.transform.originX, dem.transform.originY,
+      dem.transform.originX + dem.cols * dem.transform.pixelWidth,
+      dem.transform.originY + dem.rows * dem.transform.pixelHeight]
+    : null
+  if (utvidet) dem = utvidet
   const { cols, rows, transform, noData } = dem
   // Glatt ut noData FØR marching squares så periferien ikke får konsentriske
   // høydekurve-blink rundt -9999-klyngene (se fillNoData). Ingen noData → samme
@@ -297,36 +307,103 @@ export function buildContours(dem, intervalM = 20, indexEvery = 5, options = {})
         // Helt indre ring (ingen void/kant) → ett lukket segment, uendret.
         const segments = splitRingByClip(ring)
         for (const seg of segments) {
-          const worldRing = seg.pts.map(p => gridToWorld(p, transform))
+          const helRing = seg.pts.map(p => gridToWorld(p, transform))
           // Min-lengde 4× ekvidistanse for å beholde lokale konturer i bratte
           // områder (stupkant-soner) og rundt små topper, men fortsatt fjerne
-          // ren støy.
-          if (polylineLength(worldRing) < intervalM * 4) continue
-          // Mildere simplification (2.5m → 1.0m) bevarer nyanser i tette
-          // kontur-regioner (bratte sider) uten å overdrive antall punkter.
-          const simplified = simplifyDP(worldRing, 2.5)
-          const smoothed = chaikin(simplified, 2, seg.closed)
-          // v9.1.7: final DP 1.0 → 1.5 m. Chaikin 4-dobler punkttallet; en
-          // strammere etter-DP kuttet for lite. 1.5 m = 0.15 mm @ 1:10 000 —
-          // usynlig på en allerede glattet kurve, men færre path-punkter ⇒
-          // lavere per-frame rasteriseringskost på de kontur-tunge S22-kartene.
-          const final = simplifyDP(smoothed, 1.5)
-          // Lukket ring trenger ≥4 punkter (areal); åpent løp ≥2 (linje).
-          if (final.length < (seg.closed ? 4 : 2)) continue
-          features.push({
-            type: 'contour',
-            isomCode: isIndex ? '102' : '101',
-            elevation,
-            isIndex,
-            closed: seg.closed,
-            coordinates: final,
-          })
+          // ren støy. Måles FØR klippingen mot utsnittet: en kurve som fortsetter
+          // i naboflisa skal ikke falle fordi biten på denne sida er kort.
+          if (polylineLength(helRing) < intervalM * 4) continue
+          const biter = klipp ? klippLinje(helRing, seg.closed, klipp) : [{ pts: helRing, closed: seg.closed }]
+          for (const bit of biter) {
+            // Mildere simplification (2.5m → 1.0m) bevarer nyanser i tette
+            // kontur-regioner (bratte sider) uten å overdrive antall punkter.
+            const simplified = simplifyDP(bit.pts, 2.5)
+            const smoothed = chaikin(simplified, 2, bit.closed)
+            // v9.1.7: final DP 1.0 → 1.5 m. Chaikin 4-dobler punkttallet; en
+            // strammere etter-DP kuttet for lite. 1.5 m = 0.15 mm @ 1:10 000 —
+            // usynlig på en allerede glattet kurve, men færre path-punkter ⇒
+            // lavere per-frame rasteriseringskost på de kontur-tunge S22-kartene.
+            const final = simplifyDP(smoothed, 1.5)
+            // Lukket ring trenger ≥4 punkter (areal); åpent løp ≥2 (linje).
+            if (final.length < (bit.closed ? 4 : 2)) continue
+            features.push({
+              type: 'contour',
+              isomCode: isIndex ? '102' : '101',
+              elevation,
+              isIndex,
+              closed: bit.closed,
+              coordinates: final,
+            })
+          }
         }
       }
     }
   }
 
   return { features, intervalM, indexEvery, minElevM: minE, maxElevM: maxE }
+}
+
+function medKant(dem) {
+  const { data, cols, rows, transform: t, kant } = dem
+  if (!kant || kant.n?.length !== cols + 2 || kant.s?.length !== cols + 2 ||
+      kant.v?.length !== rows || kant.o?.length !== rows) return null
+  const c2 = cols + 2, r2 = rows + 2
+  const ut = new Float32Array(c2 * r2)
+  ut.set(kant.n, 0)
+  ut.set(kant.s, (r2 - 1) * c2)
+  for (let r = 0; r < rows; r++) {
+    const fra = (r + 1) * c2
+    ut[fra] = kant.v[r]
+    ut.set(data.subarray(r * cols, (r + 1) * cols), fra + 1)
+    ut[fra + c2 - 1] = kant.o[r]
+  }
+  return {
+    ...dem, data: ut, cols: c2, rows: r2, kant: undefined,
+    transform: { ...t, originX: t.originX - t.pixelWidth, originY: t.originY - t.pixelHeight },
+  }
+}
+
+/**
+ * Klipper en linje mot et akse-rett rektangel [x0, y0, x1, y1] (hjørnene i
+ * vilkårlig rekkefølge). En lukket ring helt innenfor står urørt; ellers er
+ * svaret åpne biter som ender nøyaktig på kanten.
+ */
+export function klippLinje(pts, closed, rekt) {
+  const minX = Math.min(rekt[0], rekt[2]), maxX = Math.max(rekt[0], rekt[2])
+  const minY = Math.min(rekt[1], rekt[3]), maxY = Math.max(rekt[1], rekt[3])
+  const inne = (p) => p[0] >= minX && p[0] <= maxX && p[1] >= minY && p[1] <= maxY
+  let liste = pts
+  if (closed) {
+    const n = pts.length
+    const unike = n > 1 && pts[0][0] === pts[n - 1][0] && pts[0][1] === pts[n - 1][1] ? n - 1 : n
+    let start = 0
+    while (start < unike && inne(pts[start])) start++
+    if (start === unike) return [{ pts, closed: true }]
+    liste = []
+    for (let k = 0; k <= unike; k++) liste.push(pts[(start + k) % unike])
+  }
+  const ut = []
+  let cur = null
+  const avslutt = () => { if (cur && cur.length >= 2) ut.push({ pts: cur, closed: false }); cur = null }
+  for (let i = 1; i < liste.length; i++) {
+    const a = liste[i - 1], b = liste[i]
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    let t0 = 0, t1 = 1, ok = true
+    for (const [p, q] of [[-dx, a[0] - minX], [dx, maxX - a[0]], [-dy, a[1] - minY], [dy, maxY - a[1]]]) {
+      if (p === 0) { if (q < 0) { ok = false; break } continue }
+      const r = q / p
+      if (p < 0) { if (r > t1) { ok = false; break } if (r > t0) t0 = r }
+      else { if (r < t0) { ok = false; break } if (r < t1) t1 = r }
+    }
+    if (!ok) { avslutt(); continue }
+    const fra = t0 > 0 ? [a[0] + dx * t0, a[1] + dy * t0] : a
+    const til = t1 < 1 ? [a[0] + dx * t1, a[1] + dy * t1] : b
+    if (t0 > 0 || !cur) { avslutt(); cur = [fra] }
+    if (til[0] !== fra[0] || til[1] !== fra[1]) cur.push(til)
+    if (t1 < 1) avslutt()
+  }
+  avslutt()
+  return ut
 }
 
 /**

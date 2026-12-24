@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { fillNoData, buildContours, detectSummits, smoothGridGaussian, syntheticDEM } from './dem.js'
+import { fillNoData, buildContours, detectSummits, smoothGridGaussian, syntheticDEM, klippLinje } from './dem.js'
+import { skjaerMedKant } from './demTileCache.js'
 import { downsampleDem } from './demSampling.js'
 
 const NO_DATA = -9999
@@ -276,5 +277,79 @@ describe('buildContours — periferi-void-masking (v9.3.37)', () => {
         expect(yy).toBeLessThan(rows * res)
       }
     }
+  })
+})
+
+describe('klippLinje', () => {
+  const rekt = [0, 0, 10, 10]
+
+  it('lar en lukket ring helt innenfor stå', () => {
+    const ring = [[2, 2], [8, 2], [8, 8], [2, 2]]
+    expect(klippLinje(ring, true, rekt)).toEqual([{ pts: ring, closed: true }])
+  })
+
+  it('kapper en åpen linje nøyaktig på kanten', () => {
+    const [bit] = klippLinje([[-5, 5], [5, 5], [15, 5]], false, rekt)
+    expect(bit).toEqual({ pts: [[0, 5], [5, 5], [10, 5]], closed: false })
+  })
+
+  it('deler en linje som går ut og inn igjen', () => {
+    const biter = klippLinje([[5, 5], [5, 15], [8, 15], [8, 5]], false, rekt)
+    expect(biter.map((b) => b.pts)).toEqual([[[5, 5], [5, 10]], [[8, 10], [8, 5]]])
+  })
+
+  it('gjør en lukket ring som krysser kanten til åpne biter', () => {
+    const biter = klippLinje([[5, 5], [15, 5], [15, 8], [5, 8], [5, 5]], true, rekt)
+    expect(biter).toHaveLength(1)
+    expect(biter[0].closed).toBe(false)
+    expect(biter[0].pts[0]).toEqual([10, 8])
+    expect(biter[0].pts.at(-1)).toEqual([10, 5])
+  })
+})
+
+describe('buildContours — skjøten mellom to fliser', () => {
+  const res = 20
+  const hoyde = (x, y) => 300 + 120 * Math.sin(x / 700) * Math.cos(y / 500) + 0.02 * x + 60 * Math.sin(y / 230)
+  // To fliser side om side på samme rutenett, hver hentet med én celle kant.
+  function flis(minE, cols = 100, rows = 100) {
+    const c2 = cols + 2, r2 = rows + 2
+    const data = new Float32Array(c2 * r2)
+    for (let r = 0; r < r2; r++) {
+      for (let c = 0; c < c2; c++) data[r * c2 + c] = hoyde(minE + (c - 0.5) * res, (r - 0.5) * res)
+    }
+    return skjaerMedKant({
+      data, cols: c2, rows: r2, noData: NO_DATA, resolution: res,
+      transform: { originX: 0, originY: 0, pixelWidth: res, pixelHeight: res },
+    })
+  }
+  // Endene som står på den loddrette kanten `x`. Hjørnene er holdt utenfor: der
+  // kan biten på den ene sida være for kort til å telle som en kurve.
+  const ender = (dem, x) => buildContours(dem, 20).features
+    .flatMap((f) => (f.closed ? [] : [f.coordinates[0], f.coordinates.at(-1)])
+      .filter((p) => Math.abs(p[0] - x) < 1e-6 && p[1] > 100 && p[1] < 1900)
+      .map((p) => `${f.elevation}:${p[1].toFixed(3)}`))
+    .sort()
+
+  it('kurvene ender i samme punkt på hver side', () => {
+    const vest = ender(flis(0), 2000), ost = ender(flis(2000), 0)
+    expect(vest.length).toBeGreaterThan(10)
+    expect(ost).toEqual(vest)
+  })
+
+  it('ingen kurve går utenfor utsnittet', () => {
+    for (const f of buildContours(flis(0), 20).features) {
+      for (const [x, y] of f.coordinates) {
+        expect(x).toBeGreaterThanOrEqual(0)
+        expect(x).toBeLessThanOrEqual(2000)
+        expect(y).toBeGreaterThanOrEqual(0)
+        expect(y).toBeLessThanOrEqual(2000)
+      }
+    }
+  })
+
+  it('uten kant slutter kurvene før kanten, som før', () => {
+    const dem = flis(0)
+    delete dem.kant
+    expect(ender(dem, 2000)).toEqual([])
   })
 })
