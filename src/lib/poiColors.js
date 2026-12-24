@@ -40,6 +40,7 @@ export const POI_KIND_COLOR = {
   'naturreservat-navn': '#15803d',
   naturreservat: '#15803d',
   omrade: '#6b7280',
+  strand: '#b98a2b',
   stedsnavn: '#6b7280',
   parkering: '#1d4ed8',
 }

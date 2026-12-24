@@ -44,11 +44,14 @@
 //      som skal føles umiddelbar. Fliser utenfor node-taket kommer med neste
 //      gang de er parset.
 
-import { ref, onUnmounted } from 'vue'
+import { ref, shallowRef, computed, onUnmounted } from 'vue'
 import { useMapSearch, tilgjengeligeTips, velgTips } from './useMapSearch.js'
 import { loadNasjonalparker } from '../lib/nasjonalparkData.js'
 import { hentVerneomraderIBbox } from '../lib/verneFetcher.js'
-import { wgs84BboxFromMeta } from '../lib/utm.js'
+import { wgs84BboxFromMeta, wgs84ToSvg } from '../lib/utm.js'
+import { stasjonerForBbox, sisteMaalinger } from '../lib/hydroMaaling.js'
+import { PARAM_WATER_TEMP } from '../lib/nveHydApi.js'
+import { velgVannStasjon, tempTekst } from '../lib/strandSok.js'
 
 const TIPS_NOKKEL = 'lende-sok-tips-sist'
 import { useSearchKeyboard } from './useSearchKeyboard.js'
@@ -88,7 +91,14 @@ export function useKartSok({
   // Destrukturér refs så template auto-unwrapper dem (Vue auto-unwrapper kun
   // top-level setup-refs, ikke properties på ett objekt).
   const searchQuery = mapSearch.query
-  const searchResults = mapSearch.results
+  // Vanntemperaturen for strendene hentes når søket åpnes (strandTemp under)
+  // og legges på radene her, så indeksen selv forblir en ren lesing av arket.
+  const strandTemp = shallowRef(new Map())
+  const searchResults = computed(() => {
+    const temp = strandTemp.value
+    const treff = mapSearch.results.value
+    return temp.size ? treff.map(r => (temp.has(r.id) ? { ...r, temp: temp.get(r.id) } : r)) : treff
+  })
   const searchIndex = mapSearch.index
   // Hele arket (aktiv flis + nabofliser). Det er DENNE trefflista filtreres mot;
   // `searchIndex` er fortsatt aktiv flis alene, fordi navn-LOD-en bruker den som
@@ -171,10 +181,47 @@ export function useKartSok({
     })
   }
 
+  // Strender ved et vann med en NVE-stasjon som måler vanntemperatur får
+  // tallet på raden. Stasjonslista og målingene deler cache med
+  // målestasjons-laget, så dette virker også uten at laget er slått på.
+  let tempGen = 0
+  async function hentStrandTemp() {
+    const gen = ++tempGen
+    strandTemp.value = new Map()
+    const m = meta.value
+    const strender = mapSearch.index.value.filter(r => r.vannflate)
+    if (!strender.length || !m?.widthM) return
+    try {
+      const apiKey = import.meta.env.VITE_NVE_HYDAPI_KEY ?? ''
+      const stasjoner = (await stasjonerForBbox(wgs84BboxFromMeta(m), apiKey))
+        .filter(st => st?.stationId && st.seriesList?.some(s => Number(s?.parameter) === PARAM_WATER_TEMP))
+        .map(st => ({ ...wgs84ToSvg(Number(st.latitude), Number(st.longitude), m), stationId: st.stationId }))
+      if (!stasjoner.length || gen !== tempGen) return
+      const perFlate = new Map()
+      for (const r of strender) {
+        if (!perFlate.has(r.vannflate)) perFlate.set(r.vannflate, velgVannStasjon(stasjoner, r.vannflate))
+      }
+      const ider = [...new Set([...perFlate.values()].filter(Boolean).map(st => st.stationId))]
+      const tekst = new Map()
+      await Promise.all(ider.map(async (id) => {
+        const t = tempTekst((await sisteMaalinger(id, apiKey))?.waterTemp)
+        if (t) tekst.set(id, t)
+      }))
+      if (gen !== tempGen || !tekst.size) return
+      const ut = new Map()
+      for (const r of strender) {
+        const t = tekst.get(perFlate.get(r.vannflate)?.stationId)
+        if (t) ut.set(r.id, t)
+      }
+      strandTemp.value = ut
+    } catch { /* uten nett står radene uten temperatur */ }
+  }
+
   function openSearch() {
     searchOpen.value = true
     hooks.closeDrawer()
     oppdaterLagOgTips()
+    hentStrandTemp()
     // Nabo-indeksen kan ha kommet til siden sist (brukeren har bygd ut arket),
     // så den bygges ved hver åpning — ikke ved kart-lasting.
     rebuildNaboIndeks()

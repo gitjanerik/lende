@@ -3029,6 +3029,17 @@ utgangene, også nedlastingen i «Mine kart». To ting er lette å «rydde» bor
 2. **Pakka bærer `medtatt`**, og `lesKartPakke` slipper bare inn de personlige
    feltene den lista nevner. En fil uten lista stripper dem som før.
 
+## Strand-søket (v10.1.2)
+
+«strand» er en kategori i `useMapSearch` (pass 3b, `indekserStrender`), og
+regningen er `lib/strandSok.js` (ren). To ting er lette å «rydde» bort:
+1. **Strendene har `kind: 'strand'` og dedupes for seg** (`strand:<navn>`), så
+   en strand står ved siden av stedet med samme navn. Pass 2 hopper over 556.
+2. **Temperaturen legges på radene i `useKartSok`** (`strandTemp`), ikke i
+   indeksen, og bare ferskvann bærer `vannflate`. Stasjonslista og målingene
+   går gjennom `lib/hydroMaaling.js`, delt med målestasjons-laget: samme
+   cache-nøkler, og målingen caches med ALLE tre parameterne.
+
 ## Punkt-arket: én flis-stil, bare stedsmerket, og ikke noe minikart (v9.0.1)
 
 Valgene bak «+ N valg» i `ContextMenuSheet` er LIKE FLISER i ett rutenett

@@ -2,6 +2,7 @@ import { ref, computed, shallowRef } from 'vue'
 import { lesSpokelsesNavn, readPeakLabel, NUMERIC_RE } from '../lib/kartNavn.js'
 import { parkCoversBbox } from '../lib/nasjonalparkData.js'
 import { wgs84ToSvg } from '../lib/utm.js'
+import { ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate } from '../lib/strandSok.js'
 
 // readPeakLabel bodde her til v5.19.x. Den flyttet til lib/kartNavn.js fordi
 // spøkelses-lesingen trenger den også, og re-eksporteres for de som allerede
@@ -60,6 +61,7 @@ const LABEL_LUT = {
   'sted':        'Sted',
   'parkering':   'Parkering',
   'hoydepunkt':  'Høyde',
+  'strand':      'Strand',
 }
 
 function labelFor(kind) {
@@ -78,6 +80,14 @@ const CATEGORY_ALIASES = {
   'parkering': 'parkering',
   'utfartsparkering': 'parkering',
   'utfart':  'parkering',
+  'strand': 'strand',
+  'strender': 'strand',
+  'stranden': 'strand',
+  'badestrand': 'strand',
+  'badestrender': 'strand',
+  'badeplass': 'strand',
+  'badeplasser': 'strand',
+  'bade': 'strand',
   'kultur': 'kultur',
   'kulturminne': 'kultur',
   'kulturminner': 'kultur',
@@ -103,6 +113,7 @@ export const SOK_TIPS = [
   { kategori: 'vann', ord: 'vann', tekst: 'for å se alle innsjøer og tjern i kartet' },
   { kategori: 'parkering', ord: 'parkering', tekst: 'for å liste utfartsparkeringene' },
   { kategori: 'topp', ord: 'topp', tekst: 'for kartets ti høyeste punkter' },
+  { kategori: 'strand', ord: 'strand', tekst: 'for å liste strendene i kartet, med vannet de ligger ved' },
   { kategori: 'kultur', ord: 'kultur', tekst: 'for å liste kulturminnene i kartet' },
   { kategori: 'nve', ord: 'nve', tekst: 'for NVEs målestasjoner for vannføring og vannstand' },
   { kategori: 'natur', ord: 'natur', tekst: 'for naturreservater, landskapsvernområder, nasjonalparker og andre verneområder' },
@@ -372,6 +383,10 @@ function pushRaw(out, name, kind, pos, el, extra = {}) {
     elv: extra.elv ?? false,
     iso: extra.iso ?? null,
     kilde: extra.kilde ?? null,
+    // Strender: navnet på vannet de ligger ved, og flata (bare ferskvann)
+    // som en NVE-stasjon for vanntemperatur måles mot — se useKartSok.
+    vann: extra.vann ?? null,
+    vannflate: extra.vannflate ?? null,
   })
 }
 
@@ -539,6 +554,8 @@ export function buildSearchIndex(svgEl) {
     const pos = elementPosition(svgEl, p)
     if (!pos) continue
     const iso = isomFromAncestor(p)
+    // Strendene har sitt eget pass (3b), som også finner vannet de ligger ved.
+    if (iso === '556') continue
     const categories = categoriesForIsom(iso)
     // Navngitte vann får ekte areal, slik de unavngitte alltid har hatt
     // (runde 3). Uten det kan «det største vannet i kartet» ikke besvares:
@@ -596,6 +613,8 @@ export function buildSearchIndex(svgEl) {
       elv: lake.elv,
     })
   }
+
+  indekserStrender(svgEl, out)
 
   // 4) Topper. mapBuilder emitterer hver topp som <g transform="translate(x,y)">
   //    med et symbol og enten navn+høyde, bare navn eller bare høyde. Vi samler
@@ -701,8 +720,11 @@ export function buildSearchIndex(svgEl) {
     // f.eks. en topp og et tettsted som heter det samme, eller flere
     // navnløse «Topp») → dedupe på unik id så ingen forsvinner. Andre
     // entries deduperes på navn (samme folded navn = samme sted).
+    // En strand deler ofte navn med stedet rundt (Hvalstrand), og skal stå
+    // som sin egen rad; to flater med samme strandnavn er derimot én strand.
     const key = (r.kind === 'vann-omrade' || r.kind === 'peak' || r.kind === 'hoydepunkt')
-      ? r.id : r.folded
+      ? r.id
+      : r.kind === 'strand' ? (r.utenNavn ? r.id : `strand:${r.folded}`) : r.folded
     const existing = seen.get(key)
     if (existing) {
       // Bevar kategori-tags fra senere entries hvis vi første gang så
@@ -722,6 +744,80 @@ export function buildSearchIndex(svgEl) {
     seen.set(key, r)
   }
   return Array.from(seen.values())
+}
+
+const MAX_STRENDER_UTEN_NAVN = 60
+const SJONAVN_MAKS_M = 3000
+const FERSK_ISO = ['301', '302']
+const SALT_ISO = ['303', '307']
+const ELV_ISO = ['304', '305']
+
+// 3b) Strender (556, OSM natural=beach). Navngitte står som egne paths med
+//     data-name; de navnløse er slått sammen per bucket og leses ring for ring.
+//     Vannflatene parses bare når kartet faktisk har en strand.
+function indekserStrender(svgEl, out) {
+  const strender = []
+  for (const g of svgEl.querySelectorAll('g[data-iso="556"]')) {
+    const [dx, dy] = ancestorTranslate(g, svgEl)
+    for (const path of g.querySelectorAll('path')) {
+      const ringer = ringerFraPath(path.getAttribute('d'), dx, dy).filter(r => r.length >= 3)
+      if (!ringer.length) continue
+      const navn = path.getAttribute('data-name')?.trim()
+      if (navn) strender.push({ navn, ringer, el: path })
+      else for (const ring of ringer) strender.push({ navn: null, ringer: [ring], el: null })
+    }
+  }
+  if (!strender.length) return
+
+  const vannflater = []
+  const les = (isoer, ekstra, bareNavngitte = false) => {
+    for (const iso of isoer) {
+      for (const g of svgEl.querySelectorAll(`g[data-iso="${iso}"]`)) {
+        // Dybdebåndene ligger oppå sjøflata og gjentar den.
+        if (g.getAttribute('data-src') === 'dem-sea-band') continue
+        const [dx, dy] = ancestorTranslate(g, svgEl)
+        for (const path of g.querySelectorAll('path')) {
+          const navn = path.getAttribute('data-name')?.trim() || null
+          if (bareNavngitte && !navn) continue
+          const ringer = ringerFraPath(path.getAttribute('d'), dx, dy)
+          if (ringer.length) vannflater.push({ navn, ringer, ...ekstra })
+        }
+      }
+    }
+  }
+  les(FERSK_ISO, { salt: false })
+  les(SALT_ISO, { salt: true })
+  les(ELV_ISO, { salt: false, linje: true }, true)
+
+  // Navnet på en flate uten data-name: etiketten som står i den. Sjøen er én
+  // flate med mange navn, så der gjelder nærmeste sjønavn.
+  const vannNavn = out.filter(r => r.kind === 'vann-navn')
+  const navnFor = (flate, punkt) => {
+    if (flate.navn) return flate.navn
+    let best = null, bestD = flate.salt ? SJONAVN_MAKS_M : Infinity
+    for (const r of vannNavn) {
+      const iSjoLag = r.el?.closest?.('[data-layer="sjo-navn"]') != null
+      if (flate.salt !== iSjoLag) continue
+      if (!flate.salt && avstandTilFlate(flate, r.x, r.y) > 0) continue
+      const d = Math.hypot(r.x - punkt.x, r.y - punkt.y)
+      if (d < bestD) { bestD = d; best = r }
+    }
+    return best?.name ?? (flate.salt ? 'Sjøen' : null)
+  }
+
+  let utenNavn = 0
+  for (const s of strender) {
+    if (!s.navn && ++utenNavn > MAX_STRENDER_UTEN_NAVN) continue
+    const pos = ringSenter(s.ringer)
+    if (!pos) continue
+    const flate = finnStrandVann(s.ringer, vannflater)
+    pushRaw(out, s.navn ?? 'Strand uten navn', 'strand', pos, s.el, {
+      categories: ['strand'],
+      vann: flate ? navnFor(flate, pos) : null,
+      vannflate: flate && !flate.salt ? flate : null,
+    })
+    if (!s.navn) out[out.length - 1].utenNavn = true
+  }
 }
 
 // Markørene i de runtime-tegnede lagene står i `translate(x,y)` på gruppa.

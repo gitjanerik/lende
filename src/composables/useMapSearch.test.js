@@ -798,3 +798,56 @@ describe('søketips og lag-listene (kultur, nve, natur)', () => {
     expect(tilgjengeligeTips(idx).map(t => t.ord)).toContain('natur')
   })
 })
+
+describe('strand-søket', () => {
+  const svg = `
+    <svg viewBox="0 0 2000 2000">
+      <g data-iso="301">
+        <path data-name="Semsvannet" d="M0,0 L400,0 L400,400 L0,400 Z"/>
+        <path d="M1000,1000 L1200,1000 L1200,1200 L1000,1200 Z"/>
+      </g>
+      <g data-iso="303" data-src="dem-sea">
+        <path d="M1500,0 L2000,0 L2000,2000 L1500,2000 Z"/>
+      </g>
+      <g data-iso="556">
+        <path data-name="Hvalstrand" d="M1480,500 L1500,500 L1500,560 L1480,560 Z"/>
+        <path d="M400,100 L420,100 L420,140 L400,140 Z M1200,1100 L1215,1100 L1215,1130 L1200,1130 Z M700,1700 L720,1700 L720,1730 L700,1730 Z"/>
+      </g>
+      <text data-label="stedsnavn" x="1400" y="520">Hvalstrand</text>
+      <text data-label="vann-navn" x="1100" y="1100">Lilletjern</text>
+      <g data-layer="sjo-navn"><text data-label="vann-navn" x="1700" y="600">Oslofjorden</text></g>
+    </svg>`
+  const indeks = () => {
+    const { document } = parseHTML(`<html><body>${svg}</body></html>`)
+    return buildSearchIndex(document.querySelector('svg'))
+  }
+
+  it('«strand» lister navngitte og navnløse strender med vannet de ligger ved', () => {
+    const treff = filterIndex(indeks(), 'strand')
+    const strender = treff.filter(r => r.kind === 'strand')
+    expect(strender).toHaveLength(4)
+    const vann = Object.fromEntries(strender.map(r => [`${r.name}@${Math.round(r.x)}`, r.vann]))
+    expect(vann['Hvalstrand@1490']).toBe('Oslofjorden')
+    expect(vann['Strand uten navn@410']).toBe('Semsvannet')
+    // Flata har ikke data-name; navnet er etiketten som står i den.
+    expect(vann['Strand uten navn@1208']).toBe('Lilletjern')
+    expect(vann['Strand uten navn@710']).toBeNull()
+  })
+
+  it('bare ferskvann bærer flata en målestasjon kan måles mot', () => {
+    const strender = indeks().filter(r => r.kind === 'strand')
+    expect(strender.find(r => r.vann === 'Semsvannet').vannflate).toBeTruthy()
+    expect(strender.find(r => r.vann === 'Oslofjorden').vannflate).toBeNull()
+  })
+
+  it('stranda står ved siden av stedet med samme navn, og «badeplass» er samme liste', () => {
+    const navn = filterIndex(indeks(), 'hvalstrand')
+    expect(navn.map(r => r.kind).sort()).toEqual(['stedsnavn', 'strand'])
+    expect(filterIndex(indeks(), 'badeplass').filter(r => r.kind === 'strand')).toHaveLength(4)
+  })
+
+  it('tipset tilbys bare når kartet har en strand', () => {
+    expect(tilgjengeligeTips(indeks()).some(t => t.ord === 'strand')).toBe(true)
+    expect(tilgjengeligeTips([{ categories: ['vann'] }]).some(t => t.ord === 'strand')).toBe(false)
+  })
+})

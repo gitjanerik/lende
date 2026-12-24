@@ -224,7 +224,7 @@ export const PIN_GROUPS = [
   { key: 'vann', label: 'Vann og innsjøer', kinds: ['vann-navn', 'vann-omrade'] },
   { key: 'hytte', label: 'Hytter', kinds: ['hytte-navn'] },
   { key: 'kirke', label: 'Kirker', kinds: ['kirke'] },
-  { key: 'sted', label: 'Steder', kinds: ['stedsnavn', 'omrade'] },
+  { key: 'sted', label: 'Steder', kinds: ['stedsnavn', 'omrade', 'strand'] },
   { key: 'vern', label: 'Naturreservat', kinds: ['naturreservat-navn', 'naturreservat'] },
   { key: 'nve', label: 'NVE-målestasjoner', kinds: ['nve'] },
   { key: 'kulturminne', label: 'Fredet kulturminne', kinds: ['kulturminne'] },
