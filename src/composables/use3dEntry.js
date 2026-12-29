@@ -144,7 +144,7 @@ export function use3dEntry({
   async function svgLagFor3d(svgEl, extent = null) {
     const [
       { stinettFeaturesFromSvgEl, fjernIsolerteStumper },
-      { collectBrukerminnePins, collectGhostFeatures, collectKirkePunkter, merkKirker },
+      { collectBrukerminnePins, collectGhostFeatures, collectKirkePunkter, merkKirker, collectVannhoyder, merkVannhoyder },
       { BARRIER_CODES },
     ] = await Promise.all([
       import('../lib/stinettAnalyse.js'),
@@ -182,7 +182,9 @@ export function use3dEntry({
       nabonavn: collectGhostFeatures(svgEl),
       // Uforskjøvet, som nabonavnene: brukes mot indeksen før shiftIndex.
       kirkePunkter: collectKirkePunkter(svgEl),
+      vannhoyder: collectVannhoyder(svgEl),
       merkKirker,
+      merkVannhoyder,
     }
   }
 
@@ -317,8 +319,8 @@ export function use3dEntry({
     // etterpå — det er dét som gjør at den synkrone braketten rundt
     // getTextureSpec (MapView) senere får med hele arket i teksturen.
     const lag = await medAlleFliserAsync(() => svgLagFor3d(svgEl, extent))
-    const { nabonavn, kirkePunkter, merkKirker, ...lagene } = lag
-    const indeks = merkKirker(medNabonavn(searchIndex.value, nabonavn), kirkePunkter)
+    const { nabonavn, kirkePunkter, vannhoyder, merkKirker, merkVannhoyder, ...lagene } = lag
+    const indeks = merkVannhoyder(merkKirker(medNabonavn(searchIndex.value, nabonavn), kirkePunkter), vannhoyder)
     const innsjoData = innsjo ? await innsjoFor3d(innsjo, extent ? extent.meta3d : baseMeta) : null
     return markRaw({
       ...lagene,

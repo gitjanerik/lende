@@ -98,7 +98,7 @@ function fmtObs(o, unit, digits = 1) {
         <Tour3dTypeIkon :type="feature.type" class="w-6 h-6 shrink-0 mt-0.5" />
         <div class="min-w-0 flex-1" :style="{ zoom: uiTextScale }">
           <div class="font-semibold text-sm leading-tight truncate">{{ feature.name }}</div>
-          <div class="text-[0.6875rem] text-white/78">{{ subtitle }}</div>
+          <div class="text-[0.6875rem] text-white/78" data-naal-undertekst>{{ subtitle }}</div>
 
           <div v-if="kulturminne" class="text-[0.6875rem] text-white/75 mt-1.5 space-y-0.5">
             <div v-if="kulturminne.art">{{ kulturminne.art }}</div>
