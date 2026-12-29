@@ -1,343 +1,245 @@
 # Slik bygges kartet: kilder, bygge-økt, OSM-fliser, N50-arket og skjøter
 
 Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
-Sier to avsnitt hver sin ting, gjelder det med høyest versjonsnummer.
 
-## Arkitektur (oversikt)
+Innhold: Hvor ting bor · Kritisk sti, frister og budsjetter · OSM fra bakte fliser ·
+OSM-worker og forhåndshenting · Turrutebasen · N50-arket · Kyst-gaten · Høydemodellen ·
+Bygge-økten og lagring · N50-flisene i cachen · MCP og headless ·
+Enheter i kart-SVG-en · Detaljnivå på flater og linjer · Bygg-symbolet ·
+Skjøtene mellom fliser · Kjente issues
 
-- **Kart-pipelinen orkestreres fra `src/lib/createMapFlow.js`** —
-  `buildMapFromCenter()` kjører Overpass + N50 + DEM parallelt, gater
-  Sjøkart-WFS på DEM-resultat, og kaller `buildSvg` (`src/lib/mapBuilder.js`)
-  gjennom en bygge-ØKT. Endringer i hvordan kartet bygges skal komme her.
-- **Symbolisering**: datadrevet ISOM-katalog (`src/lib/isomCatalog.json`) via
-  `src/lib/symbolizer.js`. All SVG-CSS scopes til `.isom-map`.
-- **Terreng**: `demFetcher.js` (Kartverket WCS, multi-endpoint, CORS-trygg),
-  `dem.js` (konturer/stup via d3-contour + Chaikin + DP),
-  `seaFromDem.js`/`marineTopology.js` (autoritativ kystlinje).
-  **Det finnes INGEN høydemodell-avledet vegetasjon.** `canopyHeight.js`
-  (CHM = DOM − DTM) ble slettet i v2.3.0 med begrunnelsen «Ga aldri synlig
-  skog-nyanse», men sto oppført her som kjernefil helt til v5.23.0 — les
-  seksjonen om arealdekke under før du bygger noe som antar den.
-- **Ruting på kartet**: `routing.js` (graphology), `useStifinner.js`
-  (Stifinner + Runde i MapView), `gpxExport.js` (`buildRouteGpx`, brukt av MCP).
-- **Views**: `MapHomeView.vue` (`/` — forsiden), `MapPickerView.vue`
-  (`/nytt`), `MapView.vue` (`/kart/:id`), `LegendView.vue` (`/tegnforklaring`),
-  `IkkeFunnetView.vue` (alt annet — se «404-siden» nederst).
-- **Lagring**: IndexedDB — `lende-maps` (kart, `mapStorage.js`),
-  `lende-dem-tiles` (`demTileCache.js`), `lende-cache`
-  (`protectedAreaCache.js`). localStorage-nøkler prefikses `lende-`.
-- **MCP-server**: `mcp/server.js` (15 verktøy: bygg_kart, planlegg_rute,
-  eksporter_gpx, hoydeprofil, turrapport_svg m.fl.) + `mcp/headless.js`
-  (linkedom-basert headless bygging). Importerer fra `../src/lib`.
-  **Feilsøker du en rute som tar en absurd omvei: bygg kartet og kall
-  `finn_stinett_brudd`.** Den bygger grafen med samme opsjoner som ruteren
-  (`RUTE_GRAF_OPTS`) og lister hull i stinettet med posisjon, hullstørrelse og
-  omveien de koster — se `src/lib/stinettBrudd.js`.
+## Hvor ting bor
 
-## ÉN bygge-økt per kart, og hva som ligger på kritisk sti
+- **Kart-pipelinen orkestreres fra `src/lib/createMapFlow.js`.**
+  `buildMapFromCenter()` henter kildene parallelt og kaller `buildSvg`
+  (`mapBuilder.js`) gjennom en bygge-økt. Endringer i hvordan kartet bygges skal hit.
+- **Symbolisering:** ISOM-katalogen (`isomCatalog.json`) via `symbolizer.js`. All
+  SVG-CSS scopes til `.isom-map`.
+- **Terreng:** `demFetcher.js` (Kartverket WCS), `demTileCache.js`, `dem.js`
+  (kurver, stup, topper), `seaFromDem.js` og `marineTopology.js` (sjø).
+- **Ruting:** `routing.js` (graphology), `useStifinner.js` (Stifinner og Runde),
+  `gpxExport.js` (`buildRouteGpx`, brukt av MCP).
+- **Views:** `MapHomeView` (`/`), `MapPickerView` (`/nytt`), `MapView` (`/kart/:id`),
+  `LegendView` (`/tegnforklaring`), `AboutView` (`/om`), `IkkeFunnetView` (alt annet).
+- **Lagring:** IndexedDB `lende-maps` (`mapStorage.js`), `lende-dem-tiles`
+  (`demTileCache.js`), `lende-cache` (`protectedAreaCache.js`). localStorage-nøkler
+  prefikses `lende-`.
+- **Tar en rute en absurd omvei: bygg kartet og kall MCP-verktøyet
+  `finn_stinett_brudd`** (`stinettBrudd.js`). Det lister hull i stinettet med posisjon,
+  størrelse og omveien de koster, på samme graf som ruteren.
+- **Ingen vegetasjon avledes av høydemodellen.** Prøvd og forlatt: kronehøyde
+  (DOM − DTM), fordi den aldri ga synlig skog-nyanse. Arealdekket er N50 og OSM.
+- **Forkastet: rasterisert bakgrunn eller hybrid.** Turkartet er ren SVG med vilje.
+  Eneste raster er crosshair-ikonet ved lang-trykk og det mjuke relieffet.
 
-**`buildSvgClient.js` er en ØKT, ikke en funksjon (v7.7.14).** `apneByggeOkt()`
-gir én langlivet worker for HELE byggingen av ett kart; `avslutt()` terminerer
-den. Grunnen er terreng-først: det bygger samme ark to ganger — konturer alene,
-så hele arket — og med en fersk worker per kall kostet det to struktur-kloner av
-DEM-et (opptil 4 MB) og to komplette kontur-, stup- og topp-pass over et
-rutenett som ikke hadde endret seg.
+## Kritisk sti, frister og budsjetter
 
-**Gjenbruken er KALLERENS beslutning, ikke workerens, og det er med vilje.**
-Workeren kan ikke vite at kyst-oppgraderingen eller Terrarium-fyllet byttet ut
-DEM-et; `createMapFlow` kan, med en identitets-sjekk (`dem === previewDem`).
-Derfor `bygg(..., { gjenbrukDem })`. `buildSvg` tar imot `demDerived` og
-returnerer sitt eget, og kryssjekker ekvidistansen — konturene er bakt for ÉN
-verdi. Det som gjenbrukes er konturer, stupkanter og topper; DEM-sjøen er det
-ikke, fordi previewen kjører med `skipDemSea: true` og fullbygget ikke gjør det.
-**`demDerived` krysser aldri tråd-grensa** — den blir liggende i workeren, som
-er hele poenget.
+- **Kritisk sti er OSM + DEM + vann (N50/NVE), og bare det.** Alt annet er sekundært:
+  avgjør en ny kilde om kartet er lesbart, eller fyller den bare inn?
+- **Sekundærkildene deler et restbudsjett på 5 s** (`SEKUNDAER_BUDSJETT_MS`), målt fra
+  at kritisk sti er inne: Sjøkart, kulturminner, N50-sti, N50-areal, N50-elveflater og
+  turrute-flisene. De fyres ved t = 0, så budsjettet biter bare når en tjeneste henger.
+- **Turrutebasens WFS har 1 s** (`TURRUTE_BUDSJETT_MS`), og spørres bare når de bakte
+  turrute-flisene ikke kan svare. Målt til 8–25 s; den rekker sjelden fram uansett.
+- **Tetthets-sonderingen er spekulativ i terreng-først.** Den fyres sammen med
+  hentingene, bare for kart bredere enn 4 km. Må bredden kappes innen
+  `TETTHET_FRIST_MS` (1,5 s fra start), avbrytes hentingene (`indreStopp`, ikke
+  kallerens signal), og `buildMapFromCenter` kaller seg selv med `probe`. Et senere
+  svar endrer bare `detaljNivaa`: bredden kan ikke kappes når previewen er lagret.
+  Uten terreng-først blokkerer den, med 8 s tak.
+- **`timings` fra `buildSvg` har løpende fasemerker (`@…`)** i perf-linja.
 
-**Lagrings-DEM-et pakkes i workeren** (`pakkLagretDem` i `demSampling.js`:
-downsample → `packDem` → `findHighestPoint`) og bufferet TRANSFERERES tilbake.
-Det lå på hovedtråden, på fullt rutenett, én gang per bygg.
+## OSM fra bakte fliser
 
-**Entry-registeret i `createMapFlow` har ÉN plass, og det er en snarvei — ikke
-en cache.** `consumeMapEntry(id)` leverer den ferske entryen én gang til
-`loadMap`, så MapView slipper å lese 1–5 MB ut av IndexedDB rett etter at vi
-skrev dem dit (og finalize en gang til). Alt annet — gjenåpning, nabofliser, et
-bygg brukeren navigerte vekk fra — går mot IndexedDB som før. Én plass fordi et
-kart som aldri hentes ikke skal holde megabyte i live lenger enn til neste bygg.
+- **`fetchOsm` (`osmKilde.js`) er inngangen, ikke `fetchOverpass`.** Flisene prøves
+  først med egen frist (`FLIS_FRIST_MS`, 15 s); Overpass er reserven. `meta.osmStatus`
+  sier hvem som svarte (Utvikler-fanen, rad «OSM»). Planen: `docs/PLAN_OSM_UAVHENGIG.md`.
+- **Flisene har Overpass' `out geom`-form**, så `mapBuilder` ser ingen forskjell.
+  Utvalget leses av `buildOverpassQuery` (`osmSelektorer` i `osmFlis.js`): en ny linje i
+  spørringen kommer med ved neste bake.
+- **Baken går den 1. hver måned** (`bygg-osm-fliser.yml`). Cron-linja og
+  `OSM_BAKE_PLAN` («neste kjøring» i «Om appen») må være like; en test holder dem sammen.
+- **Et element hører til der streken krysser, ikke der boksen overlapper**
+  (`flisNoklerForElement`, `elementIBbox`). Med boks-regelen kommer lange kraftlinjer og
+  ferjeruter utenfor kartet med.
+- **Store elementer i flere fliser står én gang i `delt/`.** Mangler et delt element,
+  kastes hele hentingen: et halvt svar er et kart med hull og ingen feilmelding.
+- **R2 har pakker, ikke fliser** (`osmPakke.js`, delt med proxy-Workeren `/osm/`).
+  Cloudflares API tar 1 200 kall per fem minutter. Manifestet skrives sist og peker på
+  baken med `prefiks`; de to siste bakene beholdes.
+- **Overpass har to speil og fire forsøk à 60 s.** Vinneren avgjøres på svar-hodene;
+  ellers strømmer begge megabyte før én taper. Prøvd og forlatt: `kumi.systems` og
+  `private.coffee`, fordi de henger.
+- **Fasit og probene ber om `'overpass'`** (headless' standard), MCP om `'auto'`.
+  Transportene sammenlignes med `fasit-kart.js --osm fliser --mot <overpass.json>`.
 
-**OVERPASS ER UTE AV DEN KRITISKE STIEN — se `docs/PLAN_OSM_UAVHENGIG.md`
-(vedtatt nov. 2026, fase 1 i v7.9.35–38, fase 2 i v7.9.39 + v8.0.0).** De
-offentlige speilene er målt nede eller strupet (2 plasser per IP på
-overpass-api.de).
+## OSM-worker og forhåndshenting
 
-**OSM KOMMER FRA BAKTE FLISER (v8.0.0), og Overpass er reserven.**
-`fetchOsm` (`lib/osmKilde.js`) er inngangen for appen og headless — ikke
-`fetchOverpass`. Fem ting er lette å «rydde» bort:
-1. **Flisene har Overpass' `out geom`-form**, så `mapBuilder` er urørt. Utvalget
-   leses av `buildOverpassQuery` (`osmSelektorer` i `lib/osmFlis.js`): en ny
-   linje i spørringen kommer med ved neste bake. Baken er
-   `scripts/bygg-osm-fliser.mjs`, månedlig (den 1.) i `bygg-osm-fliser.yml`.
-   Cron-en og `OSM_BAKE_PLAN` (som «Om appen» viser neste kjøring fra) holdes
-   like av en test.
-2. **Et element står i flisene STREKENE krysser** (`flisNoklerForElement`), og
-   klienten tar med det Overpass ville tatt med (`elementIBbox`: en strek
-   krysser kartet) — ikke det som har overlappende BOKS. Med boks-regelen kom
-   lange kraftlinjer og ferjeruter utenfor kartet med.
-3. **Store elementer i flere fliser står ÉN gang i `delt/`** og flisene peker på
-   dem (`delte`). Et manglende delt element gjør hele hentingen ugyldig — et
-   halvt svar er et kart med hull og ingen feilmelding.
-4. **R2 har PAKKER, ikke fliser** (`lib/osmPakke.js`, delt med proxy-Workeren
-   `/osm/`). Cloudflares API tar 1 200 kall per fem minutter, og én PUT per flis
-   ville tatt timer. Manifestet skrives SIST og bærer `prefiks` til baken; de to
-   siste bakene beholdes.
-5. **Fasit og probene ber om `osmKilde: 'overpass'`** (headless' standard), MCP
-   om `'auto'`. `fasit-kart.js --osm fliser --mot <overpass.json>` er
-   verifiseringen: samme kart, samme dag, to transporter.
-`meta.osmStatus` sier hvem som svarte (Utvikler-fanen, rad «OSM»).
+- **Flisene leses i en langlivet worker** (`osmFlisKlient.js`) som svarer med
+  JSON-tekst for utsnittet. Én `JSON.parse` er billigere enn en struktur-klone.
+- **Bare en worker som ikke starter eller dør, gir reserve på hovedtråden.** En feil fra
+  hentingen kastes videre, så `fetchOsm` går til Overpass og ikke til flisene en gang til.
+- **Pågående nedlastinger deles** (`underveis` i `osmFlisFetcher`, `demUnderveis` i
+  `demTileCache`) og eies av første kallers signal. Skjemaet avbryter derfor ikke
+  forhåndshentingen når bygget starter (`stoppForhaand({ slipp: true })`).
+- **Forhåndshentingen (`forhaandshentKartdata`) må be om nøyaktig det bygget ber om:**
+  samme bbox, uten tetthets-kapping, og DEM med kant. Ellers deles ikke nedlastingen.
+  Den varmer ikke standardsenteret, og ikke med `saveData`.
 
-**N50-ARKET (v7.9.35, `lib/n50Ark.js`).** Terreng-først har nå TRE trinn: DEM-
-previewen, så N50-arket når OSM ikke har svart innen `OSM_VENT_MS` (4 s) etter
-at DEM + vann + N50-sti er inne, så OSM-arket. Fire ting er lette å «rydde» bort:
-1. **Finalize kommer i to ledd.** Den første resolver med N50-arket og legger
-   OSM-arket i `mapFinalizers` som NESTE; `consumeTerrainFinalize` konsumerer på
-   nytt etter re-renderen når entryen har `utenOsm`. En kaller som bare venter
-   på `finalize` får N50-arket, ikke det ferdige kartet.
-2. **N50-arket lagres som `partial` med `utenOsm`.** Lukkes appen før OSM kommer,
-   tilbyr kartet «Fullfør» som et avbrutt bygg. `detailsFailed`/`mapIsPartial`
-   er `'n50'` (ikke `true`) når N50-arket står, så banneret sier hva kartet
-   faktisk viser. Merk at `a && !b && c`-uttrykk i malen MÅ ha strengen sist.
-3. **Saltvanns-halvdelen av kyst-gaten kommer fra HAVMASKEN (v7.9.37,
-   `lib/havmaske.js`)**, ikke fra Overpass. Masken er N50 Arealdekke «Havflate»
-   rasterisert til ~1 km-celler («all touched»), én bit per celle, i
-   `public/data/n50-hav/` — bakt med `bygg-n50-areal.yml` og `typer = hav`
-   (`scripts/bygg-havmaske.mjs`). Kystlinje-proben mot Overpass fyres BARE når
-   masken svarer null (ikke bakt, offline, utenfor rutenettet), og
-   `kystStatus.saltvannKilde` sier hvem som svarte. DEM-havflaten er fortsatt
-   et krav — masken alene kan ikke gjøre et innlandskart til kyst, så en falsk
-   DEM-sjø (Hattfjelldal) er fortsatt utelukket. Rutenettet dekker bare
-   fastlandet (57,5–71,5° N, 4–32° Ø); Svalbard faller til Overpass. Ingen
-   egen workflow, med vilje: `workflow_dispatch` krever at fila finnes på
-   master, og baken bruker samme nedlasting som arealdekket.
-4. **Vegene (v7.9.36) brukes BARE i N50-arket.** De bakes med `--lag veg` til
-   `public/data/n50-veg/` — egen katalog av samme grunn som `n50-vann`: et
-   manifest er klientens cache-nøkkel. Fliser i v3-formatet (flagg-byte for
-   tunnel/bru); sti-flisene er fortsatt v2. Der OSM er inne, er OSM autoritativ
-   for veger, og en N50-veg ved siden av OSM-tvillingen er en dobbel strek.
-**Kant-utvidelsen bruker `n50Ark: true` (v7.9.38)**, ikke terreng-først: ingen
-preview, men samme frist. Kommer ikke OSM, lagres N50-arket som flisa
-(`partial` + `utenOsm`) og `osmArk` returneres som et løfte — flisa teller som
-ferdig, og mosaikken tegnes på nytt ÉN gang når alle OSM-arkene har svart
-(`tegnOsmArkNaarDeKommer`). OSM-arket lagres IKKE om flisa er kappet bort i
-mellomtida, ellers ville kappingen blitt opphevet av et bakgrunnsbygg. Headless har
-`osm: 'krev' | 'fallback' | 'av'`; MCP-verktøyene bruker `fallback`, fasit og
-probene `krev` — de måler OSM-pipelinen og skal ikke få et N50-ark i stedet.
-**`fallback` har en FRIST (v10.0.1, `OSM_FRIST_FALLBACK_MS` = 45 s, flisene og
-Overpass til sammen).** Et Overpass som henger feiler ikke: fire forsøk à 60 s
-er over fire minutter, og «Deploy MCP-worker» var rød ni ganger på rad på det.
-**MCP-Workeren henter flisene gjennom en SERVICE-BINDING (v10.0.3, `PROXY` →
-`lende-proxy` i `wrangler.toml`, `osmFlisHent` i headless):** et vanlig `fetch`
-fra én workers.dev-Worker til en annen gir 404, og fram til v10.0.3 var den
-derfor alltid på Overpass. `bygg_kart` svarer med `osm: { kilde, flisFeil,
-feil }`, og røyktesten etter deploy KREVER `kilde: fliser` — flisene er våre
-egne. Lokalt i workerd finnes ikke bindingen, og da er det Overpass.
-**Røyktesten maskerer HVERT token i `LENDE_AI_TOKENS` (`::add-mask::`, v10.0.2):**
-GitHub maskerer hemmeligheten bare som helhet, og svarene bærer `?token=` i
-fil-adressene.
+## Turrutebasen
 
-**Kritisk sti er OSM + DEM + VANN, og bare det.** Sekundærkildene (Sjøkart,
-kulturminner, Turrutebasen, N50-sti, N50-areal) får et RESTBUDSJETT på 5 s målt
-fra at kritisk sti er inne. De fyres alle ved t = 0, altså parallelt med
-Overpass — som er flaskehalsen (81–97 % av tida) — så når budsjettet starter har
-de allerede hatt hele Overpass-tida på seg. Budsjettet biter derfor bare når en
-tjeneste HENGER, og det var nøyaktig der én treg tredjepart holdt hele kartet
-(kulturminner kunne bruke 12 s × 3 forsøk × 20 sider). Legger du til en ny
-kilde, er spørsmålet hvilken av de to den er — avgjør den om kartet er LESBART,
-eller fyller den inn?
+- **Turrutebasen leses fra bakte fliser** (`scripts/bygg-turruter.mjs` →
+  `public/data/turruter/`, månedlig i `bygg-turruter.yml`). WFS-en har et tak per
+  svar, så baken deler et utsnitt som når taket, i fire.
+- **`fetchTurruteFliser` svarer `null` når flisene ikke kan svare**, og bare da
+  spørres WFS-en, med `TURRUTE_BUDSJETT_MS`. En tom liste betyr «ingen ruter
+  her» og skal ikke utløse WFS. Headless bruker WFS.
 
-**TETTHETS-SONDERINGEN ER SPEKULATIV I TERRENG-FØRST (v9.0.14).** Den er en
-Overpass-spørring med 8 s tak og holdt hele bygget. Nå fyres den ved t = 0
-sammen med hentingene, som antar at bredden står. Beslutningen tas når
-probe-DEM-et er inne, med frist `TETTHET_FRIST_MS` (1,5 s fra start): må
-bredden kappes, avbrytes hentingene (`indreStopp`, ikke kallerens signal) og
-`buildMapFromCenter` kaller seg selv med `probe` satt. Et svar ETTER fristen
-endrer bare `detaljNivaa` — bredden kan ikke kappes når previewen er lagret.
-Uten terreng-først, og med `probe` fra pickeren, blokkerer den som før.
+## N50-arket (når OSM er tregt)
 
-**TURRUTEBASEN HAR SITT EGET BUDSJETT PÅ 1 s (v9.0.15, `TURRUTE_BUDSJETT_MS`)**,
-skiløypene likeså. Målt til 8–25 s i fem av sju bygg: den rakk aldri fram innen
-5 s, men holdt kartet i alle fem. **Bymassen (522) regnes EKSAKT på et
-komprimert gitter fra v9.0.17** (`rektangelUnion` i `buildingMass.js`):
-rektanglene er akse-justerte, så `polygon-clipping` trengs ikke — den var 5 ms
-per klynge på en telefon og 16 s for 30 000 rektangler i ett kall. Over
-`EKSAKT_MAKS_CELLER` festes kantene til et jevnt gitter først (v9.0.21);
-d3-contour-rasteret er fjernet — 12 s for én klynge på 11 364 bygg. **Ferskvann mot
-DEM-sjø har en forhåndssjekk på boks-areal** (`mostlyFreshwater` i `mapBuilder`):
-uten den klippes hele fjorden mot hver innsjø, 5,8 s i Sandvika. `timings` fra `buildSvg` har løpende
-fasemerker (`@…`) i perf-linja.
+- **Terreng-først har tre trinn:** DEM-preview, N50-arket når OSM ikke har svart innen
+  `OSM_VENT_MS` (4 s) etter at vann, probe-DEM og N50-sti er inne, så OSM-arket
+  (`n50Ark.js`). Feiler OSM, kommer N50-arket med en gang.
+- **Finalize kommer i to ledd.** Den første gir N50-arket og legger OSM-arket i
+  `mapFinalizers` som neste; `consumeTerrainFinalize` konsumerer på nytt når entryen har
+  `utenOsm`. Venter du bare på `finalize`, får du ikke det ferdige kartet.
+- **N50-arket lagres som `partial` med `utenOsm`**, så et avbrutt bygg tilbyr
+  «Fullfør». `mapIsPartial` er da `'n50'`, ikke `true`, og banneret bruker strengen: i
+  `a && !b && c` i malen må den stå sist.
+- **N50-vegene (`public/data/n50-veg/`) brukes bare i N50-arket.** Der OSM er inne, er
+  OSM autoritativ, og begge gir dobbel strek.
+- **Kant-utvidelsen bruker `n50Ark: true`, ikke terreng-først:** ingen preview, samme
+  frist. Flisa teller som ferdig, `osmArk` er et løfte, og mosaikken tegnes på nytt én
+  gang når alle har svart. OSM-arket lagres ikke hvis flisa er slettet i mellomtida.
 
-**Terreng-først-previewen bygges fra PROBE-DEM-et, ikke kjerne-DEM-et.** Kjernen
-venter på kyst-signalet og så på en ny WCS-henting i 5/10 m, altså to rundturer
-til før «terrenget straks» kan tegnes på et kystkart. Fullbygget bruker det
-oppgraderte + Terrarium-fylte DEM-et og overskriver previewen.
+## Kyst-gaten
 
-**Kystlinje-proben fyres ved t = 0.** DEM-havflaten er fortsatt et KRAV, men
-ikke lenger en STARTPORT: `hasNearSeaLevelPixels` leses som et
-kortslutnings-nei etter at proben er i gang. Sjøkart gates på samme promise og
-starter derfor like tidlig.
+- **Et kart er kyst når både DEM-havflate og saltvann sier ja.** Begge må stå: masken
+  alene kan ikke gjøre et innlandskart til kyst, og en falsk DEM-sjø (Hattfjelldal)
+  stoppes av saltvannet. Er probe-DEM-et syntetisk, avgjør saltvannet alene.
+- **Saltvann svares av havmasken** (`havmaske.js`, `public/data/n50-hav/`): N50
+  Havflate i ~1 km-celler, for fastlandet (57,5–71,5° N, 4–32° Ø). Bare når den svarer
+  null (ikke bakt, offline, utenfor, som Svalbard), spørres Overpass.
+  `kystStatus.saltvannKilde` sier hvem som svarte.
+- **Masken bakes med `bygg-n50-areal.yml` og `typer = hav`.** Egen workflow er unødig:
+  nedlastingen er den samme.
 
-**NVE Innsjødatabasen spørres ÉN gang.** `fetchN50Water` (query) og
-`fetchNveLakePolygons` (identify) treffer samme database på to måter, og
-identify mister øy-hullene. Fram til v7.7.14 ble begge fyrt hvert bygg og
-identify-svaret kastet i `vannMerge` der query hadde dekning. Identify er nå en
-ekte fallback — den fyres bare når query kom tomhendt tilbake.
+## Høydemodellen
 
-**N50-flisene caches av service workeren, i en UVERSJONERT cache** (`lende-n50`,
-samme begrunnelse som `lende-data`: en deploy skal ikke koste brukeren 100+ MB).
-Filnavnene er faste, så cache-first krever en nøkkel: klienten henger en
-manifest-hash på hver flis-URL (`lib/n50FlisNokkel.js`), og en ny bake blir
-dermed en cache-bom i stedet for et gammelt svar. Service workeren forstår
-ingenting om N50 — den ser bare en annen URL. Manifestet selv er network-first;
-det ER nøkkelen, og en gammel manifest ville skjult både nye fliser og ny
-nøkkel. Gamle nøkler for samme flis ryddes når den nye lagres.
+- **Previewen bygges fra probe-DEM-et (20 m), ikke kjerne-DEM-et.** Kjernen venter på
+  kyst-svaret og en ny henting i 5/10 m, altså to rundturer. Fullbygget bruker det
+  oppgraderte DEM-et med hull fylt fra Terrarium.
+- **Hedgen mellom de to WCS-endepunktene måles på første byte** (4 s). Målt på ferdig
+  svar fyrer den på de største hentingene, som alt er dyrest.
+- **Svarer ingen WCS, er DEM-et syntetisk**, og da er det ikke målt terreng. Sjøen
+  kommer da fra kystlinja (se vann-og-arealdekke.md).
+- **`hoydekurveSpor.js` skal gi d3-contours ringer eksakt.** Den sporer alle nivåer i
+  ett gjennomløp (1,4 av 2,9 s i Rondane før); testen krever dyp likhet.
 
-**Overpass-kappløpet avgjør vinneren på SVAR-HODENE**, ikke på ferdig parset
-JSON: `Promise.any` over `res.json()` lot alle tre speilene strømme 0,4–5 MB
-hver før noen tapte. **DEM-hedgen måles på tid til FØRSTE BYTE** av samme grunn
-— et 4 MB kyst-DEM bruker lett mer enn hedge-forsinkelsen bare på kroppen, så
-det gamle målet fyrte fallback-endepunktet på nøyaktig de hentingene som var
-dyrest fra før.
+## Bygge-økten og lagring
 
-**Rasterisert bakgrunn er VURDERT OG FORKASTET (v7.7.14).** Turkartet er ren
-SVG, «genetisk» og med vilje — Lende skal ikke være som andre kartapper. De
-eneste raster-unntakene er de som alt finnes: det røde crosshair-ikonet ved
-lang-trykk og det mjuke relieffet (hillshade). Ikke foreslå hybrid igjen.
+- **`apneByggeOkt()` (`buildSvgClient.js`) gir én worker per kart; `avslutt()`
+  terminerer den.** Samme ark bygges flere ganger, og en ny worker per kall koster en
+  klone av DEM-et (opptil 4 MB) og et nytt kontur-, stup- og topp-pass hver gang.
+- **Gjenbruk av DEM-avledningene er kallerens beslutning** (`gjenbrukDem`, etter
+  `dem === previewDem`). Workeren kan ikke vite at kyst-oppgraderingen eller Terrarium
+  byttet DEM-et. `buildSvg` kryssjekker ekvidistansen.
+- **Kurver, stup og topper gjenbrukes, DEM-sjøen ikke:** previewen kjører med
+  `skipDemSea: true`. `demDerived` skal bli i workeren, aldri krysse tråd-grensa.
+- **Lagrings-DEM-et pakkes i workeren** (`pakkLagretDem` i `demSampling.js`), og
+  bufferet transfereres tilbake.
+- **Entry-registeret har én plass og er en snarvei, ikke en cache.**
+  `consumeMapEntry(id)` gir det ferske kartet én gang, så MapView slipper å lese 1–5 MB
+  fra IndexedDB. Flere plasser ville holdt megabyte i live for kart ingen henter.
 
-## enheter i kart-SVG-en (IKKE skaler koordinatrommet)
+## N50-flisene i cachen
 
-1. **Geometri/koordinatrom = METER.** viewBox er `0 0 widthM heightM` i
-   bakke-meter. GPS-projeksjonen (`utm.js`) antar 1 SVG-enhet = 1 m.
-2. **Symbol-/strek-/font-størrelser = mm (print-mm)** i `isomCatalog.json`
-   (`intendedScale: 10000`). `mm` er en CSS-absolutt enhet — de små tallene
-   er små med hensikt (ISOM print-spec).
+- **Service workeren har en uversjonert cache, `lende-n50`** (også turrute-flisene). En
+  deploy skal ikke koste brukeren 100+ MB.
+- **Manifestet er cache-nøkkelen** (`n50FlisNokkel.js`): hashen henges på hver
+  flis-URL, siden filnavnene er faste. Manifestet må hentes network-first, ellers
+  skjuler det både nye fliser og ny nøkkel. Gamle utgaver ryddes når en ny lagres.
+- **Derfor har hver flistype sin egen katalog:** et felles manifest gir alle fliser ny
+  nøkkel når én type bakes.
 
-Ikke skaler koordinatrommet «×10» — vurdert og forkastet (bryter GPS,
-bakte mm→meter-konverteringer og `meta.widthM`-konsumenter).
+## MCP og headless
 
-## OSM-detalj og bygg-symbolet
+- **Headless tar `osm: 'krev' | 'fallback' | 'av'`.** MCP-verktøyene bruker `fallback`,
+  fasit og probene `krev`: de måler OSM-pipelinen og skal ikke få et N50-ark.
+- **`fallback` har samlet frist på 45 s** (`OSM_FRIST_FALLBACK_MS`). Et Overpass som
+  henger, feiler ikke; fire forsøk er over fire minutter.
+- **MCP-Workeren må hente flisene gjennom service-bindingen `PROXY`** (`osmFlisHent`).
+  Vanlig `fetch` mellom to workers.dev-Workere gir 404. Lokalt i workerd finnes ikke
+  bindingen, og da er det Overpass.
+- **Røyktesten etter deploy krever `kilde: fliser`** i svaret fra `bygg_kart`, og
+  maskerer hvert token i `LENDE_AI_TOKENS` for seg (`::add-mask::`): GitHub maskerer
+  bare hele hemmeligheten, og fil-adressene bærer `?token=`.
 
-**FLATENE FORENKLES IKKE LENGER (v7.9.1).** `POLYGON_FILTER.simplifyM` i
-`mapBuilder` er 0 for vann, myr, skog, eng, aker, åpen, bygning og kirkegård,
-og `LINE_SIMPLIFY.bekk` likeså. **LINJENE beholder sin** — en kraftlinje er
-nesten rette spenn mellom master og var 232 KB i Oslo uten forenkling, og vei,
-sti og tog står også urørt.
+## Enheter i kart-SVG-en
 
-Historikken gikk hele tida samme vei: v8.9.30 senket bygnings-toleransen fordi
-DP 3,0 kollapset hjørnene på små rektangler, v11.0.47 bandt vegetasjonen til
-bakke-meter fordi en toleranse som vokste med arket blobbet
-vegetasjonsgrensene mens konturene holdt seg skarpe. Begge ganger var svaret
-mindre forenkling, og begrunnelsen den samme: en vegetasjonsgrense er et
-NAVIGASJONS-HÅNDTAK. Nå er kostnaden målt i stedet for antatt — full
-OSM-detalj er 2–17 % flere hjørner, altså **+1–4 KB på et 3 km-ark**, mot
-konturenes 50,9 % av arket. **`minAreaM2` beholder areal-skaleringen**: å
-DROPPE hele små flater er den legitime perf-leveren, mens forenklingen gjorde
-de synlige tingene feil.
+- **Koordinatrommet er bakke-meter:** viewBox `0 0 widthM heightM`, 1 enhet = 1 m.
+  GPS-projeksjonen (`utm.js`) antar det.
+- **Symboler, streker og skrift er print-mm** (`intendedScale: 10000`). De små tallene
+  er riktige.
+- **Forkastet: å skalere koordinatrommet «×10».** Det bryter GPS, bakte
+  mm→meter-omregninger og alt som leser `meta.widthM`.
 
-**EN GROV OSM-STI VIKER FOR EN DETALJERT RUTE (v7.9.10, per strekk fra
-v7.9.11)** (`fjernGrovOsm` i `lib/linjeDedup.js`, delt av app og headless).
-Uttynningen av Turrutebasen/N50 mot OSM spør bare om ruta ligger NÆR en linje
-vi tegner, ikke om linja er god nok — og en OSM-sti med 400 m mellom punktene
-svelget DNT-ruta som buktet seg rundt den ved Sandtjern. Portene: bare stier
-(ikke veger), bare med et spenn over 150 m, og bare de SEGMENTENE av OSM-stien
-som ligger minst 85 % innenfor 80 m av en rutes KORTE spenn (≤ 100 m).
-**Begge sider vurderes strekk for strekk, og det er målt:** v7.9.10 krevde at
-hele stien var dekket og hele ruta fin, og ved Sandtjern dekket N50 bare den
-nordre halvdelen — så regelen slo aldri inn, og streken sør for tjernet sto.
-En delvis dekket sti kappes derfor til bitene som står igjen (id `<id>:<n>`).
-**Et grovt mellomstrekk DEKKET I BEGGE ENDER faller også** (`GROV_BRO_TOL_M` =
-250 m, bare spenn over 100 m): ved Sandtjern lå segment 5–7 110–215 m fra
-DNT-ruta, og uten den regelen sto streken igjen mellom to kappede biter. Porten
-er innkapslingen — en forskjøvet bit i ENDEN kan være en parallell sti, et
-strekk inne i samme way som ruta følger før og etter kan ikke det.
+## Detaljnivå på flater og linjer
 
-**BYGG UNDER 500 m² ER ET ORIENTERT REKTANGEL, IKKE ET FAST KVADRAT (v7.9.1)**
-(`lib/byggRektangel.js`, ren og testet). Fram til v7.9.1 fikk hvert bygg under
-terskelen et akse-justert 13 × 13 m kvadrat på centroiden. Terskelen høres
-liten ut, men et vanlig hus er 100–200 m² og ei hytte 32–100 — så i praksis
-gjaldt det **hver eneste frittliggende bygning i marka**, og et langt naust så
-ut som en firkantet hytte som så ut som en garasje.
+- **Flatene forenkles ikke** (`POLYGON_FILTER.simplifyM` = 0), og heller ikke bekker. En
+  vegetasjonsgrense er et navigasjonshåndtak, og full detalj koster bare 1–4 KB på et
+  3 km-ark. Unntaket er naturreservat (3,0 × skala). Veier, stier, tog og kraftlinjer
+  forenkles; kraftlinjene alene var 232 KB i Oslo uten.
+- **Skal arket ned i størrelse, bruk `minAreaM2`** (skalerer med arealet): dropp små
+  flater framfor å gjøre de synlige feil.
+- **En grov OSM-sti viker for en detaljert rute** (`fjernGrovOsm` i `linjeDedup.js`,
+  delt av app og headless). Uttynningen ellers spør bare om ruta ligger nær en linje, så
+  en rett OSM-strek svelget DNT-ruta ved Sandtjern.
+  - Gjelder bare stier, aldri kjøreveger, og bare med et spenn over 150 m.
+  - Et segment faller når 85 % ligger innen 80 m av rutas korte spenn (≤ 100 m).
+  - Vurder strekk for strekk, aldri hele stien. Resten står igjen som `<id>:<n>`.
+  - Et grovt mellomstrekk som er dekket i begge ender, faller også (innen 250 m). En
+    bit i enden kan være en parallell sti; et innkapslet strekk kan ikke.
+- **Bymassen (522) regnes eksakt på et komprimert gitter** (`rektangelUnion` i
+  `buildingMass.js`), over `EKSAKT_MAKS_CELLER` på et jevnt gitter. Prøvd og forlatt:
+  `polygon-clipping` (16 s for 30 000 rektangler) og d3-contour-raster (12 s for én
+  klynge på 11 364 bygg).
 
-**NORMALISERINGEN ER BEHOLDT, og det er ikke en halv løsning.** Ei hytte på
-32 m² er 5,7 × 5,7 m = 0,57 mm i 1:10 000 — under en millimeter, og lett
-maskert av en sti som går forbi. Kvadratet var bevisst overdimensjonert for
-lesbarhet, samme slag valg som symbolstørrelsene i ISOM-katalogen. Det som er
-fjernet er at normaliseringen også kastet informasjon vi HADDE. Nå er den bare
-et GULV (`BYGG_GULV_M` = 10 m, `BYGG_GULV_UTHUS_M` = 7 m): er bygget stort nok,
-tegnes det som det står. **Gulvet må være en `Math.max`** — uten den krymper
-det store bygg ned til gulvet, som er stikk motsatt av hensikten, og feilen
-ville sett ut som om alle bygg ble like igjen.
+## Bygg-symbolet
 
-**RETNINGEN FINNES VED MINSTE AREAL, IKKE VED LENGSTE KANT.** Lengste kant er
-det nærliggende valget og riktig for et rent rektangel, men et bygg med utbygg
-har sin lengste ENKELTKANT på skrå av huskroppen — og da står symbolet feil
-vei. Vi prøver hver kant som kandidat-retning og tar den som gir minst
-omsluttende areal (den klassiske MABR-egenskapen). Ringene har ~11 punkter, så
-O(n²) er noen hundre operasjoner per bygg.
+- **Bygg under 500 m² er et orientert rektangel** (`byggRektangel.js`) med bygningens
+  egen retning og mål. Prøvd og forlatt: et fast 13 × 13 m kvadrat, fordi et naust og en
+  garasje ble like.
+- **Sidene har et gulv: 10 m, uthus 7 m** (`BYGG_GULV_M`, `BYGG_GULV_UTHUS_M`). Ei hytte
+  på 32 m² er 0,57 mm i 1:10 000. Gulvet må være en `Math.max`; ellers krymper store
+  bygg til det.
+- **Retningen er den som gir minst omsluttende areal, ikke lengste kant.** Et bygg med
+  utbygg kan ha den lengste kanten på skrå av huskroppen.
+- **Bymasse krever minst fem bygg innen 15 m av hverandre** (`classifyBuildings`).
+  Rektanglene gjelder de spredte byggene, som er dem man navigerer etter.
 
-**522-BYMASSEN ER URØRT.** Klyngeregelen (`classifyBuildings`,
-`neighborRadiusM` 15, `minClusterSize` 5) er ikke endret — dette gjelder de
-SPREDTE byggene, som er de eneste man navigerer etter. `klassifiserSmaabygg`
-og `data-bygg` er også uendret: geometrien har gjort uthuset mindre, CSS-en
-setter vekten.
+## Skjøtene mellom fliser
 
-## OSM-worker og forhåndshenting (v9.0.50)
-
-`fetchOsm` går gjennom `lib/osmFlisKlient.js`: en langlivet worker henter,
-parser og slår sammen flisene og svarer med JSON-TEKST for utsnittet (flisene
-dekker mer enn kartet, så én `JSON.parse` av det sammenslåtte er billigere enn
-en struktur-klone). Tre ting er lette å «rydde» bort:
-1. **Bare en worker som ikke STARTER gir reserve på hovedtråden.** En feil fra
-   hentingen kastes videre, så `fetchOsm` går til Overpass og ikke til flisene
-   en gang til.
-2. **Pågående nedlastinger deles** (`underveis` i `osmFlisFetcher`,
-   `demUnderveis` i `demTileCache`) og eies av FØRSTE kallers signal. Skjemaet
-   avbryter derfor ikke forhåndshentingen når bygget starter
-   (`stoppForhaand({ slipp: true })`) — bygget venter på de samme filene.
-3. **Forhåndshentingen (`forhaandshentKartdata`) regner bboksen som bygget**,
-   uten tetthets-kapping. Den varmer ikke standardsenteret, og ikke med
-   `saveData`. Høydekurvene spores av `lib/hoydekurveSpor.js` (v9.0.49), som
-   skal gi d3-contours ringer eksakt — testen krever dyp likhet.
-
-## Skjøtene mellom fliser (v10.1.1)
-
-**Høydekurvene regnes med én celle `kant` rundt utsnittet.** `fetchDEMMedKant`
-(`demTileCache.js`) henter utsnittet pluss én celle og legger de avskårne
-cellene ved som `dem.kant` (`{ n, s, v, o }`); `buildContours` setter dem på
-igjen, regner kurvene og klipper mot utsnittet (`klippLinje`). To fliser på
-samme rutenett har da de samme cellene i skjøten, og kurvene ender i samme
-punkt. Tre ting er lette å «rydde» bort:
-1. **Bare `buildContours` leser `kant`.** DEM-et selv dekker utsnittet eksakt,
-   som alt annet antar. Uten `kant` (headless, syntetisk DEM, eldre kart) er
-   oppførselen som før: kurvene slutter en celle fra kanten.
-2. **Minstelengden måles FØR klippingen.** En kurve som fortsetter i naboflisa
-   skal ikke falle fordi biten på denne sida er kort.
-3. **Forhåndshentingen henter samme utvidede utsnitt** (`forhaandshentKartdata`),
-   ellers deler ikke bygget nedlastingen med varmingen.
-Fliser i ulik oppløsning (kyst-oppgradert 5/10 m mot 20 m) møtes bare omtrent.
-
-**Navnene står i et eget navnelag per flis** (`svg[data-navnelag]`, `navnRot`
-på flisa, `loftNavn` i `lib/kartflate/flis.js`). Flisa er en nestet `<svg>` og
-klipper alt i kanten; lagene som bare bærer tekst løftes derfor ut i en
-uklippet `<svg>` på samme plass, og navnelagene står etter ALLE flisene. Tre
-ting er lette å «rydde» bort:
-1. **Navnelaget er en nestet `<svg>` med flisas `x`, `y` og `viewBox`**, og
-   `data-nabo` på naboene. Da virker `iFlis`, `nestedSvgOffset` og
-   `lesSpokelsesNavn` uendret.
-2. **Et løftet lag kan ikke være innsettings-anker i flisa** (`loftet` i
-   `VirtuellArk.oppdater`): `insertBefore` kaster på en node som ikke er barn.
-3. **`pakkUtArk` legger navnene tilbake i flisa** (paret på `x`/`y`), så
-   eksporten og 3D-teksturen får kartfilas form.
+- **Høydekurvene regnes med én celle `kant` rundt utsnittet** (`fetchDEMMedKant`), og
+  klippes etterpå (`klippLinje`). To fliser på samme rutenett møtes da i samme punkt.
+- **Bare `buildContours` leser `dem.kant`.** DEM-et selv dekker utsnittet eksakt, som alt
+  annet antar. Uten `kant` (headless, syntetisk, eldre kart) slutter kurvene en celle
+  fra kanten.
+- **Minstelengden måles før klippingen.** En kurve som fortsetter i naboflisa, skal ikke
+  falle fordi biten her er kort.
+- **Fliser i ulik oppløsning (5/10 m mot 20 m) møtes bare omtrent.**
+- **Navnene står i et eget navnelag per flis** (`svg[data-navnelag]`, `loftNavn` i
+  `kartflate/flis.js`), etter alle flisene. Flisa klipper alt i kanten.
+- **Navnelaget er en nestet `<svg>` med flisas `x`, `y` og `viewBox`**, og `data-nabo` på
+  naboene; `iFlis`, `nestedSvgOffset` og `lesSpokelsesNavn` hviler på det.
+- **Et løftet lag kan ikke være innsettings-anker i flisa** (`loftet` i
+  `virtuellArk.js`): `insertBefore` kaster på en node som ikke er barn.
+- **`pakkUtArk` legger navnene tilbake i flisa** (paret på `x`/`y`), så eksport og
+  3D-tekstur får kartfilas form.
 
 ## Kjente issues
 
-- WFS-kilder (Sjøkart/N50) leverer ikke alltid i nettleser (CORS) — graceful
-  fallback finnes; CI har full nettverkstilgang.
-- Diagnose-modus i drawer («Visning») farger polygoner etter kilde.
+- **WFS-kilder (Sjøkart, N50) svarer ikke alltid i nettleseren (CORS).** Kartet bygges
+  uten; CI har full nettverkstilgang.
+- **Diagnose-modus farger flatene etter kilde.** Bruk den når du lurer på hvem som
+  tegnet noe.

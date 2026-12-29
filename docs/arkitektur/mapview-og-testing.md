@@ -1,282 +1,204 @@
 # MapView, uttrekk, røyktester og fasit
 
 Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
-Sier to avsnitt hver sin ting, gjelder det med høyest versjonsnummer.
+Der står også kommandolista og hvilken port som hører til hvilken endring.
 
-## Viktige kommandoer
+- [MapView: hva som skal stå der](#mapview-hva-som-skal-stå-der)
+- [Uttrekk fra MapView](#uttrekk-fra-mapview)
+- [Feller når du flytter kode](#feller-når-du-flytter-kode)
+- [Dubletter og store filer](#dubletter-og-store-filer)
+- [Røyktesten: kjøre den lokalt](#røyktesten-kjøre-den-lokalt)
+- [Røyktesten: skrive en sjekk](#røyktesten-skrive-en-sjekk)
+- [Røyktesten i CI](#røyktesten-i-ci)
+- [Røyk-kartet og cachen](#røyk-kartet-og-cachen)
+- [Rutingens egen røyktest](#rutingens-egen-røyktest)
+- [Fasit-suiten](#fasit-suiten)
 
-```bash
-npm run dev        # Utviklingsserver (port 5173)
-npm run test       # Vitest (~130 filer, tester ligger ved siden av kilden)
-npm run build      # Produksjonsbygg
-npm run mcp        # MCP-server (stdio) — kart/rute-verktøy for Claude
-npm run fasit      # Fasit: seks ekte kart mot invarianter (krever nett, ~1 min)
-npm run royk       # Røyktest: monterer MapView i Chromium og trykker på domenene
-                   # (`-- --bare=<regex> --hoppbygg` kjører bare de sjekkene
-                   # navnet matcher — til feilsøking av én sjekk, ikke som gate)
-npm run royk:ruter # Alle ruter, alle redirects og boot-gjenopptaket i Chromium
-npm run royk:n50ark # N50-arket med Overpass blokkert, mot ekte Kartverket (nett);
-                   # bygger også gjennom appen
-npm run royk:kartflate # Porten for kartflata: ni fliser i appen med berøring,
-                   # noder i DOM-en og skrivinger per bilde, og utsnittet mot
-                   # hele arket piksel for piksel. Mot dist/ — `npm run build` først
-npm run navnediff  # Hva forsvant ut av MapView i denne endringen — og hvem overtok
-npm run frie -- <fil>  # Refererer en fersk composable noe den ikke har fått inn?
-npm run vedlikehold    # Sårbarheter, utdaterte pakker og versjonsdrift mellom
-                       # de fire katalogene
-npm run bygg:stjerner  # Baker stjernekatalogen for 3D-natthimmelen fra HYG.
-                       # Kjør bare når utvalget eller stjernebildene endres.
-npm run bygg:innsjodybder  # Baker maksdyp for NVEs dybdekartlagte innsjøer
-                       # (kjøres i CI, bygg-innsjodybder.yml — NVE gir 403 her).
-npm run boot:workers   # Starter Cloudflare-Workerne i workerd. Rører du src/lib
-                       # eller mcp/headless.js, kjør denne — se «Workerne» under.
-npm run mcp:protokoll  # Kjører MCP-protokollen mot lende-mcp i workerd:
-                       # initialize → tools/list → tools/call. Rører du et
-                       # verktøys skjema eller MCP-SDK-en, kjør denne.
-```
+## MapView: hva som skal stå der
 
-## Arkitektur-gjeld og duplikater — LES DETTE FØR DU BYGGER NYTT
+- **`MapView.vue` er rundt 4 700 linjer og appens største risiko.** Alt møtes
+  der, og man ser bare utsnitt av den. Fila har et kart øverst: les det først,
+  men stol ikke på linjenumrene.
+- **Målet er ikke færrest mulig linjer.** Montering, livssyklus, komposisjonen av
+  composable-kallene, modus-glue-en og malen skal stå der. Et kryss mellom
+  domener er lettere å forstå når det er synlig i det sentrale viewet enn skjult
+  i en composable ingen oppgave tvinger fram.
+- **Er domenet alt ute, gjør endringen i composable-en**, ikke i MapView. De bor i
+  `src/composables/` (`use3dEntry`, `useKartDeling`, `useDeltTur`,
+  `useLagStyring`, `useGpsSpor`, `useKartKnotter`, `useMaaling`,
+  `useNaerhetsvarsel`, `useKartEksport`, `useTemaBytte`, `useKartSok`,
+  `useKartflate`, `useArkFliser` m.fl.).
+- **Forkastet: å trekke ut Stifinner-glue-en.** Den hadde 23 avhengigheter da den
+  ble målt (v5.15.0). Det er et kryss mellom måling, annotering, sti og
+  kontekstmeny, ikke en søm. Skal den ut, må modus-maskinen formes om først.
+- **Forkastet: å samle skuffens props.** Målt til rundt 60 sparte mal-linjer mot
+  en ny prop-kontrakt i alle `Drawer*Tab`-komponentene. En feilstavet prop-sti
+  gir en stille død funksjon, for Vue kaster ikke på udefinerte props.
 
-Denne seksjonen finnes fordi Claude starter hver økt blind og bare leser det
-oppgaven tvinger fram. To nesten identiske 3D-scener levde side om side i
-måneder (`tourScene` + `exploreScene`, slått sammen i v5.7.0) uten at det ble
-oppdaget, rett og slett fordi ingen oppgave hadde begge filene i konteksten
-samtidig. Står gjelden her, er den i synsfeltet fra første melding.
+## Uttrekk fra MapView
 
-**Regelen: skal du bygge en ny variant av noe som finnes, les originalen
-FØRST og spør om varianten egentlig er en OPSJON på originalen.**
+- **To porter er obligatoriske: `npm run royk` og `npm run navnediff`.**
+  Vue-oppsettet kaster først ved montering, så tester og bygg er grønne på en
+  monteringsfeil. `royk` fanger det som kaster. `navnediff` fanger det som
+  forsvinner stille: en slettet watch, et kall ingen overtok.
+- **Villede slettinger kvitteres ut, jobben skrus aldri av.** Lokalt:
+  `npm run navnediff -- --ok navn1,navn2`. I CI: en linje
+  `Navnediff-ok: navn1, navn2` i PR-beskrivelsen.
+- **Kjør `npm run frie -- <fil>` på den nye fila.** `navnediff` ser navn som
+  forsvant fra MapView, ikke at composable-en refererer noe som ble stående.
+- **Legg til én røyk-sjekk per nytt uttrekk** (`SJEKKER` i
+  `scripts/royk-mapview.mjs`).
+- **Følg sømmen, ikke linjetallet.** Les blokka før du tror den er ett domene.
 
-Kjent gjeld, oppdatert etter hver leveranse som rører den:
+## Feller når du flytter kode
 
-- **`MapView.vue` er ~4 370 linjer** (v9.0.0) og er fortsatt appens største risiko: alt
-  møtes der, og Claude ser bare utsnitt av den om gangen. Fem domener ble
-  trukket ut i v5.8.0 — `use3dEntry.js` (3D-inngangen), `useKartDeling.js`
-  (utgående deling), `useDeltTur.js` (innkommende tur-lenke),
-  `useLagStyring.js` (lag/presets/dybde), `useGpsSpor.js` (GPS, opptak,
-  høydeprofil), og `useKartKnotter.js`
-  i v5.10.0 (strek/relieff/tekst-skala/font + FAB-panelene), og i v5.11.0
-  `useNaerhetsvarsel.js` + `useMaaling.js`, og i v5.12.0 `useKartEksport.js`,
-  `useTemaBytte.js` + `useGpsTips.js`, og `useKartSok.js` i v5.13.0 (fritekst-søk,
-  highlight, panToSettled).
-  **Sju av uttrekkene er SLETTET i v10.0.0**, fordi kartflata
-  (`src/lib/kartflate/`) gjør jobben deres: `usePinchZoom`, `usePanGrenser`,
-  `useGestPerf`, `useNavnLod`, `useViewportCull`, `useReliefRender` og
-  `useGhostTiles`. Avsnitt lenger opp som navngir dem beskriver begrunnelser
-  som fortsatt gjelder, ikke filer som finnes — se «Kartflata» nederst.
-  **Opprydningen er ferdig, og fila har et kart øverst — les det først.**
-  Det som står igjen er montering, livssyklus, komposisjonen av
-  composable-kallene, modus-glue-en og malen.
+- **TDZ-regelen: send en getter, ikke verdien, når den er deklarert lenger ned.**
 
-  **Og én ting eieren la til (v5.16.0), som er en bedre begrunnelse enn
-  «for mange avhengigheter»:** kode som møtes på tvers av domener HJELPER
-  orienteringen når den ligger samlet i det sentrale viewet. Claude leser aldri
-  hele kodebasen, men leser alltid noe av MapView — så et kryss som er synlig
-  der er lettere å forstå enn ett som er skjult i en composable ingen oppgave
-  tvinger fram. Målet er ikke færrest mulig linjer i MapView; det er at det som
-  står der skal være det som fortjener å stå der.
+  ```js
+  useNoe({ hoyde: () => hoyde.value })   // riktig: leses når den brukes
+  useNoe({ hoyde })                      // kaster hvis `const hoyde` står under
+  ```
 
-  **To ting ble MÅLT og forkastet (v5.15.0) — ikke ta dem opp igjen uten nye
-  argumenter:**
-  1. *Stifinner-glue-en* (L1490–1700, 212 linjer): 23 avhengigheter. En
-     composable med 23 deps er MapView med et lengre kallsted. Det er ikke en
-     søm, det er et kryss der fire domener møtes (måling, annotering, sti,
-     kontekstmeny). Skal den ut, må modus-maskinen formes om FØRST — en ekte
-     refaktorering med atferdsrisiko på appens kjernefunksjon.
-  2. *Drawer-ens 111 props* (fordelt på 8 `Drawer*Tab`-komponenter): ville
-     spart ~60 mal-linjer (2 % av fila) mot å endre prop-kontrakten i åtte
-     barn-komponenter. Feilmodusen er en feilstavet prop-sti → STILLE død
-     funksjon, siden Vue ikke kaster på udefinerte props. Verktøyene her er
-     svakest på nettopp det. Dårlig bytte. **Merk fra v5.10.0:** linjetallene her er anslag fra
-  utsiden. FAB-blokka var anslått til 518 linjer og «ett domene», men inneholdt
-  fire — knottene, standarder for nye kart, maks-fliser og navnespråk. Les
-  blokka før du stoler på tallet, og følg sømmen framfor tallet.
-  Rører du et domene som allerede er ute: gjør endringen i composable-en, ikke
-  i MapView.
+  Må kallet stå etter en annen composable, skriv hvorfor på kallstedet.
+  Eksempel: `useDeltTur` må stå etter `useArkFliser`.
+- **Hoisting-fella: `function foo()` er hoistet, en `const` fra en
+  destrukturering er det ikke.** Flyttes funksjonen ut i en composable, kan de
+  som brukte den lenger opp i fila, få «Cannot access before initialization».
+  Eksempel: `useMapLoadPipeline` får `applyTheme` som verdi, så kallet som lager
+  `applyTheme`, må stå over pipelinen. Sjekk hvem som mottar funksjonen før du
+  flytter den.
+- **`insertBefore`-fella: ankeret må være et direkte barn.**
+  `svg.querySelector('[data-label]')` ser ut som «første navnelag», men den
+  første på et ekte kart er nestet: `<g data-label="kontur-tall">` ligger inne i
+  `<g data-layer="kontur">`. Da kaster `insertBefore` `NotFoundError` og tar med
+  seg hele funksjonen. Symptomet kan ligge et annet sted: kartstilen «Padling»
+  satte lagene, men byttet ikke tema, fordi dybde-laget kastet midt i. Plukk
+  ankeret blant `svg.children` (`dybdeAnker` i `useLagStyring` gjør det), eller
+  bruk `appendChild`. `insertBefore(node, null)` er det samme som `appendChild`.
 
-## Enkeltregler
+## Dubletter og store filer
 
-- **RØYKTESTENS VARDÅSEN-KART CACHES, og nøkkelen er poenget (v6.5.24).**
-  Byggingen henter Overpass + Kartverket og er både det dyreste steget og det
-  eneste som kan feile fordi en tredjepart har en dårlig dag. Kartet er en ren
-  funksjon av `src/lib` + `scripts/build-vardasen-svg.js` + avhengighetstreet i
-  `package-lock.json`, og nøkkelen (`scripts/kartcache-nokkel.mjs`, med tester)
-  er hashet over nøyaktig de filene. **Lockfila må inn UTEN appens egen
-  versjon:** prosjektet bumper den i hver PR, så en rå hash av fila gir en
-  nøkkel som endrer seg hver gang og en cache som ALDRI treffer. Det ble målt i
-  CI-kjøringen som innførte cachen — samme filtall, ny hash, ingen kartkilde
-  rørt. **`src/lib/tour3d/**` er UTE av nøkkelen med vilje:**
-  3D-motoren LESER kartet, den lager det ikke — og det er 3D-PR-ene som trenger
-  et ekte kart, så en nøkkel som tok med tour3d ville bommet på hver kjøring som
-  har nytte av cachen. **Ingen `restore-keys`:** et delvis treff ville gitt et
-  kart bygget av kode som ikke lenger finnes, altså grønne sjekker på et ark de
-  ikke beskriver — samme felle som `--hoppbygg` finnes for å unngå. Rører du
-  kart-pipelinen, bygges kartet på nytt av seg selv; trenger du en fersk bake
-  uten å røre en kildefil, bump `NOKKEL_VERSJON`.
+- **Les originalen før du lager en variant, og spør om varianten er en opsjon på
+  den.** To nesten like 3D-scener levde side om side i måneder fordi ingen
+  oppgave åpnet begge filene.
+- **3D har én scene, én viser og to rigger:** `create3dScene` (`scene3d.js`),
+  `Viewer3D.vue`, `cameraRigs.js` (følge) og `freeRig.js` (fri). En ny inngang
+  til 3D er en opsjon på `create3dScene`.
+- **`mapBuilder.js` er rundt 3 500 linjer** og gjør klassifisering, geometri-sying
+  og SVG i én fil. Ikke del den uten grunn. Legg nye kilder som egne
+  `*Fetcher.js` og et lite klassifiseringssteg.
 
-  **ET KART MED SYNTETISK DEM ER IKKE «DET EKTE KARTET» (v9.0.65).**
-  Byggeskriptet kaster ikke når Kartverkets WCS er nede — det faller til
-  syntetisk DEM og skriver et kart likevel. `harEkteDem` (samme fil som
-  nøkkelen) avviser det både fersk bygd og fra cachen; ellers feiler
-  relieff-sjekkene på en tredjeparts nedetid, og cachen bærer feilen videre.
-  `royk:n50ark` hopper over av samme grunn (`scripts/wcsProbe.mjs`), men bare
-  på 5xx, tidsavbrudd eller brutt forbindelse fra HVERT endepunkt: 4xx og 200
-  betyr at tjenesten svarer, og da er en rød test vår.
-  **Proben spør om et NYTT utsnitt hver gang (v9.0.66):** Kartverket har en
-  Squid-cache foran WCS-en, og en fast adresse ble svart 200 derfra mens hver
-  ekte henting ga 503. De to relieff-sjekkene i `royk` hopper over på samme
-  vilkår (`hoppUtenHoydedata`): demokartet har ikke DEM-et lagret, appen henter
-  det fra Kartverket når relieffet trenger det.
+## Røyktesten: kjøre den lokalt
 
-  **OG DEN MÅ FYLLES FRA MASTER, ellers er hele cachen pynt (v6.5.26).** Et
-  kjørende workflow henter bare caches fra SIN EGEN gren eller fra
-  standardgrena. Kjørte røyktesten bare på `pull_request` — som den gjorde i to
-  dager — skrev hver PR kartet til en gren som ble slettet i det den ble merget,
-  og neste PR bygde fra Overpass på nytt. Det ble målt på PR #373: full bygging,
-  og så «Cache saved with key: royk-vardasen-v1-123-…» til ingen nytte. Derfor
-  kjører jobben også på push til master, UTEN paths-filter — GitHub Actions
-  støtter ikke YAML-ankere, og en kopiert sti-liste drifter fra originalen
-  første gang noen legger til en sti bare ett sted. På master står dessuten
-  `cancel-in-progress` av: der er jobben å FYLLE cachen, og en avbrutt kjøring
-  skriver ingen.
-- **Rutingen har sin egen røyktest (v5.22.7).** `npm run royk:ruter` går gjennom
-  hver rute, hver redirect og boot-gjenopptaket i `router.js`. `npm run royk`
-  monterer ÉN rute (`/kart/:id`) og sier ingenting om at `/about` lander på `/om`
-  eller at `redirect: to => ({ name, query: to.query })` fortsatt beholder
-  query-en. Begge går i `royktest.yml`. Merk at testen MÅ nullstille
-  localStorage før hver navigasjon: et besøk på `/rute` fikk (til v9.0.2)
-  ruteplanleggeren til å skrive `lende-last-mode`, og da sendte boot-hooken en
-  senere fersk last av «/» videre — første utgave rapporterte det som at `/kart → /` var brutt i
-  vue-router 5, og det var testen som forurenset seg selv.
-- **Uttrekk fra MapView har to obligatoriske gater (v5.8.1).** Tre
-  monteringsfeil under v5.8.0-uttrekket gikk gjennom BÅDE `npm run test`
-  (1 978 tester) og `npm run build` uten en lyd — Vue-oppsettet kaster først
-  ved montering, og et bygg monterer ingenting. Derfor:
-  `npm run royk` (Chromium mot `/kart/vardasen`, trykker på hvert uttrukket
-  domene, feiler på enhver JS-feil) fanger feil som KASTER;
-  `npm run navnediff` (top-level-navn og composable-kall mot `origin/master`)
-  fanger feil som forsvinner STILLE — en slettet watch, et kall ingen overtok.
-  Villede slettinger kvitteres ut med `npm run navnediff -- --ok navn1,navn2`
-  i PR-en som gjør dem, aldri ved å skru av jobben. **Legg til én røyk-sjekk
-  per nytt uttrekk** (`SJEKKER`-lista i `scripts/royk-mapview.mjs`) — en sjekk
-  skal TRYKKE på noe, ikke bare lete etter markup, og den skal FORLATE APPEN I
-  NØYTRAL TILSTAND (måle-modus bytter ut fane-raden, og neste sjekk fant ikke
-  3D-knappen). CI:
-  `.github/workflows/royktest.yml`.
-  **FAB-ene tåler ikke programmatiske klikk:** FabCluster (ankeret og knottene)
-  er drevet av `pointerdown`/`pointerup` via useLongPress, så `el.click()` fra
-  `page.evaluate` gjør ingenting. Bruk Playwright-locator (ekte peker-sekvens),
-  eller `page.mouse.down()` + ventetid + `up()` for lang-trykk.
-- **RØYKTESTEN KJØRER DELT PÅ TRE, OG DELINGEN ER RUNDGANG (v7.7.12).** Regelen
-  over — én ny sjekk per uttrekk — gjør lista monotont lengre, og 65 sjekker i
-  ÉN nettleser var oppe i ti minutter per PR. `--del=N/M` i
-  `scripts/royk-mapview.mjs` kjører hver M-te sjekk; `royktest.yml` er fire
-  jobber (`kart` → `del` ×3 + `ruter` → `royk`), og `royk` er en samlejobb som
-  beholder navnet gren-beskyttelsen kan stå på. **Legger du til en sjekk, gjør du
-  fortsatt bare det: en oppføring i `SJEKKER`.**
+- **Mot et ferdig ekte kart, uten nett:**
 
-  **Fordelingen er `i % M` og IKKE sammenhengende blokker, fordi det er MÅLT.**
-  De elleve 3D-sjekkene sto for 282 av 508 sekunder — 56 % av tida på 17 % av
-  sjekkene — og de ligger ETTER HVERANDRE i lista, siden den vokser kronologisk.
-  Tre sammenhengende tredjedeler ville lagt hele 3D-blokka i én jobb, og den
-  jobben ville vært nesten like treg som dagens udelte kjøring. Rundgang sprer
-  klyngen av seg selv og trenger ingen vedlikeholdt vekt-tabell. Tidene står i
-  oppsummeringstabellen nettopp for at en klynge som vokser seg tung skal være
-  til å se.
+  ```bash
+  npm run royk -- --hoppbygg --ektekart --ikkebyggkart --kartcache=<fil.svg> --del=1/3 --port=4191
+  ```
 
-  **KARTET BYGGES I EN FORJOBB, ikke i hver del.** Delene kjører med
-  `--ikkebyggkart`, så et tapt artefakt gir hoppede sjekker og ikke tre samtidige
-  bygg mot Overpass — og alle tre delene svarer likt om de 22 `krever:
-  'ektekart'`-sjekkene kjørte. `--lagkart` er forjobbens ene steg.
+- **`--ektekart` uten `--ikkebyggkart` prøver å bygge kartet** mot Overpass og
+  Kartverket når cachen ikke kan brukes. Går det ikke, kjøres demokartet, og
+  sjekkene med `krever: 'ektekart'` hoppes over («⊘» i tabellen) uten at
+  kjøringen blir rød. Uten `--ektekart` hoppes de alltid over. Les tabellen før
+  du sier at alt er grønt.
+- **Bruk en kopi som `--kartcache`.** Et kart som ikke duger (for lite, ikke SVG,
+  syntetisk DEM), slettes fra stien.
+- **`--hoppbygg` bruker `dist/` som den er.** Har du endret kode siden forrige
+  `npm run build`, måler du den gamle.
+- **`--bare=<regex>` kjører sjekkene navnet matcher.** Til feilsøking, ikke som
+  port.
+- **`--port` må være ulik for hver kjøring som går samtidig** (standard 4173).
+- **Testen ser ikke ekte CORS-feil.** CORS-støy filtreres bort.
 
-  **TO EKTE FEIL KOM UT AV DELINGEN, og begge er verdt å kjenne:**
-  1. *Hver del starter på sin EGEN første sjekk.* Ventingen på et ferdig kart
-     bodde i sjekk nummer én, og alle de andre arvet den ved å ligge bak den.
-     Del 3 startet derfor på et halvferdig kart. `ventPåFerdigKart` er nå
-     kjøre-løkkas, ikke én sjekks — i BÅDE delt og udelt kjøring.
-  2. *Service worker-reloaden traff midt i sjekkene.* `sw.js` kaller
-     `clients.claim()` og `main.js` reloader på `controllerchange`, så appen
-     laster seg om igjen et ubestemt sted etter første `goto` i HVER kontekst.
-     Udelt gikk det bra fordi de to første sjekkene er trege nok til at reloaden
-     skjedde i skyggen av dem; delt startet del 3 rett i vinduet og fikk et
-     element som nettopp fantes tilbake som null. Røyktesten kjører derfor med
-     `serviceWorkers: 'block'` i ALLE kontekster — ingen sjekk måler den, og den
-     ene som er i nærheten godtar «Kan ikke sjekke her.» som et gyldig svar.
+## Røyktesten: skrive en sjekk
 
-  Og det delingen HVILER på: kontrakten sier alt at hver sjekk skal FORLATE
-  APPEN I NØYTRAL TILSTAND. Delingen er den første håndhevingen den regelen har
-  hatt. Ryker en sjekk bare når den kjøres delt, er det sjekken FØR den som ikke
-  ryddet opp — en ekte feil, ikke en delings-artefakt.
-- **`insertBefore`-fella: ANKERET MÅ VÆRE ET DIREKTE BARN (v7.4.0).**
-  `svg.querySelector('[data-label]')` ser ut som «første navne-lag», men den
-  FØRSTE `[data-label]` på et ekte kart er en NESTET node — `<g
-  data-label="kontur-tall">` ligger inne i `<g data-layer="kontur">`.
-  `insertBefore` svarer `NotFoundError` på en node som ikke er barn, og kastet
-  tar med seg hele funksjonen det står i. Det har smelt to ganger: fredet-
-  kulturminne-laget (`useHeritageLayers`, som nå bruker `appendChild`) og
-  dybde-laget (`useLagStyring.dybdeAnker`, v7.4.0). Den siste var dyr å finne,
-  for symptomet lå et helt annet sted: `applyLayerVisibility` kalles FØR
-  `setMapTheme` i `bruksKartStil`, så kartstilen «Padling» — den eneste som slår
-  på `dybde` — satte lagene, viste bryggene og stoppet uten å bytte tema eller
-  bli markert. Feilen krever i tillegg et kart med Sjøkart-detaljlag, altså et
-  kystkart. Trenger du en posisjon i z-rekka, plukk ankeret blant `svg.children`
-  (`dybdeAnker` gjør det og er testet), og husk at `insertBefore(node, null)` er
-  `appendChild`.
-- **Hoisting-fella (v5.12.0):** `function foo()` er HOISTET, så noen kunne godt
-  sende den inn i en composable lenger OPPE i fila. Flytter du den samme
-  funksjonen ut, blir den en `const` fra en destrukturering — og den er ikke
-  hoistet. `useMapLoadPipeline` fikk `applyTheme` som verdi og krasjet med
-  «Cannot access before initialization» til kallet ble flyttet over pipelinen.
-  Sjekk hvem som mottar funksjonen FØR du flytter den ut.
-- **Sjekk frie variabler i den nye fila:** `npm run frie -- <fil>`. navnediff ser
-  bare navn som forsvant fra MapView, ikke den motsatte retningen — at
-  composable-en refererer noe som ble stående. Det skjedde to ganger under
-  v5.12.0 (`withColophon`, og `wrapperRef`/`visibleLayers`).
-- **TDZ-regelen:** sender du en verdi inn i en composable som deklareres lenger
-  ned i fila, send en getter (`() => x`) — ikke verdien. To av de tre feilene
-  over var dette. Må kallet stå etter en annen composable, skriv HVORFOR på
-  kallstedet (se `useDeltTur`-kallet, som må stå etter `useArkFliser`).
-- **`mapBuilder.js` er ~3 350 linjer** og gjør henting, klassifisering,
-  geometri-sying og SVG-emittering i én fil. Ikke del den opp uten grunn, men
-  legg nye kilder som egne `*Fetcher.js` + et lite klassifiseringssteg.
-- **Ingen dubletter kjent i 3D** etter v5.7.0: én scene (`scene3d.js`), én
-  viser (`Viewer3D.vue`), to rigger (`cameraRigs.js` = følge, `freeRig.js` =
-  fri). Kommer det en tredje inngang til 3D, skal den være en OPSJON på
-  `create3dScene`, ikke en ny scene.
+- **En sjekk skal trykke på noe**, ikke bare lete etter markup.
+- **En sjekk skal forlate appen i nøytral tilstand.** Ryker en sjekk bare i delt
+  kjøring, er det sjekken før den som ikke ryddet opp. Det er en ekte feil.
+- **Peker-drevne knapper reagerer ikke på `el.click()`** (FabCluster og
+  KompassKnapp, via `useLongPress`). Bruk en Playwright-locator, eller
+  `page.mouse.down()`, ventetid og `up()` for lang-trykk.
+- **Syntetiske `TouchEvent`-er sendes videre som pekerhendelser**, og ett
+  hjul-hakk er 64, fordi kartflata zoomer med utslaget.
+- **En sjekk som måler navnevalget, stiller utsnittet selv**
+  (`stillUtsnitt(page, zoom)`). Valget har budsjett og hysterese, så svaret
+  følger ellers hvor forrige sjekk forlot kartet.
+- **Trenger sjekken det ekte kartet, sett `krever: 'ektekart'`** og kontroller at
+  domenets filer står i `MAA_HA_EKTEKART` i `scripts/trenger-ektekart.mjs`.
+  Ellers bygges ikke kartet i PR-en som trenger det.
+- **Ventingen på et ferdig kart (`ventPåFerdigKart`) hører til kjøreløkka.** Hver
+  del starter på sin egen første sjekk.
+- **Service workeren er blokkert i alle kontekster.** `sw.js` tar over siden og
+  `main.js` laster den på nytt, og det traff midt i sjekkene.
 
-## Fasit-suiten — kart-pipelinen mot ekte data
+## Røyktesten i CI
 
-`node scripts/fasit-kart.js` bygger seks ekte kart og sjekker invarianter +
-avvik mot `scripts/fasit/baseline.json`. Krever nett; kjører i CI
-(`.github/workflows/fasit-kart.yml`), ikke i `npm run test`.
+- **`royktest.yml` har jobbene `kart` → `del` ×3 og `ruter` → samlejobben
+  `royk`.** Navnet `royk` er det gren-beskyttelsen kan stå på. Jobben `ruter`
+  kjører `royk:ruter`, `royk:n50ark`, `royk:kartflate` og `navnediff`. En ny
+  sjekk trenger bare en oppføring i `SJEKKER`.
+- **Delingen er rundgang (`i % M`), ikke blokker.** 3D-sjekkene ligger etter
+  hverandre i lista og sto for 56 % av tida på 17 % av sjekkene da det ble målt.
+  Blokker ville lagt dem i én jobb.
+- **Kartet bygges i forjobben `kart` (`--lagkart`).** Delene kjører med
+  `--ikkebyggkart`, så et tapt artefakt gir hoppede sjekker og ikke tre
+  samtidige bygg mot Overpass.
+- **Legger du til en mappe i motoren, sjekk workflowens `paths`** og
+  `trenger-ektekart.mjs`. Ellers hoppes sjekkene over uten en lyd.
 
-Stedene er valgt etter FEILKLASSE, ikke geografi: Vardåsen (referanse),
-Kolstadøya (øyer = hull i vann), Strykenåsen (brutt stinett, elv, hovedvei),
-Gjende (stor innsjø, DEM-nedskalering), Henningsvær (skjærgård/kystlinje),
-Rondvassbu (høyfjell uten vegetasjon). Selve sjekkene bor i
-`src/lib/kartFasit.js` og er enhetstestet offline — en sjekk som ikke virker
-er verre enn ingen sjekk.
+## Røyk-kartet og cachen
 
-**Sluttlinja sier hvor mange kart som ble MÅLT (v10.0.2).** Feiler alle byggene,
-står det «ingen av N kart kunne bygges — ingenting er målt», ikke «ingen brudd».
-**Mot en annen kjøring (`--mot`) sammenlignes bare kart der BEGGE har ekte
-høydedata** (`ikkeSammenlignbar` i `kartFasit.js`, `ekteDem` i rapporten): de to
-kjøringene henter hvert sitt DEM, og et tidsavbrudd hos Kartverket i den ene
-ga «konturKm 0 → 200» i OSM-bakens port. Slike kart, og kart referansen ikke
-fikk bygd, står som «ikke målt»; er ingen målt, er kjøringen rød.
+- **Nøkkelen er en hash av det som lager kartet** (`scripts/kartcache-nokkel.mjs`):
+  `src/lib/`, `scripts/build-vardasen-svg.js` og avhengighetstreet i lockfila.
+  Trenger du en fersk bake uten å røre en kilde, bump `NOKKEL_VERSJON`.
+- **Lockfila hashes uten appens egen versjon.** Den bumpes i hver PR, og cachen
+  ville ellers aldri truffet.
+- **`src/lib/tour3d/`, `src/lib/kartflate/` og testfiler er ute av nøkkelen.** De
+  leser kartet, de lager det ikke, og det er PR-ene der som trenger cachen.
+- **Ingen `restore-keys`.** Et delvis treff gir grønne sjekker på et kart bygget
+  av kode som ikke lenger finnes.
+- **Cachen fylles fra master**, og derfor går jobben på push til master uten
+  `paths`-filter. En kjøring kan bare hente cacher fra egen gren eller
+  standardgrena. `cancel-in-progress` er av der, for en avbrutt kjøring skriver
+  ingen cache.
+- **Et kart med syntetisk DEM er ikke «det ekte kartet»** (`harEkteDem`).
+  Byggeskriptet kaster ikke når Kartverkets WCS er nede. Uten sjekken bærer
+  cachen feilen videre.
+- **Nedetid hos Kartverket hoppes over, våre feil gjør det ikke**
+  (`scripts/wcsProbe.mjs`). `royk:n50ark` og to relieff-sjekker i `royk` hopper
+  over bare ved 5xx, tidsavbrudd eller brutt forbindelse fra hvert endepunkt. Et
+  4xx- eller 200-svar betyr at en rød test er vår.
+- **Proben spør om et nytt utsnitt hver gang.** Kartverket har en cache foran
+  WCS-en som svarte 200 på en fast adresse mens hver ekte henting ga 503.
 
-**Endrer du pipelinen og tallene flytter seg: LES DIFFEN før du kjører
-`--oppdater`.** Fasiten er ikke noe som skal gjøres grønn; den er spørsmålet
-«mente du dette?».
+## Rutingens egen røyktest
 
-**Og `--oppdater` skal kjøres i CI, ikke lokalt (v5.18.3).** Den er bare korrekt
-der ALLE kildene svarer. Herfra gir NVE 403, og en lokal `--oppdater` ville
-skrevet en degradert pipelines tall inn som sannhet — stikk motsatt av hensikten.
-Kjør fasit-workflowen med `oppdater`-haken i stedet; den commiter baselinen.
-Nettopp dette skjedde: baselinen ble en gang tatt opp under NVE-nedetid, og da
-NVE kom tilbake så det ut som en regresjon i seks kart.
+- **`npm run royk:ruter` går gjennom hver rute, hver redirect og boot-hooken.**
+  `npm run royk` monterer bare `/kart/:id` og sier ingenting om dem.
+- **Testen må nullstille localStorage før hver navigasjon.** Boot-hooken leser
+  `lende-last-mode` og sender ellers neste last av «/» et annet sted.
 
-Konsekvensen går også andre veien: baselinen beskriver pipelinen med ALLE kilder,
-så `node scripts/fasit-kart.js` på en maskin der en kilde er blokkert vil vise
-avvik i vann-tallene. Det er ikke en regresjon — sjekk loggen for
-«NVE-innsjøer utilgjengelig» før du feilsøker noe annet. Advarsler (⚠) er datakvalitet i kildene — f.eks. en
-Strava-sporet isrute over Rondvatnet — og feiler ikke bygget.
+## Fasit-suiten
+
+- **`npm run fasit` bygger seks ekte kart** og sjekker invarianter og avvik mot
+  `scripts/fasit/baseline.json`. Krever nett og går i `fasit-kart.yml`, ikke i
+  `npm run test`. Selve sjekkene bor i `src/lib/kartFasit.js` og er enhetstestet.
+- **Stedene er valgt etter feilklasse:** Vardåsen (referanse), Kolstadøya (øyer
+  som hull i vann), Strykenåsen (brutt stinett, elv, hovedvei), Gjende (stor
+  innsjø), Henningsvær (skjærgård og kystlinje), Rondvassbu (høyfjell uten
+  vegetasjon).
+- **Les diffen før du oppdaterer.** Fasiten er spørsmålet «mente du dette?», ikke
+  noe som skal gjøres grønt.
+- **`--oppdater` kjøres bare i CI**, med `oppdater`-haken i workflowen, som
+  commiter baselinen. Den er bare riktig der alle kildene svarer. NVE gir 403 fra
+  sandkassa, og en baseline tatt opp uten NVE ser siden ut som en regresjon.
+- **Vann-avvik lokalt er ventet.** Se etter «NVE-innsjøer utilgjengelig» i loggen
+  før du feilsøker noe annet.
+- **Ingenting målt er rødt.** Sluttlinja sier hvor mange kart som ble målt.
+  Exit 1 er brudd, exit 2 er at bygging feilet eller at ingenting er målt.
+- **`--mot <rapport>` sammenligner bare kart der begge kjøringene har ekte
+  høydedata** (`ikkeSammenlignbar`). Et tidsavbrudd hos Kartverket i den ene ser
+  ellers ut som at alle høydekurvene er nye.
+- **Overpass er standardkilden her**, ikke flisene. `--osm fliser --mot
+  <overpass.json>` sammenligner de to, og kan ikke brukes med `--oppdater`.
+- **Advarsler (⚠) er datakvalitet i kildene** og feiler ikke bygget.

@@ -78,7 +78,7 @@ const mineKartMeta = computed(() => mapsSummary(maps.value))
 // ── «Nytt turkart» ───────────────────────────────────────────────────────────
 // MENYENS ENE HANDLINGSKNAPP, ØVERST (v9.0.2). Den var tredje rad, formet som
 // «Mine kart» og «Mine ruter» over seg; med Ruteplanleggeren ute er den det
-// eneste i menyen som LAGER noe, og den eneste fylte grønne flata. Underteksten
+// eneste i menyen som LAGER noe, og den eneste fylte flata. Underteksten
 // sier hva man får før man trykker — bredden er brukerens egen standard
 // (`mapSizeKm`, default 8 km), ikke en konstant.
 //

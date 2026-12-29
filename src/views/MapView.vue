@@ -1,6 +1,6 @@
 <script setup>
 // ─────────────────────────────────────────────────────────────────────────────
-// MapView — kartvisningen (/kart/:id). 3 150 linjer, og det er med vilje at
+// MapView — kartvisningen (/kart/:id). Fila er lang, og det er med vilje at
 // dette kartet står øverst: du leser aldri hele fila, og uten en oversikt
 // begynner hver økt med å famle.
 //
@@ -12,9 +12,9 @@
 //     Les TDZ- og hoisting-reglene i CLAUDE.md før du flytter et kall.
 //   • KARTFLATAS KROM (v9.0.0): dokka i bunnen (`dokkSynlig`), «ren
 //     kartflate» (`renFlate`), kart-skiva alt krom deler (`kartFlateStil`),
-//     posisjons-knappen og `visHeleRuta`. Se «kartflata i v9» i CLAUDE.md.
+//     posisjons-knappen og `visHeleRuta`. Se docs/arkitektur/grensesnitt.md.
 //   • Modus-glue-en: Stifinner-handlerne, snarvei-raden og PUNKT-arkets
-//     handlinger (~212 linjer, L1490–1700). Hver handler rører fire domener —
+//     handlinger. Hver handler rører fire domener —
 //     måling, annotering, sti, kontekstmeny — og et uttrekk ville trengt 23
 //     avhengigheter. Det er ikke en søm, det er et kryss. Se CLAUDE.md.
 //   • Malen (~840 linjer): stort sett prop-kabling til ferdig uttrukne
@@ -3719,7 +3719,7 @@ onUnmounted(() => {
          Den vises bare når kartet er i ro: en modus, søket, et bygg eller et
          åpent bunn-ark tar plassen — se `dokkSynlig`. Åpen løftes den over
          kompasset og linjalen, som ellers står rett over den.
-         `mork` er ARKETS valør og ikke UI-temaet (lib/kartFlate.js). -->
+         `mork` er UI-temaets valør og ikke arkets (lib/kartFlate.js). -->
     <div v-if="dokkSynlig" data-dokk
          class="absolute left-0 bottom-[var(--dokk-bunn)] flex justify-center
                 pointer-events-none transition-[right,opacity,transform] duration-200"

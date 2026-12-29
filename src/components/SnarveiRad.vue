@@ -12,7 +12,7 @@
 // og de neste radene kommer til syne under den første, som i et bunn-ark.
 // Der teksten under sier «ned» om å åpne og «under» om det som avdekkes, er
 // det skjermretningen fra før v9 — les det som «åpne» og «innenfor».
-// Hvorfor raden flyttet: se CLAUDE.md, «Dokka».
+// Hvorfor raden flyttet: se docs/arkitektur/grensesnitt.md, «Dokka».
 //
 // RADEN ER ET GITTER, OG DEN ER EN EKTE SKUFF (v7.5.0).
 //
