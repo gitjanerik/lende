@@ -1,3 +1,9 @@
+## 2026-12-29 — v10.2.2: Fasit sier fra når Turrutebasen ikke svarer
+
+Fasit-suiten meldte et avvik på Rondvassbu som ikke fantes: Turrutebasen hadde ikke svart på noen av stedene, og feilen ble lest som «ingen ruter her». Nå regnes HTTP-feil og feilmeldinger med status 200 som feil. Fasit sier hva som ikke svarte, bygger stedet én gang til, og sammenligner ikke et kart som mangler kilden. `--oppdater` rører heller ikke fasiten for et slikt sted. Appen er uendret bortsett fra at Utvikler-fanen viser årsaken når oppslaget feiler.
+
+---
+
 ## 2026-12-29 — v10.2.1: Vipp kartet opp med to fingre
 
 Drar man oppover med to fingre, reiser kartet seg i 3D akkurat der man står, og et raskt sveip ned legger det flatt igjen på samme sted. Snarveiene viser fem i første rad: GPS, Rute, 3D, Mål og Runde; resten kommer fram med et trykk på håndtaket eller et drag, og egen rekkefølge beholdes. «Valg» har tre faner, Vis, Stil og Del, og personlige innstillinger ligger for seg under «Preferanser». Ruta har fått en høydeprofil som farger den etter hvor bratt den er, og en finger på profilen flytter et merke langs stien. Punkt-arket sier når på dagen sola når stedet, og Sollys i 3D regner nå med fjellene inntil 20 km utenfor kartet. Skyggene i 3D er samtidig rettet fra kartnord til sann nord, og ringen rundt himmellegemene har riktig størrelse på høykant. Trærne i 3D vokser først fram når man zoomer tett inn eller velger en knappenål, så de ikke dekker stier og terreng. Brukerveiledningen i «Om Lende» beskriver alt det nye.

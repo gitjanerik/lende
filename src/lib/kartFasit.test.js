@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { DOMParser } from 'linkedom'
 import {
   lesKartGeometri, kartMetrikker, sjekkInvarianter, punktIRing, andelPunkterInne,
-  punkterDyptInne, stiOverVann, vannHull, arealFor, lengdeFor, avvikMotBaseline, ikkeSammenlignbar,
+  punkterDyptInne, stiOverVann, vannHull, arealFor, lengdeFor, avvikMotBaseline, ikkeSammenlignbar, turrutebasenFeil,
   usydeFlater, flaterFor, VANN_FLATER, KONTUR_LINJER,
 } from './kartFasit.js'
 
@@ -312,6 +312,22 @@ describe('ikkeSammenlignbar', () => {
 
   it('en rapport fra før feltet fantes regnes som sammenlignbar', () => {
     expect(ikkeSammenlignbar({ metrikker: {} }, true)).toBeNull()
+  })
+})
+
+describe('turrutebasenFeil', () => {
+  const ok = { state: 'ok', ruter: 0 }
+  it('null ruter er et svar og ikke en feil', () => {
+    expect(turrutebasenFeil({ turruteStatus: ok, skiloypeStatus: ok })).toBeNull()
+    expect(turrutebasenFeil({})).toBeNull()
+  })
+  it('sier hvilken del som ikke svarte', () => {
+    const feil = turrutebasenFeil({ turruteStatus: { state: 'feil', message: 'HTTP 503' }, skiloypeStatus: ok })
+    expect(feil).toMatch(/Turrutebasen svarte ikke.*fotruter: HTTP 503/)
+    expect(feil).not.toMatch(/skiløyper/)
+  })
+  it('en referanse der kilden manglet, er ingen referanse', () => {
+    expect(ikkeSammenlignbar({ metrikker: {}, kildefeil: 'Turrutebasen svarte ikke' }, true)).toMatch(/mangler en kilde/)
   })
 })
 

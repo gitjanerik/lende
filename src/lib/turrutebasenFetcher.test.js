@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
-  buildTurruteUrl, parseFotruter, posListToGeometry, travelLineGeometries,
+  buildTurruteUrl, fetchTurruteRoutes, parseFotruter, posListToGeometry, travelLineGeometries,
   dedupeRoutesAgainstLines, turruterToElements, DEDUP_TOLERANCE_M, MIN_NEW_SEGMENT_M,
 } from './turrutebasenFetcher.js'
 import { classifyToIsom } from './symbolizer.js'
@@ -196,5 +196,29 @@ describe('turruterToElements + symbolisering', () => {
   it('påvirker ikke klassifiseringen av vanlige OSM-stier', () => {
     expect(classifyToIsom({ tags: { highway: 'path' } })).toEqual({ code: '505', cat: 'manmade' })
     expect(classifyToIsom({ tags: { highway: 'track' } })).toEqual({ code: '504', cat: 'manmade' })
+  })
+})
+
+describe('feil fra WFS-en', () => {
+  const bbox = { south: 59.8, west: 10.4, north: 59.9, east: 10.5 }
+  const hent = async (svar) => {
+    vi.stubGlobal('fetch', () => Promise.resolve(svar()))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    let status = null
+    try {
+      await fetchTurruteRoutes(bbox, { retries: 0, onStatus: s => { status = s } })
+    } finally {
+      vi.unstubAllGlobals()
+      vi.restoreAllMocks()
+    }
+    return status
+  }
+  it('HTTP-feil og ExceptionReport med status 200 er feil, ikke «ingen ruter»', async () => {
+    expect(await hent(() => new Response('', { status: 503 }))).toMatchObject({ state: 'feil', message: expect.stringMatching(/503/) })
+    expect(await hent(() => new Response('<ows:ExceptionReport version="2.0.0"/>')))
+      .toMatchObject({ state: 'feil', message: expect.stringMatching(/ExceptionReport/) })
+  })
+  it('en tom samling er et ordentlig svar', async () => {
+    expect(await hent(() => new Response('<wfs:FeatureCollection/>'))).toEqual({ state: 'ok', ruter: 0 })
   })
 })

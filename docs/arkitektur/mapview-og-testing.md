@@ -194,6 +194,10 @@ Der står også kommandolista og hvilken port som hører til hvilken endring.
   sandkassa, og en baseline tatt opp uten NVE ser siden ut som en regresjon.
 - **Vann-avvik lokalt er ventet.** Se etter «NVE-innsjøer utilgjengelig» i loggen
   før du feilsøker noe annet.
+- **Svarer ikke Turrutebasen, sier Fasit det.** Kilden feiler stille til tom liste, og
+  det ga i desember 2026 et falskt avvik på Rondvassbu. Nå bygges stedet én gang til
+  etter 20 s (`turrutebasenFeil`). Hjelper ikke det, sjekkes invariantene, men kartet
+  sammenlignes ikke, og `--oppdater` rører ikke fasiten for stedet.
 - **Ingenting målt er rødt.** Sluttlinja sier hvor mange kart som ble målt.
   Exit 1 er brudd, exit 2 er at bygging feilet eller at ingenting er målt.
 - **`--mot <rapport>` sammenligner bare kart der begge kjøringene har ekte

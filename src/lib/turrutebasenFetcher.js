@@ -232,7 +232,7 @@ function skiLinjer(elements) {
   return out
 }
 
-async function safeFetchText(url, { signal, timeoutMs = 15000, retries = 1 } = {}) {
+async function safeFetchText(url, { signal, timeoutMs = 15000, retries = 1, onFeil } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (signal?.aborted) return null
     const ctrl = new AbortController()
@@ -241,10 +241,18 @@ async function safeFetchText(url, { signal, timeoutMs = 15000, retries = 1 } = {
     const timer = setTimeout(() => ctrl.abort(), timeoutMs)
     try {
       const res = await fetch(url, { signal: ctrl.signal })
-      if (res.ok) return await res.text()
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const txt = await res.text()
+      // WFS-en melder egne feil med status 200, og uten denne ser de ut som «ingen ruter her».
+      if (/<(?:\w+:)?ExceptionReport[\s>]/.test(txt)) throw new Error('WFS-en svarte med ExceptionReport')
+      return txt
     } catch (e) {
       if (signal?.aborted) return null
-      if (attempt === retries) console.warn(`[Turrutebasen] WFS feilet (${retries + 1} forsøk): ${e?.message ?? e}`)
+      if (attempt === retries) {
+        const grunn = String(e?.message ?? e)
+        console.warn(`[Turrutebasen] WFS feilet (${retries + 1} forsøk): ${grunn}`)
+        onFeil?.(grunn)
+      }
     } finally {
       clearTimeout(timer)
       if (signal) signal.removeEventListener('abort', onAbort)
@@ -270,9 +278,10 @@ export async function fetchTurruteRoutes(bbox, opts = {}) {
     onStatus({ state: 'feil', message: 'ugyldig bbox' })
     return []
   }
-  const txt = await safeFetchText(buildTurruteUrl(bbox), opts)
+  let grunn = null
+  const txt = await safeFetchText(buildTurruteUrl(bbox), { ...opts, onFeil: g => { grunn = g } })
   if (txt == null) {
-    onStatus({ state: 'feil', message: 'WFS svarte ikke' })
+    onStatus({ state: 'feil', message: grunn ?? 'WFS svarte ikke' })
     return []
   }
   const routes = parseFotruter(txt)
@@ -305,9 +314,10 @@ export async function fetchSkiloyper(bbox, opts = {}) {
     onStatus({ state: 'feil', message: 'ugyldig bbox' })
     return []
   }
-  const txt = await safeFetchText(buildTurruteUrl(bbox, { type: TYPE_SKI }), opts)
+  let grunn = null
+  const txt = await safeFetchText(buildTurruteUrl(bbox, { type: TYPE_SKI }), { ...opts, onFeil: g => { grunn = g } })
   if (txt == null) {
-    onStatus({ state: 'feil', message: 'WFS svarte ikke' })
+    onStatus({ state: 'feil', message: grunn ?? 'WFS svarte ikke' })
     return []
   }
   const routes = parseSkiloyper(txt)
