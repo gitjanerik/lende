@@ -5133,6 +5133,8 @@ const SJEKKER = [
       }
       if (!traff) throw new Error('ingen nål lot seg velge, eller trærne kom ikke med den')
       await traer('100')
+      const undertekst = await page.locator('[data-naal-undertekst]').innerText()
+      if (!/\d+ moh/.test(undertekst)) throw new Error(`nålekortet mangler høyden: «${undertekst}»`)
       if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
       await klar.click()
       await traer('0')
@@ -5158,7 +5160,7 @@ const SJEKKER = [
         throw new Error(`sola står feil: «${morgen.tekst}» / «${middag.tekst}»`)
       }
       if (morgen.bilde === middag.bilde) throw new Error('terrenget så likt ut morgen og middag')
-      return `${morgen.tekst} → ${middag.tekst}`
+      return `${morgen.tekst} → ${middag.tekst}; nålekortet sa «${undertekst}»`
     },
   },
   {

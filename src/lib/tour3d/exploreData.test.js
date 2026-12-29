@@ -3,6 +3,7 @@ import { parseHTML } from 'linkedom'
 import {
   collectAllFeatures, collectBrukerminnePins, collectGhostFeatures, clusterFeaturesByMeters,
   groupOfKind, countByGroup, featureType, PIN_GROUPS, collectKirkePunkter, merkKirker, KIRKE_TOL_M,
+  collectVannhoyder, merkVannhoyder, naalHoyde,
 } from './exploreData.js'
 import { collectMapFeatures } from './tourData.js'
 
@@ -253,5 +254,31 @@ describe('kirker er en egen kategori', () => {
     expect(collectKirkePunkter(document.querySelector('#rot'))).toEqual([
       { x: 50, y: 60 }, { x: 1005, y: 6 },
     ])
+  })
+})
+
+describe('høyde over havet på nålene', () => {
+  const vann = (over) => entry({ kind: 'vann-navn', categories: ['vann'], ...over })
+
+  it('leser høydetallene på innsjøene fra kartet', () => {
+    const { document } = parseHTML('<svg><g data-layer="vann"><text x="100" y="200" data-label="vann-tall">210</text></g></svg>')
+    expect(collectVannhoyder(document.querySelector('svg'))).toEqual([{ x: 100, y: 200, moh: 210 }])
+  })
+  it('innsjøen får det nærmeste tallet innenfor sin egen utstrekning', () => {
+    const tall = [{ x: 0, y: 0, moh: 210 }, { x: 400, y: 0, moh: 99 }]
+    const [liten, stor, topp] = merkVannhoyder([
+      vann({ x: 200 }), vann({ x: 200, y: 1, areaM2: 400_000 }), entry({ x: 0 }),
+    ], tall)
+    expect(liten.ele).toBeNull()
+    expect([210, 99]).toContain(stor.ele)
+    expect(topp.ele).toBeNull()
+  })
+  it('kildens høyde går foran terrenget, og alt annet får terrenget', () => {
+    expect(naalHoyde(entry({ ele: 1117 }), () => 1100)).toBe(1117)
+    expect(naalHoyde(entry({ kind: 'hytte-navn' }), () => 312)).toBe(312)
+    expect(naalHoyde(entry({}), undefined)).toBeNull()
+  })
+  it('et vann på 0 er et hull i høydemodellen', () => {
+    expect(naalHoyde(vann({}), () => 0)).toBeNull()
   })
 })

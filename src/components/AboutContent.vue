@@ -504,7 +504,8 @@ function tilPersonvern() {
             velger en annen gren når krysset meldes. Topper, vann, hytter,
             kulturminner og NVEs målestasjoner står som fargekodede knappenåler
             (lilla for automatisk fredede kulturminner, grått for uavklarte —
-            samme farger som i kartet); trykk på en nål og kameraet flyr dit.
+            samme farger som i kartet); trykk på en nål og kameraet flyr dit, og
+            kortet sier høyden over havet.
             Hvilke nåler som vises styrer du fra panelet oppe til høyre, og tette
             klynger tynnes automatisk så kartet aldri oversvømmes.
           </p>

@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.3: Høyde over havet på alle knappenålene
+
+Trykker man på en knappenål i 3D, sier kortet nå høyden over havet, også for hytter, steder, kulturminner og turens egne punkter. Før sto den bare på topper som hadde høyden i kartdataene. Innsjøer viser det samme tallet som står på vannet i kartet, og resten leses av høydemodellen under nåla. Mangler kartet høydedata der, står det ingen høyde.
+
+---
+
 ## 2026-12-29 — v10.2.1: Vipp kartet opp med to fingre
 
 Drar man oppover med to fingre, reiser kartet seg i 3D akkurat der man står, og et raskt sveip ned legger det flatt igjen på samme sted. Snarveiene viser fem i første rad: GPS, Rute, 3D, Mål og Runde; resten kommer fram med et trykk på håndtaket eller et drag, og egen rekkefølge beholdes. «Valg» har tre faner, Vis, Stil og Del, og personlige innstillinger ligger for seg under «Preferanser». Ruta har fått en høydeprofil som farger den etter hvor bratt den er, og en finger på profilen flytter et merke langs stien. Punkt-arket sier når på dagen sola når stedet, og Sollys i 3D regner nå med fjellene inntil 20 km utenfor kartet. Skyggene i 3D er samtidig rettet fra kartnord til sann nord, og ringen rundt himmellegemene har riktig størrelse på høykant. Trærne i 3D vokser først fram når man zoomer tett inn eller velger en knappenål, så de ikke dekker stier og terreng. Brukerveiledningen i «Om Lende» beskriver alt det nye.
