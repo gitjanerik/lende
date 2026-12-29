@@ -3,12 +3,18 @@
 // blir grovere med arket, så antallet er det samme på 2 km som på 24.
 
 import {
-  BufferAttribute, BufferGeometry, Color, ConeGeometry, DynamicDrawUsage, Group,
+  BufferAttribute, BufferGeometry, Color, ConeGeometry, Group,
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, ShapeUtils, Vector2,
 } from 'three'
 import { sampleElevation } from '../demSampling.js'
 
 export const MAKS_TRAER = 16000
+const MAKS_TRE_STR = 1.3
+const SKOGRUTER = 10
+// Under så mange piksler er et tre støy over kotene, og shaderen krymper det til
+// ingenting. Skogruter som er lenger unna enn det, tegnes ikke.
+const TRE_MIN_PX = 4.5
+const HALV_SKJERM_PX = 400
 const MAKS_HUS = 9000
 
 const tilfeldig = (a, b) => {
@@ -34,11 +40,24 @@ export function plasserTraer({ maske, widthM, heightM, maks = MAKS_TRAER }) {
       const i = (Math.min(px - 1, Math.floor((y / heightM) * px)) * px
         + Math.min(px - 1, Math.floor((x / widthM) * px))) * 4
       if (data[i + 2] < 128 || data[i] > 40 || data[i + 3] > 40) continue
-      ut.push(x, y, 0.7 + tilfeldig(k + 3, r + 17) * 0.6, tilfeldig(k + 91, r + 5))
+      ut.push(x, y, MAKS_TRE_STR - tilfeldig(k + 3, r + 17) * 0.6, tilfeldig(k + 91, r + 5))
     }
   }
   return { traer: new Float32Array(ut), avstand }
 }
+
+/** Trærnes indekser, samlet per rute i arket. Tomme ruter er ute. Ren. */
+export function delISkogruter(traer, widthM, heightM, delt = SKOGRUTER) {
+  const ruter = Array.from({ length: delt * delt }, () => [])
+  const rute = (v, maks) => Math.min(delt - 1, Math.max(0, Math.floor((v / maks) * delt)))
+  for (let i = 0; i < traer.length / 4; i++) {
+    ruter[rute(traer[i * 4 + 1], heightM) * delt + rute(traer[i * 4], widthM)].push(i)
+  }
+  return ruter.filter((r) => r.length)
+}
+
+/** Hvor langt unna et tre på `hoyde` meter fortsatt er synlig. Ren. */
+export const synligTilM = (hoyde, proj11) => (hoyde * proj11 * HALV_SKJERM_PX) / TRE_MIN_PX
 
 function festLys(material, uniforms, coords, { krymp = 0 } = {}) {
   material.onBeforeCompile = (shader) => {
@@ -63,9 +82,8 @@ function festLys(material, uniforms, coords, { krymp = 0 } = {}) {
             transformed *= uVekst;
             if (uKrymp > 0.0) {
               float langt = distance((modelMatrix * fot).xyz, cameraPosition);
-              // Trær på noen få piksler er støy over kotene; der bærer skogfargen.
-              float hoydePx = length(instanceMatrix[1].xyz) * projectionMatrix[1][1] * 400.0 / max(langt, 1.0);
-              transformed *= smoothstep(4.5, 9.0, hoydePx);
+              float hoydePx = length(instanceMatrix[1].xyz) * projectionMatrix[1][1] * ${HALV_SKJERM_PX}.0 / max(langt, 1.0);
+              transformed *= smoothstep(${TRE_MIN_PX}, 9.0, hoydePx);
             }
           #else
             fot = vec4(position, 1.0);
@@ -94,25 +112,45 @@ export function byggSkog({ maske, dem, coords, uniforms }) {
   const geometry = new ConeGeometry(0.3, 1, 6, 1, true).translate(0, 0.46, 0)
   const material = new MeshBasicMaterial()
   festLys(material, uniforms, coords, { krymp: 1 })
-  const mesh = new InstancedMesh(geometry, material, n)
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage)
+  const mesh = new Group()
   const m = new Matrix4()
   const farge = new Color()
   let antall = 0
-  for (let i = 0; i < n; i++) {
-    const [x, y, str, tone] = traer.subarray(i * 4, i * 4 + 4)
-    const e = sampleElevation(dem, x, y)
-    if (!Number.isFinite(e)) continue
-    const h = hoyde * str
-    const [wx, wy, wz] = coords.toWorld(x, y, e)
-    m.makeScale(h, h * 1.05, h).setPosition(wx, wy, wz)
-    mesh.setMatrixAt(antall, m)
-    mesh.setColorAt(antall, farge.setHSL(0.29 + tone * 0.07, 0.30, 0.30 + tone * 0.10))
-    antall++
+  for (const indekser of delISkogruter(traer, coords.widthM, coords.heightM)) {
+    const rute = new InstancedMesh(geometry, material, indekser.length)
+    let k = 0
+    for (const i of indekser) {
+      const [x, y, str, tone] = traer.subarray(i * 4, i * 4 + 4)
+      const e = sampleElevation(dem, x, y)
+      if (!Number.isFinite(e)) continue
+      const h = hoyde * str
+      m.makeScale(h, h * 1.05, h).setPosition(...coords.toWorld(x, y, e))
+      rute.setMatrixAt(k, m)
+      rute.setColorAt(k, farge.setHSL(0.29 + tone * 0.07, 0.30, 0.30 + tone * 0.10))
+      k++
+    }
+    if (!k) { rute.dispose(); continue }
+    rute.count = k
+    rute.computeBoundingSphere()
+    antall += k
+    mesh.add(rute)
   }
-  mesh.count = antall
-  mesh.frustumCulled = false
-  return { mesh, antall, dispose() { geometry.dispose(); material.dispose(); mesh.dispose() } }
+  return {
+    mesh,
+    antall,
+    oppdater(camera) {
+      const grense = synligTilM(hoyde * MAKS_TRE_STR * 1.05, camera.projectionMatrix.elements[5])
+      for (const rute of mesh.children) {
+        const { center, radius } = rute.boundingSphere
+        rute.visible = camera.position.distanceTo(center) - radius < grense
+      }
+    },
+    dispose() {
+      for (const rute of mesh.children) rute.dispose()
+      geometry.dispose()
+      material.dispose()
+    },
+  }
 }
 
 const areal = (p) => {
@@ -185,7 +223,6 @@ export function byggHus({ flater, dem, coords, uniforms }) {
   const material = new MeshBasicMaterial({ vertexColors: true, side: 2 })
   festLys(material, uniforms, coords)
   const mesh = new Mesh(geometry, material)
-  mesh.frustumCulled = false
   return { mesh, antall: g.antall, dispose() { geometry.dispose(); material.dispose() } }
 }
 
@@ -201,6 +238,7 @@ export function lagKartmodell(scene) {
       deler.push(del)
       group.add(del.mesh)
     },
+    oppdater(camera) { if (group.visible) for (const d of deler) d.oppdater?.(camera) },
     dispose() { for (const d of deler) d.dispose() },
   }
 }

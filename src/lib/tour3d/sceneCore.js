@@ -661,6 +661,7 @@ export async function createSceneCore(container, {
     render() {
       // Hovedscenen: alt UNNTATT globe-laget.
       camera.layers.set(0)
+      modell?.oppdater(camera)
       renderer.render(scene, camera)
       // Globen oppå, med tømt dybdebuffer. Se GLOBE_LAG for hvorfor.
       // `autoClear` MÅ av rundt den andre passen — med den på ville
