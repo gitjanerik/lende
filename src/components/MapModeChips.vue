@@ -8,6 +8,7 @@
 import { computed, ref, watch } from 'vue'
 import KartLaster from './KartLaster.vue'
 import HakeIkon from './HakeIkon.vue'
+import ProfilKnapp from './ProfilKnapp.vue'
 
 const props = defineProps({
   autoMapToast: { type: String, default: '' },
@@ -29,6 +30,8 @@ const props = defineProps({
   stiElevationDiffM: { type: Number, default: null },
   stiRouteClimbs: { type: Array, default: () => [] },
   stiSelectedClimb: { type: Object, default: null },
+  // { profil, stigning } for den valgte ruta — null uten høydedata.
+  ruteprofil: { type: Object, default: null },
   stiProgress: { type: Object, default: null },
   shareState: { type: String, default: 'idle' },
   gpsWatching: { type: Boolean, default: false },
@@ -50,7 +53,7 @@ const emit = defineEmits([
   'clearHighlight', 'stopMeasure',
   'selectRoute', 'removeVia', 'beginAddVia', 'cancelStifinner',
   'followRoute', 'stopFollowing', 'shareRoundTrip', 'startGps', 'open3d', 'chat', 'lagreSti',
-  'stiMinimert',
+  'stiMinimert', 'profil',
 ])
 
 // Boksene har prosent-tak på bredden, og teksten i dem vokser med skalaen —
@@ -90,6 +93,17 @@ watch(kanMinimereSti, (k) => { if (!k) stiMinimert.value = false })
 function settStiMinimert(min) {
   stiMinimert.value = min
   emit('stiMinimert', min)
+  if (!min) emit('profil', false)
+}
+// Panelet og profilen deler plassen: den ene legges sammen når den andre åpnes.
+function visProfil() {
+  if (kanMinimereSti.value) stiMinimert.value = true
+  followExpanded.value = false
+  emit('profil', true)
+}
+function visFolgePanel() {
+  followExpanded.value = true
+  emit('profil', false)
 }
 
 // Følg rute-panelet: minimert pill som standard; utvid for detaljer/fremdrift.
@@ -104,7 +118,7 @@ const onRoute = computed(() => props.stiProgress && props.stiProgress.offRouteM 
 function formatDistance(m) {
   if (!m) return '0 m'
   if (m < 1000) return `${Math.round(m)} m`
-  return `${(m / 1000).toFixed(2)} km`
+  return `${(m / 1000).toFixed(2).replace('.', ',')} km`
 }
 function formatArea(m2) {
   if (m2 < 10_000) return `${Math.round(m2)} m²`
@@ -375,7 +389,8 @@ function formatElevationDiff(m) {
           <div v-if="stiElevationDiffM !== null" class="text-[10px] text-ink-3 tabular-nums">
             Høydemeter A→B: {{ formatElevationDiff(stiElevationDiffM) }}
           </div>
-          <div v-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums">
+          <ProfilKnapp v-if="ruteprofil" class="mt-1.5" :ruteprofil="ruteprofil" @click="visProfil"/>
+          <div v-else-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums">
             Valgt rute: ↑{{ Math.round(stiSelectedClimb.ascent) }} m ↓{{ Math.round(stiSelectedClimb.descent) }} m
           </div>
           <!-- «Bruk rute»: gå til following-modus — ruta beholdes på kartet,
@@ -464,7 +479,7 @@ function formatElevationDiff(m) {
   <div v-if="sti.mode.value === 'following'" class="absolute left-3 z-20"
        :style="maksBredde(70)"
        :class="measureMode ? 'top-[var(--ovl-top-2)]' : 'top-[var(--ovl-top)]'">
-    <button v-if="!followExpanded" @click="followExpanded = true"
+    <button v-if="!followExpanded" @click="visFolgePanel"
             class="flex items-center gap-1.5 rounded-full modus-panel
                    text-[11px] font-semibold pl-3 pr-2 py-1.5 active:scale-[0.97]
                    tabular-nums"
@@ -490,7 +505,8 @@ function formatElevationDiff(m) {
           {{ formatDistance(followedRoute.lengthM) }}
           · {{ sti.estWalkMinutes(followedRoute.lengthM, stiSelectedClimb) }} min
         </div>
-        <div v-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums" :style="kryssPlass">
+        <ProfilKnapp v-if="ruteprofil" class="mt-3" :ruteprofil="ruteprofil" @click="visProfil"/>
+        <div v-else-if="stiSelectedClimb" class="text-[10px] text-ink-3 tabular-nums" :style="kryssPlass">
           ↑{{ Math.round(stiSelectedClimb.ascent) }} m ↓{{ Math.round(stiSelectedClimb.descent) }} m
         </div>
         <!-- Fremdrift: krever GPS. Utenfor ruta (>75 m) vises avstanden dit. -->

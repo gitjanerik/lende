@@ -77,6 +77,7 @@ const gester = computed(() => {
     ['To fingre', 'knip for å zoome, dra for å flytte'],
     // Gesten er usynlig uten denne linja: den er en FORTSETTELSE av draget, og
     // ingen prøver å dra videre når kartet har sluttet å bevege seg.
+    ['Sveip raskt ned med to fingre', 'legger kartet flatt, og du er tilbake der du sto'],
     ['Dra videre oppover', 'når kartet står vannrett, løftes blikket opp i himmelen'],
   ]
 })

@@ -1,0 +1,47 @@
+// Broen mellom 2D-kartets kamera og 3D-kameraet: samme sted, samme målestokk og
+// samme retning på begge sider, så overgangen ikke hopper.
+
+/** Hvor langt fingrene kan vippe 2D-arket. Brattere viser mer enn flata har montert. */
+export const KART_VIPP = 30 * Math.PI / 180
+
+/** Kameraets vertikale synsfelt i grader. Høyere i portrett, så ruta foran synes. */
+export const vertikalFov = (w, h) => (h > w ? 65 : 55)
+
+/** Øyets avstand fra skjermen i piksler; brukt som CSS-`perspective` og i 3D. */
+export const oyeAvstandPx = (w, h) => h / 2 / Math.tan((vertikalFov(w, h) * Math.PI) / 360)
+
+/**
+ * 2D-utsnittet som kameraplassering over et flatt ark.
+ * @param {{x:number, y:number, pxPerM:number, r:number}} blikk midtpunkt i arkets
+ *   meter, målestokk og rotasjon (radianer, med klokka på skjermen)
+ * @returns posisjon relativt til blikkpunktet, i verdensakser (Y opp, Z sør)
+ */
+export function blikkTilAvstand({ pxPerM, r }, { w, h, vipp }) {
+  const d = oyeAvstandPx(w, h) / pxPerM
+  const flatt = Math.sin(vipp) * d
+  return { x: Math.sin(r) * flatt, y: Math.cos(vipp) * d, z: Math.cos(r) * flatt, d }
+}
+
+/** Motsatt vei: kameraets avstandsvektor → målestokk og rotasjon i 2D. */
+export function avstandTilBlikk({ x, y, z }, { w, h }) {
+  const d = Math.hypot(x, y, z) || 1
+  return { pxPerM: oyeAvstandPx(w, h) / d, r: Math.hypot(x, z) < 1e-6 ? 0 : Math.atan2(x, z) }
+}
+
+const LAAS_PX = 16
+
+/**
+ * Er to fingre på vei samme vei, loddrett? null = kan ikke avgjøres ennå.
+ * @returns {'opp'|'ned'|'annet'|null}
+ */
+export function tolkToFingre(a0, b0, a1, b1) {
+  const ax = a1.x - a0.x, ay = a1.y - a0.y, bx = b1.x - b0.x, by = b1.y - b0.y
+  const minst = Math.min(Math.abs(ay), Math.abs(by)), mest = Math.max(Math.abs(ay), Math.abs(by))
+  const sprik = Math.abs(Math.hypot(b1.x - a1.x, b1.y - a1.y) - Math.hypot(b0.x - a0.x, b0.y - a0.y))
+  const side = Math.max(Math.abs(ax), Math.abs(bx))
+  if (sprik > LAAS_PX || side > LAAS_PX) return mest > 2.2 * Math.max(sprik, side) && minst > LAAS_PX && ay * by > 0
+    ? (ay < 0 ? 'opp' : 'ned') : 'annet'
+  if (minst < LAAS_PX) return mest > 2.5 * LAAS_PX ? 'annet' : null
+  if (ay * by < 0) return 'annet'
+  return ay < 0 ? 'opp' : 'ned'
+}

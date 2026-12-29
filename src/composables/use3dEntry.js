@@ -66,6 +66,8 @@ export function use3dEntry({
   const view3dComp = shallowRef(null)
   const view3dData = shallowRef(null)
   const tour3dError = ref('')
+  const view3dVippet = ref(false)
+  const view3dBlikk = shallowRef(null)
 
   const stiSelectedRoute = computed(() =>
     sti.routes.value[sti.selectedRouteIdx.value] ?? null)
@@ -351,8 +353,11 @@ export function use3dEntry({
     }
   })
 
-  async function open3d({ medTur = false, innsjo = null } = {}) {
+  async function open3d({ medTur = false, innsjo = null, blikk = null } = {}) {
     if (view3dOpen.value) return
+    view3dBlikk.value = null
+    const vippet = !!blikk
+    view3dVippet.value = vippet
     tour3dError.value = ''
     view3dOpen.value = true
     view3dLoading.value = true
@@ -363,6 +368,10 @@ export function use3dEntry({
       if (innsjo && !view3dData.value.innsjo) {
         tour3dError.value = 'Fant ikke dybdekurvene — viser vanlig 3D'
         setTimeout(() => { tour3dError.value = '' }, 4000)
+      }
+      if (vippet) {
+        const { minX = 0, minY = 0 } = view3dData.value.extent ?? {}
+        view3dBlikk.value = { ...blikk, x: blikk.x - minX, y: blikk.y - minY }
       }
       if (!view3dComp.value) {
         const mod = await import('../components/tour3d/Viewer3D.vue')
@@ -376,6 +385,18 @@ export function use3dEntry({
     } finally {
       view3dLoading.value = false
     }
+  }
+  /** Kartet er vippet opp: 3D åpner fra det 2D-kartet viser. */
+  function openFraVipp(blikk) { return open3d({ blikk }) }
+  /** Det tunge som kan hentes mens fingrene ennå vipper. */
+  function forbered3d() {
+    ensureDem().catch(() => {})
+    if (!view3dComp.value) import('../components/tour3d/Viewer3D.vue').catch(() => {})
+  }
+  /** Et punkt i 3D-arket → 2D-arkets egne meter. */
+  function fra3dBlikk(blikk) {
+    const { minX = 0, minY = 0 } = view3dData.value?.extent ?? {}
+    return { ...blikk, x: blikk.x + minX, y: blikk.y + minY }
   }
   function openTour3d() { return open3d({ medTur: true }) }
   function openExplore3d() { return open3d({ medTur: false }) }
@@ -412,5 +433,6 @@ export function use3dEntry({
     gpsFor3d, tour3dEstWalk,
     // handlinger
     openTour3d, openExplore3d, openInnsjo3d, close3d,
+    view3dBlikk, view3dVippet, openFraVipp, forbered3d, fra3dBlikk,
   }
 }

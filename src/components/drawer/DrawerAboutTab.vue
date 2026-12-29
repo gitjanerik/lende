@@ -100,7 +100,7 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
           og med 4 km, 10 m til og med 6 km, 20 m til og med 10 km — 25 og 50 m
           går alltid. I svært datatette områder (bykjerner) bygges kartet
           enklere og om nødvendig mindre, så det holder seg responsivt — «Flere valg»
-          viser grensen på stedet, og Utvikler-fanen hva som ble justert.
+          viser grensen på stedet, og «Utvikler» hva som ble justert.
         </div>
       </details>
       <!-- Kartformat: samme trippel som «Flere valg». -->

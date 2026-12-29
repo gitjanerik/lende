@@ -29,7 +29,7 @@ function dataTekstur(data, w, h, format) {
 export function lagTerrengLys(dem, coords, { ekvidistanse = 20, demFint = dem } = {}) {
   const normaler = terrengNormaler(demFint, { overdrivelse: coords.exaggeration })
   const normalTex = dataTekstur(normaler.data, normaler.cols, normaler.rows, RGBAFormat)
-  const kast = lagSkyggekaster(dem)
+  let kast = lagSkyggekaster(dem)
   const skygge = new Uint8Array(dem.cols * dem.rows)
   const skyggeTex = dataTekstur(skygge, dem.cols, dem.rows, RedFormat)
   const tomMaske = dataTekstur(new Uint8Array(4), 1, 1, RGBAFormat)
@@ -86,6 +86,8 @@ export function lagTerrengLys(dem, coords, { ekvidistanse = 20, demFint = dem } 
   return {
     uniforms,
     settSol,
+    /** Fjellene utenfor arket (fjellRundt.js). Synlig fra neste `settSol`. */
+    settFjellRundt(rundt) { kast = lagSkyggekaster(dem, { rundt }) },
     get farger() { return farger },
     get skygge() { return skygge },
     /** Vannmasken (terrengMaske.js): R = vann, G = avstand til land. */

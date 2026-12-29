@@ -6,14 +6,14 @@ import { apneKartflate } from '../lib/kartflate/kartflate.js'
 
 const ANIM_MS = 200
 
-export function useKartflate({ wrapperRef, lagRef }) {
+export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
   const kf = shallowRef(null)
   // Aktiv flis som HELT dokument i filas form, løsrevet. Det som skal lese hele
   // arket (søk, stinett) leser her: i DOM-en står bare utsnittet.
   const lesedok = shallowRef(null)
   const animating = ref(false)
   const isGesturing = ref(false)
-  const lyttere = { trykk: new Set(), ro: new Set(), endring: new Set(), montert: new Set(), relieff: new Set() }
+  const lyttere = { trykk: new Set(), ro: new Set(), endring: new Set(), montert: new Set(), relieff: new Set(), vipp: new Set() }
   let program = false
 
   function speil(felt, start) {
@@ -67,6 +67,8 @@ export function useKartflate({ wrapperRef, lagRef }) {
 
   function koble(flate) {
     const k = flate.kamera
+    k.vippLov = () => vippLov()
+    k.paVipp = (hva) => { for (const fn of lyttere.vipp) fn(hva) }
     k.paStart = () => { if (!program) isGesturing.value = true }
     flate.pa('endring', () => {
       if (program) {
@@ -151,6 +153,19 @@ export function useKartflate({ wrapperRef, lagRef }) {
     return k ? { min: k.gulv, maks: k.tak } : { min: 0.5, maks: 60 }
   }
 
+  /** Det kartet viser nå, i en form 3D-kameraet kan åpne fra. */
+  function blikk() {
+    const k = kf.value?.kamera
+    return k ? { x: k.cx, y: k.cy, pxPerM: k.pxPerM, r: k.r } : null
+  }
+
+  function settBlikk({ x, y, pxPerM, r }) {
+    const k = kf.value?.kamera
+    if (k) fly({ x, y, r, s: Math.min(k.tak, Math.max(k.gulv, pxPerM / k.fit)), ms: 0 })
+  }
+
+  const settVipp = (v, ms) => kf.value?.kamera.vippTil(v, ms)
+
   /** Lytter på kartflatas hendelser på tvers av ark som åpnes og lukkes. */
   function pa(type, fn) {
     lyttere[type].add(fn)
@@ -160,6 +175,6 @@ export function useKartflate({ wrapperRef, lagRef }) {
   return {
     kf, lesedok, monter, lukk, pa,
     scale, translateX, translateY, rotation, animating, isGesturing,
-    reset, zoomIn, zoomOut, zoomTil, zoomGrenser, panTo, rotateTo,
+    reset, zoomIn, zoomOut, zoomTil, zoomGrenser, panTo, rotateTo, blikk, settBlikk, settVipp,
   }
 }

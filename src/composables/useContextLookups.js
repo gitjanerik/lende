@@ -23,6 +23,7 @@ import {
   bearingDeg, bearingToCompass,
   findNearestPlace, pointToPolylineDist,
 } from '../lib/mapContext.js'
+import { useSolHer } from './useSolHer.js'
 
 export function useContextLookups({
   svgHostRef, wrapperRef, meta, storedDem, ensureDem, userPos, searchIndex,
@@ -386,9 +387,14 @@ export function useContextLookups({
       lat, lon, inside,
       elevationM: (Number.isFinite(ele) && !isWater) ? ele : null,
       isWater,
+      vannflateM: isWater && Number.isFinite(ele) ? ele : null,
       place,
       fromUser,
     }
+  })
+
+  const { solHer } = useSolHer({
+    contextMenuPoint, contextMenuOpen, contextMenuInfo, meta, storedDem, ensureDem,
   })
 
   // HydAPI-nøkkel — kun for lokal dev mot NVE direkte. I produksjon er den tom
@@ -684,7 +690,7 @@ export function useContextLookups({
 
   return {
     contextMenuOpen, contextMenuPoint, contextMenuInfo,
-    lakeQuery, verneQuery, naturtypeQuery, placeWikiCard, vaerQuery, expandedRedCat,
+    lakeQuery, verneQuery, naturtypeQuery, placeWikiCard, vaerQuery, solHer, expandedRedCat,
     clearLongPress, clientToSvgPoint, openContextMenuAt, closeContextMenu,
     onPointerDownLongPress, onPointerMoveLongPress, onPointerUpLongPress,
     onContextMenuEvent,

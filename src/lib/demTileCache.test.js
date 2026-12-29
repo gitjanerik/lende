@@ -160,3 +160,16 @@ describe('skjaerMedKant', () => {
     expect(dem.source).toBe('flis-cache')
   })
 })
+
+describe('fetchDEMWithCache — bareCache', () => {
+  it('rører ikke nettet når fliser mangler', async () => {
+    const { fetchDEM } = await import('./demFetcher.js')
+    fetchDEM.mockClear()
+    const dem = await fetchDEMWithCache(
+      { minE: 0, minN: 0, maxE: 20_000, maxN: 20_000 },
+      { resolutionM: 100, tileM: 10_000, bareCache: true },
+    )
+    expect(dem).toBeNull()
+    expect(fetchDEM).not.toHaveBeenCalled()
+  })
+})

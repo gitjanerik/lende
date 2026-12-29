@@ -375,6 +375,29 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'punkt-arket sier når sola når punktet i dag',
+    domene: 'useSolHer',
+    krever: 'ektekart',
+    async kjør(page) {
+      await lukkDrawer(page)
+      await apnePunktArk(page)
+      const rad = page.locator('[data-sol-her]')
+      await rad.waitFor({ timeout: 5000 })
+      await page.waitForFunction(() => {
+        const t = document.querySelector('[data-sol-her]')?.innerText ?? ''
+        return t && !t.includes('regner ut')
+      }, null, { timeout: 15_000 })
+      const tekst = (await rad.innerText()).replace(/\s+/g, ' ').trim()
+      await page.locator('button[aria-label="Lukk"]').first().click()
+      await page.waitForTimeout(300)
+      if (!/Sol her fra \d\d:\d\d til \d\d:\d\d|Sol her hele døgnet|Ingen sol her i dag|Sola står ikke opp i dag/.test(tekst)) {
+        throw new Error(`uventet svar om sola: «${tekst}»`)
+      }
+      if (!/[Ff]jell/.test(tekst)) throw new Error(`arket sier ikke om fjellene rundt er med: «${tekst}»`)
+      return `«${tekst}»`
+    },
+  },
+  {
     navn: 'høydelinja følger skyven, og ingen ting blir igjen når den lukkes',
     domene: 'useHoydelinje + HoydelinjePanel',
     async kjør(page) {
@@ -551,7 +574,7 @@ const SJEKKER = [
     domene: 'useKartStil',
     async kjør(page) {
       await åpneDrawer(page)
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
 
       // Tema-variablene settes på [data-map-inner] (mapInnerRef), ikke på
       // .isom-map — samme sted tema-sjekken lenger ned leser.
@@ -571,10 +594,10 @@ const SJEKKER = [
         return b ? b.getAttribute('aria-pressed') === 'true' : null
       }, etikett)
       const lagTilstand = async () => {
-        await klikkTekst(page, /^DETALJER$/)
+        await velgValg(page, 'lag')
         const marint = await paa('Sjø & padling')
         const gjerde = await paa('Gjerde')
-        await klikkTekst(page, /^STIL$/)
+        await velgValg(page, 'kartstil')
         return { marint, gjerde }
       }
 
@@ -608,7 +631,7 @@ const SJEKKER = [
         // Kartstil-fanen, kjører alle senere sjekker på et annet kart enn de
         // ble skrevet for. En feilende sjekk skal koste ÉN sjekk, ikke resten.
         await klikkTekst(page, /^Turkart/).catch(() => {})
-        await klikkTekst(page, /^DETALJER$/).catch(() => {})
+        await velgValg(page, 'lag').catch(() => {})
       }
     },
   },
@@ -642,7 +665,7 @@ const SJEKKER = [
     domene: 'useKartDeling',
     async kjør(page) {
       await åpneDrawer(page)
-      await klikkTekst(page, /^EKSPORT$/)
+      await velgValg(page, 'eksport')
       await klikkTekst(page, /Del kart/)
       await page.waitForTimeout(600)
       const url = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''))
@@ -906,7 +929,7 @@ const SJEKKER = [
       // relieff-pass-stien (renderGhostTiles → planleggRelieffPass), altså
       // samme kode hakket kjørte.
       await åpneDrawer(page)
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
       // NULL ER AV FRA v7.8.4 — slideren er hele modellen, og trinn 0 slår
       // relieffet av. Sjekken skal kjøre render- og relieff-passet, så den må
       // dra til et EKTE nivå; 0 ville målt at laget forsvant.
@@ -941,7 +964,7 @@ const SJEKKER = [
         document.querySelector('svg.isom-map #stroke-override-style')?.textContent || '')
 
       await åpneDrawer(page)
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
 
       const førSkala = await skala()
       await settSkyv(page, 'Strektykkelse for alle kart', 0)
@@ -1003,7 +1026,7 @@ const SJEKKER = [
     // Ingen av de tre finnes i en enhetstest: prosjektet monterer ikke Vue-
     // komponenter, så etiketter, fane-lista og hvilke slidere som faktisk
     // RENDRES kan bare måles i en nettleser.
-    navn: 'skuffa har Detaljer + Stil, ingen Stemning, og fem strek-skyv',
+    navn: 'Valg har Vis, Stil og Del, ingen Stemning, og fem strek-skyv',
     domene: 'MapView (ALL_TABS) + DrawerStyleTab',
     async kjør(page) {
       await åpneDrawer(page)
@@ -1011,13 +1034,12 @@ const SJEKKER = [
         [...document.querySelectorAll('[role="tab"]')]
           .filter((b) => b.offsetParent !== null)
           .map((b) => b.innerText.trim()))
-      if (!faner.includes('DETALJER')) throw new Error(`fane-rada er «${faner.join(', ')}» — ingen «Detaljer»`)
-      if (!faner.includes('STIL')) throw new Error(`fane-rada er «${faner.join(', ')}» — ingen «Stil»`)
+      if (faner.join(' ') !== 'Vis Stil Del') throw new Error(`fane-rada er «${faner.join(', ')}», ikke Vis, Stil og Del`)
       if (faner.some((f) => /STEMNING|KARTLAG|KARTSTIL/.test(f))) {
         throw new Error(`gamle fane-navn står igjen: «${faner.join(', ')}»`)
       }
 
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
       const stil = await page.evaluate(() => {
         const seksjon = document.querySelector('[data-stil-seksjon="strek"]')
         const skyv = seksjon
@@ -1248,7 +1270,7 @@ const SJEKKER = [
     // endrer form av draget (det er nå bare flere RADER som avdekkes), at
     // navnet ligger i `aria-label` — teksten der er fyldigere enn kortformen
     // under ikonet — og at et KLIKK på håndtaket ikke gjør noe (v7.5.0).
-    navn: 'snarvei-navnene står alltid, klikk på håndtaket gjør ingenting',
+    navn: 'snarvei-navnene står alltid, og et trykk på håndtaket åpner ett nivå',
     domene: 'SnarveiRad',
     async kjør(page) {
       await lukkDrawer(page)
@@ -1292,13 +1314,19 @@ const SJEKKER = [
         throw new Error(`snarvei-knappen er ${lukket.bredde}×${lukket.hoyde} px — under 44 px`)
       }
 
-      // KLIKK ÅPNER IKKE (v7.5.0). Håndtaket er et håndtak: man drar i det.
-      await page.locator('.snarvei-handle').click()
-      await page.waitForTimeout(500)
-      const etterKlikk = await les()
-      if (etterKlikk.apen !== 'false') {
-        throw new Error('et klikk på håndtaket foldet ut skuffa — den skal bare dras')
+      const knotter = () => page.evaluate(() =>
+        document.querySelector('[data-snarvei-knotter]')?.getBoundingClientRect().height ?? 0)
+      const trykk = async () => {
+        await page.locator('.snarvei-handle').click()
+        await page.waitForTimeout(500)
+        return { ...(await les()), knotter: await knotter() }
       }
+      const t1 = await trykk()
+      if (t1.apen !== 'true' || t1.knotter > 2) throw new Error('første trykk på håndtaket skal vise flere snarveier, og bare det')
+      const t2 = await trykk()
+      if (!(t2.knotter > 40)) throw new Error('andre trykk på håndtaket skal vise strek og relieff')
+      const t3 = await trykk()
+      if (t3.apen !== 'false') throw new Error('tredje trykk på håndtaket skal legge skuffa sammen')
 
       await apneSnarveiRad(page)
       const apen = await les()
@@ -1326,7 +1354,7 @@ const SJEKKER = [
       await page.waitForTimeout(400)
       return `«${lukket.navnTekst}» synlig sammenlagt ved 360 px, celle `
         + `${lukket.bredde}×${lukket.hoyde} px uendret av draget, skuff `
-        + `${lukket.radHoyde} → ${apen.radHoyde} px, klikk gjorde ingenting`
+        + `${lukket.radHoyde} → ${apen.radHoyde} px, tre trykk gikk innom begge nivåene og tilbake`
     },
   },
   {
@@ -1357,7 +1385,7 @@ const SJEKKER = [
         '#drawer-panel-pref button[role="switch"][aria-label*="eksterne lenker"]')
 
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-pref').first().click()
+      await velgValg(page, 'pref')
       await page.waitForTimeout(400)
       if (!(await bryter().count())) {
         throw new Error('fant ingen bryter for eksterne lenker i Preferanse-fana')
@@ -1384,11 +1412,11 @@ const SJEKKER = [
 
       // NØYTRAL TILSTAND: tilbake til av, og tilbake til standard-fana.
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-pref').first().click()
+      await velgValg(page, 'pref')
       await page.waitForTimeout(400)
       await bryter().click()
       await page.waitForTimeout(250)
-      await page.locator('#drawer-fane-lag').first().click()
+      await velgValg(page, 'lag')
       await page.waitForTimeout(250)
       await lukkDrawer(page)
       await page.waitForTimeout(300)
@@ -1572,7 +1600,7 @@ const SJEKKER = [
         await hjul.click()
         await page.waitForTimeout(700)
         return page.evaluate((s) => {
-          const fane = document.getElementById('drawer-fane-kartstil')
+          const fane = document.getElementById('valg-fane-stil')
           const el = document.querySelector(`[data-stil-seksjon="${s}"]`)
           const flate = el?.closest('.overflow-y-auto')
           if (!fane) return { feil: 'ingen Kartstil-fane' }
@@ -1789,7 +1817,7 @@ const SJEKKER = [
       // hvilken tilstand det står i når vi kommer hit avhenger av hvilken DEL av
       // den delte kjøringen vi er i — altså av noe denne sjekken ikke eier.
       await åpneDrawer(page)
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
       await settSkyv(page, 'Relieff-styrke for alle kart — helt til venstre er av', 4)
       await page.waitForTimeout(1200)
       await lukkDrawer(page)
@@ -3124,7 +3152,7 @@ const SJEKKER = [
 
         // «Ta med i fila»: stien er med som standard, i fila og i GPX.
         await åpneDrawer(page)
-        await klikkTekst(page, /^EKSPORT$/)
+        await velgValg(page, 'eksport')
         await page.waitForTimeout(300)
         const taMed = await page.evaluate(() => document.querySelector('[data-ta-med]')?.innerText ?? '')
         if (!/Lagrede stier/.test(taMed)) throw new Error('«Ta med i fila» viser ikke de lagrede stiene')
@@ -3227,7 +3255,7 @@ const SJEKKER = [
       await åpneDrawer(page)
       // Eksport: «Lagre .svg» laster ned en fil. Vi fanger nedlastingen i stedet
       // for å skrive den til disk — det som skal bevises er at markupen bygges.
-      await klikkTekst(page, /^EKSPORT$/)
+      await velgValg(page, 'eksport')
       const last = page.waitForEvent('download', { timeout: 20_000 })
       await klikkTekst(page, /Lagre \.svg/)
       const fil = await last
@@ -3278,7 +3306,7 @@ const SJEKKER = [
       await page.route(blokker, (r) => r.abort())
       try {
         await åpneDrawer(page)
-        await klikkTekst(page, /^EKSPORT$/)
+        await velgValg(page, 'eksport')
         const last = page.waitForEvent('download', { timeout: 60_000 })
         await klikkTekst(page, /Del som offline-fil/)
         const fil = await last
@@ -3341,7 +3369,7 @@ const SJEKKER = [
       const LIVE = /Kultur|arkeolog|Vannmåle/i
 
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-lag').first().click()
+      await velgValg(page, 'lag')
       await page.waitForTimeout(400)
 
       const f = await page.evaluate(async () => {
@@ -3478,7 +3506,7 @@ const SJEKKER = [
     // Demokartet duger til begge — verken fana eller slideren kjenner innholdet.
     async kjør(page) {
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-om').first().click()
+      await velgValg(page, 'om')
       await page.waitForTimeout(500)
       const f = await page.evaluate(() => {
         const panel = document.querySelector('#drawer-panel-om')
@@ -3703,7 +3731,7 @@ const SJEKKER = [
       if (!skjermFør) throw new Error('labels ble ikke counter-rotert på skjermen — rotasjonen slo ikke inn')
 
       await åpneDrawer(page)
-      await klikkTekst(page, /^EKSPORT$/)
+      await velgValg(page, 'eksport')
       const last = page.waitForEvent('download', { timeout: 20_000 })
       await klikkTekst(page, /Lagre \.svg/)
       const sti = await (await last).path()
@@ -3815,7 +3843,7 @@ const SJEKKER = [
       }
 
       await åpneDrawer(page)
-      await klikkTekst(page, /^EKSPORT$/)
+      await velgValg(page, 'eksport')
       const les = async () => {
         const last = page.waitForEvent('download', { timeout: 20_000 })
         await klikkTekst(page, /Lagre \.svg/)
@@ -4187,28 +4215,16 @@ const SJEKKER = [
     //
     // Demokartet duger, og det er med vilje: fana skal finnes NETTOPP der
     // Utvikler-fana ikke gjør det.
-    navn: 'Preferanser er første fane, har de flyttede valgene og samme form',
+    navn: 'Preferanser står bak egen knapp, med de flyttede valgene og samme form',
     domene: 'DrawerPrefsTab + PrefBryterRad + DrawerAboutTab + DrawerDevTab + AppMenu',
     async kjør(page) {
       await åpneDrawer(page)
       const faner = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')]
         .map((b) => b.textContent.trim()))
-      if (faner[0] !== 'Preferanser') {
-        throw new Error(`første fane er «${faner[0]}», ikke «Preferanser» (${faner.join(' · ')})`)
+      if (faner.includes('Preferanser')) {
+        throw new Error(`«Preferanser» står i fanerada igjen (${faner.join(' · ')})`)
       }
-      if (faner[1] !== 'Detaljer') {
-        throw new Error(`«Preferanser» står ikke foran «Detaljer» (${faner.join(' · ')})`)
-      }
-      // STANDARD-FANA ER FORTSATT «Detaljer», og det er en beslutning: man
-      // åpner skuffa for å gjøre noe med kartet, ikke for å sette valg man
-      // setter én gang. Første fane i rada ≠ første fane i bruk.
-      const valgt = await page.evaluate(() => document.querySelector('[role="tab"][aria-selected="true"]')
-        ?.textContent.trim())
-      if (valgt === 'Preferanser') {
-        throw new Error('skuffa åpner på Preferanser — standarden skal være Detaljer')
-      }
-
-      await page.locator('#drawer-fane-pref').first().click()
+      await velgValg(page, 'pref')
       await page.waitForTimeout(400)
       const pref = await page.evaluate(() => {
         const p = document.querySelector('#drawer-panel-pref')
@@ -4273,7 +4289,7 @@ const SJEKKER = [
       }
 
       // ANDRE ENDEN: ingen av dem står igjen der de kom fra.
-      await page.locator('#drawer-fane-om').first().click()
+      await velgValg(page, 'om')
       await page.waitForTimeout(400)
       const om = await page.evaluate(() =>
         document.querySelector('#drawer-panel-om')?.innerText ?? '')
@@ -4282,7 +4298,7 @@ const SJEKKER = [
 
       // Hovedmenyen: bryteren skal være borte, og ingen tom «Eksterne
       // lenker»-overskrift skal stå igjen.
-      await page.locator('#drawer-fane-lag').first().click()
+      await velgValg(page, 'lag')
       await page.waitForTimeout(250)
       await lukkDrawer(page)
       await page.locator('[data-hovedmeny-knapp]').first().click()
@@ -4324,7 +4340,7 @@ const SJEKKER = [
     domene: 'DrawerPrefsTab (underlag) + useRutePreferanse',
     async kjør(page) {
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-pref').first().click()
+      await velgValg(page, 'pref')
       await page.waitForTimeout(400)
 
       const plass = await page.evaluate(() => {
@@ -4376,7 +4392,7 @@ const SJEKKER = [
       await page.locator('[aria-label="Foretrukket underlag"] button', { hasText: 'Sti' })
         .first().click()
       await page.waitForTimeout(250)
-      await page.locator('#drawer-fane-lag').first().click()
+      await velgValg(page, 'lag')
       await page.waitForTimeout(200)
       await lukkDrawer(page)
       return `underlag øverst, 2 valg, lagret som ${etter.lagret}, tilbakestilt til Sti`
@@ -4390,7 +4406,7 @@ const SJEKKER = [
     domene: 'DrawerPrefsTab + useAutofliser',
     async kjør(page) {
       await åpneDrawer(page)
-      await page.locator('#drawer-fane-pref').first().click()
+      await velgValg(page, 'pref')
       await page.waitForTimeout(400)
       const bryter = page.locator('[data-autofliser] button[role="switch"]')
       if (!(await bryter.count())) throw new Error('fant ikke bryteren «Utvid kartet av seg selv»')
@@ -4414,7 +4430,7 @@ const SJEKKER = [
       if (av.pa !== 'false' || av.lagret) {
         throw new Error(`trykket slo ikke av igjen (aria-checked ${av.pa}, lagret ${av.lagret})`)
       }
-      await page.locator('#drawer-fane-lag').first().click()
+      await velgValg(page, 'lag')
       await page.waitForTimeout(200)
       await lukkDrawer(page)
       return 'av som standard, på lagres som 1, av fjerner nøkkelen'
@@ -5077,7 +5093,7 @@ const SJEKKER = [
     },
   },
   {
-    navn: '3D: sollyset flytter seg med klokka, og skogen kan skrus av',
+    navn: '3D: sollyset flytter seg med klokka, og trærne kommer først tett på',
     domene: 'Tour3dSollys + terrengLys + kartmodell',
     krever: 'ektekart',
     maksMs: 120_000,
@@ -5095,6 +5111,31 @@ const SJEKKER = [
       await skog.click()
       if (await skog.getAttribute('aria-pressed') !== 'false') throw new Error('skogen lot seg ikke skru av')
       await skog.click()
+      const traer = async (vil) => page.waitForFunction(
+        (v) => document.querySelector('[data-traer]')?.dataset.traer === v, vil, { timeout: 15_000 },
+      ).catch(async () => { throw new Error(`trærne er ${await skog.getAttribute('data-traer')} %, ventet ${vil}`) })
+      await traer('0')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-0.png` })
+      await page.mouse.move(195, 420)
+      for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(40) }
+      await traer('100')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-100.png` })
+      await klar.click()
+      await traer('0')
+      await page.waitForTimeout(1500)
+      const valgt = async () => page.waitForFunction(
+        () => Number(document.querySelector('[data-traer]')?.dataset.traer) > 0, null, { timeout: 1200 },
+      ).then(() => true, () => false)
+      let traff = false
+      for (const [x, y] of [[166, 640], [210, 432], [157, 414], [100, 400], [236, 672], [172, 565], [30, 660], [152, 704], [120, 520], [200, 600]]) {
+        await page.mouse.click(x, y)
+        if ((traff = await valgt())) break
+      }
+      if (!traff) throw new Error('ingen nål lot seg velge, eller trærne kom ikke med den')
+      await traer('100')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
+      await klar.click()
+      await traer('0')
       await page.locator('[data-sollys-knapp]').click()
       await page.locator('[data-sollys] label', { hasText: '21. juni' }).click()
       const skyv = page.locator('[data-sollys] input[type="range"]')
@@ -5118,6 +5159,109 @@ const SJEKKER = [
       }
       if (morgen.bilde === middag.bilde) throw new Error('terrenget så likt ut morgen og middag')
       return `${morgen.tekst} → ${middag.tekst}`
+    },
+  },
+  {
+    navn: '3D: sollys-panelet sier om fjellene rundt kartet er med',
+    domene: 'fjellRundt + Tour3dSollys',
+    krever: 'ektekart',
+    maksMs: 120_000,
+    async kjør(page) {
+      await lukkDrawer(page)
+      await klikkSnarvei(page, 'tre-d')
+      const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
+      await knapp.first().waitFor({ timeout: 60_000 })
+      if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
+      await page.locator('[data-sollys-knapp]').click({ timeout: 20_000 })
+      const linje = page.locator('[data-sollys] [data-fjell]')
+      if (!await linje.count()) await page.locator('[data-sollys] label', { hasText: '21. juni' }).click()
+      const skyv = page.locator('[data-sollys] input[type="range"]')
+      const foer = await skyv.inputValue()
+      await skyv.focus()
+      await page.keyboard.press('ArrowRight')
+      if (await skyv.inputValue() === foer) await page.keyboard.press('ArrowLeft')
+      if (await skyv.inputValue() === foer) throw new Error('klokka står fast mens fjellene hentes')
+      await page.waitForFunction(() => {
+        const el = document.querySelector('[data-sollys] [data-fjell]')
+        return el && el.dataset.fjell !== 'henter'
+      }, null, { timeout: 60_000 })
+      const tekst = (await linje.innerText()).trim()
+      const svar = await linje.getAttribute('data-fjell')
+      await page.locator('[data-sollys] button[aria-label="Lukk sollys"]').click()
+      await page.locator('button[aria-label="Lukk 3D-visning"]').click()
+      await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      if (svar === 'uten') {
+        await hoppUtenHoydedata('fjellene rundt kartet')
+        throw new Error(`fjellene rundt kom ikke: «${tekst}»`)
+      }
+      return `«${tekst}»`
+    },
+  },
+  {
+    navn: 'to fingre opp reiser kartet i 3D, og et raskt sveip ned gir samme sted',
+    domene: 'kamera + vippBro + freeRig',
+    krever: 'ektekart',
+    async kjør(page) {
+      const ctx = await egenKontekst(page, { viewport: { width: 390, height: 780 }, hasTouch: true })
+      try {
+        const p = await ctx.newPage()
+        await p.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        await ventPåFerdigKart(p)
+        const cdp = await ctx.newCDPSession(p)
+        const blikk = () => p.evaluate(() => {
+          const k = document.querySelector('[data-kartflate]').kartflate.kamera
+          return { x: k.cx, y: k.cy, m: k.pxPerM, r: k.r, vipp: k.vipp }
+        })
+        // Tidsstemplene settes selv: treg tegning i CI skal ikke gjøre et raskt sveip rolig.
+        const dra = async (fra, til, { msPerSteg = 40, slipp = true } = {}) => {
+          let t = Date.now() / 1000
+          const send = (type, ys) => cdp.send('Input.dispatchTouchEvent', {
+            type, timestamp: (t += msPerSteg / 1000),
+            touchPoints: ys.map((y, id) => ({ x: 130 + id * 130, y, id })),
+          })
+          await send('touchStart', [fra])
+          await send('touchStart', [fra, fra + 8])
+          for (let i = 1; i <= 6; i++) {
+            const y = fra + ((til - fra) * i) / 6
+            await send('touchMove', [y, y + 8])
+            await p.waitForTimeout(20)
+          }
+          if (slipp) await send('touchEnd', [])
+        }
+        await p.evaluate(() => {
+          const k = document.querySelector('[data-kartflate]').kartflate.kamera
+          k.gaTil({ x: k.breddeM * 0.45, y: k.hoydeM * 0.55, s: 2.2, r: 0.5, ms: 0 })
+        })
+        await p.waitForTimeout(400)
+        const start = await blikk()
+
+        await dra(520, 465)
+        await p.waitForTimeout(500)
+        const kort = await blikk()
+        if (kort.vipp !== 0 || await p.locator('canvas').count()) throw new Error('et kort drag skal legge kartet flatt igjen')
+
+        // Sveipet skal gi samme sted både midt i reisningen og når kartet står.
+        const flytt = []
+        for (const ventMs of [900, 6000]) {
+          await dra(520, 340)
+          await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
+          await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
+          await p.waitForTimeout(ventMs)
+          await dra(300, 480, { msPerSteg: 15 })
+          await p.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 15_000 })
+            .catch(() => { throw new Error(`sveipet ned lukket ikke 3D (${ventMs} ms etter åpning)`) })
+          await p.waitForTimeout(700)
+          const slutt = await blikk()
+          const flyttPx = Math.hypot(slutt.x - start.x, slutt.y - start.y) * start.m
+          if (flyttPx > 8 || Math.abs(slutt.m / start.m - 1) > 0.03 || Math.abs(slutt.r - start.r) > 0.03 || slutt.vipp !== 0) {
+            throw new Error(`kartet kom ikke tilbake til samme sted: ${JSON.stringify({ ventMs, start, slutt })}`)
+          }
+          flytt.push(flyttPx)
+        }
+        return `kort drag ga flatt kart, langt drag 3D, sveip ned samme sted (${flytt.map((v) => v.toFixed(1)).join(' og ')} px fra)`
+      } finally {
+        await ctx.close()
+      }
     },
   },
   {
@@ -7496,7 +7640,7 @@ const SJEKKER = [
       // knappene har en beskrivelse under navnet — derfor uankret regex.
       const settKartstil = async (re) => {
         await åpneDrawer(page)
-        await klikkTekst(page, /^STIL$/)
+        await velgValg(page, 'kartstil')
         await klikkTekst(page, re)
         await page.waitForTimeout(700)
         await lukkDrawer(page)
@@ -7549,7 +7693,7 @@ const SJEKKER = [
       // fanene ut av flata er verre enn ingen knapp.
       const rull = await page.evaluate(() => {
         const el = [...document.querySelectorAll('div')]
-          .find((n) => n.offsetParent && n.scrollHeight > n.clientHeight + 4 && /DETALJER/.test(n.innerText))
+          .find((n) => n.offsetParent && n.scrollHeight > n.clientHeight + 4 && n.querySelector('#drawer-panel-lag'))
         if (!el) return null
         el.scrollTop = el.scrollHeight
         return el.scrollTop > 0
@@ -7611,7 +7755,7 @@ const SJEKKER = [
         // fane-knappen finnes, er synlig, og ligger innenfor viewporten.
         const skuff = await page.evaluate(() => {
           const b = [...document.querySelectorAll('button')]
-            .find((n) => n.offsetParent && /^DETALJER$/.test(n.innerText.trim()))
+            .find((n) => n.offsetParent && n.id === 'valg-fane-vis')
           if (!b) return null
           const r = b.getBoundingClientRect()
           const treff = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
@@ -8074,7 +8218,7 @@ const SJEKKER = [
         return el ? getComputedStyle(el).stroke : null
       })
       await åpneDrawer(page)
-      await klikkTekst(page, /^STIL$/)
+      await velgValg(page, 'kartstil')
       const velger = page.locator('input[aria-label="Egen farge på sti-strek"]')
       if (!(await velger.count())) throw new Error('fant ingen fri sti-fargevelger i Kartstil-fanen')
       const før = await strekFarge()
@@ -8776,6 +8920,118 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'høydeprofilen farger ruta, og fingeren på den flytter merket i kartet',
+    domene: 'useRuteprofil + TrackElevationSheet',
+    maksMs: 120_000,
+    async kjør(page) {
+      const mål = await evalMedTak(page, async () => {
+        const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+        const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+        return { b: Number(vb[1]), h: Number(vb[2]) }
+      })
+      // Flatt i vest, bratt i midten, flatt i øst.
+      const N = 101, celle = mål.b / (N - 1), rader = Math.ceil(mål.h / celle) + 1
+      const dem = (hoyde) => ({
+        buffer: Array.from({ length: N * rader }, (_, i) => hoyde((i % N) * celle)),
+        cols: N, rows: rader, noData: -9999,
+        transform: { originX: 0, originY: 0, pixelWidth: celle, pixelHeight: celle },
+      })
+      const y = mål.h / 2, x0 = mål.b * 0.2, x1 = mål.b * 0.8
+      const stier = [{
+        id: 'sprofil', navn: 'Profilstien', opprettet: Date.now(), type: 'sti', synlig: true,
+        coordinates: [[x0, y], [x1, y]], lengthM: x1 - x0, stigningM: 0, fallM: 0, gangtidMin: 10,
+        oppskrift: { start: { svgX: x0, svgY: y }, maal: { svgX: x1, svgY: y }, via: [] },
+      }]
+      const folg = async () => {
+        await klikkSnarvei(page, 'stier')
+        await page.locator('[data-lagrede-stier] button[aria-label^="Følg «Profilstien»"]').click()
+        await page.waitForTimeout(600)
+        await page.locator('button:visible', { hasText: 'Profilstien' }).first().click()
+        await page.waitForTimeout(400)
+      }
+      const avslutt = async () => {
+        await page.locator('[aria-label="Avslutt rute"]').click()
+        await page.waitForTimeout(300)
+      }
+
+      await medSeedetKart(page, {
+        id: 'royk-profil-uten', navn: 'Uten høyde', tillegg: () => '', felt: { stier, dem: dem(() => -9999) },
+      }, async () => {
+        await folg()
+        if (await page.locator('[data-vis-profil]').count()) throw new Error('profilen tilbys uten høydedata')
+        await avslutt()
+      })
+
+      return medSeedetKart(page, {
+        id: 'royk-profil', navn: 'Med høyde', tillegg: () => '',
+        felt: { stier, dem: dem((x) => 100 + Math.max(0, Math.min(mål.b * 0.2, x - mål.b * 0.4)) * 0.4) },
+      }, async () => {
+        await folg()
+        if (await page.locator('[data-rute-stigning]').count()) throw new Error('ruta er farget før profilen er åpnet')
+        await page.locator('[data-vis-profil]').click()
+        await page.waitForSelector('[data-ruteprofil]', { timeout: 5_000 })
+        await page.waitForTimeout(700)
+        const trinn = await page.evaluate(() =>
+          [...document.querySelectorAll('[data-rute-stigning] [data-trinn]')].map((e) => e.dataset.trinn))
+        if (trinn[0] !== 'slakt' || trinn.at(-1) !== 'slakt' || !trinn.includes('bratt')) {
+          throw new Error(`ruta er delt i ${trinn.join(', ')} — den er flat i begge ender og bratt i midten`)
+        }
+
+        const skyver = page.locator('[role="slider"][aria-label="Sted langs ruta"]')
+        const g = await skyver.boundingBox()
+        // Avviket mellom merket og stedet på ruta, i skjerm-px.
+        const avvik = (andel) => page.evaluate(([x, y]) => {
+          const kf = document.querySelector('[data-kartflate]').kartflate
+          const kart = document.querySelector('[role="application"]').getBoundingClientRect()
+          const m = document.querySelector('[data-profil-merke] > div').getBoundingClientRect()
+          const [sx, sy] = kf.tilSkjerm(x, y)
+          return Math.hypot(m.left + m.width / 2 - kart.left - sx, m.top + m.height / 2 - kart.top - sy)
+        }, [x0 + (x1 - x0) * andel, y])
+        await page.mouse.move(g.x + 4, g.y + g.height / 2)
+        await page.evaluate(() => {
+          window.__roykSkrevet = 0
+          window.__roykVakt = new MutationObserver((l) => { window.__roykSkrevet += l.length })
+          window.__roykVakt.observe(document.querySelector('svg.ark'), { subtree: true, childList: true, attributes: true })
+        })
+        await page.mouse.down()
+        await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2, { steps: 20 })
+        await page.waitForTimeout(100)
+        const skrevet = await page.evaluate(() => { window.__roykVakt.disconnect(); return window.__roykSkrevet })
+        await page.mouse.up()
+        const midt = await avvik(0.5)
+        if (midt > 3) throw new Error(`merket står ${midt.toFixed(1)} px fra stedet fingeren peker på`)
+        if (skrevet) throw new Error(`draget skrev ${skrevet} ganger i kart-SVG-en — hvert bilde maler arket på nytt`)
+        const tale = await skyver.getAttribute('aria-valuetext')
+        if (!/meter over havet, 4\d prosent opp$/.test(tale)) throw new Error(`skyveren sier «${tale}» midt i bakken`)
+
+        // Merket hentes fram når det havner utenfor bildet.
+        await page.evaluate(([x, y]) => {
+          document.querySelector('[data-kartflate]').kartflate.kamera.sentrer(x, y, 12)
+        }, [x0, y])
+        await page.waitForTimeout(600)
+        await skyver.focus()
+        await page.keyboard.press('End')
+        await page.waitForTimeout(900)
+        const ende = await page.evaluate(() => {
+          const r = (v) => document.querySelector(v).getBoundingClientRect()
+          const m = r('[data-profil-merke] > div')
+          return { inne: m.left >= 0 && m.right <= innerWidth && m.top >= 0 && m.bottom <= r('[data-ruteprofil]').top }
+        })
+        const endeAvvik = await avvik(1)
+        if (!ende.inne || endeAvvik > 3) throw new Error('End flyttet ikke merket til målet i den frie flata')
+
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(400)
+        if (await page.locator('[data-ruteprofil], [data-profil-merke], [data-rute-stigning]').count()) {
+          throw new Error('profilen, merket eller fargene ble liggende igjen etter Escape')
+        }
+        await page.locator('button:visible', { hasText: 'Profilstien' }).first().click()
+        await avslutt()
+        return `${trinn.join(' → ')}; merket ${midt.toFixed(1)} px fra fingeren, 0 skrivinger i SVG-en; ${tale}`
+      })
+    },
+  },
+  {
     // SYSTEMAKSENTEN (v7.9.9). To ting måles, og begge er usynlige for
     // enhetstesten: at @supports-porten ikke LEKKER der nettleseren ikke kan
     // levere `AccentColor`, og at deklarasjonene bak den faktisk maler det
@@ -9194,7 +9450,7 @@ const SJEKKER = [
           return t ? { montert: t.montert, totalt: t.totalt } : null
         })
         await åpneDrawer(p)
-        await klikkTekst(p, /^EKSPORT$/)
+        await velgValg(p, 'eksport')
         const last = p.waitForEvent('download', { timeout: 30_000 })
         await klikkTekst(p, /Lagre \.svg/)
         const sti = await (await last).path()
@@ -9690,6 +9946,19 @@ async function lukkNatt3d(page, startSteg) {
   await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
 }
 
+async function velgValg(page, seksjon) {
+  const fane = { lag: 'vis', kartstil: 'stil', eksport: 'del' }[seksjon]
+  const iAppen = await page.locator('#valg-tilbake').count()
+  if (fane) {
+    if (iAppen) await page.locator('#valg-tilbake').click()
+    await page.locator(`#valg-fane-${fane}`).click()
+    return
+  }
+  if (!iAppen) await page.locator('#valg-til-appen').click()
+  const hode = page.locator(`#drawer-fane-${seksjon}`)
+  if (await hode.getAttribute('aria-expanded') === 'false') await hode.click()
+}
+
 async function klikkTekst(page, re, innenfor = null) {
   const traff = await page.evaluate((kilde) => {
     const rx = new RegExp(kilde.source, kilde.flags)
@@ -9807,6 +10076,8 @@ async function medSeedetKart(page, { id, navn, tillegg, felt = {}, rens = (s) =>
           equidistanceM: 20, isAuto: false, partial: false, annotations: [], tracks: [],
           ...felt,
         }
+        // Høydene sendes som tall: en ArrayBuffer overlever ikke veien inn i siden.
+        if (felt.dem) post.dem = { ...felt.dem, buffer: new Float32Array(felt.dem.buffer).buffer }
         t.objectStore('maps').put(post)
         const { svg: _s, annotations: _a, tracks: _t, ...lett } = post
         t.objectStore('meta').put({ ...lett, hasDem: false, sizeBytes: svg.length })
@@ -9964,7 +10235,7 @@ async function lukkFunksjonsSkuff(page, etikett) {
 
 function erDrawerÅpen(page) {
   return page.evaluate(() =>
-    [...document.querySelectorAll('button')].some((b) => b.offsetParent && /^DETALJER$/.test(b.innerText.trim())))
+    !!document.querySelector('#valg-fane-vis, #valg-tilbake')?.offsetParent)
 }
 
 function ventPå(url, maksMs = 60_000) {

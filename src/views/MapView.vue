@@ -59,6 +59,7 @@ import { useMapAnnotations, ANNOTATION_SYMBOLS } from '../composables/useMapAnno
 import { useStjerneminner, stjerneFokus } from '../composables/useStjerneminner.js'
 import { KILDE_BRUKER, KILDE_FREDET, minneNokkel, lagForNokkel } from '../lib/stjerneminner.js'
 import { useStifinner } from '../composables/useStifinner.js'
+import { useRuteprofil } from '../composables/useRuteprofil.js'
 import { findByName } from '../composables/useMapSearch.js'
 import { useNominatim } from '../composables/useNominatim.js'
 import { useMapSizePreference, effectiveEquidistanceForWidthKm, aspectForFormat, DEFAULT_MAP_WIDTH_KM } from '../composables/useMapSizePreference.js'
@@ -133,6 +134,7 @@ import DrawerExportTab from '../components/drawer/DrawerExportTab.vue'
 import DrawerPrefsTab from '../components/drawer/DrawerPrefsTab.vue'
 import DrawerAboutTab from '../components/drawer/DrawerAboutTab.vue'
 import DrawerDevTab from '../components/drawer/DrawerDevTab.vue'
+import ValgSeksjonHode from '../components/drawer/ValgSeksjonHode.vue'
 import ContextMenuSheet from '../components/context-menu/ContextMenuSheet.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
 import { useLendeChat } from '../composables/useLendeChat.js'
@@ -162,6 +164,7 @@ import { sampleElevation } from '../lib/demSampling.js'
 import { findNearestPlace, stedsmerkerForChat } from '../lib/mapContext.js'
 import { routeProgress } from '../lib/routeProgress.js'
 import { cacheGet, cacheSet, kulturminneIdKey, TTL } from '../lib/protectedAreaCache.js'
+import { useValgFaner } from '../composables/useValgFaner.js'
 import { useNettStatus } from '../composables/useNettStatus.js'
 import { beregnMaalestokk } from '../lib/maalestokk.js'
 
@@ -175,7 +178,7 @@ const svgHostRef = ref(null)
 const mapInnerRef = ref(null)
 // KARTFLATA eies av lib/kartflate (v10): ett element er både transform-laget
 // og verten, og bare det som står i utsnittet ligger i DOM-en.
-const flate = useKartflate({ wrapperRef, lagRef: svgHostRef })
+const flate = useKartflate({ wrapperRef, lagRef: svgHostRef, vippLov: () => kanVippes() })
 function settKartlag(el) {
   svgHostRef.value = el
   mapInnerRef.value = el
@@ -437,104 +440,14 @@ const showControls = ref(false)
 // ingen informasjon og spiste den knappe bredden i fane-rada; «Detaljer» og
 // «Stil» skiller seg dessuten fra hverandre på FØRSTE tegn.
 //
-// «STEMNING» ER IKKE LENGER EN FANE (v7.8.12). Den var en andre fane for det
-// samme spørsmålet Stil-fana alt eier — hvordan kartet skal se ut — og begge
-// tingene i den er flyttet dit: font-nedtrekket over Strek, den monokrome
-// familien nederst, under relieff. Rekkefølgen er skuffas vanlige
-// grovest-først. Mørkt kart nås fortsatt raskest med «Natt»-snarveien.
-// «PREFERANSER» ER FØRST, OG DEN BRYTER IKKE grovest-først-regelen — den
-// fortsetter den. De fire andre fanene er alle ARK-faner: Detaljer velger
-// lagene, Stil uttrykket, Format neste kart, Eksport utgangen. Preferanser er
-// et hakk GROVERE enn dem alle: den gjelder appen og ikke arket. Den samler det
-// som hadde havnet der det tilfeldigvis var plass — «Åpne i ny nettleser» i
-// hovedmenyen, «Vis fulle navn» og «Navnetetthet» i Format, himmel-tvangen bak
-// den `userOnly`-skjulte Utvikler-fana — pluss kompass-zoomen, som er ny.
-//
-// MEN STANDARD-FANA ER FORTSATT `lag`, og det er med vilje: man åpner skuffa
-// for å gjøre noe med kartet man ser på, og å lande på en fane med valg man
-// setter én gang ville kostet et trykk hver gang. Preferanser er FØRST i rada,
-// ikke først i bruk.
-const ACTIVE_TAB_KEY = 'lende-mapview-active-tab'
-const ALL_TABS = [
-  { key: 'pref',     label: 'Preferanser' },
-  { key: 'lag',      label: 'Detaljer' },
-  { key: 'kartstil', label: 'Stil' },
-  { key: 'om',       label: 'Format' },
-  { key: 'eksport',  label: 'Eksport' },
-  // userOnly: Utvikler-fanen er LOD-terskler, vær-demo og himmel-tvang —
-  // knotter for det man bygger selv. På demokartet sto den som niende fane hos
-  // alle som åpnet appen for første gang.
-  { key: 'utvikler', label: 'Utvikler', userOnly: true },
-]
-const activeTab = ref('lag')
-try {
-  const saved = localStorage.getItem(ACTIVE_TAB_KEY)
-  if (saved && ALL_TABS.some(t => t.key === saved)) activeTab.value = saved
-} catch { /* private mode / quota — ignore */ }
-const visibleTabs = computed(() => {
-  const isBuiltin = (route.params.id ?? 'vardasen').startsWith('vardasen')
-  return ALL_TABS.filter(t => !t.userOnly || !isBuiltin)
-})
-watch(activeTab, (v) => {
-  try { localStorage.setItem(ACTIVE_TAB_KEY, v) } catch { /* noop */ }
-})
-// Piltaster bytter fane (APG). Lista er `visibleTabs` og ikke `ALL_TABS`, så
-// piltasten aldri lander på en fane som er filtrert bort.
-function onDrawerTabKeydown(e) {
-  const keys = visibleTabs.value.map(t => t.key)
-  const i = keys.indexOf(activeTab.value)
-  let neste = null
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') neste = keys[(i + 1) % keys.length]
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') neste = keys[(i - 1 + keys.length) % keys.length]
-  else if (e.key === 'Home') neste = keys[0]
-  else if (e.key === 'End') neste = keys[keys.length - 1]
-  if (!neste) return
-  e.preventDefault()
-  activeTab.value = neste
-  nextTick(() => document.getElementById(`drawer-fane-${neste}`)?.focus({ preventScroll: true }))
-}
-// Hvis fanen ble usynlig (f.eks. åpnet et Vardåsen-kart med Sporing aktiv),
-// fall tilbake til Lag som er garantert alltid synlig.
-watch(visibleTabs, (tabs) => {
-  if (!tabs.some(t => t.key === activeTab.value)) activeTab.value = 'lag'
-}, { immediate: true })
-
-// Tab-bar scroll-piler (v9.3.6) — faneraden overflower på smale skjermer
-// (7 faner). Pil venstre/høyre står permanent foran/etter raden som hint om
-// at det finnes flere faner, og disables når man er scrollet helt til
-// respektive ende. Native implementasjon (Tailwind-prosjekt, ingen Vuetify).
-const tabScroller = ref(null)
-const canScrollTabsLeft = ref(false)
-const canScrollTabsRight = ref(false)
-let tabResizeObs = null
 let wrapperResizeObs = null
-
-function updateTabScroll() {
-  const el = tabScroller.value
-  if (!el) { canScrollTabsLeft.value = canScrollTabsRight.value = false; return }
-  const max = el.scrollWidth - el.clientWidth
-  canScrollTabsLeft.value = el.scrollLeft > 1
-  canScrollTabsRight.value = el.scrollLeft < max - 1
-}
-
-function scrollTabs(dir) {
-  const el = tabScroller.value
-  if (!el) return
-  el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.6, 120), behavior: 'smooth' })
-}
-
-// Drawer-en er v-if, så scroller-elementet finnes først når den er åpen.
-// Sett opp ResizeObserver + recompute når den vises eller fanesettet endres.
-watch([showControls, visibleTabs], () => {
-  nextTick(() => {
-    const el = tabScroller.value
-    tabResizeObs?.disconnect()
-    if (el && typeof ResizeObserver !== 'undefined') {
-      tabResizeObs = new ResizeObserver(() => updateTabScroll())
-      tabResizeObs.observe(el)
-    }
-    updateTabScroll()
-  })
+const drawerBodyRef = ref(null)
+const {
+  valgFaner, valgFane, activeTab, valgIAppen, appSeksjoner,
+  velgFane, apneAppen, tilKartet, onFaneTast,
+} = useValgFaner({
+  egetKart: () => !(route.params.id ?? 'vardasen').startsWith('vardasen'),
+  rulleflate: drawerBodyRef,
 })
 
 // Maks-visning lar en tynn kart-stripe stå igjen i toppen (100dvh − denne) så
@@ -734,7 +647,6 @@ function closeDrawer() { showControls.value = false }
 // viewporten da skuffa fokuserte sin første knapp (se `drawerRef`).
 // `offsetTop` mot rulleflata er dessuten immun mot `zoom`-laget rundt
 // innholdet, i motsetning til en differanse av to `getBoundingClientRect`.
-const drawerBodyRef = ref(null)
 function apneKartstilSeksjon(seksjon) {
   openDrawer()
   activeTab.value = 'kartstil'
@@ -1727,6 +1639,14 @@ const {
 })
 
 
+// Høydeprofilen til ruta, og merket som følger den i kartet.
+const {
+  stiRouteClimbs, stiSelectedClimb, ruteprofil, profilApen, profilSted, profilMerkeEl,
+  settProfil, flyttProfilTil, ruteStrekninger,
+} = useRuteprofil({
+  sti, flate, storedDem, panTo, punktSkala: () => punktSkala.value, friFlate: () => friKartflate(),
+})
+
 // Symbol-/overlay-rendererne — flyttet til useSymbolRenderers; watchene
 // som kaller dem blir her.
 const {
@@ -1742,6 +1662,7 @@ const {
   brukerKurs: () => brukerKursIKart.value,
   brukerPulsStart: () => posPulsStart.value,
   iFlis: (el) => !!el.ownerSVGElement?.ownerSVGElement,
+  ruteStrekninger,
 })
 
 // Lagrede stier (v9.0.43) — lagring, tegning og toast i useLagredeStier. Å
@@ -1789,6 +1710,7 @@ function onVelgSti(id) {
   })
   lagredeStier.fulgtId.value = id
   lagretOpen.value = false
+  void ensureDem()
   renderRoutes()
   visHeleRuta()
 }
@@ -2206,7 +2128,7 @@ const proximityPanelOpen = ref(false)
 
 const {
   contextMenuOpen, contextMenuPoint, contextMenuInfo,
-  lakeQuery, verneQuery, naturtypeQuery, placeWikiCard, vaerQuery, expandedRedCat,
+  lakeQuery, verneQuery, naturtypeQuery, placeWikiCard, vaerQuery, solHer, expandedRedCat,
   closeContextMenu,
   onPointerDownLongPress, onPointerMoveLongPress, onPointerUpLongPress,
   onContextMenuEvent,
@@ -2300,7 +2222,9 @@ const kantRamme = computed(() => {
 // Første ledige høyde over det som står i bunnen: linjal-raden (som selv
 // hviler over dokka eller et ark på peek), eller dokka alene når linjalen
 // står ved SIDEN av den.
+const profilHoydePx = ref(0)
 const dokkFri = computed(() => {
+  if (profilApen.value) return `calc(env(safe-area-inset-bottom, 0px) + ${12 + profilHoydePx.value + 8}px)`
   const staar = dokkSynlig.value && !renFlate.value && dokkHoyde.value
   if (staar && !dokkLofter.value) {
     return `calc(env(safe-area-inset-bottom, 0px) + ${12 + dokkHoyde.value + 8}px)`
@@ -2349,7 +2273,7 @@ const arkDekkerTopp = computed(() => {
 const bunnSkjult = computed(() =>
   bunnFloat.hidden.value || searchOpen.value || !!expandedTrack.value
   // Den åpne dokka er en ramme uten fyll: det som står bak, skinner gjennom.
-  || snarveiApen.value || hoydelinjeAktiv.value
+  || snarveiApen.value || hoydelinjeAktiv.value || profilApen.value
 )
 
 // Hvilke parker faktaboksen faktisk skal vise. Trykker du INNE i en
@@ -2473,6 +2397,18 @@ function onSelectRoute(idx) {
 // som alt ligger fritt, flytter ingenting.
 const RUTE_LUFT_PX = 28
 const RUTE_BUNN_PX = 96
+// Delen av kartet rute-panelet og profilen ikke dekker, i flatas piksler.
+function friKartflate() {
+  const wr = wrapperRef.value?.getBoundingClientRect()
+  if (!wr) return null
+  const kant = (velger, side) => document.querySelector(velger)?.getBoundingClientRect()[side]
+  const over = kant('[data-sti-panel]', 'bottom'), under = kant('[data-ruteprofil]', 'top')
+  return {
+    topp: Math.max(84, over ? over - wr.top + 12 : 0),
+    bunn: under ? under - wr.top - 12 : wr.height - RUTE_BUNN_PX,
+    venstre: 0, hoyre: wr.width,
+  }
+}
 // `fyll`: legg ruta på nytt også når den alt ligger fritt, og zoom INN til
 // den fyller flata — men aldri forbi skalaen brukeren selv sto på da
 // forslagene kom (`ruteTak`). Brukt når panelet legges sammen.
@@ -2484,16 +2420,15 @@ function visHeleRuta({ fyll = false } = {}) {
   const koord = sti.routes.value.flatMap((r) => r?.coordinates || [])
   if (!m?.widthM || !el || !koord.length) return
   const wr = el.getBoundingClientRect()
-  const panel = document.querySelector('[data-sti-panel]')?.getBoundingClientRect()
-  const topp = Math.max(84, panel ? panel.bottom - wr.top + 12 : 0)
+  const { topp, bunn } = friKartflate()
   const friW = wr.width - 2 * RUTE_LUFT_PX
-  const friH = wr.height - topp - RUTE_BUNN_PX
+  const friH = bunn - topp
   if (friW < 80 || friH < 80) return
   // Ligger hele ruta alt i den frie flata, flyttes ingenting.
   const inne = koord.every((c) => {
     const p = svgToClient(Array.isArray(c) ? c[0] : c.x, Array.isArray(c) ? c[1] : c.y)
     return !!p && p.x >= wr.left + RUTE_LUFT_PX && p.x <= wr.right - RUTE_LUFT_PX
-      && p.y >= wr.top + topp && p.y <= wr.bottom - RUTE_BUNN_PX
+      && p.y >= wr.top + topp && p.y <= wr.top + bunn
   })
   if (inne && !fyll) return
   const u = ruteUtsnitt({
@@ -2550,6 +2485,12 @@ function onStiMinimert(minimert) {
   if (ruteRort) return
   nextTick(() => requestAnimationFrame(() => visHeleRuta({ fyll: minimert })))
 }
+function onProfil(apen) {
+  settProfil(apen)
+  renderRoutes()
+  if (profilApen.value) nextTick(() => requestAnimationFrame(() => visHeleRuta()))
+}
+watch(ruteprofil, () => renderRoutes())
 // «+ Via» → gå til via-plukk (gult sikte). Bekreft via = skjermsenteret.
 function onBeginAddVia() {
   sti.beginAddVia()
@@ -2935,22 +2876,6 @@ const stiElevationDiffM = computed(() => {
   return eb - ea
 })
 
-// Samlet stigning/fall langs HVER rute (parallelt array til sti.routes, til
-// forskjell fra netto-diffen over). sampleProfile sampler DEM jevnt langs
-// rute-geometrien og summerer opp- og nedstigninger (5-punkts glatting demper
-// DEM-støy). Brukes både av tidsestimatet (Naismith-tillegg i estWalkMinutes)
-// og «Valgt rute»-linja. Tomt array / null-innslag når DEM mangler.
-const stiRouteClimbs = computed(() => {
-  const dem = storedDem.value
-  if ((sti.mode.value !== 'showing' && sti.mode.value !== 'following') || !dem) return []
-  return sti.routes.value.map((r) => {
-    if (!r?.coordinates?.length) return null
-    const prof = sampleProfile({ points: r.coordinates.map(c => ({ x: c[0], y: c[1] })) }, dem, punktSkala.value)
-    return prof ? { ascent: prof.totalAscent, descent: prof.totalDescent } : null
-  })
-})
-const stiSelectedClimb = computed(() => stiRouteClimbs.value[sti.selectedRouteIdx.value] ?? null)
-
 // Computed og ikke i watchen under: den kjøres på hver GPS-fix, og profilen og
 // stedsoppslagene skal bare regnes når stiene, valget eller DEM-et endres.
 const lagredeStierForChat = computed(() => {
@@ -3166,6 +3091,7 @@ const {
   view3dOpen, view3dLoading, view3dComp, view3dData, tour3dError,
   gpsFor3d, tour3dEstWalk,
   openTour3d, openExplore3d, openInnsjo3d, close3d,
+  view3dBlikk, view3dVippet, openFraVipp, forbered3d, fra3dBlikk,
   innsjoPinner, settInnsjoPinEl,
 } = use3dEntry({
   meta, storedDem, searchIndex, svgHostRef, wrapperRef, animating,
@@ -3181,12 +3107,33 @@ const {
   hindringSelektorer: [
     '[data-dokk]:not([inert]) .snarvei-pille', '[data-dokk]:not([inert]) .snarvei-handle',
     '[data-topprad] button:not([inert])', '[data-hovedmeny-knapp]:not([inert])',
-    '[data-linjal]', '[data-kompass-knapp]',
+    '[data-linjal]', '[data-kompass-knapp]', '[data-ruteprofil]',
   ],
   hindringNokkel: () => [snarveiApen.value, dokkSynlig.value, renFlate.value,
     dokkHoyde.value, bunnSkjult.value],
 })
 
+
+const vipper = ref(false)
+function kanVippes() {
+  return !!meta.value && !view3dOpen.value && !annot.isAnnotateMode.value
+    && !['pickingStart', 'pickingVia', 'pickingDest', 'pickingOrigin'].includes(sti.mode.value)
+}
+flate.pa('vipp', ({ fase }) => {
+  vipper.value = fase !== 'avbrutt'
+  if (fase === 'start') { closeContextMenu(); forbered3d() }
+  if (fase === 'aapne') openFraVipp(flate.blikk())
+})
+// Når 3D er lukket eller aldri kom opp, skal arket ligge flatt.
+watch(view3dOpen, (apen) => {
+  if (apen) return
+  flate.settVipp(0)
+  vipper.value = false
+})
+function tilKartetFra3d(blikk) {
+  flate.settVipp(0, 0)
+  flate.settBlikk(fra3dBlikk(blikk))
+}
 
 watch(() => annot.annotations.value, () => renderAnnotations(), { deep: true })
 
@@ -3629,7 +3576,6 @@ onUnmounted(() => {
   unlockBodyScroll()
   // GPS-tikkeren ryddes av useGpsSpor selv.
   stopPanSettle()
-  tabResizeObs?.disconnect()
   wrapperResizeObs?.disconnect()
   componentAlive = false
   desktopMq?.removeEventListener('change', updateIsDesktop)
@@ -3864,7 +3810,7 @@ onUnmounted(() => {
          (v8.9.2). -->
     <div ref="wrapperRef" class="absolute inset-0 touch-none select-none transition-[right] duration-200"
          @pointerdown.capture="nullstillSideZoom()"
-         :class="annot.isAnnotateMode.value ? 'cursor-crosshair' : ''"
+         :class="[annot.isAnnotateMode.value ? 'cursor-crosshair' : '', vipper ? 'bg-[#cfe0ee] dark:bg-[#111a30]' : '']"
          :style="{ right: panelOffsetPx + 'px' }"
          tabindex="0" role="application"
          aria-label="Kartflate. Piltaster panorerer, pluss og minus zoomer, H skjuler og viser knappene."
@@ -3898,7 +3844,7 @@ onUnmounted(() => {
 
       <!-- Innsjø-volumet: én knapp i hver innsjø med bakte dybdekurver,
            rett under navnet. Samme overlay-mønster som 3D-pinene under. -->
-      <button v-for="(p, i) in innsjoPinner" :key="p.nr"
+      <button v-for="(p, i) in vipper ? [] : innsjoPinner" :key="p.nr"
               :ref="(el) => settInnsjoPinEl(el, i)"
               @click="openInnsjo3d({ vatnlnr: p.nr, navn: p.navn, maks: p.maks })"
               :aria-label="`Vis ${p.navn ?? 'innsjøen'} med dybde i 3D`"
@@ -3917,6 +3863,14 @@ onUnmounted(() => {
         Dybde
       </button>
 
+      <!-- Stedet fingeren viser på profilen. HTML over kartlaget og flyttet med
+           transform: et element i SVG-en ville malt arket på nytt per bilde. -->
+      <div v-if="profilApen" ref="profilMerkeEl" data-profil-merke aria-hidden="true"
+           class="absolute top-0 left-0 z-[6] pointer-events-none will-change-transform">
+        <div class="absolute -left-3 -top-3 w-6 h-6 rounded-full bg-white border-[5px] border-stone-900
+                    outline-2 outline-white shadow-lg"></div>
+      </div>
+
       <!-- Kanthåndtak: 8 vinkler rett utenfor ARKETS kant som henter nye
            kartfliser. Ligger UTENFOR pinch-transformen (søsken av mapInnerRef)
            så strek og pille holder ekte skjermstørrelse, mens ankeret følger
@@ -3924,7 +3878,7 @@ onUnmounted(() => {
            `is-dark` er KARTETS tema og ikke app-chromets: streken skal være
            sort på et papirkart og hvit på et nattkart, og turkart-temaet er
            lyst også når appen ellers står mørk (v5.25.6). -->
-      <MapEdgeHandles v-if="extendZonesVisible && !snarveiApen && !renFlate && !hoydelinjeAktiv"
+      <MapEdgeHandles v-if="extendZonesVisible && !vipper && !snarveiApen && !renFlate && !hoydelinjeAktiv && !profilApen"
                       :handles="edgeHandles"
                       :is-dark="isDark"
                       :hovered="hoveredDir"
@@ -3999,6 +3953,8 @@ onUnmounted(() => {
       :sti-route-climbs="stiRouteClimbs"
       :sti-selected-climb="stiSelectedClimb"
       :sti-progress="stiProgress"
+      :ruteprofil="ruteprofil"
+      @profil="onProfil"
       :gps-watching="userPos.isWatching"
       :proximity="proximity"
       @clear-highlight="clearHighlight"
@@ -4026,6 +3982,15 @@ onUnmounted(() => {
         <HoydelinjePanel class="w-full max-w-md pointer-events-auto" v-model:hoyde="hoydelinje"
                          :min="hoydelinjeOmraade.min" :maks="hoydelinjeOmraade.maks"
                          :ui-text-scale="overleggSkala" @lukk="avsluttHoydelinje"/>
+      </div>
+    </Transition>
+
+    <Transition name="fade">
+      <div v-if="profilApen && !arkOverDokka" class="absolute left-0 z-20 px-3 pointer-events-none flex justify-center"
+           :style="[snarveiRadStyle, { bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }]">
+        <TrackElevationSheet langs-ruta class="w-full max-w-xl pointer-events-auto"
+                             :profile="ruteprofil.profil" :stigning="ruteprofil.stigning" :sted="profilSted"
+                             :skala="overleggSkala" @flytt="flyttProfilTil" @hoyde="profilHoydePx = $event" @close="onProfil(false)"/>
       </div>
     </Transition>
 
@@ -4154,8 +4119,14 @@ onUnmounted(() => {
                  raden — en zoomet rad skalerer polstringen og dytter X-en ut av
                  skjermen (v6.3.12). -->
             <div class="text-ink text-sm font-semibold min-w-0 truncate"
-                 :style="{ zoom: uiTextScale }">Valg</div>
+                 :style="{ zoom: uiTextScale }">{{ valgIAppen ? 'Preferanser' : 'Valg' }}</div>
             <div class="flex items-center gap-1 shrink-0">
+              <button v-if="!valgIAppen" id="valg-til-appen" type="button"
+                      @pointerdown.stop @click.stop="drawer.setMinimized(false); apneAppen()"
+                      class="h-9 px-3 mr-1 rounded-full bg-ink/8 text-ink-2 text-[12px] font-medium"
+                      :style="{ zoom: uiTextScale }">
+                Preferanser
+              </button>
               <!-- Tekststørrelse og lukk beholder sine 32 px: de er veien
                    TILBAKE fra et valg som nettopp gjorde alt større. -->
               <TekstStorrelseKnapp />
@@ -4172,64 +4143,28 @@ onUnmounted(() => {
           </div>
         </div>
 
-        <!-- Tab-bar — understreket aktiv fane (samme stil som illustrasjons-
-             sporet). Horisontal scroll når labels ikke får plass. Pil
-             venstre/høyre (v9.3.6) er alltid synlig som hint om flere faner,
-             og disables i hver ende. Skjult når skuffen er minimert (v11.0.61)
-             så minimert-peeken viser kun håndtak + tittel. -->
         <div v-show="!drawer.isMinimized.value"
-             class="shrink-0 mx-4 mb-2 flex items-stretch border-b border-ink/10"
-             :style="{ zoom: uiTextScale }">
-          <!-- Pil venstre -->
-          <button type="button" @click="scrollTabs(-1)"
-                  :disabled="!canScrollTabsLeft"
-                  aria-label="Vis faner til venstre"
-                  class="shrink-0 px-1 flex items-center transition-colors"
-                  :class="canScrollTabsLeft
-                          ? 'text-ink-2 active:scale-90 cursor-pointer'
-                          : 'text-ink-4 cursor-default'">
+             class="shrink-0 mx-4 mb-2 border-b border-ink/10" :style="{ zoom: uiTextScale }">
+          <button v-if="valgIAppen" id="valg-tilbake" type="button" @click="tilKartet"
+                  class="h-11 -ml-1 pr-3 flex items-center gap-1 text-[13px] font-semibold text-ink">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6"/>
             </svg>
+            Tilbake til kartvalg
           </button>
-
-          <!-- Ekte tablist (v6.5.48): ni knapper i en rullbar rad ble annonsert
-               som ni uavhengige knapper. Roving tabindex + piltaster er
-               APG-mønsteret; TAB hopper videre til innholdet i stedet for å gå
-               gjennom alle ni. -->
-          <div ref="tabScroller" @scroll="updateTabScroll"
-               role="tablist" aria-label="Kartinnstillinger" @keydown="onDrawerTabKeydown"
-               class="flex-1 flex overflow-x-auto map-tabs"
-               style="scrollbar-width: none;">
-            <button v-for="tab in visibleTabs" :key="tab.key"
-                    :id="`drawer-fane-${tab.key}`" role="tab"
-                    :aria-selected="activeTab === tab.key"
-                    :aria-controls="`drawer-panel-${tab.key}`"
-                    :tabindex="activeTab === tab.key ? 0 : -1"
-                    @click="activeTab = tab.key"
-                    class="px-3 py-2.5 text-[10px] uppercase tracking-wider whitespace-nowrap shrink-0
-                           transition-colors"
-                    :class="activeTab === tab.key
-                            ? 'text-ink border-b-2 border-slate-200'
-                            : 'text-ink-4'">
-              {{ tab.label }}
+          <div v-else role="tablist" aria-label="Valg for kartet" class="flex" @keydown="onFaneTast">
+            <button v-for="f in valgFaner" :key="f.key" type="button" role="tab"
+                    :id="`valg-fane-${f.key}`"
+                    :aria-selected="valgFane === f.key"
+                    :aria-controls="`drawer-panel-${f.seksjoner[0].key}`"
+                    :tabindex="valgFane === f.key ? 0 : -1"
+                    @click="velgFane(f.key)"
+                    class="flex-1 h-11 -mb-px text-[14px] font-semibold border-b-2 transition-colors"
+                    :class="valgFane === f.key ? 'text-ink border-ink' : 'text-ink-3 border-transparent'">
+              {{ f.label }}
             </button>
           </div>
-
-          <!-- Pil høyre -->
-          <button type="button" @click="scrollTabs(1)"
-                  :disabled="!canScrollTabsRight"
-                  aria-label="Vis faner til høyre"
-                  class="shrink-0 px-1 flex items-center transition-colors"
-                  :class="canScrollTabsRight
-                          ? 'text-ink-2 active:scale-90 cursor-pointer'
-                          : 'text-ink-4 cursor-default'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="9 18 15 12 9 6"/>
-            </svg>
-          </button>
         </div>
 
         <!-- `relative` er ikke pynt: `apneKartstilSeksjon` ruller hit med
@@ -4242,7 +4177,7 @@ onUnmounted(() => {
                src/components/drawer/. v-show (ikke v-if) beholder DOM-en
                levende ved fanebytte, som før. -->
           <DrawerStyleTab v-show="activeTab === 'kartstil'"
-            id="drawer-panel-kartstil" role="tabpanel" aria-labelledby="drawer-fane-kartstil"
+            id="drawer-panel-kartstil" role="tabpanel" aria-labelledby="valg-fane-stil"
             :aktiv-stil="aktivStil" :velg-stil="bruksKartStil"
             :aktiv-sti-palett="aktivStiPalett" :velg-sti-palett="velgStiPalett"
             :trail-swatches="trailColorSwatches"
@@ -4263,7 +4198,7 @@ onUnmounted(() => {
             @relieff-standard="reliefPanelSaveDefault" @relieff-nullstill="reliefPanelReset" />
 
           <DrawerLayersTab v-show="activeTab === 'lag'"
-            id="drawer-panel-lag" role="tabpanel" aria-labelledby="drawer-fane-lag"
+            id="drawer-panel-lag" role="tabpanel" aria-labelledby="valg-fane-vis"
             :reset-layers="resetLayers" :layers-dirty="layersDirty"
             :land-layer-buttons="landLayerButtons" :marine-layer-buttons="marineLayerButtons"
             :toggle-layer="toggleLayer" :toggle-depth="toggleDepth"
@@ -4275,7 +4210,7 @@ onUnmounted(() => {
             :spor-count="tracker.tracks.value.length" :meta="meta" />
 
           <DrawerExportTab v-show="activeTab === 'eksport'"
-            id="drawer-panel-eksport" role="tabpanel" aria-labelledby="drawer-fane-eksport"
+            id="drawer-panel-eksport" role="tabpanel" aria-labelledby="valg-fane-del"
             v-model:sann-nord="sannNordEksport" :nordavvik-deg="nordavvik"
             :share-state="shareState" :highlighted-feature="highlightedFeature"
             :exporting="exporting" :on-share-map="onShareMap"
@@ -4291,38 +4226,44 @@ onUnmounted(() => {
             :antall-stjerner="stjerne.antall.value"
             :antall-spor="tracker.tracks.value.length" />
 
-          <DrawerPrefsTab v-show="activeTab === 'pref'"
-            id="drawer-panel-pref" role="tabpanel" aria-labelledby="drawer-fane-pref"
-            v-model:show-full-names="showFullNames"
-            v-model:density-id="densityId"
-            v-model:density-apply-to-all="densityApplyToAll" />
-
-          <DrawerAboutTab v-show="activeTab === 'om'"
-            id="drawer-panel-om" role="tabpanel" aria-labelledby="drawer-fane-om"
-            v-model:map-size-slider="mapSizeSlider"
-            v-model:global-relief-enabled="globalReliefEnabled"
-            :rebuild-at-chosen-size="rebuildAtChosenSize"
-            :building="buildingOnTheFly" :can-rebuild="!!meta?.bbox" />
-
-          <DrawerDevTab v-show="activeTab === 'utvikler'"
-            id="drawer-panel-utvikler" role="tabpanel" aria-labelledby="drawer-fane-utvikler"
-            :scale="scale" :zoom-tier="zoomTier"
-            v-model:zoom-near-threshold="zoomNearThreshold"
-            v-model:name-budget-far="nameBudgetFar"
-            v-model:name-budget-mid="nameBudgetMid"
-            v-model:name-budget-near="nameBudgetNear"
-            v-model:diagnose="diagnose"
-            :reset-lod-tuning="resetLodTuning" :map-data-label="mapDataLabel"
-            :auto-tile-count="autoTileCount" :max-tiles="maxTiles"
-            :montert="domTall"
-            :mosaikk-stats="mosaikkStats"
-            :sjokart-status-text="sjokartStatusText"
-            :nve-innsjo-status-text="nveInnsjoStatusText"
-            :turrute-status-text="turruteStatusText"
-            :n50-sti-status-text="n50StiStatusText"
-            :kyst-status-text="kystStatusText" :meta="meta"
-            :open-vardasen="() => router.push({ name: 'kart-vis', params: { id: 'vardasen' } })"
-            :open-perf-log="() => { showPerfLog = true }" />
+          <div v-show="valgIAppen">
+            <ValgSeksjonHode :seksjon="appSeksjoner[0]" :apen="activeTab === 'pref'"
+              :etter="appSeksjoner.length - 1" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
+            <DrawerPrefsTab v-show="activeTab === 'pref'"
+              id="drawer-panel-pref" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-pref"
+              v-model:show-full-names="showFullNames"
+              v-model:density-id="densityId"
+              v-model:density-apply-to-all="densityApplyToAll" />
+            <ValgSeksjonHode :seksjon="appSeksjoner[1]" :apen="activeTab === 'om'"
+              :etter="appSeksjoner.length - 2" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
+            <DrawerAboutTab v-show="activeTab === 'om'"
+              id="drawer-panel-om" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-om"
+              v-model:map-size-slider="mapSizeSlider"
+              v-model:global-relief-enabled="globalReliefEnabled"
+              :rebuild-at-chosen-size="rebuildAtChosenSize"
+              :building="buildingOnTheFly" :can-rebuild="!!meta?.bbox" />
+            <ValgSeksjonHode v-if="appSeksjoner[2]" :seksjon="appSeksjoner[2]" :apen="activeTab === 'utvikler'"
+              :etter="appSeksjoner.length - 3" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
+            <DrawerDevTab v-show="activeTab === 'utvikler'"
+              id="drawer-panel-utvikler" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-utvikler"
+              :scale="scale" :zoom-tier="zoomTier"
+              v-model:zoom-near-threshold="zoomNearThreshold"
+              v-model:name-budget-far="nameBudgetFar"
+              v-model:name-budget-mid="nameBudgetMid"
+              v-model:name-budget-near="nameBudgetNear"
+              v-model:diagnose="diagnose"
+              :reset-lod-tuning="resetLodTuning" :map-data-label="mapDataLabel"
+              :auto-tile-count="autoTileCount" :max-tiles="maxTiles"
+              :montert="domTall"
+              :mosaikk-stats="mosaikkStats"
+              :sjokart-status-text="sjokartStatusText"
+              :nve-innsjo-status-text="nveInnsjoStatusText"
+              :turrute-status-text="turruteStatusText"
+              :n50-sti-status-text="n50StiStatusText"
+              :kyst-status-text="kystStatusText" :meta="meta"
+              :open-vardasen="() => router.push({ name: 'kart-vis', params: { id: 'vardasen' } })"
+              :open-perf-log="() => { showPerfLog = true }" />
+          </div>
         </div>
       </div>
     </Transition>
@@ -4455,6 +4396,7 @@ onUnmounted(() => {
       :naturtype-query="naturtypeQuery"
       :place-wiki-card="placeWikiCard"
       :vaer-query="vaerQuery"
+      :sol-her="solHer"
       :expanded-red-cat="expandedRedCat"
       :map-data-label="kartdataLabel"
       :print-scale-label="printScaleLabel"
@@ -4582,7 +4524,14 @@ onUnmounted(() => {
          Samme komponent uansett dør — med `tour` står den planlagte ruta klar,
          uten den er 3D en fri utforsking av kartet. Chunk-en (inkl. three)
          lastes lazily — spinner mens den hentes. -->
-    <div v-if="view3dOpen && view3dLoading"
+    <div v-if="view3dOpen && view3dLoading && view3dVippet" role="status"
+         class="fixed inset-0 z-[219] flex items-center justify-center">
+      <span class="flex items-center gap-2 rounded-full bg-black/72 pl-3 pr-4 py-2 text-[13px] text-white">
+        <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+        Reiser kartet …
+      </span>
+    </div>
+    <div v-else-if="view3dOpen && view3dLoading"
          class="fixed inset-0 z-[219] bg-black/70 flex flex-col items-center justify-center gap-3 text-white/85">
       <span class="w-9 h-9 rounded-full border-2 border-white/25 border-t-white animate-spin"></span>
       <span class="text-[13px]">Laster 3D-visning …</span>
@@ -4601,6 +4550,9 @@ onUnmounted(() => {
                :get-texture-spec="(opts) => medAlleSpokelserFestet(() => mapSvgTilesFor3d({ theme: opts?.dark ? 'dark' : null, extent: view3dData.extent }))"
                :is-dark="isDark"
                :user-pos="gpsFor3d"
+               :start-blikk="view3dBlikk"
+               @klar="flate.settVipp(0, 0)"
+               @til-kartet="tilKartetFra3d"
                @close="close3d" />
 
     <Transition name="chip-fade">
@@ -4643,7 +4595,6 @@ onUnmounted(() => {
 .drawer-side-enter-active, .drawer-side-leave-active { transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .drawer-side-enter-from, .drawer-side-leave-to       { transform: translateX(100%); }
 /* Skjul scrollbar på tab-strip — fortsatt scrollbar med touch / wheel */
-.map-tabs::-webkit-scrollbar { display: none; }
 /* Highlight-chip — kun fade, så Tailwinds -translate-x-1/2 bevares */
 .chip-fade-enter-active, .chip-fade-leave-active { transition: opacity 0.18s ease; }
 .chip-fade-enter-from, .chip-fade-leave-to       { opacity: 0; }

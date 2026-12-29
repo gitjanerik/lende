@@ -211,14 +211,30 @@ function tilPersonvern() {
           og rute derfra.</li>
         <li><strong class="text-ink">Dobbelttrykk</strong> zoomer inn. Med to
           fingre zoomer og roterer du kartet.</li>
+        <li><strong class="text-ink">Dra oppover med to fingre</strong>, og
+          kartet reiser seg i 3D der du står. Et raskt sveip ned med to fingre
+          legger det flatt igjen på samme sted. Uten gesten
+          bruker du 3D-knappen og krysset.</li>
+        <li><strong class="text-ink">Høydeprofilen</strong> åpner du fra
+          rute-panelet. Ruta farges etter hvor bratt den er, og drar du fingeren
+          langs profilen, viser et merke hvor i kartet du er.</li>
+        <li><strong class="text-ink">«Sol i dag»</strong> står i panelet du får
+          når du holder på et punkt: når sola når dit, og når den forsvinner bak
+          terrenget. Fjellene rundt er med, skog og hus er det ikke.</li>
+        <li><strong class="text-ink">«Høydelinje»</strong> i samme panel tegner
+          en strek gjennom alt som ligger omtrent like høyt som punktet.</li>
         <li><strong class="text-ink">Kompassnåla</strong> viser hvor nord er.
           Et trykk vender kartet mot nord uten å endre zoomen.</li>
         <li><strong class="text-ink">Hold på kompassnåla</strong> for å vende mot
           nord og samtidig zoome ut til hele kartet. Under Valg → Preferanser kan
           du bytte om, så trykket zoomer ut og holdet bare roterer.</li>
-        <li><strong class="text-ink">Snarveiene i bunnen</strong> kan dras
-          oppover for å vise flere, og én gang til for strek og relieff.
+        <li><strong class="text-ink">Snarveiene i bunnen</strong> er flere
+          enn de du ser. Trykk på streken over dem, eller dra oppover, for å vise
+          resten, og én gang til for strek og relieff.
           Rekkefølgen bestemmer du selv med «Sorter snarveier».</li>
+        <li><strong class="text-ink">Valg</strong> har tre faner: Vis (hva
+          kartet viser), Stil (hvordan det ser ut) og Del. Dine egne
+          innstillinger ligger under «Preferanser» øverst.</li>
         <li><strong class="text-ink">Tekststørrelsen</strong> stiller du i
           hovedmenyen, eller med A-knappen øverst i et panel.</li>
         <li><strong class="text-ink">Zoomer du inn i et panel</strong> med to
@@ -320,7 +336,8 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Lende kan brukes både <strong class="text-ink">stående og liggende</strong>,
         også som installert app. Kartarket er kvadratisk som standard — 8 × 8 km,
-        og du kan velge alt fra 2 til 16 km i Format-fana.
+        og du kan velge alt fra 2 til 16 km i
+        Valg → Preferanser → Nye kart.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Tekststørrelse</strong> settes i hovedmenyen
@@ -363,7 +380,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Eksport og utskrift</strong> roteres på samme
         måte. Vil du ha det rene UTM-arket, slår du av <em>«Sann nord opp i
-        fila»</em> i Eksport-fanen. Boksen nederst til venstre på kartet sier
+        fila»</em> under Valg → Del. Boksen nederst til venstre på kartet sier
         hvilken nord arket har.
       </p>
       </div>
@@ -476,7 +493,8 @@ function tilPersonvern() {
         <div class="space-y-2">
           <h4 class="text-sm font-semibold text-ink">Kartet i 3D</h4>
           <p class="text-[13px] leading-relaxed text-ink-2">
-            Trykk <strong class="text-ink">3D</strong> i snarvei-raden, og hele
+            Trykk <strong class="text-ink">3D</strong> i snarvei-raden, eller dra
+            oppover med to fingre, og hele
             kartet reiser seg som terreng: du ser utsnittet fra sentrum med utsyn
             nordover, i sakte rotasjon til du tar over med fingeren. Slår du på
             <strong class="text-ink">Sti</strong>, lyser stinettet opp så du
@@ -489,6 +507,17 @@ function tilPersonvern() {
             samme farger som i kartet); trykk på en nål og kameraet flyr dit.
             Hvilke nåler som vises styrer du fra panelet oppe til høyre, og tette
             klynger tynnes automatisk så kartet aldri oversvømmes.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            <strong class="text-ink">Sollys</strong> nede i bildet viser hvor
+            sola skinner og hvor skyggene faller gjennom dagen, i dag, 21. juni
+            eller 21. desember. Fjellene inntil 20 km utenfor kartet regnes med
+            når de er hentet. Skog og hus kaster ikke skygge.
+            <strong class="text-ink">Skog</strong> skrur trær og hus av og på.
+            Trærne vokser fram når du zoomer tett inn eller trykker på en nål,
+            så de ikke dekker stiene ellers.
+            Holder ikke telefonen tritt, tegnes 3D litt grovere, så den fortsatt
+            svarer raskt.
           </p>
         </div>
         <div class="space-y-2">

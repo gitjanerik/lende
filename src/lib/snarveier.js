@@ -100,16 +100,16 @@ export const SNARVEIER = [
   // «RUTE» OG IKKE «STI» FRA v9.0.45: ved siden av «Lagret» (før «Stier») leste
   // de to som samme ting. Stifinneren lager en rute; en lagret rute er en sti.
   { id: 'stifinner',  label: 'Rute',  aria: 'Stifinner' },
-  { id: 'runde',      label: 'Runde', aria: 'Gå en runde' },
-  { id: 'maaling',    label: 'Mål',   aria: 'Måling' },
   { id: 'tre-d',      label: '3D',    aria: 'Se kartet i 3D' },
-  { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
-  { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },
+  { id: 'maaling',    label: 'Mål',   aria: 'Måling' },
   // «LAGRET» (v9.0.45) er ARKIVET: ett ark med fanene Stier · Steder · Spor ·
   // Stjerner. Rute, Runde, Merk og Spor LAGER ting; denne viser dem. Id-en er
   // fortsatt `stier` (v9.0.43), så lagrede rekkefølger står. Seks tegn er det
   // ene bestilte unntaket fra femtegnsregelen over.
   { id: 'stier',      label: 'Lagret', aria: 'Lagret i kartet', kunEgne: true },
+  { id: 'runde',      label: 'Runde', aria: 'Gå en runde' },
+  { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
+  { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },
   // NATT ER EN VEKSEL, OG DEN VISER HANDLINGEN OG IKKE TILSTANDEN (v7.8.6):
   // står kartet lyst heter den «Natt» med en måne, står det mørkt heter den
   // «Dag» med en sol. Derfor bærer den ingen `aktiv`/`aria-pressed` — ordet og
@@ -143,6 +143,9 @@ export const SNARVEIER = [
 ]
 
 export const STANDARD_REKKEFOLGE = SNARVEIER.map(s => s.id)
+
+// Første rad viser fem, også når flere får plass. Resten ligger ett drag unna.
+export const MAKS_I_RAD = 5
 
 /**
  * Normaliserer en lagret rekkefølge mot katalogen: ukjente ider droppes (en

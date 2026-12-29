@@ -86,11 +86,8 @@
 // inn, så det er én bevegelse og ikke et bytte.
 // ─────────────────────────────────────────────────────────────────────────────
 //
-// KLIKK ÅPNER IKKE (v7.5.0). Håndtaket er et håndtak: man drar i det. Et
-// klikk-toggle på samme flate gjorde at et lite drag og et tapp gjorde helt
-// ulike ting på samme piksel. **Piltastene står igjen** — de er ikke et klikk,
-// og uten dem finnes skuffa ikke for den som betjener appen fra tastatur
-// (SC 2.1.1). Det er den ene grunnen til at knappen fortsatt er en `<button>`.
+// ET TRYKK PÅ HÅNDTAKET ÅPNER ETT NIVÅ, og fra det øverste legger det sammen.
+// Alt som kan dras fram, må også kunne nås uten et drag (WCAG 2.5.7).
 //
 // OG GRIPEFLATA ER HELE PILLA (v7.6.0). Håndtaket er 44 px høyt nederst i en
 // boks som er dobbelt så høy, så man måtte sikte på den nederste tredjedelen —
@@ -228,7 +225,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import SnarveiIkon from './SnarveiIkon.vue'
 import {
   antallKolonner, passSkala, SNARVEI_MIN_H, SNARVEI_NIVAER, draSpenn,
-  gitterIndeks, gitterForskyvning, flyttSnarvei,
+  gitterIndeks, gitterForskyvning, flyttSnarvei, MAKS_I_RAD,
 } from '../lib/snarveier.js'
 import { pickSnapTarget } from '../composables/useDraggableDrawer.js'
 import { useLiggende } from '../composables/useLiggende.js'
@@ -494,7 +491,7 @@ async function maal() {
     kolonner.value = n
     passFaktor.value = passSkala(bredest, ledig, gapPx.value, n)
   } else {
-    kolonner.value = antallKolonner(bredest, ledig, gapPx.value, n)
+    kolonner.value = antallKolonner(bredest, ledig, gapPx.value, Math.min(n, MAKS_I_RAD))
   }
 
   // Gitteret er nå på plass; les de to høydene av den ekte layouten, med
@@ -738,6 +735,10 @@ function settDra(v) {
 // nivå, opp legger sammen helt. En pil som gikk ett hakk ned igjen ville vært
 // en annen modell enn den fingeren møter (SC 2.1.1 krever en vei, ikke en
 // annen vei).
+function trykkHandtak() {
+  if (sluk) { sluk = false; return }
+  settDra(dra.value >= SNARVEI_NIVAER - 0.5 ? 0 : Math.floor(dra.value) + 1)
+}
 function tastHandtak(apne) { settDra(apne ? Math.floor(dra.value) + 1 : 0) }
 
 // ── Sortering ──────────────────────────────────────────────────────────────
@@ -988,14 +989,15 @@ function celleTransform(i) {
          :style="{ maxWidth: `calc(100vw - ${KANT_PX}px)`, maxHeight: PILLE_MAKS_H,
                    visibility: maalt ? 'visible' : 'hidden' }">
       <!-- HÅNDTAKET står ØVERST på dokka (v9.0.0) og står først i
-           pilla, så det er første tab-stopp. Et klikk gjør ingenting; pil opp
+           pilla, så det er første tab-stopp. Et trykk åpner neste nivå; pil opp
            åpner ett nivå, pil ned legger sammen (SC 2.1.1). -->
       <button v-if="!sorterer" type="button" data-snarvei-handle
               class="snarvei-handle cursor-grab active:cursor-grabbing"
               :aria-expanded="apen"
               :aria-label="dra >= SNARVEI_NIVAER - 0.5
                 ? 'Legg sammen snarveiene'
-                : (apen ? 'Dra opp for strek og relieff' : 'Dra opp for flere snarveier og sortering')"
+                : (apen ? 'Vis strek og relieff' : 'Vis flere snarveier og sortering')"
+              @click="trykkHandtak"
               @keydown.up.prevent="tastHandtak(true)"
               @keydown.down.prevent="tastHandtak(false)">
         <span class="snarvei-handle__strek"

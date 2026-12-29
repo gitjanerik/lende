@@ -131,6 +131,9 @@ Skjøtene mellom fliser · Kjente issues
   oppgraderte DEM-et med hull fylt fra Terrarium.
 - **Hedgen mellom de to WCS-endepunktene måles på første byte** (4 s). Målt på ferdig
   svar fyrer den på de største hentingene, som alt er dyrest.
+- **Grove rutenett over store områder bruker større fliser i DEM-cachen** (`tileM` i
+  `demTileCache.js`, 10 km for fjellene rundt arket). Med 1 km-fliser ville ett ark trengt over 1 800
+  fliser, og taket er 1 000 (`MAX_TILES`).
 - **Svarer ingen WCS, er DEM-et syntetisk**, og da er det ikke målt terreng. Sjøen
   kommer da fra kystlinja (se vann-og-arealdekke.md).
 - **`hoydekurveSpor.js` skal gi d3-contours ringer eksakt.** Den sporer alle nivåer i

@@ -16,6 +16,17 @@ const SKOGRUTER = 10
 const TRE_MIN_PX = 4.5
 const HALV_SKJERM_PX = 400
 const MAKS_HUS = 9000
+// Trærne dekker stier og koter, så de kommer først når man er helt tett på.
+const TRAER_FULLT_M = 450
+const TRAER_BORTE_M = 900
+const TRAER_REKKEVIDDE_M = 2200
+
+/** Hvor mye av skogen som vises, 0–1: tett på, eller når en nål er valgt. Ren. */
+export function treAndel({ avstandM, valgtNaal = false, fri = true }) {
+  if (valgtNaal) return 1
+  if (!fri || !Number.isFinite(avstandM)) return 0
+  return Math.min(1, Math.max(0, (TRAER_BORTE_M - avstandM) / (TRAER_BORTE_M - TRAER_FULLT_M)))
+}
 
 const tilfeldig = (a, b) => {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453
@@ -83,7 +94,8 @@ function festLys(material, uniforms, coords, { krymp = 0 } = {}) {
             if (uKrymp > 0.0) {
               float langt = distance((modelMatrix * fot).xyz, cameraPosition);
               float hoydePx = length(instanceMatrix[1].xyz) * projectionMatrix[1][1] * ${HALV_SKJERM_PX}.0 / max(langt, 1.0);
-              transformed *= smoothstep(${TRE_MIN_PX}, 9.0, hoydePx);
+              transformed *= smoothstep(${TRE_MIN_PX}, 9.0, hoydePx)
+                * (1.0 - smoothstep(${(TRAER_REKKEVIDDE_M * 0.6).toFixed(1)}, ${TRAER_REKKEVIDDE_M.toFixed(1)}, langt));
             }
           #else
             fot = vec4(position, 1.0);
@@ -139,7 +151,10 @@ export function byggSkog({ maske, dem, coords, uniforms }) {
     mesh,
     antall,
     oppdater(camera) {
-      const grense = synligTilM(hoyde * MAKS_TRE_STR * 1.05, camera.projectionMatrix.elements[5])
+      mesh.visible = uniforms.uVekst.value > 0.001
+      if (!mesh.visible) return
+      const grense = Math.min(TRAER_REKKEVIDDE_M,
+        synligTilM(hoyde * MAKS_TRE_STR * 1.05, camera.projectionMatrix.elements[5]))
       for (const rute of mesh.children) {
         const { center, radius } = rute.boundingSphere
         rute.visible = camera.position.distanceTo(center) - radius < grense

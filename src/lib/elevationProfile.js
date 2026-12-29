@@ -27,7 +27,8 @@ const TARGET_SAMPLE_INTERVAL_M = 5
  * — og det er riktigere, for nevneren var for stor.
  *
  * @param {{points: Array<{x:number,y:number}>}} track
- * @param {{data: Float32Array, cols: number, rows: number, transform: any, noData: number}} dem
+ * @param {{data: Float32Array, cols: number, rows: number, transform: any, noData: number}
+ *         | ((x:number, y:number) => number)} dem  høydemodellen, eller et oppslag over flere
  * @param {number} [punktSkala=1] rutemeter per bakkemeter for arkets senter
  * @returns {null | { samples: Array<{distM:number, elev:number|null}>, totalDistM:number,
  *                    totalAscent:number, totalDescent:number, minElev:number, maxElev:number }}
@@ -35,6 +36,8 @@ const TARGET_SAMPLE_INTERVAL_M = 5
 export function sampleProfile(track, dem, punktSkala = 1) {
   const pts = track?.points
   if (!pts || pts.length < 2 || !dem) return null
+
+  const hoydeVed = typeof dem === 'function' ? dem : (x, y) => sampleElevation(dem, x, y)
 
   // Cumulative distance per track-point (samme rom som DEM = SVG-meter)
   const cum = [0]
@@ -58,7 +61,7 @@ export function sampleProfile(track, dem, punktSkala = 1) {
     const a = pts[segIdx], b = pts[segIdx + 1]
     const x = a.x + (b.x - a.x) * t
     const y = a.y + (b.y - a.y) * t
-    const elev = sampleElevation(dem, x, y)
+    const elev = hoydeVed(x, y)
     samples.push({ distM: bakkeMeter(d, punktSkala), elev: Number.isFinite(elev) ? elev : null })
   }
 

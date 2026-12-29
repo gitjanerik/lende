@@ -1,3 +1,9 @@
+## 2026-12-29 — v10.2.1: Vipp kartet opp med to fingre
+
+Drar man oppover med to fingre, reiser kartet seg i 3D akkurat der man står, og et raskt sveip ned legger det flatt igjen på samme sted. Snarveiene viser fem i første rad: GPS, Rute, 3D, Mål og Runde; resten kommer fram med et trykk på håndtaket eller et drag, og egen rekkefølge beholdes. «Valg» har tre faner, Vis, Stil og Del, og personlige innstillinger ligger for seg under «Preferanser». Ruta har fått en høydeprofil som farger den etter hvor bratt den er, og en finger på profilen flytter et merke langs stien. Punkt-arket sier når på dagen sola når stedet, og Sollys i 3D regner nå med fjellene inntil 20 km utenfor kartet. Skyggene i 3D er samtidig rettet fra kartnord til sann nord, og ringen rundt himmellegemene har riktig størrelse på høykant. Trærne i 3D vokser først fram når man zoomer tett inn eller velger en knappenål, så de ikke dekker stier og terreng. Brukerveiledningen i «Om Lende» beskriver alt det nye.
+
+---
+
 ## 2026-12-29 — v10.2.0: Terrenget lever i 3D, og kartet svarer på høyde
 
 3D-visningen er ikke lenger et ferdig skyggelagt bilde lagt over landskapet. Lys og slagskygger regnes i sanntid av høydemodellen, kotene tegnes skarpt i hver avstand, vannet speiler himmelen og har strandlinjer, og skog og hus vokser opp av vektorkartet. Kartet reiser seg fra flatt ark når 3D åpnes. «Sollys» viser hvordan skyggene flytter seg gjennom dagen, for i dag, 21. juni og 21. desember. Fjell utenfor kartet er ikke med. Kurvene står på fra start i 3D. I 2D-kartet gir punkt-arket «Høydelinje»: alt som ligger omtrent like høyt som punktet, som én strek man kan dra opp og ned. Lagene i «Detaljer» vises med sitt eget kartsymbol og en hake når de er på. Stedsnavnene er lesbare også når hele arket er i bildet, og pilene på arkkanten er roligere.

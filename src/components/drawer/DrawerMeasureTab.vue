@@ -16,7 +16,7 @@ defineProps({
 function formatDistance(m) {
   if (!m) return '0 m'
   if (m < 1000) return `${Math.round(m)} m`
-  return `${(m / 1000).toFixed(2)} km`
+  return `${(m / 1000).toFixed(2).replace('.', ',')} km`
 }
 function formatArea(m2) {
   if (m2 < 10_000) return `${Math.round(m2)} m²`
