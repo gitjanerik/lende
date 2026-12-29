@@ -1,6 +1,12 @@
-## 2026-12-29 — v10.2.2: Fasit sier fra når Turrutebasen ikke svarer
+## 2026-12-30 — v10.2.4: Fasit sier fra når Turrutebasen ikke svarer
 
 Fasit-suiten meldte et avvik på Rondvassbu som ikke fantes: Turrutebasen hadde ikke svart på noen av stedene, og feilen ble lest som «ingen ruter her». Nå regnes HTTP-feil og feilmeldinger med status 200 som feil. Fasit sier hva som ikke svarte, bygger stedet én gang til, og sammenligner ikke et kart som mangler kilden. `--oppdater` rører heller ikke fasiten for et slikt sted. Appen er uendret bortsett fra at Utvikler-fanen viser årsaken når oppslaget feiler.
+
+---
+
+## 2026-12-30 — v10.2.3: Høyde over havet på alle knappenålene
+
+Trykker man på en knappenål i 3D, sier kortet nå høyden over havet, også for hytter, steder, kulturminner og turens egne punkter. Før sto den bare på topper som hadde høyden i kartdataene. Innsjøer viser det samme tallet som står på vannet i kartet, og resten leses av høydemodellen under nåla. Mangler kartet høydedata der, står det ingen høyde. Info- og filterknappen skjules mens kortet er åpent, og kortet tar plassen deres i stedet for å ligge oppå dem.
 
 ---
 

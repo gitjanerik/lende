@@ -160,6 +160,48 @@ export function merkKirker(index, kirkePunkter = []) {
   })
 }
 
+/** Høydetallene kartet skriver på innsjøene, i aktiv flis' meter. */
+export function collectVannhoyder(svgEl) {
+  const out = []
+  if (!svgEl?.querySelectorAll) return out
+  for (const t of svgEl.querySelectorAll('text[data-label="vann-tall"]')) {
+    const { dx, dy } = nestedSvgOffset(t, svgEl)
+    const x = parseFloat(t.getAttribute('x')) + dx
+    const y = parseFloat(t.getAttribute('y')) + dy
+    const moh = parseFloat(t.textContent)
+    if ([x, y, moh].every(Number.isFinite)) out.push({ x, y, moh })
+  }
+  return out
+}
+
+/**
+ * Gir innsjøene høyden kartet viser. Midtpunktet til et krumt vann kan ligge på
+ * land, og høydemodellen svarer da med bakken der.
+ */
+export function merkVannhoyder(index, vannhoyder = []) {
+  return (index ?? []).map(e => {
+    if (Number.isFinite(e?.ele) || e?.elv || featureType(e) !== 'vann') return e
+    let naermest = null
+    let best = Math.max(30, Math.sqrt((e.areaM2 ?? 0) / Math.PI))
+    for (const v of vannhoyder) {
+      const d = Math.hypot(v.x - e.x, v.y - e.y)
+      if (d <= best) { best = d; naermest = v }
+    }
+    return naermest ? { ...e, ele: naermest.moh } : e
+  })
+}
+
+/**
+ * Høyden på nålas kort: kildens egen, ellers terrenget under nåla. Et vann på 0
+ * er som regel et hull i høydemodellen, så der sies ingenting.
+ */
+export function naalHoyde(feature, hoydeVed) {
+  if (Number.isFinite(feature?.ele)) return feature.ele
+  const e = hoydeVed?.(feature?.x, feature?.y)
+  if (!Number.isFinite(e)) return null
+  return featureType(feature) === 'vann' && e < 0.5 ? null : e
+}
+
 /**
  * Fredede kulturminner for HELE kartutsnittet (rutefri variant av
  * loadHeritageFeatures). Samme WFS og samme TTL-cache.

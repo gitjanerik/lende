@@ -1936,7 +1936,10 @@ function branchLabel(opt, i) {
            ligger på hver sin innpakning og ikke på raden: raden er
            `justify-between` over hele bredden, og en zoomet rad ville skalert
            polstringen og dyttet begge boksene utenfor skjermen. -->
-      <div v-if="phase === 'ready' && !stjernemodus && !dykker"
+      <!-- Viker for nålekortet, som tar plassen deres. v-show, så et åpent
+           panel står som det sto når kortet lukkes. -->
+      <div v-if="phase === 'ready' && !stjernemodus && !dykker" v-show="!activeFeature"
+           data-info-filter
            class="relative z-10 flex items-start justify-between gap-2 px-3 mt-2">
         <!-- INGEN `overflow` HER, og det er ikke en forglemmelse: hjelpekroppen
              er et nedtrekk under pilla, altså absolutt plassert, og en
@@ -1989,8 +1992,10 @@ function branchLabel(opt, i) {
 
       <!-- Infokort for valgt/aktuell POI -->
       <div v-if="phase === 'ready' && activeFeature"
-           class="absolute left-0 right-0 z-10 flex justify-center px-4 pointer-events-none"
-           :class="isLandscape ? 'top-16' : 'top-20'">
+           class="z-10 flex justify-center px-4 pointer-events-none"
+           :class="stjernemodus || dykker
+             ? ['absolute left-0 right-0', isLandscape ? 'top-16' : 'top-20']
+             : 'relative mt-2'">
         <Tour3dFeatureCard :feature="activeFeature" :meta="meta" @skip="onCardSkip" @les="onCardLes"/>
       </div>
 

@@ -47,7 +47,7 @@ import { buildWaypointMarkers } from './waypointMarkers.js'
 import { buildHighlightMarker } from './highlightMarkers.js'
 import { buildGpsMarker } from './gpsMarker.js'
 import { createGpsMovement } from './gpsMovement.js'
-import { featureType } from './exploreData.js'
+import { featureType, naalHoyde } from './exploreData.js'
 import { decimateForTerrain } from './terrainGrid.js'
 import { byggInnsjoBunn, autoDybdeFaktor, senketDem } from './innsjoBunn.js'
 import { buildInnsjoVolum, tonBunn } from './innsjoVolum.js'
@@ -255,6 +255,7 @@ export async function create3dScene(container, {
   let camMode = 'free'
   let reattachPending = false
 
+  const hoydeVed = realElevationAt(dem)
   const featureWorldPos = (f) => {
     const e = sampleElevation(dem, f.x, f.y)
     return coords.toWorld(f.x, f.y, Number.isFinite(e) ? e : 0)
@@ -273,7 +274,7 @@ export async function create3dScene(container, {
           radius: ev.areaM2 ? Math.sqrt(ev.areaM2 / Math.PI) : 60,
         })
       }
-      emit('feature-enter', { feature: ev })
+      emit('feature-enter', { feature: { ...ev, ele: naalHoyde(ev, hoydeVed) } })
     },
     onExit: (ev) => {
       highlight.hide()
@@ -975,7 +976,9 @@ export async function create3dScene(container, {
       poseForFeature = freeRig.hentPose?.() ?? null
       highlight.showAt(...pin.world)
       lookAt(pin.world, { radiusM: pin.radiusM })
-      emit('feature', { feature: { ...pin.feature, type: featureType(pin.feature) } })
+      emit('feature', {
+        feature: { ...pin.feature, type: featureType(pin.feature), ele: naalHoyde(pin.feature, hoydeVed) },
+      })
       return
     }
 
@@ -989,6 +992,7 @@ export async function create3dScene(container, {
           name: wp.name,
           type: wp.kind === 'parkering' || wp.kind === 'rast' ? wp.kind : 'veipunkt',
           waypoint: wp.kind,
+          ele: naalHoyde(coords.toSvg(wp.world[0], wp.world[2]), hoydeVed),
         },
       })
       return
