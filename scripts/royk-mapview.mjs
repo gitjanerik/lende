@@ -5134,8 +5134,19 @@ const SJEKKER = [
       if (!traff) throw new Error('ingen nål lot seg velge, eller trærne kom ikke med den')
       await traer('100')
       const undertekst = await page.locator('[data-naal-undertekst]').innerText()
+      const rad = page.locator('[data-info-filter]')
+      if (await rad.isVisible()) throw new Error('info- og filterknappen står fortsatt når nålekortet er åpent')
+      const dekket = await page.evaluate(() => {
+        const kort = document.querySelector('[data-naal-undertekst]').closest('.rounded-xl').getBoundingClientRect()
+        return [...document.querySelectorAll('button[aria-pressed]')]
+          .map((b) => b.getBoundingClientRect())
+          .filter((r) => r.width && r.bottom > kort.top + 1 && r.top < kort.bottom - 1 && r.right > kort.left && r.left < kort.right).length
+      })
+      if (dekket) throw new Error(`nålekortet dekker ${dekket} knapper`)
       if (!/\d+ moh/.test(undertekst)) throw new Error(`nålekortet mangler høyden: «${undertekst}»`)
       if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
+      await page.locator('button[aria-label="Lukk"]').last().click()
+      await rad.waitFor({ timeout: 5000 })
       await klar.click()
       await traer('0')
       await page.locator('[data-sollys-knapp]').click()

@@ -1,6 +1,6 @@
 ## 2026-12-30 — v10.2.3: Høyde over havet på alle knappenålene
 
-Trykker man på en knappenål i 3D, sier kortet nå høyden over havet, også for hytter, steder, kulturminner og turens egne punkter. Før sto den bare på topper som hadde høyden i kartdataene. Innsjøer viser det samme tallet som står på vannet i kartet, og resten leses av høydemodellen under nåla. Mangler kartet høydedata der, står det ingen høyde.
+Trykker man på en knappenål i 3D, sier kortet nå høyden over havet, også for hytter, steder, kulturminner og turens egne punkter. Før sto den bare på topper som hadde høyden i kartdataene. Innsjøer viser det samme tallet som står på vannet i kartet, og resten leses av høydemodellen under nåla. Mangler kartet høydedata der, står det ingen høyde. Info- og filterknappen skjules mens kortet er åpent, og kortet tar plassen deres i stedet for å ligge oppå dem.
 
 ---
 
