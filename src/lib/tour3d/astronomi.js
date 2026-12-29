@@ -374,6 +374,30 @@ function solHoydeVed(lat, lon, ms) {
   return tilHorisont(s.ra, s.dek, lokalStjernetid(d, lon), lat).hoyde
 }
 
+const HALV_SOL = 16 / 60
+const brytning = (h) => 1.02 / 60 / Math.tan(rad(h + 10.3 / (h + 5.11)))
+// Sæmundssons formel, skalert til de 34′ som SOL_HOYDE_SOLNEDGANG bygger på. Da
+// er flatt land og `solTider` enige om når sola går ned.
+const BRYTNING_SKALA = (34 / 60) / brytning(-50 / 60)
+
+/**
+ * Sola slik den står over et kartark, i GRADER. Skyggene i 3D og «Sol her» i
+ * punkt-arket bruker begge denne.
+ *
+ * @param {{lat:number, lon:number, dato?: Date, nordavvik?: number}} sted
+ *   nordavvik  sann nord sett fra kartnord (utm.js), opptil 20° i Finnmark
+ * @returns {{azimut:number, hoyde:number, overkant:number}}
+ *   azimut fra KARTNORD. hoyde er midt på sola slik øyet ser den, med
+ *   lysbrytningen, og overkant er øvre rand.
+ */
+export function solOverKart({ lat, lon, dato = new Date(), nordavvik = 0 }) {
+  const s = solEkvatorial(dato)
+  const { azimut, hoyde } = tilHorisont(s.ra, s.dek, lokalStjernetid(dato, lon), lat)
+  const h = hoyde / GRAD
+  const sett = h + (h > -2 ? brytning(h) * BRYTNING_SKALA : 0)
+  return { azimut: norm360(azimut / GRAD + nordavvik), hoyde: sett, overkant: sett + HALV_SOL }
+}
+
 /**
  * Når står sola opp og ned der kartet ligger?
  *

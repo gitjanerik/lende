@@ -12,6 +12,7 @@
 // brukeren tar over (`onTakeOver`). Terrengklaringen, innrammingen og
 // overgangstiden deles med følge-riggen (cameraRigs.js).
 
+import { blikkTilAvstand, avstandTilBlikk, tolkToFingre, KART_VIPP } from '../vippBro.js'
 import { Vector3, Quaternion, Matrix4, MOUSE, Euler } from 'three'
 import {
   terrainYAt, terrainFloorY, clearSightLine, easeInOutCubic, framePose, TRANSITION_S,
@@ -29,6 +30,8 @@ const POLAR_MAKS = (89 * Math.PI) / 180
 // Så nær taket at vi regner orbiten som klampet. Dempingen (enableDamping) gjør
 // at den nærmer seg asymptotisk, så en eksakt sammenlikning ville aldri slått til.
 const TAK_SLARK = 0.02
+const SVEIP_MS = 350
+const SVEIP_PX = 60
 // Hvor langt opp man kan vippe: 75°, altså nesten rett opp i senit. Resten av
 // veien ville gitt et bilde uten et eneste holdepunkt.
 export const HIMMEL_VIPP_MAKS = (75 * Math.PI) / 180
@@ -430,6 +433,36 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       domElement.setPointerCapture?.(e.pointerId)
     }
   })
+  // Et raskt sveip ned med to fingre legger kartet flatt igjen. Et rolig drag
+  // med to fingre er panorering og skal forbli det.
+  const berorte = new Map()
+  let sveip = null
+  let paaNedsveip = null
+  on(domElement, 'pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return
+    berorte.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (berorte.size !== 2) { sveip = null; return }
+    const [[a, pa], [b, pb]] = [...berorte]
+    sveip = { a, b, pa, pb, t: e.timeStamp, pose: { pos: camera.position.clone(), target: controls.target.clone() } }
+  })
+  on(domElement, 'pointermove', (e) => {
+    if (berorte.has(e.pointerId)) berorte.set(e.pointerId, { x: e.clientX, y: e.clientY })
+  })
+  const slippBerorte = (e) => {
+    const s = sveip
+    if (s && e.type === 'pointerup' && (e.pointerId === s.a || e.pointerId === s.b)) {
+      sveip = null
+      const a = berorte.get(s.a), b = berorte.get(s.b)
+      const vei = Math.min(a.y - s.pa.y, b.y - s.pb.y)
+      if (controls.enabled && !transition && !sekvens && !underVann
+        && e.timeStamp - s.t < SVEIP_MS && vei > SVEIP_PX
+        && tolkToFingre(s.pa, s.pb, a, b) === 'ned') paaNedsveip?.(s.pose)
+    }
+    berorte.delete(e.pointerId)
+  }
+  on(domElement, 'pointerup', slippBerorte)
+  on(domElement, 'pointercancel', (e) => { sveip = null; slippBerorte(e) })
+
   const slippPeker = (e) => {
     nedePekere.delete(e.pointerId)
     if (!nedePekere.size) dragY = null
@@ -942,6 +975,46 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       applyPose({ pos: new Vector3(0, y, y * 0.001), target: new Vector3(0, 0, 0) })
       applyPose(overviewPose(), { animate: true, tid })
     },
+
+    /**
+     * Åpningen fra et vippet 2D-kart: kameraet står der 2D-kartet så fra, og
+     * synker så til fugleperspektiv mens terrenget reiser seg under det.
+     * @param {{x:number, y:number, pxPerM:number, r:number}} blikk 2D-utsnittet, i arkets meter
+     */
+    aapneFraKart(blikk, tid) {
+      controls.enabled = true
+      stopAuto()
+      const flate = { w: domElement.clientWidth || 1, h: domElement.clientHeight || 1 }
+      const [x, , z] = coords.toWorld(blikk.x, blikk.y)
+      const pose = (vipp, y) => {
+        const a = blikkTilAvstand(blikk, { ...flate, vipp })
+        const target = new Vector3(x, y, z)
+        return { pos: new Vector3(a.x, a.y, a.z).add(target), target }
+      }
+      const til = pose((48 * Math.PI) / 180, terrainYAt(dem, coords, x, z, 0))
+      clearSightLine(dem, coords, til.pos, til.target)
+      if (!(tid > 0)) { applyPose(til); return }
+      applyPose(pose(KART_VIPP, 0))
+      applyPose(til, { animate: true, tid })
+    },
+
+    /** Legger kameraet rett over blikkpunktet. Svarer med 2D-utsnittet det ender i. */
+    leggNedMotKart(fra, tid) {
+      const { pos, target } = fra ?? { pos: camera.position, target: controls.target }
+      const a = pos.clone().sub(target)
+      const { pxPerM, r } = avstandTilBlikk(a, { w: domElement.clientWidth || 1, h: domElement.clientHeight || 1 })
+      const d = a.length()
+      const maal = new Vector3(target.x, 0, target.z)
+      controls.enabled = false
+      applyPose({
+        pos: new Vector3(Math.sin(r) * 0.001 * d, d, Math.cos(r) * 0.001 * d).add(maal),
+        target: maal,
+      }, { animate: tid > 0, tid })
+      const { x, y } = coords.toSvg(maal.x, maal.z)
+      return { x, y, pxPerM, r }
+    },
+
+    settNedsveip(fn) { paaNedsveip = fn },
 
     /** Tilbake til fugleperspektivet, mykt, og rotasjonen starter igjen. */
     resetToOverview() {

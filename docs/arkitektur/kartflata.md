@@ -59,6 +59,12 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Knipet regnes én gang per bilde** (`#knipSteg`). Pekerhendelser kommer én
   finger om gangen. Vridning under 1,5° per bilde kastes. Prøvd og forlatt: en
   samlet terskel på 11,5°, fordi et vanlig knip da vred arket 6°.
+- **To fingre samme vei oppover vipper arket** (`tolkToFingre` i `lib/vippBro.js`).
+  Kartet følger fingrene som et vanlig knip til gesten er kjent igjen, og settes da
+  tilbake til der det sto. Vippen er en egen transform UTENFOR kartets, med
+  3D-kameraets perspektiv, og stopper på 30°: brattere viser mer ark enn det som er
+  montert. Slipp før 40 % legger arket flatt. Speilet i `useKartflate` vet ikke om
+  vippen, så ikke les skjermpunkter av kartet mens `kamera.vipp > 0`.
 - **Fingeren som blir igjen etter et knip, flytter ikke kartet.**
 - **Grensene gjelder skjermens midtpunkt, med en halv flis slakk.** Zoom-gulvet
   er `gulv`. En grense på flatas kanter dytter kartet fra fingrene og lar en

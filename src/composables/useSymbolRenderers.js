@@ -16,6 +16,7 @@ import {
 } from '../lib/stedsmerkeAnimation.js'
 import { ANNOTATION_SYMBOLS } from './useMapAnnotations.js'
 import { tegnBrukerPrikk } from '../lib/brukerPrikk.js'
+import { STIGNINGSTRINN, KANT_FARGE } from '../lib/ruteStigning.js'
 
 export function useSymbolRenderers({
   svgHostRef, wrapperRef, wrapperSize, scale, rotation,
@@ -27,6 +28,8 @@ export function useSymbolRenderers({
   // Kartflata (lib/kartflate) reiser sine egne blader. Da tas bare det som
   // ligger over arket her: markører og merker utenfor flisene.
   iFlis = null,
+  // Den valgte ruta delt etter bratthet, eller null når den tegnes i én farge.
+  ruteStrekninger = () => null,
 }) {
   // Pulsering tegnes som SVG-circle i et eget overlay-lag, lik annoteringer.
   // Holder konstant skjerm-størrelse ved å konvertere CSS-px til user-units via
@@ -307,10 +310,12 @@ export function useSymbolRenderers({
       const r = sti.routes.value[i]
       const d = polylineToPath(r.coordinates, false)
       const color = ROUTE_COLORS[i % ROUTE_COLORS.length]
+      const strekninger = selected ? ruteStrekninger() : null
       // Hvit halo
-      layer.appendChild(mk(d, 'rgba(255,255,255,0.9)', following ? 8 : selected ? 7 : 5, { pe: 'none', opacity: selected ? 1 : 0.6 }))
+      layer.appendChild(mk(d, 'rgba(255,255,255,0.9)', strekninger ? 11 : following ? 8 : selected ? 7 : 5, { pe: 'none', opacity: selected ? 1 : 0.6 }))
+      if (strekninger) tegnStigning(layer, mk, d, strekninger, color, s)
       // Farget linje
-      layer.appendChild(mk(d, color, following ? 4 : selected ? 3.5 : 2.2, { pe: 'none', opacity: selected ? 1 : 0.55 }))
+      else layer.appendChild(mk(d, color, following ? 4 : selected ? 3.5 : 2.2, { pe: 'none', opacity: selected ? 1 : 0.55 }))
       if (following) continue
       // Bred usynlig hit-path for lett tapp-treff
       const hit = mk(d, 'transparent', 16, { pe: 'stroke' })
@@ -334,6 +339,29 @@ export function useSymbolRenderers({
     for (const v of viaPts) if (v) layer.appendChild(dot(v.svgX, v.svgY, '#f59e0b'))
     // Ved rundtur er mål == origo (grønn prikk allerede tegnet) → ingen egen rød.
     if (!sti.isLoop.value && b) layer.appendChild(dot(b.svgX, b.svgY, '#dc2626'))
+  }
+
+  // Tverrstrekene på de bratte trinnene sier det samme som fargen. Den mørke
+  // kanten skiller ruta fra stiene, som aldri har den.
+  function tegnStigning(layer, mk, d, strekninger, uten, s) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    g.setAttribute('data-rute-stigning', '')
+    g.setAttribute('pointer-events', 'none')
+    g.appendChild(mk(d, KANT_FARGE, 8))
+    for (const del of strekninger) {
+      const trinn = STIGNINGSTRINN[del.trinn]
+      const bane = polylineToPath(del.koord, false)
+      const strek = mk(bane, trinn?.farge ?? uten, 5.5)
+      strek.setAttribute('stroke-linecap', 'butt')
+      strek.setAttribute('data-trinn', trinn?.id ?? 'ukjent')
+      g.appendChild(strek)
+      if (!trinn?.merke) continue
+      const merke = mk(bane, trinn.merke.farge, 5.5)
+      merke.setAttribute('stroke-linecap', 'butt')
+      merke.setAttribute('stroke-dasharray', trinn.merke.monster.map((n) => n / s).join(' '))
+      g.appendChild(merke)
+    }
+    layer.appendChild(g)
   }
 
   function renderAnnotations() {

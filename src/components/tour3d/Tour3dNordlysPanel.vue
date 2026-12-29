@@ -86,7 +86,7 @@ const kildeMerke = computed(() => {
 })
 
 const kildeTittel = computed(() => {
-  if (props.demo) return `Demo fra Utvikler-fanen: ${props.demo}`
+  if (props.demo) return `Demo valgt i Preferanser: ${props.demo}`
   if (alder.value != null) return `NOAA SWPC OVATION — observert for ${alder.value} min siden`
   return 'NOAA SWPC OVATION'
 })

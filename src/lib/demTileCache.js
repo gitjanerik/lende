@@ -141,9 +141,10 @@ function openDb() {
   })
 }
 
-const tileKey = (res, col, row) => `${res}/${col}/${row}`
+const tileKey = (res, col, row, tileM = TILE_M) =>
+  `${res}${tileM === TILE_M ? '' : `@${tileM}`}/${col}/${row}`
 
-async function readTiles(res, tiles) {
+async function readTiles(res, tiles, tileM) {
   const found = new Map()
   let db
   try { db = await openDb() } catch { return found }
@@ -153,12 +154,12 @@ async function readTiles(res, tiles) {
     let pending = tiles.length
     if (!pending) { resolve(); return }
     for (const t of tiles) {
-      const r = store.get(tileKey(res, t.col, t.row))
+      const r = store.get(tileKey(res, t.col, t.row, tileM))
       r.onsuccess = () => {
         const v = r.result
-        const tcols = Math.round(TILE_M / res)
+        const tcols = Math.round(tileM / res)
         if (v && v.cols === tcols && v.rows === tcols && v.buf) {
-          found.set(tileKey(res, t.col, t.row), {
+          found.set(tileKey(res, t.col, t.row, tileM), {
             minE: v.minE, minN: v.minN, maxN: v.minN + tcols * res,
             res, cols: v.cols, rows: v.rows, data: new Float32Array(v.buf),
           })
@@ -173,7 +174,7 @@ async function readTiles(res, tiles) {
   return found
 }
 
-async function writeTiles(tilesWithData) {
+async function writeTiles(tilesWithData, tileM) {
   let db
   try { db = await openDb() } catch { return }
   await new Promise((resolve) => {
@@ -182,7 +183,7 @@ async function writeTiles(tilesWithData) {
     const now = Date.now()
     for (const t of tilesWithData) {
       store.put({
-        key: tileKey(t.res, t.col, t.row),
+        key: tileKey(t.res, t.col, t.row, tileM),
         res: t.res, col: t.col, row: t.row,
         minE: t.minE, minN: t.minN, cols: t.cols, rows: t.rows,
         buf: t.data.buffer, ts: now,
@@ -230,6 +231,9 @@ async function evictIfNeeded(db) {
  * syntetisk DEM (kurvene matcher i det minste sitt eget kart), men 3D-turen
  * draperer et EKTE kart over terrenget — fantasi-kjegla rendret som
  * konsentriske kurve-ringer rundt utsnitt-senteret.
+ *
+ * `tileM`: større fliser for grove rutenett over store områder, så de ikke
+ * fyller LRU-taket. `bareCache`: rør ikke nettet, gi null når noe mangler.
  */
 export async function fetchDEMWithCache(snappedUtmBbox, opts = {}) {
   // Samme utsnitt i samme oppløsning hentes ÉN gang om to kallere ber om det
@@ -298,18 +302,21 @@ export async function fetchDEMMedKant(snappedUtmBbox, opts = {}) {
   return dem
 }
 
-async function hentDemMedCache(snappedUtmBbox, { resolutionM, signal, rejectSynthetic = false } = {}) {
+async function hentDemMedCache(snappedUtmBbox, {
+  resolutionM, signal, rejectSynthetic = false, tileM = TILE_M, bareCache = false,
+} = {}) {
   const res = resolutionM
   try {
-    const tiles = tilesCovering(snappedUtmBbox, TILE_M)
-    const cached = await readTiles(res, tiles)
+    const tiles = tilesCovering(snappedUtmBbox, tileM)
+    const cached = await readTiles(res, tiles, tileM)
     const sources = []
     const missing = []
     for (const t of tiles) {
-      const hit = cached.get(tileKey(res, t.col, t.row))
+      const hit = cached.get(tileKey(res, t.col, t.row, tileM))
       if (hit) sources.push(hit)
       else missing.push(t)
     }
+    if (missing.length && bareCache) return null
     if (missing.length) {
       const mb = boundingBoxOfTiles(missing)
       const region = await fetchDEM(mb, { resolutionM: res, signal })
@@ -323,7 +330,7 @@ async function hentDemMedCache(snappedUtmBbox, { resolutionM, signal, rejectSynt
       }
       sources.push({ minE: mb.minE, maxN: mb.maxN, res, cols: region.cols, rows: region.rows, data: region.data })
       // Cache nye fliser i bakgrunnen — ikke blokker resultatet.
-      writeTiles(sliceIntoTiles(region, mb, res, TILE_M)).catch(() => {})
+      writeTiles(sliceIntoTiles(region, mb, res, tileM), tileM).catch(() => {})
     }
     const dem = assembleDem(sources, snappedUtmBbox, res)
     return { ...dem, source: missing.length ? 'WCS (flis-cache)' : 'flis-cache' }

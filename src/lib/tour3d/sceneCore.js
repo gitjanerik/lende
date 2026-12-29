@@ -22,7 +22,7 @@ import {
   prepareMapTextureSource, rasterizeMapTexture,
 } from './mapTexture.js'
 import { buildSkyDome, buildNedbor, buildLyn, buildNightSky, makeFog, FOG_COLOR, NIGHT_FOG_COLOR } from './skyDome.js'
-import { horisontTilWorld, himmelFor } from './astronomi.js'
+import { horisontTilWorld, himmelFor, solOverKart } from './astronomi.js'
 import { lagTerrengLys } from './terrengLys.js'
 import { KARTLYS, solVektor } from './solskygge.js'
 import { byggTerrengMaske } from './terrengMaske.js'
@@ -35,7 +35,7 @@ import { createEngineLoop } from './engineLoop.js'
 import { lagSkarphetsvakt } from './skarphetsvakt.js'
 import { buildHimmelGlobe } from './himmelGlobe.js'
 import { HIMMELLEGEMER, harGlobe } from './himmellegemer.js'
-import { svgToWgs84 } from '../utm.js'
+import { svgToWgs84, nordavvikForMeta } from '../utm.js'
 
 export class TourSceneError extends Error {
   constructor(code, message) {
@@ -204,6 +204,7 @@ export async function createSceneCore(container, {
   const skyskygge = lagSkyskygge()
   // Skygge-styrken slik været sier den skal være; skjulte skyer nuller den.
   let skyggeGrunn = 0.30
+  let reis = 1
   skyskygge.uniforms.uSolRetning.value.copy(clouds.solRetning)
   skyskygge.festTil(terrain.material)
   const ekvidistanse = Number.isFinite(meta.equidistance) && meta.equidistance > 0
@@ -651,15 +652,23 @@ export async function createSceneCore(container, {
       if (!lys || !dato || senterLat === null) {
         solNaa = null
       } else {
-        const { sol } = himmelFor({ lat: senterLat, lon: senterLon, dato })
-        solNaa = { azimut: sol.azimut * 180 / Math.PI, hoyde: sol.hoyde * 180 / Math.PI }
+        solNaa = solOverKart({ lat: senterLat, lon: senterLon, dato, nordavvik: nordavvikForMeta(meta) })
       }
       malDagslys()
       return solNaa
     },
 
+    /** Skygge fra fjell utenfor arket. Null tar dem bort igjen. */
+    settFjellRundt(rundt) {
+      if (!lys || disposed) return
+      lys.settFjellRundt(rundt)
+      if (solNaa) malDagslys()
+    },
+
+    get reis() { return reis },
     /** Hvor langt arket har reist seg: 0 = flatt kart, 1 = ferdig terreng. */
     settReis(k) {
+      reis = k
       const y = Math.max(0.002, k)
       terrain.mesh.scale.y = y
       if (modell) modell.group.scale.y = y

@@ -60,6 +60,7 @@ export { TourSceneError }
 
 // Hvor lenge kartet bruker på å reise seg fra flatt ark til terreng.
 const REIS_S = 2.6
+const NED_S = 0.55
 const PROGRESS_EMIT_MS = 250
 const TREKK_EMIT_MS = 120
 // Stjernemodus' åpningsbilde: hvor høyt blikket løftes, og hvor lang tid det
@@ -141,6 +142,7 @@ export async function create3dScene(container, {
   }
 
   let reis = null
+  let leggNed = null
   let vekst = null
   const settReis = (k) => {
     core.settReis(k)
@@ -1065,6 +1067,12 @@ export async function create3dScene(container, {
         settReis(1 - (1 - k) ** 3)
         if (k === 1) { reis = null; settOppModell() }
       }
+      if (leggNed) {
+        leggNed.t += dt
+        const k = Math.min(1, leggNed.t / NED_S)
+        settReis(leggNed.fra * (1 - k) ** 2)
+        if (k === 1 && !leggNed.meldt) { leggNed.meldt = true; emit('kart-klart', leggNed.blikk) }
+      }
       if (vekst) {
         vekst.t += dt
         const k = Math.min(1, vekst.t / 0.7)
@@ -1207,10 +1215,30 @@ export async function create3dScene(container, {
   }
 
   // Kartet reiser seg: det åpner flatt, slik man nettopp så det i 2D.
-  if (!tour && core.levende && options.reis && !reduserBevegelse()) {
+  const fraKart = !tour && core.levende ? options.startBlikk : null
+  if (fraKart) {
+    const rolig = reduserBevegelse()
+    if (!rolig) {
+      reis = { t: 0 }
+      settReis(0)
+    }
+    freeRig.aapneFraKart(fraKart, rolig ? 0 : REIS_S)
+  } else if (!tour && core.levende && options.reis && !reduserBevegelse()) {
     reis = { t: 0 }
     settReis(0)
     freeRig.aapneOvenfra(REIS_S)
+  }
+
+  if (!tour && core.levende) {
+    freeRig.settNedsveip((fra) => {
+      if (trip || leggNed || core.globeAapen) return
+      reis = null
+      const tid = reduserBevegelse() ? 0 : NED_S
+      const blikk = freeRig.leggNedMotKart(fra, tid)
+      emit('kart-start')
+      if (!tid) { emit('kart-klart', blikk); return }
+      leggNed = { t: 0, fra: core.reis, blikk, meldt: false }
+    })
   }
 
   loop.start()
@@ -1568,6 +1596,7 @@ export async function create3dScene(container, {
     // --- delt verden ---
     setModellVisible: (v) => core.setModellVisible(v),
     settSoltid: (dato) => core.settSoltid(dato),
+    settFjellRundt: (rundt) => core.settFjellRundt(rundt),
     get levende() { return core.levende },
     setContoursVisible: (v) => core.setContoursVisible(v),
     get contoursVisible() { return core.contoursVisible },

@@ -4,7 +4,7 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 
 Innhold (søk på overskriften): Funksjon eller innstilling · Dokka: plass i kartflata · Dokka: skuffa
 · Dokka: måling og høyder · Dokka: sortering · Dokka: knottene · Ren kartflate · Kartflatas
-materiale og topprada · Linjalen · Posisjon og GPS-merke · Kompass · Ruter i bildet · Hovedmenyen ·
+materiale og topprada · Linjalen · Posisjon og GPS-merke · Kompass · Ruter i bildet · Høydeprofil langs ruta · Hovedmenyen ·
 Skuffer og tekststørrelse · Valg-fanene · Strek og relieff · Tema-bytte og Natt · Temaer og
 aksentfarge · Lag-telling · Lagrede stier · Ta med i fila · Stjerneringen · Søk · Punkt-arket ·
 Modus-paneler · Sletta: ruteplanleggeren · 404 · Høydelinja · Skriftens gulv
@@ -70,11 +70,14 @@ Komponenten er `SnarveiRad.vue`; regnestykkene er rene i `lib/snarveier.js`.
 - **Høyden følger fingeren, og slippet dokker** med `pickSnapTarget` fra `useDraggableDrawer`, som
   hvert bunn-ark. Divisoren er det største av vokse-rommet og `DRA_MIN_PX` (72): med én rad er
   vokse-rommet nesten null.
-- **Hele pilla er gripeflate, men et klikk på håndtaket gjør ingenting.** Et drag og et trykk på
-  samme piksel skal ikke bety to ting. Unntatt er knott-panelet, sorteringen og rulleflata når den
+- **Hele pilla er gripeflate, og et trykk på håndtaket åpner neste nivå.** Fra det øverste legger
+  det sammen. Uten trykket krever snarveiene bak første rad et drag (WCAG 2.5.7). Et drag svelger
+  sitt eget klikk (`sluk`). Unntatt fra gripeflata er knott-panelet, sorteringen og rulleflata når den
   ruller.
 - **Håndtaket er en ekte `<button>`.** Pil opp åpner ett nivå, pil ned legger sammen (SC 2.1.1).
   Trykkflata på 44 px vokser bare inn i pilla.
+- **Fem snarveier i første rad** (`MAKS_I_RAD`): Posisjon, Rute, 3D, Måling og Lagret, også når flere
+  får plass. I liggende står alle på én rad. Den som har sortert selv, beholder sin rekkefølge.
 - **Navnene står alltid.** Draget avdekker bare flere rader.
 - **Bevegelsen lyttes på `window`, ikke med `setPointerCapture`.** Fangst sender `click` til pilla i
   stedet for knappen. `select-none` og `touch-none` må stå, ellers starter nettleseren sitt eget
@@ -217,6 +220,28 @@ nord.
 - **Minimert panel (`fyll: true`) zoomer inn til ruta fyller flata**, men aldri forbi zoomen
   brukeren hadde (`ruteTak`), og ikke når brukeren har rørt kartet siden (`ruteRort`).
 
+## Høydeprofil langs ruta
+
+- **Inngangen er miniprofilen i rute- og følge-panelet** (`ProfilKnapp`). Profilen er
+  `TrackElevationSheet` med `langsRuta`, ikke en egen komponent. Tilstanden bor i `useRuteprofil`,
+  regnestykkene i `lib/ruteStigning.js`.
+- **Ruta er farget etter stigning bare mens profilen er åpen.** Ellers bærer streken fargen som
+  skiller forslagene, og forklaringen på trinnene står i profilen. Panelet og profilen er aldri åpne
+  samtidig.
+- **Stigningen er en rett linje tilpasset høydene i 100 m**, ikke forskjellen mellom to punkter.
+  Høydemodellen er lagret i 10 m, og en sti som ligger noen meter feil i en li gir 1–2 m høydefeil:
+  2–3 prosentpoeng over 100 m, 7 over 30 m. En strekning under 80 m (eller 1 % av ruta) går inn i
+  naboen, så avlesningen kan vise et brattere tall enn fargen.
+- **Tre trinn: under 10 %, 10–25 % og over 25 %**, likt for opp og ned. Lysheten faller for hvert
+  trinn, og «Middels» og «Bratt» har tverrstreker, så fargen aldri er eneste signal (SC 1.4.1). Den
+  mørke kanten skiller ruta fra stiene.
+- **Merket i kartet er HTML over kartlaget og flyttes med transform.** Et element i SVG-en ville malt
+  arket på nytt for hvert bilde.
+- **Havner merket utenfor den frie flata, flytter kartet seg når fingeren har hvilt i 250 ms**, uten
+  å endre zoomen. `friKartflate` er samme mål som `visHeleRuta` bruker.
+- **Høyden leses over alle flisene i indeksen**, og panelets stigningstall går samme vei. Et stykke
+  uten høyde får rutas vanlige farge. Uten høyde i det hele tatt finnes ingen profil.
+
 ## Hovedmenyen
 
 `AppMenu.vue` er montert én gang i `App.vue` og styres av `useAppMenu`.
@@ -261,11 +286,14 @@ nord.
 
 ## Valg-fanene
 
-- **Rekkefølgen er Preferanser, Detaljer, Stil, Format, Eksport, Utvikler.** Den siste vises bare på
-  egne kart. Grovest valg først.
-- **Skuffa åpner på Detaljer første gang, og på sist brukte fane siden**
-  (`lende-mapview-active-tab`). Preferanser står først i rada, men er ikke standard: man setter dem
-  én gang.
+- **Tre faner: Vis (lagene), Stil og Del.** Det som gjelder brukeren og ikke arket, står bak
+  «Preferanser» i skuffas topp, med seksjonene Appen, Nye kart og Utvikler (den siste bare på egne
+  kart). Lista og tastaturet bor i `useValgFaner.js`.
+- **Skuffa åpner på Vis første gang, og på sist brukte fane siden** (`lende-mapview-active-tab`).
+  Preferanser huskes aldri. Nøkkelen lagrer seksjonen (`lag`, `kartstil`, `eksport`), med de samme
+  verdiene som da det var seks faner.
+- **Seksjonshodene i Preferanser er klistret i begge ender** (`ValgSeksjonHode.vue`), så de neste er
+  synlige under en lang seksjon. Fra 150 % tekst ligger de i flyten, ellers spiser de skuffa.
 - **En av/på-preferanse er en instans av `PrefBryterRad.vue`**, med forklaringen alltid synlig. En
   tekst som først kommer etter trykket kan ikke leses før man velger. Navnetetthet og underlaget for
   ruter er valg med flere verdier og har egen form.
@@ -413,6 +441,11 @@ nord.
   `useMapAnnotations.load` filtrerer dem bort, og de forsvinner ved neste lagring.
 - **Ikke noe minikart.** Bestilt. Målestokk, ekvidistanse og kilder står i «Kartdata»
   (`data-kartfakta`).
+- **«Sol i dag» regnes først når arket står** (`useSolHer.js`), i norsk tid uansett telefonens
+  tidssone. Den venter høyst 6 s på fjellene rundt, viser ellers svaret uten dem og retter det når
+  de kommer. Uten nett eller med datasparing brukes bare det som er lagret. Opphold under 10
+  minutter slås sammen, og glimt under 5 minutter vises ikke. Uten høydedata er det ingen linje.
+  Regnestykket står i [3d.md](3d.md).
 - **`detachedDetailLayers` må stå**: Dybde-laget i `useLagStyring` kloner derfra.
 
 ## Modus-paneler

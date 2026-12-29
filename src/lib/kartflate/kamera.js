@@ -1,3 +1,5 @@
+import { KART_VIPP, oyeAvstandPx, tolkToFingre } from '../vippBro.js'
+
 const TRYKK_PX = 8
 const TRYKK_MS = 350
 const DOBBELTRYKK_MS = 300
@@ -12,6 +14,9 @@ const GULV_MAKS = 0.5
 const GULV_MIN = 0.06
 const GULV_LUFT = 0.82
 const ANKER_FAKTOR = 1.5
+// Hvor stor del av flata fingrene må gå for å vippe arket helt.
+const VIPP_VEI = 0.26
+const VIPP_NOK = 0.4
 
 const klem = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const utMykt = (t) => 1 - Math.pow(1 - t, 3)
@@ -42,6 +47,10 @@ export class Kamera {
     this.paRo = () => {}
     this.paTrykk = () => {}
     this.paAnker = () => {}
+    this.vippLov = () => false
+    this.paVipp = () => {}
+    this.vipp = 0
+    this.vippAnim = 0
 
     this.pekere = new Map()
     this.iGest = false
@@ -73,6 +82,7 @@ export class Kamera {
     this.lyttere.abort()
     this.observer.disconnect()
     cancelAnimationFrame(this.anim)
+    cancelAnimationFrame(this.vippAnim)
     clearTimeout(this.roTimer)
   }
 
@@ -343,7 +353,59 @@ export class Kamera {
   // rotasjonen, så «venstre» er venstre på skjermen.
   skriv() {
     const { tx, ty, s, grader } = this.transform
-    this.lag.style.transform = `translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) rotate(${grader.toFixed(4)}deg) scale(${s.toFixed(5)})`
+    this.lag.style.transform = `${this.#vippForan()}translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) rotate(${grader.toFixed(4)}deg) scale(${s.toFixed(5)})`
+  }
+
+  // Vippen ligger utenfor kartets egen transform og dreier om midten av flata.
+  // Perspektivet er 3D-kameraets, så 3D kan ta over i samme bilde.
+  #vippForan() {
+    if (!(this.vipp > 0)) return ''
+    const x = this.W / 2, y = this.H / 2
+    return `translate(${x}px, ${y}px) perspective(${oyeAvstandPx(this.W, this.H).toFixed(1)}px) `
+      + `rotateX(${(this.vipp * KART_VIPP).toFixed(5)}rad) translate(${-x}px, ${-y}px) `
+  }
+
+  /** Vipper arket til k (0 = flatt, 1 = helt vippet). */
+  vippTil(k, ms = 220) {
+    cancelAnimationFrame(this.vippAnim)
+    const fra = this.vipp
+    if (this.rolig || !(ms > 0) || fra === k) {
+      this.vipp = k
+      this.skriv()
+      return
+    }
+    const t0 = performance.now()
+    const tikk = (na) => {
+      const t = klem((na - t0) / ms, 0, 1)
+      this.vipp = fra + (k - fra) * utMykt(t)
+      this.skriv()
+      if (t < 1) this.vippAnim = requestAnimationFrame(tikk)
+    }
+    this.vippAnim = requestAnimationFrame(tikk)
+  }
+
+  #vippSteg() {
+    const v = this.knip.vipp
+    const a = this.pekere.get(this.knip.a), b = this.pekere.get(this.knip.b)
+    if (!a || !b) return
+    v.k = klem((v.y0 - (a.y + b.y) / 2) / (this.H * VIPP_VEI), 0, 1)
+    // Ved redusert bevegelse står arket stille, og slippet avgjør.
+    if (!this.rolig) this.vipp = v.k
+  }
+
+  #avgjorVipp() {
+    const k = this.knip
+    if (k.avgjort) return
+    const a = this.pekere.get(k.a), b = this.pekere.get(k.b)
+    if (!a || !b) return
+    const hva = tolkToFingre(k.start.pa, k.start.pb, a, b)
+    if (!hva) return
+    k.avgjort = true
+    if (hva !== 'opp' || !this.vippLov()) return
+    // Kartet fulgte fingrene til gesten var kjent igjen; det skal stå der det sto.
+    Object.assign(this, k.start.kamera)
+    k.vipp = { y0: (a.y + b.y) / 2, k: 0 }
+    this.paVipp({ fase: 'start' })
   }
 
   #punkt(e) {
@@ -353,6 +415,7 @@ export class Kamera {
 
   #ned(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
+    if (this.vipp > 0) return
     // Knapper som ligger på flata (piler, merker) eier sine egne trykk.
     if (e.target !== this.flate && !this.lag.contains(e.target)) return
     cancelAnimationFrame(this.anim)
@@ -374,7 +437,8 @@ export class Kamera {
 
   #parKnip() {
     const [[a, pa], [b, pb]] = [...this.pekere]
-    this.knip = { a, b, pa, pb }
+    const { cx, cy, s, r } = this
+    this.knip = { a, b, pa, pb, start: { pa, pb, kamera: { cx, cy, s, r } }, avgjort: false }
     this.etterKnip = false
   }
 
@@ -390,6 +454,8 @@ export class Kamera {
     if (!a1 || !b1 || (a1 === a0 && b1 === b0)) return
     k.pa = a1
     k.pb = b1
+    this.#avgjorVipp()
+    if (k.vipp) return this.#vippSteg()
     const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1
     const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1
     const dv = kortesteVinkel(Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x))
@@ -435,8 +501,14 @@ export class Kamera {
     // Fingeren som blir igjen etter et knip flytter ikke kartet: de to løftes
     // aldri i samme øyeblikk, og den siste ville dratt kartet med seg.
     if (this.knip && (e.pointerId === this.knip.a || e.pointerId === this.knip.b)) {
+      const vipp = this.knip.vipp
       this.knip = null
-      if (this.pekere.size >= 2) this.#parKnip()
+      if (vipp) {
+        const aapne = !avbrutt && vipp.k >= VIPP_NOK
+        this.vippTil(aapne ? 1 : 0)
+        this.paVipp({ fase: aapne ? 'aapne' : 'avbrutt' })
+        this.etterKnip = true
+      } else if (this.pekere.size >= 2) this.#parKnip()
       else this.etterKnip = true
     }
     if (this.pekere.size) return this.#be()

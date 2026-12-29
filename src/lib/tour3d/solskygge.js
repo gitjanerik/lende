@@ -3,7 +3,10 @@
 // `terrengNormaler` gir normalene og en myk søkk/rygg-faktor én gang.
 // `kastSkygge` gir slagskyggen for én solretning, og er rask nok til å kjøres
 // mens fingeren drar i klokka: den går over rutenettet én gang, i solas
-// retning, i stedet for å følge en stråle per rute.
+// retning, i stedet for å følge en stråle per rute. `lagSiktMotSol` svarer på det
+// samme for ett punkt, i det samme terrenget.
+
+import { sampleElevation } from '../demSampling.js'
 
 const GRADER = Math.PI / 180
 const klem = (v, a, b) => (v < a ? a : v > b ? b : v)
@@ -79,61 +82,155 @@ function boksSnitt(z, cols, rows, r) {
   return ut
 }
 
+const INGEN = -1e6
+// Jordas krumning med en åttendedel trukket fra for lysbrytningen.
+const KRUM = 0.87 / (2 * 6371000)
+
 /**
- * Lager en funksjon `(azimut, hoyde, ut) → ut` som skriver 255 = sol og
- * 0 = skygge per rute. Bare terreng inne på arket kaster skygge.
+ * Terrenget sola skal forbi: arket, og det grove rutenettet rundt når det finnes.
+ *
+ * Ruter i `rundt` som ligger på arket eller inntil én rute fra kanten, teller
+ * ikke. Arket har sine egne, finere høyder, og en grov rute tett på gir falsk
+ * skygge langs kanten.
+ *
+ * @param {object} dem    arkets høyder, med nordvesthjørnet i (0, 0)
+ * @param {{data, cols, rows, noData, res, x0, y0}|null} rundt
+ *   x0/y0 = nordvesthjørnet i arkets meter (x mot øst, y mot sør)
  */
-export function lagSkyggekaster(dem) {
+function lagTerreng(dem, rundt) {
   const { cols, rows, transform } = dem
   const dx = Math.abs(transform.pixelWidth)
   const dy = Math.abs(transform.pixelHeight)
-  const z = hoyder(dem)
+  const ark = { z: hoyder(dem), cols, rows, dx, dy, x0: 0, y0: 0 }
+  if (!rundt) return { ark, rundt: null }
+  const { res, x0, y0 } = rundt
+  const z = hoyder(rundt)
+  const bredde = cols * dx
+  const hoyde = rows * dy
+  for (let r = 0; r < rundt.rows; r++) {
+    const y = y0 + (r + 0.5) * res
+    for (let c = 0; c < rundt.cols; c++) {
+      const x = x0 + (c + 0.5) * res
+      const i = r * rundt.cols + c
+      const paaArket = x > -res && x < bredde + res && y > -res && y < hoyde + res
+      z[i] = paaArket ? INGEN : z[i] - ((x - bredde / 2) ** 2 + (y - hoyde / 2) ** 2) * KRUM
+    }
+  }
+  return {
+    ark,
+    rundt: { z, cols: rundt.cols, rows: rundt.rows, dx: res, dy: res, x0: x0 + res / 2, y0: y0 + res / 2 },
+  }
+}
+
+/** Bilineært oppslag i `felt` i arkets meter. `INGEN` utenfor rutenettet. */
+function slaaOpp({ cols, rows, dx, dy, x0, y0 }, felt, x, y) {
+  const cf = (x - x0) / dx
+  const rf = (y - y0) / dy
+  if (!(cf >= 0 && rf >= 0 && cf <= cols - 1 && rf <= rows - 1)) return INGEN
+  const c = Math.min(cols - 2, Math.floor(cf))
+  const r = Math.min(rows - 2, Math.floor(rf))
+  const u = cf - c
+  const v = rf - r
+  const i = r * cols + c
+  return (felt[i] * (1 - u) + felt[i + 1] * u) * (1 - v)
+    + (felt[i + cols] * (1 - u) + felt[i + cols + 1] * u) * v
+}
+
+/**
+ * Skriver skyggetaket i `tak`: hvor høyt skyggen fra terrenget nærmere sola når
+ * i hver rute. `rand(x, y)` gir taket der strålen kommer inn utenfra.
+ * @returns {number} hvor mye taket faller per rute
+ */
+function sveip({ z, cols, rows, dx, dy, x0, y0 }, tak, azimut, hoyde, rand) {
+  const [sx, , sz] = solVektor(azimut, 0)
+  // Ruteenheter per meter i solas retning. Den største aksen styrer gangen.
+  const gx = sx / dx
+  const gz = sz / dy
+  const langsX = Math.abs(gx) >= Math.abs(gz)
+  const stor = langsX ? gx : gz
+  const steg = 1 / Math.abs(stor)
+  const skraa = (langsX ? gz : gx) * steg
+  const fall = Math.tan(hoyde * GRADER) * steg
+
+  const nA = langsX ? cols : rows
+  const nB = langsX ? rows : cols
+  const mot = Math.sign(stor)
+  const heleB = Math.floor(skraa)
+  const delB = skraa - heleB
+  const idx = langsX ? (a, b) => b * cols + a : (a, b) => a * cols + b
+
+  for (let k = 0; k < nA; k++) {
+    const a = mot > 0 ? nA - 1 - k : k
+    const foer = a + mot
+    const utenfor = foer < 0 || foer >= nA
+    for (let b = 0; b < nB; b++) {
+      const b0 = b + heleB
+      let t
+      if (!utenfor && b0 >= 0 && b0 + 1 < nB) {
+        const p = idx(foer, b0)
+        const q = idx(foer, b0 + 1)
+        t = Math.max(tak[p], z[p]) * (1 - delB) + Math.max(tak[q], z[q]) * delB - fall
+      } else if (!utenfor && b0 >= 0 && b0 < nB && delB < 1e-6) {
+        const p = idx(foer, b0)
+        t = Math.max(tak[p], z[p]) - fall
+      } else {
+        t = rand ? rand(x0 + (langsX ? a : b) * dx, y0 + (langsX ? b : a) * dy) : INGEN
+      }
+      tak[idx(a, b)] = t
+    }
+  }
+  return fall
+}
+
+/**
+ * Lager en funksjon `(azimut, hoyde, ut) → ut` som skriver 255 = sol og
+ * 0 = skygge per rute på arket. Med `rundt` når også skyggen fra fjell utenfor
+ * arket inn: det grove rutenettet sveipes først og gir taket langs kanten.
+ */
+export function lagSkyggekaster(dem, { rundt = null } = {}) {
+  const t = lagTerreng(dem, rundt)
+  const { z } = t.ark
   const tak = new Float32Array(z.length)
+  const takRundt = t.rundt && new Float32Array(t.rundt.z.length)
+  const rand = t.rundt && ((x, y) => slaaOpp(t.rundt, takRundt, x, y))
 
   return function kastSkygge(azimut, hoyde, ut = new Uint8Array(z.length)) {
     if (hoyde <= 0) return ut.fill(0)
-    const [sx, , sz] = solVektor(azimut, 0)
-    // Ruteenheter per meter i solas retning. Den største aksen styrer gangen.
-    const gx = sx / dx
-    const gz = sz / dy
-    const langsX = Math.abs(gx) >= Math.abs(gz)
-    const stor = langsX ? gx : gz
-    const steg = 1 / Math.abs(stor)
-    const skraa = (langsX ? gz : gx) * steg
-    const fall = Math.tan(hoyde * GRADER) * steg
+    if (t.rundt) sveip(t.rundt, takRundt, azimut, hoyde, null)
+    const fall = sveip(t.ark, tak, azimut, hoyde, rand)
     // Halvskyggen: sola er en halv grad bred, og rutene er grove.
     const myk = Math.max(2, fall * 0.8)
-
-    const nA = langsX ? cols : rows
-    const nB = langsX ? rows : cols
-    const mot = Math.sign(stor)
-    const heleB = Math.floor(skraa)
-    const delB = skraa - heleB
-    const idx = langsX ? (a, b) => b * cols + a : (a, b) => a * cols + b
-
-    for (let k = 0; k < nA; k++) {
-      const a = mot > 0 ? nA - 1 - k : k
-      const foer = a + mot
-      const utenfor = foer < 0 || foer >= nA
-      for (let b = 0; b < nB; b++) {
-        const i = idx(a, b)
-        let t = -Infinity
-        if (!utenfor) {
-          const b0 = b + heleB
-          if (b0 >= 0 && b0 + 1 < nB) {
-            const p = idx(foer, b0)
-            const q = idx(foer, b0 + 1)
-            t = Math.max(tak[p], z[p]) * (1 - delB) + Math.max(tak[q], z[q]) * delB - fall
-          } else if (b0 >= 0 && b0 < nB && delB < 1e-6) {
-            const p = idx(foer, b0)
-            t = Math.max(tak[p], z[p]) - fall
-          }
-        }
-        tak[i] = t === -Infinity ? -1e6 : t
-        ut[i] = Math.round(klem(1 - (tak[i] - z[i]) / myk, 0, 1) * 255)
-      }
+    for (let i = 0; i < ut.length; i++) {
+      ut[i] = Math.round(klem(1 - (tak[i] - z[i]) / myk, 0, 1) * 255)
     }
     return ut
+  }
+}
+
+/**
+ * Samme spørsmål som skyggekasteren, for ETT punkt: `(azimut, hoyde) → boolean`,
+ * sann når ingenting i terrenget står mellom punktet og den høyden på himmelen.
+ * Null når punktet mangler høydedata.
+ */
+export function lagSiktMotSol(dem, x, y, { rundt = null } = {}) {
+  const fra = sampleElevation(dem, x, y)
+  if (!Number.isFinite(fra)) return null
+  const t = lagTerreng(dem, rundt)
+  const flater = [t.ark, t.rundt].filter(Boolean)
+  for (const f of flater) f.topp = f.z.reduce((a, b) => (b > a ? b : a), INGEN)
+
+  return function harSikt(azimut, hoyde) {
+    if (hoyde <= 0) return false
+    const [sx, , sz] = solVektor(azimut, 0)
+    const stigning = Math.tan(hoyde * GRADER)
+    for (const f of flater) {
+      const steg = Math.min(f.dx, f.dy) * 0.75
+      const slutt = Math.min((f.topp - fra) / stigning, (f.cols * f.dx + f.rows * f.dy))
+      for (let d = steg; d <= slutt; d += steg) {
+        if (slaaOpp(f, f.z, x + sx * d, y + sz * d) > fra + d * stigning) return false
+      }
+    }
+    return true
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  SNARVEIER, STANDARD_REKKEFOLGE, normaliserRekkefolge, snarveierIRekkefolge,
+  SNARVEIER, STANDARD_REKKEFOLGE, MAKS_I_RAD, normaliserRekkefolge, snarveierIRekkefolge,
   flyttSnarvei, antallKolonner, antallRader, passSkala,
   gitterIndeks, gitterForskyvning, flettSynligRekkefolge, SNARVEI_MIN_H,
   SNARVEI_NIVAER, draSpenn,
@@ -25,8 +25,9 @@ describe('katalogen', () => {
     // tilbake som snarvei i v7.6.0, og chatten i v7.8.17 — den siste bak «Valg»,
     // fordi et spørsmål til Lende er noe man skriver når man har stoppet.
     expect(STANDARD_REKKEFOLGE).toEqual(
-      ['posisjon', 'stifinner', 'runde', 'maaling', 'tre-d', 'annotering',
-       'sporing', 'stier', 'natt', 'hjelp', 'innstillinger', 'chat'])
+      ['posisjon', 'stifinner', 'tre-d', 'maaling', 'stier', 'runde', 'annotering',
+       'sporing', 'natt', 'hjelp', 'innstillinger', 'chat'])
+    expect(STANDARD_REKKEFOLGE.slice(0, MAKS_I_RAD)).toHaveLength(5)
     expect(STANDARD_REKKEFOLGE.at(-1)).toBe('chat')
     expect(STANDARD_REKKEFOLGE).not.toContain('sok')
   })
@@ -106,7 +107,7 @@ describe('normaliserRekkefolge', () => {
     // hele resten av katalogen dyttet inn foran seg.
     const lagret = STANDARD_REKKEFOLGE.filter(id => id !== 'natt')
     const ut = normaliserRekkefolge(lagret)
-    expect(ut.indexOf('natt')).toBe(ut.indexOf('stier') + 1)
+    expect(ut.indexOf('natt')).toBe(ut.indexOf('sporing') + 1)
     expect(ut.indexOf('natt')).toBe(ut.indexOf('hjelp') - 1)
     expect(ut).toEqual(STANDARD_REKKEFOLGE)
   })
@@ -283,11 +284,11 @@ describe('flettSynligRekkefolge', () => {
     expect(ny.filter(id => !skjulte.includes(id))).toEqual(snudd)
   })
   it('lar en skjult id følge den synlige den lå etter', () => {
-    // Standarden er ... tre-d, annotering, sporing, info ... — flytter vi
-    // «tre-d» bakerst, skal Annotering og Sporing bli med dit.
-    const utenTreD = synlig.filter(id => id !== 'tre-d')
-    const ny = flettSynligRekkefolge(full, [...utenTreD, 'tre-d'])
-    expect(ny.slice(-3)).toEqual(['tre-d', 'annotering', 'sporing'])
+    // Standarden er ... runde, annotering, sporing, natt ... — flytter vi
+    // «runde» bakerst, skal Annotering og Sporing bli med dit.
+    const utenRunde = synlig.filter(id => id !== 'runde')
+    const ny = flettSynligRekkefolge(full, [...utenRunde, 'runde'])
+    expect(ny.slice(-3)).toEqual(['runde', 'annotering', 'sporing'])
   })
   it('holder en skjult id først når den lå først', () => {
     const ny = flettSynligRekkefolge(['sporing', ...synlig], synlig)

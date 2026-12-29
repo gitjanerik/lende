@@ -3,6 +3,7 @@
 // terrengets MeshBasicMaterial og mykner horisonten; kuppelen selv ignorerer
 // den (ShaderMaterial uten fog-chunk).
 
+import { vertikalFov } from '../vippBro.js'
 import {
   SphereGeometry, ShaderMaterial, Mesh, BackSide, Color, Fog, Vector3,
   Group, PlaneGeometry, DoubleSide,
@@ -207,13 +208,6 @@ const RING_PULS_S = 2.6
  */
 const MIN_SKIVE_PX = 5
 
-/**
- * Kameraets vertikale synsfelt, i grader. MÅ følge PerspectiveCamera i
- * sceneCore: verdien oversetter piksler til verdensenheter, og en uenighet her
- * gir ringer i feil størrelse uten at noe kaster.
- */
-const FOV_GRADER = 55
-
 export function buildHimmelSkive({
   radius = 25000, avstand = null, grader = MANE_GRADER,
   farge = '#ffffff', jordskinn = JORDSKINN, ring = false,
@@ -353,11 +347,12 @@ export function buildHimmelSkive({
   // planet opp og `uSkive` krymper tilsvarende, så legemet beholder sin ekte
   // vinkelstørrelse inni en ring som er like stor for alle fire.
   let skjermHoydePx = 900
+  let fov = 55
   let skiveGrader = grader
 
   function oppdaterSkala() {
     // Verdensenheter per CSS-piksel ved skivas avstand.
-    const perPx = (2 * r * Math.tan((FOV_GRADER * Math.PI / 180) / 2)) / skjermHoydePx
+    const perPx = (2 * r * Math.tan((fov * Math.PI / 180) / 2)) / skjermHoydePx
     const skiveBredde = Math.max(
       2 * r * Math.tan((skiveGrader * Math.PI / 180) / 2),
       MIN_SKIVE_PX * perPx,
@@ -411,9 +406,10 @@ export function buildHimmelSkive({
      * ved hver resize — ellers er den 46 px på den skjermen appen startet på og
      * noe annet etterpå. sceneCore mater den fra setResolution.
      */
-    settSkjermHoyde(px) {
+    settSkjermHoyde(px, synsfelt = 55) {
       if (!Number.isFinite(px) || px < 1) return
       skjermHoydePx = px
+      fov = synsfelt
       oppdaterSkala()
     },
     /** Skivas vinkelstørrelse i grader — månen vokser når globen åpnes. */
@@ -916,9 +912,9 @@ export function buildNightSky({
       // Trykk-ringene er faste i CSS-PIKSLER, så de må regnes om ved hver
       // resize — ellers er de 46 px på skjermen appen startet på og noe annet
       // etterpå. Rotasjon av telefonen er den vanlige måten å oppdage det.
-      mane.settSkjermHoyde(h)
-      for (const skive of planetSkiver.values()) skive.settSkjermHoyde(h)
-      valgRipple.settSkjermHoyde(h)
+      mane.settSkjermHoyde(h, vertikalFov(w, h))
+      for (const skive of planetSkiver.values()) skive.settSkjermHoyde(h, vertikalFov(w, h))
+      valgRipple.settSkjermHoyde(h, vertikalFov(w, h))
     },
 
     /**

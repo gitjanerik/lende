@@ -8,8 +8,17 @@ const props = defineProps({
   lon: { type: Number, required: true },
   uiTextScale: { type: Number, default: 1 },
   valg: { type: Object, required: true },
+  // Fjellene utenfor kartet: 'henter' | 'med' | 'delvis' | 'uten'
+  fjell: { type: String, default: 'uten' },
 })
 const emit = defineEmits(['tid', 'lukk', 'update:valg'])
+
+const FJELL = {
+  henter: 'Henter fjellene rundt kartet …',
+  med: 'Fjellene rundt kartet er regnet med.',
+  delvis: 'Fjellene rundt er regnet med, men noen mangler høydedata.',
+  uten: 'Fjell utenfor kartet er ikke regnet med.',
+}
 
 const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches
 const aar = new Date().getFullYear()
@@ -119,7 +128,7 @@ onUnmounted(() => { cancelAnimationFrame(bilde); cancelAnimationFrame(bedt) })
         <input v-model="dag" type="radio" name="soldag" :value="d.id"><span :style="{ zoom: uiTextScale }">{{ d.navn }}</span>
       </label>
     </div>
-    <p v-if="!morkt" class="forbehold" :style="{ zoom: uiTextScale }">Fjell utenfor kartet er ikke regnet med.</p>
+    <p v-if="!morkt" class="forbehold" role="status" :data-fjell="fjell" :style="{ zoom: uiTextScale }">{{ FJELL[fjell] }}</p>
   </section>
 </template>
 

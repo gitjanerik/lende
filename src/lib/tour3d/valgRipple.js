@@ -48,9 +48,6 @@ const RIPPLE_STREK_PX = 2.6
 /** Samme røde som himmelkompassets markør — nattsyn, ikke smak. */
 const RIPPLE_FARGE = '#ff4d3d'
 
-/** MÅ følge PerspectiveCamera i sceneCore, som resten av piksel-regnestykkene. */
-const FOV_GRADER = 55
-
 /**
  * Skal et valg kvitteres med en ripple?
  *
@@ -146,6 +143,7 @@ export function buildValgRipple({ radius = 25000, avstand = null } = {}) {
   group.add(mesh)
 
   let skjermHoydePx = 900
+  let fov = 55
   let startTid = null
   // Bølgeradiene er i piksler, planet i verdensenheter — omregningen avhenger av
   // skjermhøyden, som endrer seg når telefonen snus.
@@ -153,7 +151,7 @@ export function buildValgRipple({ radius = 25000, avstand = null } = {}) {
   let ytreAndel = 1
 
   function oppdaterSkala() {
-    const perPx = (2 * r * Math.tan((FOV_GRADER * Math.PI / 180) / 2)) / skjermHoydePx
+    const perPx = (2 * r * Math.tan((fov * Math.PI / 180) / 2)) / skjermHoydePx
     // 1,12 gir strekken plass innenfor planet: lå ytterste bølge helt i kanten,
     // ville `if (rq > 1.0) discard` klippet halve den.
     const planBredde = RIPPLE_SLUTT_PX * perPx * 1.12
@@ -206,9 +204,10 @@ export function buildValgRipple({ radius = 25000, avstand = null } = {}) {
     },
 
     /** Skjermhøyden i CSS-piksler, matet av setResolution som trykk-ringen. */
-    settSkjermHoyde(px) {
+    settSkjermHoyde(px, synsfelt = 55) {
       if (!Number.isFinite(px) || px < 1) return
       skjermHoydePx = px
+      fov = synsfelt
       oppdaterSkala()
     },
 

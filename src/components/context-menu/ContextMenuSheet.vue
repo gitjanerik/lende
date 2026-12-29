@@ -27,6 +27,8 @@ const props = defineProps({
   placeWikiCard: { type: Object, default: null },
   // Værvarsel (MET Norway) for long-press-punktet: { status, varsel, naa }.
   vaerQuery: { type: Object, default: null },
+  // Når sola når punktet i dag — se useSolHer.
+  solHer: { type: Object, default: null },
   expandedRedCat: { type: String, default: null },
   mapDataLabel: { type: String, default: '' },
   // Kart-fakta i headeren, rett under koordinatene: «1:10 000» og
@@ -95,6 +97,12 @@ const FLIS = 'flex flex-col items-center gap-1.5 px-2 py-2.5 rounded-lg border t
 const FLIS_HVILE = 'bg-ink/5 border-ink/10 text-ink-2'
 const FLIS_IKON = 'w-7 h-7 flex items-center justify-center shrink-0 [&>svg]:w-5 [&>svg]:h-5'
 const FLIS_TEKST = 'text-[11px] text-center leading-snug'
+
+const SOL_FJELL = {
+  med: 'Regnet med fjellene rundt. Skog og hus er ikke med.',
+  delvis: 'Regnet med fjellene rundt, men noen mangler høydedata. Skog og hus er ikke med.',
+  uten: 'Fjell utenfor kartet er ikke med. Skog og hus er heller ikke med.',
+}
 
 // Himmelretningen vinden kommer FRA. Gjenbruker bearingToCompass (16 norske
 // retninger) — samme tabell som «Fra deg»-raden, så nord-nordøst heter det samme
@@ -568,6 +576,14 @@ function formatDistance(m) {
           <span class="text-ink font-medium tabular-nums">
             {{ Math.round(contextMenuInfo.elevationM) }} moh
           </span>
+        </div>
+        <div v-if="solHer" data-sol-her class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Sol i dag</span>
+          <span v-if="solHer.status === 'loading'" class="text-ink-4">regner ut …</span>
+          <template v-else>
+            <span class="text-ink font-medium tabular-nums">{{ solHer.tekst }}</span>
+            <span class="text-[10px] text-ink-3 leading-snug">{{ SOL_FJELL[solHer.fjell] }}</span>
+          </template>
         </div>
         <div v-if="contextMenuInfo.place"
              class="flex flex-col text-[12px]">

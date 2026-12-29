@@ -4,6 +4,8 @@
 // materialer, teksturer) + forceContextLoss (iOS har hardt tak på antall
 // WebGL-contexts).
 
+import { vertikalFov } from '../vippBro.js'
+
 export function createEngineLoop({
   renderer, camera, container, onFrame,
   onResize = null, onContextLost = null, onContextRestored = null, onVisible = null,
@@ -71,8 +73,7 @@ export function createEngineLoop({
     if (!w || !h) return
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    // Høyere FOV i portrett så ruta foran forblir synlig.
-    camera.fov = h > w ? 65 : 55
+    camera.fov = vertikalFov(w, h)
     camera.updateProjectionMatrix()
     onResize?.(w, h)
   }

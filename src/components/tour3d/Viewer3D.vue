@@ -32,6 +32,7 @@ import Tour3dPinPanel from './Tour3dPinPanel.vue'
 import Tour3dInfoPanel from './Tour3dInfoPanel.vue'
 import Tour3dHud from './Tour3dHud.vue'
 import Tour3dSollys from './Tour3dSollys.vue'
+import { hentFjellRundt } from '../../lib/fjellRundt.js'
 import Tour3dVaerRad from './Tour3dVaerRad.vue'
 import Tour3dNordlysPanel from './Tour3dNordlysPanel.vue'
 import Tour3dHimmelSok from './Tour3dHimmelSok.vue'
@@ -87,8 +88,11 @@ const props = defineProps({
   userPos: { type: Object, default: null },
   // Innsjø-volumet: { navn, omriss, kurver } i SVG-meter. Null = vanlig 3D.
   innsjo: { type: Object, default: null },
+  // 2D-utsnittet når 3D åpnes ved å vippe kartet: { x, y, pxPerM, r }. Viseren er
+  // da gjennomsiktig til terrenget står, så det vippede kartet synes under.
+  startBlikk: { type: Object, default: null },
 })
-const emit = defineEmits(['close'])
+const emit = defineEmits(['close', 'klar', 'til-kartet'])
 
 const { uiTextScale } = useUiTextScale()
 
@@ -146,6 +150,8 @@ const himmelTvang = (() => {
 const TIME_SCALES = [64, 128, 256]
 const HUD_FELTER = ['tur', 'eta', 'hoyde', 'stigning']
 
+const tilKartet = ref(false)
+const byggerOmNaa = ref(false)
 const phase = ref('loading')      // loading | ready | no-dem | no-webgl | error
 // Kortet for en severdighet: den man TRYKKET på vinner over den turen stopper
 // ved, så et valg aldri blir overskrevet av koreografien.
@@ -284,6 +290,7 @@ const STJERNEKIKKER_TEKST = finPeker
 // rader som ikke kolliderer i dag: POI-panelet kan bli 60 vh høyt og vokser rett
 // inn i søylas bånd så snart noen slår på flere nålegrupper.
 const NAV_SOYLE_PX = 96   // rosa er 4,75 rem = 76 px, resten er panelets polstring og marg
+const gjennomsiktig = computed(() => !!props.startBlikk && phase.value === 'loading' && !byggerOmNaa.value)
 const overleggStil = computed(() => ({
   height: '100dvh',
   paddingRight: finPeker && phase.value === 'ready' ? `${NAV_SOYLE_PX}px` : '0px',
@@ -470,7 +477,7 @@ const INFO_KNAPPER = computed(() => [
   { navn: 'Kurver', tekst: 'viser høydekurvene. De tones ut der de står for tett.' },
   ...(!harModell.value ? [] : [
     { navn: 'Skog', tekst: 'viser trær og hus som former på kartet. Skru av hvis de dekker noe.' },
-    { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene på kartet kaster skygge på hverandre, men fjell utenfor kartet er ikke med.' },
+    { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene kaster skygge på hverandre, også de rundt kartet når de er hentet. Panelet sier om de er med.' },
   ]),
   walking.value
     ? { navn: 'Til ruta', tekst: 'fester kameraet tilbake til turen etter en avstikker.' }
@@ -554,6 +561,7 @@ async function byggOm(grunn) {
   try { engine?.dispose() } catch { /* alt frigjort */ }
   engine = null
   sollysApen.value = false
+  byggerOmNaa.value = true
   phase.value = 'loading'
   try {
     await byggMotor()
@@ -634,6 +642,7 @@ async function byggMotor() {
         tvingHimmel: himmelTvang,
         // Bare når man åpner 3D i dagslys, ikke når motoren bygges om underveis.
         reis: !nightOn.value && !byggerOm,
+        startBlikk: byggerOm ? null : toRaw(props.startBlikk),
       },
     })
 
@@ -686,6 +695,8 @@ async function byggMotor() {
     engine.on('globe-trekk', ({ trekk }) => { globeTrekk.value = trekk ?? [] })
     engine.on('blikk', (b) => { blikk.value = b })
     engine.on('dykk', paDykk)
+    engine.on('kart-start', () => { tilKartet.value = true })
+    engine.on('kart-klart', (b) => { emit('til-kartet', b); requestClose() })
     // Severdighet turen stopper ved av seg selv.
     engine.on('feature-enter', ({ feature }) => { stopFeature.value = feature })
     engine.on('feature-exit', () => { stopFeature.value = null })
@@ -745,6 +756,7 @@ async function byggMotor() {
     if (stjernemodus.value) startNordlys()
 
     phase.value = 'ready'
+    emit('klar')
     harModell.value = engine.levende
     if (!modellOn.value) engine.setModellVisible(false)
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er
@@ -756,7 +768,7 @@ async function byggMotor() {
     // da skal stjernemodus gjelde her også, ikke bare når man trykker seg inn i
     // den. Etter phase='ready' med vilje: løftet skal skje i et bilde brukeren
     // ser, ikke bak lasteskjermen.
-    if (stjernemodus.value) aapneStjernemodus()
+    if (stjernemodus.value) aapneStjernemodus({ loft: !props.startBlikk })
 
     // Nettbaserte kilder popper inn asynkront — feil svelges stille, som før.
     // Kartet skal aldri stå og vente på Riksantikvaren.
@@ -870,6 +882,16 @@ const arkSenter = (() => {
     return Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? p : null
   } catch { return null }
 })()
+const fjellRundt = ref('uten')
+async function aapneSollys() {
+  sollysApen.value = true
+  const motor = engine
+  fjellRundt.value = 'henter'
+  const rundt = await hentFjellRundt(toRaw(props.meta))
+  if (avmontert || motor !== engine) return
+  motor.settFjellRundt(rundt)
+  fjellRundt.value = !rundt ? 'uten' : rundt.hull ? 'delvis' : 'med'
+}
 function lukkSollys() {
   sollysApen.value = false
   sollysValg.value = { dag: 'idag', klokke: null }
@@ -897,6 +919,8 @@ function lukkSollys() {
 // Faller utregningen igjennom (ark uten brukbar posisjon), er kart-temaet
 // fortsatt et bedre gjett enn en fast verdi.
 const nightOn = ref((() => {
+  // Vipper man kartet opp, skal kartet fortsette i 3D, ikke bytte til stjernene.
+  if (props.startBlikk) return props.isDark
   const m = props.meta
   if (m?.widthM && m?.heightM) {
     try {
@@ -1399,8 +1423,10 @@ function branchLabel(opt, i) {
 <template>
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
-         class="fixed inset-0 z-[220] bg-[#101623] flex flex-col" :style="overleggStil">
-      <div ref="canvasHost" class="absolute inset-0"></div>
+         class="fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
+         :style="overleggStil">
+      <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
+           :class="gjennomsiktig ? 'opacity-0' : ''"></div>
 
       <!-- GLOBENS STEDSNAVN. Absolutt plassert over lerretet, uten peker-treff:
            fingeren skal snurre kula, ikke treffe en label. Navnene står med det
@@ -1944,8 +1970,14 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'loading'" role="status" aria-live="polite"
            class="absolute inset-0 z-20 pointer-events-none flex flex-col items-center
                   justify-center gap-3 text-white/80">
+        <div v-if="gjennomsiktig" class="flex items-center gap-2 rounded-full bg-black/72 pl-3 pr-4 py-2 text-[0.8125rem] text-white">
+          <span class="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
+          Reiser kartet …
+        </div>
+        <template v-else>
         <div class="w-10 h-10 rounded-full border-2 border-white/25 border-t-white animate-spin"></div>
         <div class="text-[0.8125rem]">{{ buildMsg || 'Bygger 3D-terreng …' }}</div>
+        </template>
       </div>
       <div v-else-if="errorText" role="alert"
            class="absolute inset-0 z-20 pointer-events-none flex items-center justify-center p-6">
@@ -2044,7 +2076,7 @@ function branchLabel(opt, i) {
           </div>
         </div>
 
-        <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" :ui-text-scale="uiTextScale" :lat="arkSenter.lat" :lon="arkSenter.lon"
+        <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" :ui-text-scale="uiTextScale" :lat="arkSenter.lat" :lon="arkSenter.lon" :fjell="fjellRundt"
                       @tid="(d) => engine?.settSoltid(d)" @lukk="lukkSollys"/>
 
         <div v-else class="flex flex-wrap items-center gap-2" :style="{ zoom: uiTextScale }">
@@ -2057,7 +2089,7 @@ function branchLabel(opt, i) {
             </svg>
             Oversikt
           </button>
-          <button v-if="arkSenter && harModell" type="button" data-sollys-knapp @click="sollysApen = true"
+          <button v-if="arkSenter && harModell" type="button" data-sollys-knapp @click="aapneSollys"
                   class="shrink-0 h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
                          text-xs font-medium flex items-center gap-1.5 active:scale-95">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
