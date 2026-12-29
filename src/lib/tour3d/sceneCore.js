@@ -32,6 +32,7 @@ import { buildNordlysGardiner } from './nordlysGardiner.js'
 import { lagSkyskygge } from './skyskygge.js'
 import { NEDBOR_TAK } from './vaerHimmel.js'
 import { createEngineLoop } from './engineLoop.js'
+import { lagSkarphetsvakt } from './skarphetsvakt.js'
 import { buildHimmelGlobe } from './himmelGlobe.js'
 import { HIMMELLEGEMER, harGlobe } from './himmellegemer.js'
 import { svgToWgs84 } from '../utm.js'
@@ -517,6 +518,10 @@ export async function createSceneCore(container, {
     scene.background.copy(grunnfarge)
   }
 
+  const skarphet = lagSkarphetsvakt({
+    start: dpr,
+    sett: (forhold) => renderer.setPixelRatio(forhold),
+  })
   const loop = createEngineLoop({
     renderer, camera, container,
     onResize(w, h) {
@@ -525,7 +530,10 @@ export async function createSceneCore(container, {
       nightSky.setResolution(w, h)
       hooks.onResize?.(w, h)
     },
-    onFrame: (dt, timeS) => hooks.onFrame?.(dt, timeS),
+    onFrame(dt, timeS, ms) {
+      if (ms) skarphet.bilde(ms)
+      hooks.onFrame?.(dt, timeS)
+    },
     onContextLost: () => hooks.onContextLost?.(),
     // Loopen kom ikke i gang igjen etter retur fra bakgrunn, selv etter én
     // omstart. Kalleren må bygge motoren om — det er det brukeren ellers gjør
@@ -764,6 +772,7 @@ export async function createSceneCore(container, {
     // se oppdaterSkySynlighet).
     async setNightMode(on) {
       nightOn = !!on
+      skarphet.settModus(nightOn ? 'natt' : 'dag')
       if (nightOn && !nightTexture) {
         try {
           const spec = getTextureSpec({ dark: true })
