@@ -476,7 +476,7 @@ const INFO_KNAPPER = computed(() => [
     : { navn: 'Kryss', tekst: 'stopper turen i hvert stikryss så du kan velge vei.' },
   { navn: 'Kurver', tekst: 'viser høydekurvene. De tones ut der de står for tett.' },
   ...(!harModell.value ? [] : [
-    { navn: 'Skog', tekst: 'viser trær og hus som former på kartet. Skru av hvis de dekker noe.' },
+    { navn: 'Skog', tekst: 'viser hus som former på kartet. Trærne kommer fram når du zoomer tett inn eller trykker på en nål.' },
     { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene kaster skygge på hverandre, også de rundt kartet når de er hentet. Panelet sier om de er med.' },
   ]),
   walking.value
@@ -869,7 +869,7 @@ const harModell = ref(false)
 function toggleModell() {
   modellOn.value = !modellOn.value
   engine?.setModellVisible(modellOn.value)
-  showToast(modellOn.value ? 'Skog og hus vises' : 'Skog og hus er skjult', 1400)
+  showToast(modellOn.value ? 'Hus vises, og trær når du er tett på' : 'Skog og hus er skjult', 1800)
 }
 
 const sollysApen = ref(false)
@@ -1716,7 +1716,7 @@ function branchLabel(opt, i) {
           </button>
           <button v-if="phase === 'ready' && harModell"
                   @click="toggleModell"
-                  aria-label="Skog — vis trær og hus som former" :aria-pressed="modellOn"
+                  aria-label="Skog — vis hus, og trær når du er tett på" :data-traer="blikk?.traer ?? 0" :aria-pressed="modellOn"
                   class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
                          text-xs font-medium flex items-center justify-center gap-1
                          active:scale-95 transition-colors"

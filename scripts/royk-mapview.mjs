@@ -5093,7 +5093,7 @@ const SJEKKER = [
     },
   },
   {
-    navn: '3D: sollyset flytter seg med klokka, og skogen kan skrus av',
+    navn: '3D: sollyset flytter seg med klokka, og trærne kommer først tett på',
     domene: 'Tour3dSollys + terrengLys + kartmodell',
     krever: 'ektekart',
     maksMs: 120_000,
@@ -5111,6 +5111,31 @@ const SJEKKER = [
       await skog.click()
       if (await skog.getAttribute('aria-pressed') !== 'false') throw new Error('skogen lot seg ikke skru av')
       await skog.click()
+      const traer = async (vil) => page.waitForFunction(
+        (v) => document.querySelector('[data-traer]')?.dataset.traer === v, vil, { timeout: 15_000 },
+      ).catch(async () => { throw new Error(`trærne er ${await skog.getAttribute('data-traer')} %, ventet ${vil}`) })
+      await traer('0')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-0.png` })
+      await page.mouse.move(195, 420)
+      for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(40) }
+      await traer('100')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-100.png` })
+      await klar.click()
+      await traer('0')
+      await page.waitForTimeout(1500)
+      const valgt = async () => page.waitForFunction(
+        () => Number(document.querySelector('[data-traer]')?.dataset.traer) > 0, null, { timeout: 1200 },
+      ).then(() => true, () => false)
+      let traff = false
+      for (const [x, y] of [[166, 640], [210, 432], [157, 414], [100, 400], [236, 672], [172, 565], [30, 660], [152, 704], [120, 520], [200, 600]]) {
+        await page.mouse.click(x, y)
+        if ((traff = await valgt())) break
+      }
+      if (!traff) throw new Error('ingen nål lot seg velge, eller trærne kom ikke med den')
+      await traer('100')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
+      await klar.click()
+      await traer('0')
       await page.locator('[data-sollys-knapp]').click()
       await page.locator('[data-sollys] label', { hasText: '21. juni' }).click()
       const skyv = page.locator('[data-sollys] input[type="range"]')
@@ -5215,20 +5240,25 @@ const SJEKKER = [
         const kort = await blikk()
         if (kort.vipp !== 0 || await p.locator('canvas').count()) throw new Error('et kort drag skal legge kartet flatt igjen')
 
-        await dra(520, 340)
-        await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
-        await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
-        await p.waitForTimeout(6000)
-        await dra(300, 480, { msPerSteg: 15 })
-        await p.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 15_000 })
-          .catch(() => { throw new Error('sveipet ned lukket ikke 3D') })
-        await p.waitForTimeout(500)
-        const slutt = await blikk()
-        const flyttPx = Math.hypot(slutt.x - start.x, slutt.y - start.y) * start.m
-        if (flyttPx > 8 || Math.abs(slutt.m / start.m - 1) > 0.03 || Math.abs(slutt.r - start.r) > 0.03 || slutt.vipp !== 0) {
-          throw new Error(`kartet kom ikke tilbake til samme sted: ${JSON.stringify({ start, slutt })}`)
+        // Sveipet skal gi samme sted både midt i reisningen og når kartet står.
+        const flytt = []
+        for (const ventMs of [900, 6000]) {
+          await dra(520, 340)
+          await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
+          await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
+          await p.waitForTimeout(ventMs)
+          await dra(300, 480, { msPerSteg: 15 })
+          await p.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 15_000 })
+            .catch(() => { throw new Error(`sveipet ned lukket ikke 3D (${ventMs} ms etter åpning)`) })
+          await p.waitForTimeout(700)
+          const slutt = await blikk()
+          const flyttPx = Math.hypot(slutt.x - start.x, slutt.y - start.y) * start.m
+          if (flyttPx > 8 || Math.abs(slutt.m / start.m - 1) > 0.03 || Math.abs(slutt.r - start.r) > 0.03 || slutt.vipp !== 0) {
+            throw new Error(`kartet kom ikke tilbake til samme sted: ${JSON.stringify({ ventMs, start, slutt })}`)
+          }
+          flytt.push(flyttPx)
         }
-        return `kort drag ga flatt kart, langt drag 3D, sveip ned samme sted (${flyttPx.toFixed(1)} px fra)`
+        return `kort drag ga flatt kart, langt drag 3D, sveip ned samme sted (${flytt.map((v) => v.toFixed(1)).join(' og ')} px fra)`
       } finally {
         await ctx.close()
       }

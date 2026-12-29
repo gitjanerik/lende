@@ -31,6 +31,7 @@ import { horisontTilWorld } from './astronomi.js'
 import { naermesteTreff } from './himmelObjekter.js'
 import { skalRippe } from './valgRipple.js'
 import { createSceneCore, TourSceneError } from './sceneCore.js'
+import { treAndel } from './kartmodell.js'
 import { createFreeRig } from './freeRig.js'
 import { createFollowRig, terrainFloorY } from './cameraRigs.js'
 import { buildPathNetwork } from './pathNetwork.js'
@@ -143,7 +144,7 @@ export async function create3dScene(container, {
 
   let reis = null
   let leggNed = null
-  let vekst = null
+  let vekst = 0
   const settReis = (k) => {
     core.settReis(k)
     const y = Math.max(0.002, k)
@@ -735,6 +736,7 @@ export async function create3dScene(container, {
       // vise hvor man ER og ikke bare hvor man sist dro den. Samme takt som
       // resten av blikket — 8 avlesninger i sekundet henger med i et drag.
       avstand: freeRig.avstand,
+      traer: Math.round(vekst * 100),
     }
   }
 
@@ -1073,11 +1075,15 @@ export async function create3dScene(container, {
         settReis(leggNed.fra * (1 - k) ** 2)
         if (k === 1 && !leggNed.meldt) { leggNed.meldt = true; emit('kart-klart', leggNed.blikk) }
       }
-      if (vekst) {
-        vekst.t += dt
-        const k = Math.min(1, vekst.t / 0.7)
-        core.settVekst(1 - (1 - k) ** 3)
-        if (k === 1) vekst = null
+      const vekstMaal = treAndel({
+        avstandM: freeRig.avstand,
+        valgtNaal: highlight.group.visible,
+        fri: camMode === 'free' && !dykkTilstand,
+      })
+      if (vekst !== vekstMaal) {
+        const steg = reduserBevegelse() ? 1 : dt / 0.5
+        vekst += Math.min(steg, Math.max(-steg, vekstMaal - vekst))
+        core.settVekst(vekst)
       }
       if (reattachPending) attachCamera({ inherit: true, animate: false })
 
@@ -1248,12 +1254,11 @@ export async function create3dScene(container, {
   // hakket midt i kamerabevegelsen.
   function settOppModell() {
     setTimeout(() => {
-      if (!reduserBevegelse()) core.settVekst(0)
       core.byggModell({ hus })
-        .then(() => { if (!reduserBevegelse()) vekst = { t: 0 } })
         .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
     }, 60)
   }
+  core.settVekst(0)
   if (!reis) settOppModell()
   emit('ready', { pathCount: pathFeatures?.length ?? 0, fixed: !!tour })
 

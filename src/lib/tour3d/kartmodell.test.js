@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { delISkogruter, synligTilM } from './kartmodell.js'
+import { delISkogruter, synligTilM, treAndel } from './kartmodell.js'
 
 describe('skogrutene', () => {
   const tre = (x, y) => [x, y, 1, 0]
@@ -12,5 +12,17 @@ describe('skogrutene', () => {
   it('høyere trær og smalere synsfelt synes lenger unna', () => {
     expect(synligTilM(40, 1.57)).toBeGreaterThan(synligTilM(20, 1.57))
     expect(synligTilM(20, 1.92)).toBeGreaterThan(synligTilM(20, 1.57))
+  })
+})
+
+describe('treAndel', () => {
+  it('viser ingen trær på oversikten og alle tett på', () => {
+    expect(treAndel({ avstandM: 3000 })).toBe(0)
+    expect(treAndel({ avstandM: 300 })).toBe(1)
+    expect(treAndel({ avstandM: 675 })).toBeCloseTo(0.5)
+  })
+  it('en valgt nål viser trærne uansett, men en tur som følges gjør det ikke', () => {
+    expect(treAndel({ avstandM: 3000, valgtNaal: true, fri: false })).toBe(1)
+    expect(treAndel({ avstandM: 100, fri: false })).toBe(0)
   })
 })

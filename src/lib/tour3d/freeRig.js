@@ -443,7 +443,11 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     berorte.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (berorte.size !== 2) { sveip = null; return }
     const [[a, pa], [b, pb]] = [...berorte]
-    sveip = { a, b, pa, pb, t: e.timeStamp, pose: { pos: camera.position.clone(), target: controls.target.clone() } }
+    // Under en flytur er blikkpunktet ikke flyttet ennå; da gjelder posen den ender i.
+    const pose = transition
+      ? { pos: transition.toPos.clone(), target: transition.toTarget.clone() }
+      : { pos: camera.position.clone(), target: controls.target.clone() }
+    sveip = { a, b, pa, pb, t: e.timeStamp, pose }
   })
   on(domElement, 'pointermove', (e) => {
     if (berorte.has(e.pointerId)) berorte.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -454,7 +458,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       sveip = null
       const a = berorte.get(s.a), b = berorte.get(s.b)
       const vei = Math.min(a.y - s.pa.y, b.y - s.pb.y)
-      if (controls.enabled && !transition && !sekvens && !underVann
+      if (controls.enabled && !sekvens && !underVann
         && e.timeStamp - s.t < SVEIP_MS && vei > SVEIP_PX
         && tolkToFingre(s.pa, s.pb, a, b) === 'ned') paaNedsveip?.(s.pose)
     }

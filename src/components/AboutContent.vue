@@ -514,6 +514,8 @@ function tilPersonvern() {
             eller 21. desember. Fjellene inntil 20 km utenfor kartet regnes med
             når de er hentet. Skog og hus kaster ikke skygge.
             <strong class="text-ink">Skog</strong> skrur trær og hus av og på.
+            Trærne vokser fram når du zoomer tett inn eller trykker på en nål,
+            så de ikke dekker stiene ellers.
             Holder ikke telefonen tritt, tegnes 3D litt grovere, så den fortsatt
             svarer raskt.
           </p>
