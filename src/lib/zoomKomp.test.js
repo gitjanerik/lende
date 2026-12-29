@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   strekZoomKomp, nullstillZoomKomp, STREK_KNEKK_PX_PER_M, STREK_VEKST,
   tekstZoomKomp, arkSkriftSkala, TEKST_KNEKK_PX_PER_MM, TEKST_VEKST,
+  TEKST_GULV_PX_PER_MM, TEKST_MAKS_LOFT,
 } from './zoomKomp.js'
 
 describe('strekZoomKomp', () => {
@@ -32,9 +33,15 @@ describe('tekstZoomKomp', () => {
   // px per bakke-meter der et ark med gitt bredde når knekket
   const knekk = (bredde) => TEKST_KNEKK_PX_PER_MM / (MM * arkSkriftSkala(bredde))
 
-  it('rører ikke skriften under knekket', () => {
+  it('løfter skriften til en lesbar størrelse i oversikten, med et tak', () => {
+    const px = (p, b) => 5.8 * arkSkriftSkala(b) * MM * p * tekstZoomKomp(p, b)
+    expect(px(0.09, 8000)).toBeCloseTo(5.8 * TEKST_GULV_PX_PER_MM, 5)
+    expect(px(0.13, 3000)).toBeCloseTo(5.8 * TEKST_GULV_PX_PER_MM, 5)
+    expect(tekstZoomKomp(0.001, 8000)).toBe(TEKST_MAKS_LOFT)
+  })
+  it('rører ikke skriften mellom gulvet og knekket', () => {
     for (const b of [2000, 8000, 16000]) {
-      expect(tekstZoomKomp(knekk(b) * 0.5, b)).toBe(1)
+      expect(tekstZoomKomp(knekk(b) * 0.8, b)).toBe(1)
       expect(tekstZoomKomp(knekk(b), b)).toBe(1)
     }
     expect(tekstZoomKomp(NaN, 4000)).toBe(1)

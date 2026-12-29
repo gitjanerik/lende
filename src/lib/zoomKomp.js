@@ -41,6 +41,12 @@ export const TEKST_VEKST = 0.15
 export const TEKST_GLORIE_PX = 2.4
 const MM_TIL_ENHET = 96 / 25.4
 
+// I oversikten er problemet det motsatte: hele arket på en telefon gir navn på
+// to–fire piksler. Under gulvet holdes skriften på en lesbar skjermstørrelse, og
+// navnevalget (som regner med samme faktor) slipper fram færre av dem.
+export const TEKST_GULV_PX_PER_MM = 2.7
+export const TEKST_MAKS_LOFT = 6
+
 /** Arkets skriftskala — samme regel som symbolizerens `labelScale`. */
 export function arkSkriftSkala(arkBreddeM) {
   return Number.isFinite(arkBreddeM) && arkBreddeM > 0
@@ -50,6 +56,9 @@ export function arkSkriftSkala(arkBreddeM) {
 
 export function tekstZoomKomp(pxPerM, arkBreddeM) {
   const pxPerMm = pxPerM * MM_TIL_ENHET * arkSkriftSkala(arkBreddeM)
+  if (pxPerMm > 0 && pxPerMm < TEKST_GULV_PX_PER_MM) {
+    return Math.min(TEKST_MAKS_LOFT, TEKST_GULV_PX_PER_MM / pxPerMm)
+  }
   if (!(pxPerMm > TEKST_KNEKK_PX_PER_MM)) return 1
   return Math.pow(TEKST_KNEKK_PX_PER_MM / pxPerMm, 1 - TEKST_VEKST)
 }

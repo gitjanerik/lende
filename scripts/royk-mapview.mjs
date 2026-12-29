@@ -375,6 +375,37 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'høydelinja følger skyven, og ingen ting blir igjen når den lukkes',
+    domene: 'useHoydelinje + HoydelinjePanel',
+    async kjør(page) {
+      await lukkDrawer(page)
+      await apnePunktArk(page)
+      const flis = page.locator('button', { hasText: /^\s*Høydelinje\s*$/ })
+      const mer = page.locator('button', { hasText: /\d+ valg/ }).first()
+      if (!await flis.isVisible() && await mer.isVisible()) await mer.click()
+      await page.waitForTimeout(400)
+      if (!await flis.isVisible()) {
+        await lukkDrawer(page)
+        return 'punktet har ingen høyde på dette kartet, så valget tilbys ikke'
+      }
+      await flis.click()
+      const lesBane = () => page.evaluate(() =>
+        document.querySelector('#hoydelinje-layer .hoydelinje-strek')?.getAttribute('d') ?? null)
+      await page.waitForFunction(() =>
+        document.querySelector('#hoydelinje-layer .hoydelinje-strek')?.getAttribute('d'), null, { timeout: 8000 })
+      const foer = await lesBane()
+      await page.locator('[data-hoydelinje] button[aria-label="1 meter opp"]').click()
+      await page.waitForTimeout(250)
+      const etter = await lesBane()
+      await page.locator('[data-hoydelinje] button[aria-label="Lukk høydelinje"]').click()
+      await page.waitForTimeout(300)
+      if (foer === etter) throw new Error('linja sto stille da høyden ble endret')
+      if (await page.locator('#hoydelinje-layer').count()) throw new Error('linja ble liggende igjen på kartet')
+      if (!await page.locator('[data-dokk]').isVisible()) throw new Error('dokka kom ikke tilbake')
+      return `${foer.length} tegn i banen, flyttet av ett trykk`
+    },
+  },
+  {
     // v6.5.49: kroppen i punkt-arket ligger i en `zoom`-blokk, så ved 200 % er
     // den effektive bredden HALVERT — og med faste `grid-cols-2`/`grid-cols-3`
     // fikk «Del kart og sted» rundt 100 px og ble fire ord under hverandre,
@@ -3340,11 +3371,11 @@ const SJEKKER = [
         // Merkene leses av KNAPPENE, så et merke uten knapp (eller omvendt)
         // faller ut av seg selv.
         const merker = []
-        for (const b of panel.querySelectorAll('button[aria-pressed]')) {
+        for (const b of panel.querySelectorAll('button[aria-pressed]:not([data-uten-telling])')) {
           const m = b.querySelector('span[aria-hidden="true"]')
           const sr = b.querySelector('span.sr-only')
           merker.push({
-            etikett: b.querySelector('span')?.textContent.replace(/­/g, '').trim() ?? '',
+            etikett: b.querySelector('[data-lagnavn]')?.textContent.replace(/­/g, '').trim() ?? '',
             tekst: m ? m.textContent.trim() : null,
             tittel: m ? (m.getAttribute('title') ?? '') : '',
             srTekst: sr ? sr.textContent.trim() : null,
@@ -5043,6 +5074,50 @@ const SJEKKER = [
         ? `${m.følger}/${m.antall} vannrett under gest (${m.rotUnder.toFixed(0)}°)`
         : `${m.stoppet}/${m.antall} reist til ${m.stoppetPå}° under gest (${m.rotUnder.toFixed(0)}°) før bildebudsjettet sprakk`
       return `${under}, ${m.følgerEtter}/${m.antallEtter} etter`
+    },
+  },
+  {
+    navn: '3D: sollyset flytter seg med klokka, og skogen kan skrus av',
+    domene: 'Tour3dSollys + terrengLys + kartmodell',
+    krever: 'ektekart',
+    maksMs: 120_000,
+    async kjør(page) {
+      await lukkDrawer(page)
+      await klikkSnarvei(page, 'tre-d')
+      const klar = page.locator('button', { hasText: /^\s*Oversikt\s*$/ })
+      const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
+      await knapp.first().waitFor({ timeout: 60_000 })
+      if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
+      await klar.waitFor({ timeout: 20_000 })
+      await page.waitForTimeout(6000)
+      const skog = page.locator('button[aria-label^="Skog"]')
+      if (await skog.getAttribute('aria-pressed') !== 'true') throw new Error('skogen står ikke på ved åpning')
+      await skog.click()
+      if (await skog.getAttribute('aria-pressed') !== 'false') throw new Error('skogen lot seg ikke skru av')
+      await skog.click()
+      await page.locator('[data-sollys-knapp]').click()
+      await page.locator('[data-sollys] label', { hasText: '21. juni' }).click()
+      const skyv = page.locator('[data-sollys] input[type="range"]')
+      const lys = async (andel) => {
+        await skyv.evaluate((el, a) => {
+          el.value = String(Math.round(+el.min + (el.max - el.min) * a))
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+        }, andel)
+        await page.waitForTimeout(900)
+        const klipp = { x: 40, y: 260, width: 300, height: 200 }
+        return { tekst: await skyv.getAttribute('aria-valuetext'), bilde: (await page.screenshot({ clip: klipp })).toString('base64') }
+      }
+      const morgen = await lys(0.12)
+      const middag = await lys(0.5)
+      await page.locator('[data-sollys] button[aria-label="Lukk sollys"]').click()
+      await klar.waitFor({ timeout: 5000 })
+      await page.locator('button[aria-label="Lukk 3D-visning"]').click()
+      await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      if (!/øst/.test(morgen.tekst) || !/sør/.test(middag.tekst)) {
+        throw new Error(`sola står feil: «${morgen.tekst}» / «${middag.tekst}»`)
+      }
+      if (morgen.bilde === middag.bilde) throw new Error('terrenget så likt ut morgen og middag')
+      return `${morgen.tekst} → ${middag.tekst}`
     },
   },
   {
@@ -8509,8 +8584,9 @@ const SJEKKER = [
         }, NAVN)
         const hvile = await les()
         if (hvile.skriftPx == null) throw new Error('det seedede stedsnavnet står ikke i kartet')
-        if (hvile.faktor !== 1 || hvile.komp) {
-          throw new Error(`skriften er kompensert i hvile (faktor ${hvile.faktor}) — under knekket skal kartet være urørt`)
+        // I oversikten løftes skriften til en lesbar størrelse (gulvet i zoomKomp).
+        if (hvile.faktor < 1 || hvile.komp || hvile.skriftPx < 12) {
+          throw new Error(`skriften er ${hvile.skriftPx.toFixed(1)} px i oversikten (faktor ${hvile.faktor}) — den skal være lesbar`)
         }
 
         await pekMidtPaaKartet(page)
@@ -8534,12 +8610,12 @@ const SJEKKER = [
             + `stroke-width=${dyp.glorieStil}) — den er bakt i mm og vokser alene uten regelen`)
         }
 
-        // HELT UT IGJEN: faktoren tilbake på 1, klassen borte.
+        // HELT UT IGJEN: den dempede skriften og klassen er borte.
         await page.locator('[role="application"]').focus()
         for (let i = 0; i < 12; i++) await page.keyboard.press('-')
         await page.waitForTimeout(900)
         const ute = await les()
-        if (ute.faktor !== 1 || ute.komp) {
+        if (ute.faktor < 1 || ute.komp) {
           throw new Error(`kompensasjonen ble stående etter utzoom (faktor ${ute.faktor}, klasse=${ute.komp})`)
         }
         return `${Math.round(hvile.skriftPx * 10) / 10} px i hvile → ${Math.round(dyp.skriftPx)} px helt inne `

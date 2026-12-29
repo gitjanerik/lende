@@ -23,7 +23,7 @@
 // derimot BORTE fra `index.html` fra v6.5.48 (SC 1.4.4) — denne merknaden sa
 // noe annet fram til v6.5.51. Lukkeveier: X-knapp, Escape og Android-tilbakeknapp (pushState +
 // popstate; samme URL, så vue-router er upåvirket).
-import { ref, computed, watch, onMounted, onBeforeUnmount, toRaw } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, toRaw, nextTick } from 'vue'
 import { useScreenWakeLock } from '../../composables/useScreenWakeLock.js'
 import { useFokusFelle } from '../../composables/useFokusFelle.js'
 import { sampleProfile } from '../../lib/elevationProfile.js'
@@ -31,6 +31,7 @@ import Tour3dFeatureCard from './Tour3dFeatureCard.vue'
 import Tour3dPinPanel from './Tour3dPinPanel.vue'
 import Tour3dInfoPanel from './Tour3dInfoPanel.vue'
 import Tour3dHud from './Tour3dHud.vue'
+import Tour3dSollys from './Tour3dSollys.vue'
 import Tour3dVaerRad from './Tour3dVaerRad.vue'
 import Tour3dNordlysPanel from './Tour3dNordlysPanel.vue'
 import Tour3dHimmelSok from './Tour3dHimmelSok.vue'
@@ -466,7 +467,11 @@ const INFO_KNAPPER = computed(() => [
   fixedTour.value
     ? { navn: 'Stopp', tekst: 'lar turen stoppe ved severdigheter langs veien.' }
     : { navn: 'Kryss', tekst: 'stopper turen i hvert stikryss så du kan velge vei.' },
-  { navn: 'Kurver', tekst: 'legger på høydekurver.' },
+  { navn: 'Kurver', tekst: 'viser høydekurvene. De tones ut der de står for tett.' },
+  ...(!harModell.value ? [] : [
+    { navn: 'Skog', tekst: 'viser trær og hus som former på kartet. Skru av hvis de dekker noe.' },
+    { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene på kartet kaster skygge på hverandre, men fjell utenfor kartet er ikke med.' },
+  ]),
   walking.value
     ? { navn: 'Til ruta', tekst: 'fester kameraet tilbake til turen etter en avstikker.' }
     : { navn: 'Oversikt', tekst: 'tar deg tilbake til hele kartet ovenfra.' },
@@ -504,6 +509,7 @@ function applyPinGroups() {
 function onKeydown(e) {
   if (e.key !== 'Escape') return
   if (dykker.value) { dykkOpp(); return }
+  if (sollysApen.value && !walking.value) { lukkSollys(); return }
   requestClose()
 }
 function onPopstate() {
@@ -547,6 +553,7 @@ async function byggOm(grunn) {
   try { abort?.abort() } catch { /* ingen henting i gang */ }
   try { engine?.dispose() } catch { /* alt frigjort */ }
   engine = null
+  sollysApen.value = false
   phase.value = 'loading'
   try {
     await byggMotor()
@@ -622,7 +629,12 @@ async function byggMotor() {
       features: allFeatures,
       tour: tourOpts,
       innsjo: toRaw(props.innsjo) ?? null,
-      options: { estWalkMinutes: props.estWalkMinutes ?? null, tvingHimmel: himmelTvang },
+      options: {
+        estWalkMinutes: props.estWalkMinutes ?? null,
+        tvingHimmel: himmelTvang,
+        // Bare når man åpner 3D i dagslys, ikke når motoren bygges om underveis.
+        reis: !nightOn.value && !byggerOm,
+      },
     })
 
     if (engine.innsjo) {
@@ -733,6 +745,8 @@ async function byggMotor() {
     if (stjernemodus.value) startNordlys()
 
     phase.value = 'ready'
+    harModell.value = engine.levende
+    if (!modellOn.value) engine.setModellVisible(false)
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er
     // 3 × største utstrekning). Leses her og ikke ved montering: riggen finnes
     // først når motoren er bygget.
@@ -827,15 +841,40 @@ function togglePins() {
   if (!pinsOn.value) pickedFeature.value = null
 }
 
-// Åpningsbildet er terrenget, kartbildet og nålene — INGENTING oppå (v5.18.0).
-// Kurvene sto på fram til da, med den begrunnelsen at de leser terrenget for
-// deg i fugleperspektiv. Men sammen med stinettet, nålene og en rute ble det
-// fire lag over hverandre i det første sekundet, og førsteinntrykket er det
-// eneste som ikke kan slås på igjen. Den som vil ha kurver, slår dem på.
-const contoursOn = ref(false)
+// Kurvene regnes i terreng-shaderen fra v10.2.0: hårfine i oversikt, tydelige på
+// nært hold. De ER terrengformen, så de står på. I innsjø-volumet er de fortsatt
+// et eget linjelag oppå, og der starter de av.
+const contoursOn = ref(!props.innsjo)
 async function toggleContours() {
   contoursOn.value = !contoursOn.value
   await engine?.setContoursVisible(contoursOn.value)
+  showToast(contoursOn.value ? 'Høydekurver vises' : 'Høydekurver er skjult', 1400)
+}
+
+// Skog og hus er former oppå kartet, og kan dekke det man vil lese.
+const modellOn = ref(true)
+const harModell = ref(false)
+function toggleModell() {
+  modellOn.value = !modellOn.value
+  engine?.setModellVisible(modellOn.value)
+  showToast(modellOn.value ? 'Skog og hus vises' : 'Skog og hus er skjult', 1400)
+}
+
+const sollysApen = ref(false)
+// Overlever at panelet avmonteres mens en tur går.
+const sollysValg = ref({ dag: 'idag', klokke: null })
+const arkSenter = (() => {
+  const m = props.meta
+  try {
+    const p = svgToWgs84(m.widthM / 2, m.heightM / 2, m)
+    return Number.isFinite(p?.lat) && Number.isFinite(p?.lon) ? p : null
+  } catch { return null }
+})()
+function lukkSollys() {
+  sollysApen.value = false
+  sollysValg.value = { dag: 'idag', klokke: null }
+  engine?.settSoltid(null)
+  nextTick(() => document.querySelector('[data-sollys-knapp]')?.focus({ preventScroll: true }))
 }
 
 // Sol/måne-knappen bærer TRE tilstander: dag → dag med vær → natt.
@@ -899,6 +938,7 @@ async function applyNight(on) {
 // ingen hadde bedt om. Nå er spørsmålet knappen stiller det samme som himmelen
 // stiller: er det dag eller natt?
 function toggleNight() {
+  if (sollysApen.value) lukkSollys()
   nightOn.value = !nightOn.value
   applyNight(nightOn.value)
 }
@@ -1605,7 +1645,7 @@ function branchLabel(opt, i) {
                rekker å velge vei. Valget huskes. Uten stinettet synlig gir den
                ingen mening — da deaktiveres den. En PLANLAGT tur har ingen
                kryssvalg; der står POI-stopp på samme plass i stedet. -->
-          <button v-if="phase === 'ready' && hasPaths && !fixedTour"
+          <button v-if="phase === 'ready' && hasPaths && pathsOn && !fixedTour"
                   @click="toggleKryssPause"
                   :disabled="!pathsOn"
                   aria-label="Kryss — stopp i stikryss" :aria-pressed="kryssPauseOn && pathsOn"
@@ -1647,6 +1687,19 @@ function branchLabel(opt, i) {
               <path d="M4 9c3-3.5 13-3.5 16 0M5.5 13c2.5-2.6 10.5-2.6 13 0M7.5 17c2-1.8 7-1.8 9 0"/>
             </svg>
             <span class="max-[379px]:hidden">Kurver</span>
+          </button>
+          <button v-if="phase === 'ready' && harModell"
+                  @click="toggleModell"
+                  aria-label="Skog — vis trær og hus som former" :aria-pressed="modellOn"
+                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
+                         text-xs font-medium flex items-center justify-center gap-1
+                         active:scale-95 transition-colors"
+                  :class="modellOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3 6.5 11H9l-4 6h14l-4-6h2.500z"/><path d="M12 17v4"/>
+            </svg>
+            <span class="max-[379px]:hidden">Skog</span>
           </button>
           </template>
         </div>
@@ -1833,7 +1886,7 @@ function branchLabel(opt, i) {
            så forelderen MÅ være full bredde OG stå i samme zoom-lag som raden.
            Legges zoomen på `px-3`-boksen i stedet, måler raden en forelder i et
            annet enhetsrom enn seg selv. -->
-      <div v-if="phase === 'ready' && vaerOn && !walking && !stjernemodus && !dykker"
+      <div v-if="phase === 'ready' && vaerOn && !walking && !stjernemodus && !dykker && !sollysApen"
            class="relative z-10 px-3 mt-2">
         <div class="flex justify-center" :style="{ zoom: uiTextScale }">
           <Tour3dVaerRad :vaer="vaer" @lukk="vaerAvvist = true"/>
@@ -1991,7 +2044,10 @@ function branchLabel(opt, i) {
           </div>
         </div>
 
-        <div v-else class="flex items-center gap-2">
+        <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" :ui-text-scale="uiTextScale" :lat="arkSenter.lat" :lon="arkSenter.lon"
+                      @tid="(d) => engine?.settSoltid(d)" @lukk="lukkSollys"/>
+
+        <div v-else class="flex flex-wrap items-center gap-2" :style="{ zoom: uiTextScale }">
           <button @click="overview"
                   class="h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
                          text-xs font-medium flex items-center gap-1.5 active:scale-95">
@@ -2000,6 +2056,15 @@ function branchLabel(opt, i) {
               <path d="M3 12a9 9 0 1 0 9-9"/><polyline points="3 4 3 9 8 9"/>
             </svg>
             Oversikt
+          </button>
+          <button v-if="arkSenter && harModell" type="button" data-sollys-knapp @click="sollysApen = true"
+                  class="shrink-0 h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
+                         text-xs font-medium flex items-center gap-1.5 active:scale-95">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.500 10.500l2 2M19.500 10.500l-2 2"/>
+            </svg>
+            Sollys
           </button>
           <!-- Innsjø-volumet: navnet, dybden og forsterkningen. Forsterkningen
                står skrevet fordi den ellers er en skjult løgn om hvor bratt
@@ -2036,9 +2101,9 @@ function branchLabel(opt, i) {
           </div>
           <!-- Hintet gjelder bare med stinettet synlig — med Sti av er det
                ingen sti å trykke på, og et trykk starter ingen tur. -->
-          <div v-else-if="hasPaths"
+          <div v-else-if="hasPaths && pathsOn"
                class="rounded-full bg-black/70 backdrop-blur px-3 py-1.5 text-[0.6875rem] text-white/70">
-            {{ pathsOn ? 'Trykk på en sti for å følge den' : 'Slå på Sti for å følge en sti' }}
+            Trykk på en sti for å følge den
           </div>
         </div>
       </div>

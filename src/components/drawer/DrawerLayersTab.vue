@@ -1,4 +1,5 @@
 <script setup>
+import LagProve from './LagProve.vue'
 // Drawer-fane «Detaljer», skilt ut fra MapView v1.0.8. Enkeltlag-toggles +
 // sjø/padling-gruppe. Lag-tilstanden eies av forelderen; handlinger kommer
 // inn som funksjons-props så template-kroppen er uendret.
@@ -154,11 +155,11 @@ const noeUkjent = computed(() =>
       <button v-for="lay in landLayerButtons" :key="lay.key"
               @click="toggleLayer(lay.key)"
               :aria-pressed="visibleLayers.has(lay.key)"
-              class="px-3 py-2 rounded-lg border text-left active:scale-[0.98] transition"
+              class="flex items-center gap-2.5 min-h-11 px-2 py-1.5 rounded-lg border text-left active:scale-[0.98] transition"
               :class="visibleLayers.has(lay.key)
-                      ? 'bg-slate-400/25 border-slate-300/50 text-ink'
-                      : 'bg-ink/5 border-ink/10 text-ink-4'">
-        <span class="text-[12px]">{{ lay.label }}</span>
+                      ? 'bg-ink/12 border-ink/25 text-ink'
+                      : 'bg-transparent border-ink/12 text-ink-3'">
+        <span class="min-w-0 [overflow-wrap:anywhere]"><span data-lagnavn class="text-[13px] leading-tight">{{ lay.label }}</span>
         <!-- TEGNET ER FOR ØYET, SETNINGEN FOR SKJERMLESEREN. «(84)» opplest
              blir «parentes åttifire parentes», og «(!)» blir «utropstegn» —
              begge uten å si hva tallet gjelder. Tegnet er derfor
@@ -170,7 +171,8 @@ const noeUkjent = computed(() =>
                 :class="merker[lay.key].tone"
                 :title="merker[lay.key].tittel">{{ merker[lay.key].tekst }}</span>
           <span class="sr-only">, {{ merker[lay.key].tittel }}</span>
-        </template>
+        </template></span>
+        <LagProve :lag="lay.key" :paa="visibleLayers.has(lay.key)"/>
       </button>
     </div>
     <!-- Gruppert seksjon: Sjø & padling -->
@@ -181,27 +183,29 @@ const noeUkjent = computed(() =>
       <button v-for="lay in marineLayerButtons" :key="lay.key"
               @click="toggleLayer(lay.key)"
               :aria-pressed="visibleLayers.has(lay.key)"
-              class="px-3 py-2 rounded-lg border text-left active:scale-[0.98] transition"
+              class="flex items-center gap-2.5 min-h-11 px-2 py-1.5 rounded-lg border text-left active:scale-[0.98] transition"
               :class="visibleLayers.has(lay.key)
-                      ? 'bg-sky-400/25 border-sky-300/50 text-ink'
-                      : 'bg-ink/5 border-ink/10 text-ink-4'">
-        <span class="text-[12px]">{{ lay.label }}</span>
+                      ? 'bg-ink/12 border-ink/25 text-ink'
+                      : 'bg-transparent border-ink/12 text-ink-3'">
+        <span class="min-w-0 [overflow-wrap:anywhere]"><span data-lagnavn class="text-[13px] leading-tight">{{ lay.label }}</span>
         <template v-if="merker[lay.key]">
           <span class="ml-1 text-[10px] tabular-nums" aria-hidden="true"
                 :class="merker[lay.key].tone"
                 :title="merker[lay.key].tittel">{{ merker[lay.key].tekst }}</span>
           <span class="sr-only">, {{ merker[lay.key].tittel }}</span>
-        </template>
+        </template></span>
+        <LagProve :lag="lay.key" :paa="visibleLayers.has(lay.key)"/>
       </button>
       <!-- Dybde-lag: kun når kartet har ekte dybde — Sjøkart eller maksdyp for
            oppmålte innsjøer. Default av — løfter detalj-lagene til hovedkartet. -->
       <button v-if="meta?.depthSource === 'sjokart' || meta?.innsjoDybder > 0"
-              @click="toggleDepth()"
-              class="px-3 py-2 rounded-lg border text-left active:scale-[0.98] transition"
+              data-uten-telling @click="toggleDepth()" :aria-pressed="visibleLayers.has('dybde')"
+              class="flex items-center gap-2.5 min-h-11 px-2 py-1.5 rounded-lg border text-left active:scale-[0.98] transition"
               :class="visibleLayers.has('dybde')
-                      ? 'bg-sky-400/25 border-sky-300/50 text-ink'
-                      : 'bg-ink/5 border-ink/10 text-ink-4'">
-        <span class="text-[12px]">{{ meta?.depthSource === 'sjokart' ? 'Dybde (Sjøkart)' : 'Dybde (innsjøer)' }}</span>
+                      ? 'bg-ink/12 border-ink/25 text-ink'
+                      : 'bg-transparent border-ink/12 text-ink-3'">
+        <span data-lagnavn class="text-[13px] leading-tight">{{ meta?.depthSource === 'sjokart' ? 'Dybde (Sjøkart)' : 'Dybde (innsjøer)' }}</span>
+        <LagProve lag="dybde" :paa="visibleLayers.has('dybde')"/>
       </button>
     </div>
     <div class="text-[10px] text-ink-4 leading-snug mb-2">
@@ -217,10 +221,6 @@ const noeUkjent = computed(() =>
       Tallet bak hvert lag er antall kartobjekter på dette arket. «(0)» betyr at
       laget er tomt her.<span v-if="noeUkjent"> «(–)» betyr at arket ble bygget
       før tellingen fantes — bygg det om for å få tallene.</span>
-    </div>
-    <div class="text-[10px] text-ink-4 leading-snug mt-2">
-      Reliefskygge er DEM-derivert hill-shading rendret som grayscale-
-      bitmap inne i SVG-en med <code>mix-blend-mode: multiply</code>.
     </div>
   </div>
 </template>

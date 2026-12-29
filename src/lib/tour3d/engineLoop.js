@@ -31,11 +31,12 @@ export function createEngineLoop({
   // ALLTID om neste frame; feilen logges én gang og resten av økta går videre.
   const frame = (tMs) => {
     if (!running || disposed) return
-    const dt = Math.min(0.1, lastT ? (tMs - lastT) / 1000 : 0.016)
+    const ms = lastT ? tMs - lastT : 0
+    const dt = Math.min(0.1, lastT ? ms / 1000 : 0.016)
     lastT = tMs
     frames++
     try {
-      onFrame(dt, tMs / 1000)
+      onFrame(dt, tMs / 1000, ms)
     } catch (e) {
       if (!feilMeldt) {
         feilMeldt = true

@@ -1,6 +1,6 @@
 <script setup>
 // ─────────────────────────────────────────────────────────────────────────────
-// MapView — kartvisningen (/kart/:id). 3 150 linjer, og det er med vilje at
+// MapView — kartvisningen (/kart/:id). Fila er lang, og det er med vilje at
 // dette kartet står øverst: du leser aldri hele fila, og uten en oversikt
 // begynner hver økt med å famle.
 //
@@ -12,9 +12,9 @@
 //     Les TDZ- og hoisting-reglene i CLAUDE.md før du flytter et kall.
 //   • KARTFLATAS KROM (v9.0.0): dokka i bunnen (`dokkSynlig`), «ren
 //     kartflate» (`renFlate`), kart-skiva alt krom deler (`kartFlateStil`),
-//     posisjons-knappen og `visHeleRuta`. Se «kartflata i v9» i CLAUDE.md.
+//     posisjons-knappen og `visHeleRuta`. Se docs/arkitektur/grensesnitt.md.
 //   • Modus-glue-en: Stifinner-handlerne, snarvei-raden og PUNKT-arkets
-//     handlinger (~212 linjer, L1490–1700). Hver handler rører fire domener —
+//     handlinger. Hver handler rører fire domener —
 //     måling, annotering, sti, kontekstmeny — og et uttrekk ville trengt 23
 //     avhengigheter. Det er ikke en søm, det er et kryss. Se CLAUDE.md.
 //   • Malen (~840 linjer): stort sett prop-kabling til ferdig uttrukne
@@ -113,6 +113,8 @@ import KulturminneSheet from '../components/KulturminneSheet.vue'
 import TekstStorrelseKnapp from '../components/TekstStorrelseKnapp.vue'
 import HydroStationSheet from '../components/HydroStationSheet.vue'
 import MapModeChips from '../components/MapModeChips.vue'
+import HoydelinjePanel from '../components/HoydelinjePanel.vue'
+import { useHoydelinje } from '../composables/useHoydelinje.js'
 import HandlingsToast from '../components/HandlingsToast.vue'
 import DrawerStierSeksjon from '../components/drawer/DrawerStierSeksjon.vue'
 import SnarveiRad from '../components/SnarveiRad.vue'
@@ -2258,6 +2260,21 @@ const kartFlateStil = computed(() => ({
   boxShadow: '0 1px 3px rgba(0,0,0,0.35)',
   '--color-focus-ring': kartBlekk(uiMork.value).ink,
 }))
+const {
+  hoydelinje, hoydelinjeAktiv, hoydelinjeOmraade, startHoydelinje, avsluttHoydelinje, velgHoydelinjePunkt,
+} = useHoydelinje({ flate, mapId, ghostRects, storedDem })
+function onHoydelinje() {
+  const moh = contextMenuInfo.value?.elevationM
+  const p = contextMenuPoint.value
+  if (!Number.isFinite(moh) || !startHoydelinje(moh, p && { x: p.svgX, y: p.svgY })) return
+  measureMode.value = false
+  avsluttAnnotering()
+  if (sti.blocking.value) sti.cancel()
+  renderMeasure()
+  renderRoutes()
+  closeContextMenu()
+  closeDrawer()
+}
 const dokkHoyde = ref(0)
 const dokkBredde = ref(0)
 const renFlate = ref(false)
@@ -2332,7 +2349,7 @@ const arkDekkerTopp = computed(() => {
 const bunnSkjult = computed(() =>
   bunnFloat.hidden.value || searchOpen.value || !!expandedTrack.value
   // Den åpne dokka er en ramme uten fyll: det som står bak, skinner gjennom.
-  || snarveiApen.value
+  || snarveiApen.value || hoydelinjeAktiv.value
 )
 
 // Hvilke parker faktaboksen faktisk skal vise. Trykker du INNE i en
@@ -2379,6 +2396,7 @@ async function onCopyCoords() {
 function onStartMeasureHere() {
   const p = contextMenuPoint.value
   if (!p) return
+  avsluttHoydelinje()
   // Åpne måle-arket så brukeren ser hva som skjer videre, og legg første
   // vertex på long-press-punktet. Samme ark snarveien åpner — én måling, ett
   // sted å styre den fra, uansett hvilken vei man kom inn.
@@ -2395,6 +2413,7 @@ function onStartMeasureHere() {
 function onNavigateHere() {
   const p = contextMenuPoint.value
   if (!p) return
+  avsluttHoydelinje()
   measureMode.value = false
   avsluttAnnotering()
   renderMeasure()
@@ -2408,6 +2427,7 @@ function onNavigateHere() {
 function onRoundTripHere() {
   const p = contextMenuPoint.value
   if (!p) return
+  avsluttHoydelinje()
   measureMode.value = false
   avsluttAnnotering()
   renderMeasure()
@@ -2766,7 +2786,7 @@ const arkOverDokka = computed(() =>
 const dokkSynlig = computed(() =>
   !sti.active.value && !measureMode.value && !searchOpen.value
   && !annot.isAnnotateMode.value && !buildingOnTheFly.value && !fillingInDetails.value
-  && !arkOverDokka.value)
+  && !arkOverDokka.value && !hoydelinjeAktiv.value)
 
 // Ett trykk på tomt kart rydder bort alt krom; ett til henter det tilbake.
 // Tilstanden lagres ikke: man skal aldri åpne et kart uten knapper.
@@ -3280,6 +3300,11 @@ function onMapClick(e) {
   // Annotering deferres mens et ferskt kart fyller inn detaljer eller bygges
   // on-the-fly — pan/zoom/rotasjon er fri, men symbol-plassering venter til
   // kartet er ferdig (unngår plassering på et halvbygd / snart-erstattet kart).
+  if (hoydelinjeAktiv.value) {
+    const p = clientToSvg(e.clientX, e.clientY)
+    if (p) velgHoydelinjePunkt(p.x, p.y)
+    return
+  }
   if (fillingInDetails.value || buildingOnTheFly.value) return
   // Kulturminne-ikon tappet → åpne detalj-skuff (uavhengig av verktøy, men ikke
   // mens et aktivt plasserings-/måle-/stifinner-verktøy eier tappet).
@@ -3694,7 +3719,7 @@ onUnmounted(() => {
          Den vises bare når kartet er i ro: en modus, søket, et bygg eller et
          åpent bunn-ark tar plassen — se `dokkSynlig`. Åpen løftes den over
          kompasset og linjalen, som ellers står rett over den.
-         `mork` er ARKETS valør og ikke UI-temaet (lib/kartFlate.js). -->
+         `mork` er UI-temaets valør og ikke arkets (lib/kartFlate.js). -->
     <div v-if="dokkSynlig" data-dokk
          class="absolute left-0 bottom-[var(--dokk-bunn)] flex justify-center
                 pointer-events-none transition-[right,opacity,transform] duration-200"
@@ -3899,7 +3924,7 @@ onUnmounted(() => {
            `is-dark` er KARTETS tema og ikke app-chromets: streken skal være
            sort på et papirkart og hvit på et nattkart, og turkart-temaet er
            lyst også når appen ellers står mørk (v5.25.6). -->
-      <MapEdgeHandles v-if="extendZonesVisible && !snarveiApen && !renFlate"
+      <MapEdgeHandles v-if="extendZonesVisible && !snarveiApen && !renFlate && !hoydelinjeAktiv"
                       :handles="edgeHandles"
                       :is-dark="isDark"
                       :hovered="hoveredDir"
@@ -3994,6 +4019,15 @@ onUnmounted(() => {
       :fulgt-sti-navn="lagredeStier.fulgt.value?.navn ?? null"
       @lagre-sti="onLagreSti"
       @chat="openChat" />
+
+    <Transition name="fade">
+      <div v-if="hoydelinjeAktiv && !contextMenuOpen" class="absolute left-0 z-20 px-3 pointer-events-none flex justify-center"
+           :style="[snarveiRadStyle, { bottom: 'calc(env(safe-area-inset-bottom) + 0.75rem)' }]">
+        <HoydelinjePanel class="w-full max-w-md pointer-events-auto" v-model:hoyde="hoydelinje"
+                         :min="hoydelinjeOmraade.min" :maks="hoydelinjeOmraade.maks"
+                         :ui-text-scale="overleggSkala" @lukk="avsluttHoydelinje"/>
+      </div>
+    </Transition>
 
     <HandlingsToast :toast="lagredeStier.toast.value" :ui-text-scale="overleggSkala"
                     :stil-band="snarveiRadStyle" :topp="sporingOpen || lagretOpen"
@@ -4454,6 +4488,7 @@ onUnmounted(() => {
       :on-share-map-with-context-place="onShareMapWithContextPlace"
       :on-navigate-here="onNavigateHere"
       :on-round-trip-here="onRoundTripHere"
+      :on-hoydelinje="onHoydelinje"
       :on-start-measure-here="onStartMeasureHere"
       :toggle-proximity-panel="toggleProximityPanel"
       :arm-proximity-alert="armProximityAlert"
@@ -4632,6 +4667,14 @@ onUnmounted(() => {
    det — flisene ligger i arkets meter under den. */
 .kartflate-lag { transform-origin: 0 0; }
 .kartflate-lag > svg.ark { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* Høydelinja er merking oppå kartet: fast skjermbredde, og en farge ISOM ikke bruker. */
+.hoydelinje-prikk { fill: #d3127c; stroke: #fff; stroke-width: calc(2.5 * var(--px)); }
+#hoydelinje-layer path {
+  fill: none; stroke-linejoin: round; stroke-linecap: round;
+}
+.hoydelinje-kant { stroke: rgb(255 255 255 / .85); stroke-width: calc(6.5 * var(--px)); }
+.hoydelinje-strek { stroke: #d3127c; stroke-width: calc(3 * var(--px)); }
 
 /* Kompensert skrift (lib/zoomKomp.js) får gloria som en fast skjermbredde.
    Veinummer-skiltet følger ikke --label-scale og står utenfor. */

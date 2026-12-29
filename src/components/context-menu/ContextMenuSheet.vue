@@ -64,6 +64,7 @@ const props = defineProps({
   onShareMapWithContextPlace: { type: Function, required: true },
   onNavigateHere: { type: Function, required: true },
   onRoundTripHere: { type: Function, required: true },
+  onHoydelinje: { type: Function, required: true },
   onStartMeasureHere: { type: Function, required: true },
   toggleProximityPanel: { type: Function, required: true },
   armProximityAlert: { type: Function, required: true },
@@ -83,7 +84,8 @@ watch(() => props.proximityPanelOpen, (apen) => { if (apen) flereApen.value = tr
 const antallFlere = computed(() =>
   3 + (props.ctxCanNavigate ? 2 : 0) + (props.ctxCanMeasure ? 1 : 0)
   + ['parkering', 'toalett', 'holdeplass'].filter((t) => props.poiCounts[t]).length
-  + (props.ctxCanAnnotate ? 1 : 0))
+  + (props.ctxCanAnnotate ? 1 : 0)
+  + (Number.isFinite(props.contextMenuInfo?.elevationM) ? 1 : 0))
 
 // ÉN FLIS-STIL for alle valgene (v9.0.1): ikon over en kort etikett, i samme
 // rutenett. Handlingene var brede rader og «Nærmeste herfra» fliser — to former
@@ -334,6 +336,16 @@ function formatDistance(m) {
             </svg>
           </span>
           <span :class="FLIS_TEKST">Start måling</span>
+        </button>
+        <button v-if="Number.isFinite(contextMenuInfo?.elevationM)" @click="onHoydelinje"
+                :class="[FLIS, FLIS_HVILE]">
+          <span :class="FLIS_IKON">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 15c4 0 4-6 8-6s4 6 7 6 3-3 5-3"/><path d="M4 20c5 0 5-3 8-3s4 2 8 2M8 4c2-1.500 5-1 7 1" opacity=".5"/>
+            </svg>
+          </span>
+          <span :class="FLIS_TEKST">Høydelinje</span>
         </button>
         <button @click="toggleProximityPanel" :aria-expanded="proximityPanelOpen"
                 :class="[FLIS, proximityPanelOpen
