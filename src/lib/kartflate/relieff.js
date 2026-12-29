@@ -157,6 +157,7 @@ export function lagRelieff({ blanding, meld = () => {} }) {
   return {
     folg,
     get valg() { return valg },
+    demFor(flisId) { return tilstand.get(flisId)?.dem ?? null },
 
     settDem(flis, dem) {
       const t = hent(flis)

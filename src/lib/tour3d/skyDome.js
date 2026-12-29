@@ -4,7 +4,7 @@
 // den (ShaderMaterial uten fog-chunk).
 
 import {
-  SphereGeometry, ShaderMaterial, Mesh, BackSide, Color, Fog,
+  SphereGeometry, ShaderMaterial, Mesh, BackSide, Color, Fog, Vector3,
   Group, PlaneGeometry, DoubleSide,
   BufferGeometry, BufferAttribute, PointsMaterial, Points, AdditiveBlending,
   LineSegments, LineBasicMaterial,
@@ -36,10 +36,15 @@ export function buildSkyDome({ radius = 25000 } = {}) {
     uniforms: {
       uZenith: { value: new Color(ZENITH) },
       uHorizon: { value: new Color(HORIZON) },
+      uSolRetn: { value: new Vector3(0, 1, 0) },
+      uSolPaa: { value: 0 },
+      uSolGlod: { value: new Color('#fff1d6') },
     },
     vertexShader: `
       varying float vH;
+      varying vec3 vRetn;
       void main() {
+        vRetn = position;
         vH = normalize(position).y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
@@ -47,10 +52,21 @@ export function buildSkyDome({ radius = 25000 } = {}) {
     fragmentShader: `
       uniform vec3 uZenith;
       uniform vec3 uHorizon;
+      uniform vec3 uSolRetn;
+      uniform vec3 uSolGlod;
+      uniform float uSolPaa;
       varying float vH;
+      varying vec3 vRetn;
       void main() {
-        float t = smoothstep(-0.05, 0.5, vH);
-        gl_FragColor = vec4(mix(uHorizon, uZenith, t), 1.0);
+        float t = smoothstep(-0.03, 0.38, vH);
+        vec3 himmel = mix(uHorizon, uZenith, t);
+        // Fugleperspektivet ser under horisonten: litt fall der gir arket et rom.
+        himmel = mix(himmel, uHorizon * vec3(0.66, 0.74, 0.82), smoothstep(0.05, -0.75, vH));
+        float c = max(dot(normalize(vRetn), uSolRetn), 0.0);
+        himmel = mix(himmel, uSolGlod, (pow(c, 14.0) * 0.45 + pow(c, 180.0) * 0.5) * uSolPaa);
+        himmel = mix(himmel, vec3(1.0, 0.98, 0.92), smoothstep(0.99955, 0.9998, c) * uSolPaa);
+        gl_FragColor = vec4(himmel, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   })
@@ -59,7 +75,16 @@ export function buildSkyDome({ radius = 25000 } = {}) {
   mesh.renderOrder = -1
   return {
     mesh, geometry, material,
+    /** Dagshimmelens farger ([r, g, b] i sRGB) og solskiva, `sol` = null uten skive. */
+    settDag({ horisont, senit, sol = null, glod = null }) {
+      material.uniforms.uZenith.value.setRGB(...senit, 'srgb')
+      material.uniforms.uHorizon.value.setRGB(...horisont, 'srgb')
+      material.uniforms.uSolPaa.value = sol ? 1 : 0
+      if (sol) material.uniforms.uSolRetn.value.set(...sol)
+      if (glod) material.uniforms.uSolGlod.value.setRGB(...glod)
+    },
     setNight(on) {
+      if (on) material.uniforms.uSolPaa.value = 0
       material.uniforms.uZenith.value.set(on ? NIGHT_ZENITH : ZENITH)
       material.uniforms.uHorizon.value.set(on ? NIGHT_HORIZON : HORIZON)
     },

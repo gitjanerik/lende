@@ -58,6 +58,8 @@ import {
 
 export { TourSceneError }
 
+// Hvor lenge kartet bruker på å reise seg fra flatt ark til terreng.
+const REIS_S = 2.6
 const PROGRESS_EMIT_MS = 250
 const TREKK_EMIT_MS = 120
 // Stjernemodus' åpningsbilde: hvor høyt blikket løftes, og hvor lang tid det
@@ -136,6 +138,14 @@ export async function create3dScene(container, {
     scene.add(innsjoVolum.group)
     loop.track(innsjoVolum)
     innsjoVolum.setResolution(container.clientWidth, container.clientHeight)
+  }
+
+  let reis = null
+  let vekst = null
+  const settReis = (k) => {
+    core.settReis(k)
+    const y = Math.max(0.002, k)
+    for (const g of [pins.group, paths.group, gps?.group, highlight.group]) if (g) g.scale.y = y
   }
 
   const listeners = new Map()
@@ -1049,6 +1059,18 @@ export async function create3dScene(container, {
       innsjoVolum?.setResolution(w, h)
     },
     onFrame(dt, timeS) {
+      if (reis) {
+        reis.t += dt
+        const k = Math.min(1, Math.max(0, (reis.t - 0.35) / (REIS_S - 0.35)))
+        settReis(1 - (1 - k) ** 3)
+        if (k === 1) { reis = null; settOppModell() }
+      }
+      if (vekst) {
+        vekst.t += dt
+        const k = Math.min(1, vekst.t / 0.7)
+        core.settVekst(1 - (1 - k) ** 3)
+        if (k === 1) vekst = null
+      }
       if (reattachPending) attachCamera({ inherit: true, animate: false })
 
       if (trip && playback) {
@@ -1184,7 +1206,27 @@ export async function create3dScene(container, {
     )
   }
 
+  // Kartet reiser seg: det åpner flatt, slik man nettopp så det i 2D.
+  if (!tour && core.levende && options.reis && !reduserBevegelse()) {
+    reis = { t: 0 }
+    settReis(0)
+    freeRig.aapneOvenfra(REIS_S)
+  }
+
   loop.start()
+  const hus = barrierFeatures
+    .filter((f) => String(f.isomCode) === '521').map((f) => f.coordinates)
+  // Bygges etter reisningen: dekodingen er det tyngste som skjer i 3D, og ville
+  // hakket midt i kamerabevegelsen.
+  function settOppModell() {
+    setTimeout(() => {
+      if (!reduserBevegelse()) core.settVekst(0)
+      core.byggModell({ hus })
+        .then(() => { if (!reduserBevegelse()) vekst = { t: 0 } })
+        .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
+    }, 60)
+  }
+  if (!reis) settOppModell()
   emit('ready', { pathCount: pathFeatures?.length ?? 0, fixed: !!tour })
 
   return {
@@ -1524,6 +1566,9 @@ export async function create3dScene(container, {
     },
 
     // --- delt verden ---
+    setModellVisible: (v) => core.setModellVisible(v),
+    settSoltid: (dato) => core.settSoltid(dato),
+    get levende() { return core.levende },
     setContoursVisible: (v) => core.setContoursVisible(v),
     get contoursVisible() { return core.contoursVisible },
     setNightMode: (on) => core.setNightMode(on),

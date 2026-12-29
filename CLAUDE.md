@@ -2302,12 +2302,11 @@ Kjent gjeld, oppdatert etter hver leveranse som rører den:
   familie som vinner, og en regel plassert for høyt stjeler treff fra dem under.
   Takene (`SKY_OPASITET_TAK`, `NEDBOR_TAK`) er lesbarhet, ikke smak — 3D har
   ingen adaptiv kvalitets-nedtrapping å skru ned senere.
-- **Sol-retningen i 3D er LÅST til relieffet (v5.22.1).** `puffSkyer.solRetning`
-  er `(−0.5, 0.707, −0.5)` fordi `computeHillshade` baker karttekstur med azimuth
-  315° og elevasjon 45°, og scenen har nord = −Z. Fram til v5.22.1 sto z positiv,
-  altså sol fra sørvest — skyene ble lyssatt fra motsatt side av fjellene under
-  dem. Skyskyggene (`skyskygge.js`) tar retningen FRA skyene av samme grunn: to
-  steder med hver sin sol kommer i utakt uten at noen test ser det.
+- **Sola i 3D står i nordvest på 45° til man ber om noe annet (v10.2.0).**
+  Det er kartlyset 2D-relieffet bruker (`KARTLYS` i `solskygge.js`), så fjellene
+  ser like ut på begge sider av knappen. «Sollys» flytter sola dit den står på
+  klokkeslettet; terreng, skyer og skyskygger får retningen fra ETT sted
+  (`malDagslys` i sceneCore).
 - **Skyskygger er ANALYTISKE, ikke et skyggekart.** Terrenget er
   `MeshBasicMaterial` med bakt karttekstur — det finnes ingen lyssetting å
   modulere og ingen skyggekart-pass. `skyskygge.js` sender skyenes senter og
@@ -3582,3 +3581,35 @@ gaten som faktisk starter dem.
    commit, med versjons-bump og CHANGELOG i den samme. Flere commits er greit
    når en PR faktisk bærer to uavhengige ting som må kunne reverteres hver for
    seg — men da er spørsmålet først om det egentlig er to PR-er.
+
+## Levende terreng i 3D (v10.2.0)
+
+Terrenget lyssettes i shaderen, ikke i teksturen (`lib/tour3d/terrengLys.js`).
+Dagteksturen er rene kartfarger; normaler og slagskygge regnes av DEM-et
+(`solskygge.js`, ren), og vann, skog og hus leses av kartets egne lag tegnet i
+tre rene farger (`terrengMaske.js`). Seks ting er lette å «rydde» bort:
+1. **`levende` er av i innsjø-volumet** (`terrengDem` i options). Det toner
+   meshens vertekser og bruker det bakte relieffet, som før.
+2. **Natta og reserve-teksturen er alt skyggelagt** (`uLysPaa` = 0). Lyses de
+   en gang til, blir de svarte.
+3. **Masken måler hver kanal MOT de to andre.** Papiret er hvitt, og hvitt er
+   ikke vann, skog og hus på en gang.
+4. **Masken, trærne og husene bygges ETTER første bilde** (`byggModell`), i en
+   egen SVG-dekoding. Uten dem er terrenget helt brukbart.
+5. **Kurvene i dagvisningen regnes i shaderen** (`uKurver`), og står derfor på
+   fra start. `contourLines.js` brukes bare av innsjø-volumet.
+6. **Kartet reiser seg ved åpning** (`reis`, `REIS_S`): `scale.y` på terrenget og
+   det som står på det. Bare i dagslys, ikke for turer, og ikke med redusert
+   bevegelse.
+
+## Høydelinja (v10.2.0)
+
+Flisa «Høydelinje» i punkt-arket tegner alt på samme høyde
+(`lib/hoydelinje.js`, ren; `useHoydelinje.js`). Den regnes av DEM-et i hver flis
+som står i indeksen, på et grovt rutenett, så den følger skyven. Strekbredden
+settes i meter av zoomen når kartet er i ro: `vector-effect` ser ikke kamera-
+transformen, som ligger på HTML-laget.
+
+**Skriften har også et GULV (`TEKST_GULV_PX_PER_MM`):** i oversikten løftes den
+til lesbar størrelse, og navnevalget regner med samme faktor og slipper fram
+færre navn.

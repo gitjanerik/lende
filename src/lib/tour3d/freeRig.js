@@ -542,9 +542,9 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     const vFov = (camera.fov * Math.PI) / 180
     const dist = (span / 2) / Math.tan(vFov / 2) * 1.15
 
-    // ~35° over horisonten: høyt nok til å lese terrengformene som et kart,
+    // ~35° over horisonten (42 på en stående skjerm, som ellers blir halvt himmel): høyt nok til å lese terrengformene som et kart,
     // lavt nok til at fjellene fortsatt har profil.
-    const pitch = (35 * Math.PI) / 180
+    const pitch = ((camera.aspect < 1 ? 42 : 35) * Math.PI) / 180
     const pos = new Vector3(
       0,
       target.y + Math.sin(pitch) * dist,
@@ -556,7 +556,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     return { pos, target }
   }
 
-  function applyPose({ pos, target }, { animate = false } = {}) {
+  function applyPose({ pos, target }, { animate = false, tid = TRANSITION_S } = {}) {
     // Enhver programmatisk pose er et blikk NED i kartet, så himmelvippen skal
     // ikke overleve den. «Oversikt» skal alltid gi oversikt.
     if (sekvens?.friBlikk) controls.enabled = sekvens.kontrollerPa
@@ -570,6 +570,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     if (animate) {
       transition = {
         t: 0,
+        tid,
         fromPos: camera.position.clone(),
         fromQuat: camera.quaternion.clone(),
         toPos: pos.clone(),
@@ -934,6 +935,14 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       applyPose(overviewPose())
     },
 
+    /** Åpningen: kartet sett rett ovenfra, og så ned i fugleperspektivet. */
+    aapneOvenfra(tid) {
+      const tanV = Math.tan((camera.fov * Math.PI) / 360)
+      const y = Math.max(coords.heightM / 2 / tanV, coords.widthM / 2 / (tanV * camera.aspect)) * 1.04
+      applyPose({ pos: new Vector3(0, y, y * 0.001), target: new Vector3(0, 0, 0) })
+      applyPose(overviewPose(), { animate: true, tid })
+    },
+
     /** Tilbake til fugleperspektivet, mykt, og rotasjonen starter igjen. */
     resetToOverview() {
       controls.enabled = true
@@ -1055,7 +1064,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       if (controls.target.z > mz) controls.target.z = mz
       if (sekvens) { sekvensSteg(dt); return }
       if (transition) {
-        transition.t += dt / TRANSITION_S
+        transition.t += dt / transition.tid
         const k = transition.t >= 1 ? 1 : easeInOutCubic(transition.t)
         camera.position.lerpVectors(transition.fromPos, transition.toPos, k)
         const targetQuat = quatLookingAt(camera.position, transition.toTarget)

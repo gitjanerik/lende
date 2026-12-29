@@ -1,3 +1,9 @@
+## 2026-12-29 — v10.2.0: Terrenget lever i 3D, og kartet svarer på høyde
+
+3D-visningen er ikke lenger et ferdig skyggelagt bilde lagt over landskapet. Lys og slagskygger regnes i sanntid av høydemodellen, kotene tegnes skarpt i hver avstand, vannet speiler himmelen og har strandlinjer, og skog og hus vokser opp av vektorkartet. Kartet reiser seg fra flatt ark når 3D åpnes. «Sollys» viser hvordan skyggene flytter seg gjennom dagen, for i dag, 21. juni og 21. desember. Fjell utenfor kartet er ikke med. Kurvene står på fra start i 3D. I 2D-kartet gir punkt-arket «Høydelinje»: alt som ligger omtrent like høyt som punktet, som én strek man kan dra opp og ned. Lagene i «Detaljer» vises med sitt eget kartsymbol og en hake når de er på. Stedsnavnene er lesbare også når hele arket er i bildet, og pilene på arkkanten er roligere.
+
+---
+
 ## 2026-12-24 — v10.1.6: Tellere og ledetekster tåler stor tekst
 
 Tellerne i «Mine kart» (stier, stedsmerker, stjerner) har en minstebredde og krymper ikke lenger, så en teller blir aldri klippet. Får ikke tellerne og de tre knappene (last ned, nytt navn, slett) plass på samme linje ved stor tekststørrelse, går knappene samlet ned på en egen linje. I punkt-arket står ledeteksten (Høyde, Nærmest, Kartdata, Vær …) nå over verdien den beskriver, så verdien får hele bredden.

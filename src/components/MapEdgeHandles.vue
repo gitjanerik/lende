@@ -226,10 +226,13 @@ function onClick(h, ev) {
    kontur uten den. Den er myk og halvgjennomsiktig, så den leses som luft rundt
    streken og ikke som en andre farge. */
 .edge-tri { display: block; overflow: visible; }
+/* I ro er pilene et tilbud og ikke en ramme: de skal ikke konkurrere med arket. */
+.edge-knob { scale: 0.74; opacity: 0.8; }
+.edge-handle.is-on .edge-knob, .edge-handle.is-auto .edge-knob { scale: 1; opacity: 1; }
 .edge-tri path {
   fill: none;
   stroke: #14110d;
-  stroke-width: 3.2;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
   filter:

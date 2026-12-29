@@ -22,7 +22,11 @@ import {
   prepareMapTextureSource, rasterizeMapTexture,
 } from './mapTexture.js'
 import { buildSkyDome, buildNedbor, buildLyn, buildNightSky, makeFog, FOG_COLOR, NIGHT_FOG_COLOR } from './skyDome.js'
-import { horisontTilWorld } from './astronomi.js'
+import { horisontTilWorld, himmelFor } from './astronomi.js'
+import { lagTerrengLys } from './terrengLys.js'
+import { KARTLYS, solVektor } from './solskygge.js'
+import { byggTerrengMaske } from './terrengMaske.js'
+import { byggHus, byggSkog, lagKartmodell } from './kartmodell.js'
 import { buildPuffClouds } from './puffSkyer.js'
 import { buildNordlysGardiner } from './nordlysGardiner.js'
 import { lagSkyskygge } from './skyskygge.js'
@@ -99,13 +103,18 @@ export async function createSceneCore(container, {
   melding('Tegner kartet på terrenget …')
   const fullPx = pickTextureSize(renderer)
   let texturePx = Math.min(PREVIEW_TEXTURE_PX, fullPx)
+  // Levende lys: shaderen lyssetter terrenget, så dagteksturen er rene
+  // kartfarger. Innsjø-volumet toner meshens vertekser og beholder det bakte
+  // relieffet. Natta gjør det samme.
+  const levende = !options.terrengDem
+  const bakDem = levende ? null : dem
   let texture
   // Dag-kilden holdes åpen til teksturen er skjerpet, så skjerpingen slipper å
   // rasterisere flisene på nytt (det er den dyre delen, ikke lerret-størrelsen).
   let daySource = null
   try {
     daySource = await prepareMapTextureSource(getTextureSpec(), { sizePx: fullPx })
-    texture = rasterizeMapTexture(daySource, dem, { renderer, sizePx: texturePx })
+    texture = rasterizeMapTexture(daySource, bakDem, { renderer, sizePx: texturePx })
     if (daySource.missing) {
       teksturNotis(`${daySource.missing} av ${daySource.tileCount} kartfliser kunne ikke tegnes på terrenget`)
     }
@@ -121,6 +130,7 @@ export async function createSceneCore(container, {
     console.warn('[3D] Kartbildet kunne ikke rasteriseres:', err)
     teksturNotis('Kartbildet kunne ikke tegnes på terrenget — viser terrengformene alene')
   }
+  let bareRelieff = !daySource
   let nightTexture = null
   let nightOn = false
   let disposed = false
@@ -130,9 +140,13 @@ export async function createSceneCore(container, {
   // Bare MESHEN bygges av det: høydekurvene skal fortsatt være landets, og
   // alt annet (nåler, stier, kameragulvet) står på det ekte DEM-et, altså på
   // vannflata og ikke på bunnen.
-  const terrain = buildTerrainMesh(options.terrengDem ?? dem, coords, texture)
+  const terrain = buildTerrainMesh(options.terrengDem ?? dem, coords, texture, { blokk: levende })
   if (options.terrengDem) terrain.dem = decimateForTerrain(dem)
   scene.add(terrain.mesh)
+  if (levende) {
+    scene.fog.near *= 2.2
+    scene.fog.far *= 2
+  }
 
   // Hvor stor del av utsnittet mangler høydedata? terrainGrid flater noData til
   // havnivå, som er riktig for kystkart — der ER noData sjø. Men når utsnittet
@@ -191,6 +205,17 @@ export async function createSceneCore(container, {
   let skyggeGrunn = 0.30
   skyskygge.uniforms.uSolRetning.value.copy(clouds.solRetning)
   skyskygge.festTil(terrain.material)
+  const ekvidistanse = Number.isFinite(meta.equidistance) && meta.equidistance > 0
+    ? meta.equidistance : 20
+  const lys = levende
+    ? lagTerrengLys(terrain.dem, coords, {
+      ekvidistanse,
+      demFint: decimateForTerrain(dem, 1024),
+    })
+    : null
+  lys?.festTil(terrain.material)
+  if (lys && bareRelieff) lys.uniforms.uLysPaa.value = 0
+  const modell = levende ? lagKartmodell(scene) : null
   // Under vann regnes disen bare av den delen av sikt-linja som går gjennom
   // VANNET: land over flata står klart, så strandlinja og fjellet rundt leses.
   // Hektes på etter skyskyggen, som eier `vVerden`.
@@ -311,8 +336,6 @@ export async function createSceneCore(container, {
   // Høydekurver i terrenget: togglebart lag — bygges lazily.
   let contours = null
   let contoursVisible = false
-  const contourIntervalM = Number.isFinite(meta.equidistance) && meta.equidistance > 0
-    ? meta.equidistance : 20
 
   // Den aktive teksturen — den som faktisk ligger på terrenget nå.
   const aktivTekstur = () => (nightOn && nightTexture ? nightTexture : texture)
@@ -335,7 +358,7 @@ export async function createSceneCore(container, {
     const kilde = getTextureSpec?.({ dark: nightOn })
     if (!kilde) return
     try {
-      const ny = await buildMapTexture(kilde, dem, { renderer, sizePx: texturePx, night: nightOn })
+      const ny = await buildMapTexture(kilde, nightOn ? dem : bakDem, { renderer, sizePx: texturePx, night: nightOn })
       if (disposed) { ny.dispose(); return }
       loop.track(ny)
       const gammel = tex
@@ -421,6 +444,36 @@ export async function createSceneCore(container, {
   let tilNesteLyn = TORDEN_MIN_S
   let lynIgjen = 0
   const grunnfarge = new Color(FOG_COLOR)
+  // Sola der den står på himmelen, eller null: kartlyset fra nordvest.
+  let solNaa = null
+  let skydekke = 0
+
+  function malDagslys() {
+    if (!lys) return
+    const { azimut, hoyde } = solNaa ?? KARTLYS
+    lys.settSol(azimut, hoyde)
+    lys.uniforms.uSkydekke.value = solNaa ? 0 : skydekke
+    const [x, y, z] = solVektor(azimut, Math.max(hoyde, 4))
+    clouds.solRetning.set(x, y, z)
+    skyskygge.uniforms.uSolRetning.value.copy(clouds.solRetning)
+    if (nightOn) return
+    sky.settDag({
+      ...lys.farger,
+      sol: solNaa ? solVektor(azimut, hoyde) : null,
+      glod: lys.uniforms.uSolFarge.value.toArray().map((v) => Math.min(1, v)),
+    })
+    settGrunnfarge()
+    if (!underVann && lynIgjen <= 0) {
+      scene.fog.color.copy(grunnfarge)
+      scene.background.copy(grunnfarge)
+    }
+  }
+
+  function settGrunnfarge() {
+    if (nightOn) grunnfarge.set(NIGHT_FOG_COLOR)
+    else if (lys) grunnfarge.setRGB(...lys.farger.horisont, 'srgb')
+    else grunnfarge.set(FOG_COLOR)
+  }
   const lynfarge = new Color('#e8f1ff')
 
   function oppdaterTorden(dt) {
@@ -459,8 +512,9 @@ export async function createSceneCore(container, {
     tordenPaa = false
     lynIgjen = 0
     lyn.slukk()
-    scene.fog.color.set(nightOn ? NIGHT_FOG_COLOR : FOG_COLOR)
-    scene.background.set(nightOn ? NIGHT_FOG_COLOR : FOG_COLOR)
+    settGrunnfarge()
+    scene.fog.color.copy(grunnfarge)
+    scene.background.copy(grunnfarge)
   }
 
   const loop = createEngineLoop({
@@ -494,7 +548,7 @@ export async function createSceneCore(container, {
       melding('Skjerper kartbildet …')
       const kilde = daySource
         ?? await prepareMapTextureSource(getTextureSpec({ dark: false }), { sizePx: fullPx })
-      const ny = rasterizeMapTexture(kilde, dem, { renderer, sizePx: fullPx })
+      const ny = rasterizeMapTexture(kilde, bakDem, { renderer, sizePx: fullPx })
       if (disposed) { ny.dispose(); return }
       loop.track(ny)
       const gammel = texture
@@ -528,6 +582,27 @@ export async function createSceneCore(container, {
     sky.geometry, sky.material, clouds, nedbor, lyn, nightSky,
   ]) loop.track(d)
 
+  if (lys) {
+    loop.track(lys)
+    loop.track(modell)
+    malDagslys()
+  }
+
+  // Masken er kartet tegnet en gang til, så den bygges først når scenen står.
+  async function byggModell({ hus = [] } = {}) {
+    if (!lys || disposed) return
+    const spec = getTextureSpec({ dark: false })
+    const maske = await byggTerrengMaske(spec, { px: (navigator.deviceMemory ?? 4) >= 6 ? 1024 : 768 })
+    if (disposed) return
+    lys.settMaske(maske)
+    lys.uniforms.uVannStyrke.value = 1
+    await new Promise((ferdig) => { setTimeout(ferdig, 0) })
+    if (disposed) return
+    const felles = { dem: terrain.dem, coords, uniforms: lys.uniforms }
+    modell.leggTil(byggSkog({ maske, ...felles }))
+    modell.leggTil(byggHus({ flater: hus, ...felles }))
+  }
+
   melding(null)
 
   const _v = new Vector3()
@@ -552,6 +627,37 @@ export async function createSceneCore(container, {
     start: () => loop.start(),
     resize: () => loop.resize(),
 
+    /** Vann, skog og hus fra vektorkartet. Kalles når første bilde er tegnet. */
+    byggModell,
+    /** Trærne vokser fram, 0–1. */
+    settVekst(k) { if (lys) lys.uniforms.uVekst.value = k },
+    setModellVisible(v) { if (modell) modell.group.visible = !!v },
+    /** Alt av `levende` er av i innsjø-volumet. */
+    get levende() { return levende },
+
+    /**
+     * Sett sola der den står på et klokkeslett, eller null for kartlyset.
+     * @returns {{azimut:number, hoyde:number}|null} grader
+     */
+    settSoltid(dato) {
+      if (!lys || !dato || senterLat === null) {
+        solNaa = null
+      } else {
+        const { sol } = himmelFor({ lat: senterLat, lon: senterLon, dato })
+        solNaa = { azimut: sol.azimut * 180 / Math.PI, hoyde: sol.hoyde * 180 / Math.PI }
+      }
+      malDagslys()
+      return solNaa
+    },
+
+    /** Hvor langt arket har reist seg: 0 = flatt kart, 1 = ferdig terreng. */
+    settReis(k) {
+      const y = Math.max(0.002, k)
+      terrain.mesh.scale.y = y
+      if (modell) modell.group.scale.y = y
+      if (lys) lys.uniforms.uReis.value = Math.min(1, k)
+    },
+
     render() {
       // Hovedscenen: alt UNNTATT globe-laget.
       camera.layers.set(0)
@@ -571,6 +677,7 @@ export async function createSceneCore(container, {
 
     // Bakgrunnsbevegelse som ikke avhenger av hva kalleren gjør med kameraet.
     updateAmbient(dt, timeS = null) {
+      if (lys && !reduserBevegelse && timeS !== null) lys.uniforms.uTid.value = timeS % 3600
       // Himmelen følger kameraet (v5.27.0). Kuppelen har radius 25 km og sto i
       // ORIGO, mens den frie riggen slipper kameraet 3 × arkets største mål unna
       // — på et 3×3-ark av 5 km er det 45 km, altså UTENFOR sin egen himmel.
@@ -631,9 +738,13 @@ export async function createSceneCore(container, {
 
     async setContoursVisible(v) {
       contoursVisible = !!v
+      if (lys) {
+        lys.uniforms.uKurver.value = contoursVisible ? 1 : 0
+        return
+      }
       if (contoursVisible && !contours) {
         const { buildContourLines } = await import('./contourLines.js')
-        contours = buildContourLines(terrain.dem, coords, { intervalM: contourIntervalM })
+        contours = buildContourLines(terrain.dem, coords, { intervalM: ekvidistanse })
         contours.setResolution(container.clientWidth, container.clientHeight)
         loop.track(contours)
         scene.add(contours.group)
@@ -678,7 +789,12 @@ export async function createSceneCore(container, {
       }
       oppdaterSkySynlighet()
       oppdaterNordlysSynlighet()
-      grunnfarge.set(nightOn ? NIGHT_FOG_COLOR : FOG_COLOR)
+      settGrunnfarge()
+      if (lys) {
+        lys.uniforms.uNatt.value = nightOn ? 1 : 0
+        lys.uniforms.uLysPaa.value = nightOn || bareRelieff ? 0 : 1
+        if (!nightOn) malDagslys()
+      }
       lynIgjen = 0            // et pågående lyn skal ikke overleve modus-byttet
       scene.fog.color.copy(grunnfarge)
       scene.background.copy(grunnfarge)
@@ -709,6 +825,8 @@ export async function createSceneCore(container, {
       // skyggelagt, og enkeltflekker ville lest som feil; i tåke finnes ingen
       // retningsbestemt sol i det hele tatt.
       const dekning = preg?.dekning ?? 0.55
+      skydekke = preg ? dekning * 0.45 : 0
+      if (lys) lys.uniforms.uSkydekke.value = solNaa ? 0 : skydekke
       skyggeGrunn = 0.30 * (1 - dekning * 0.6) * (sikt < 0.3 ? 0.15 : 1)
       oppdaterSkySynlighet()
       nedbor.setNedbor(preg?.nedbor ?? null, preg?.nedborTetthet ?? 0)
@@ -720,7 +838,7 @@ export async function createSceneCore(container, {
       vaerVindZ = preg?.driftZ ?? 0
       // Grunnfargen for torden-blinket må følge natt/dag, ellers blinker
       // natthimmelen tilbake til dagens tåkefarge og blir stående der.
-      grunnfarge.set(nightOn ? NIGHT_FOG_COLOR : FOG_COLOR)
+      settGrunnfarge()
       if (preg?.torden) tordenPaa = true
       else stoppTorden()
     },

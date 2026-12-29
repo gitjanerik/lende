@@ -524,6 +524,7 @@ export function apneKartflate({
     tilKart: (px, py) => kamera.tilKart(px, py),
     get tilstand() { return sist },
     get trinn() { return trinn },
+    get pxPerM() { return kamera.pxPerM },
 
     /**
      * Lytter på 'endring' (hvert bilde i en gest), 'ro', 'montert' eller 'trykk'
@@ -661,6 +662,14 @@ export function apneKartflate({
       g.setAttribute('id', navn)
       overleggRot.append(g)
       return g
+    },
+
+    /** Høydemodellen til hver flis i indeksen, med flisas plass i arkets meter. */
+    *hoydedata() {
+      for (const f of fliser) {
+        const flisDem = relieff.demFor(f.id)
+        if (flisDem) yield { dem: flisDem, dx: f.boks[0], dy: f.boks[1] }
+      }
     },
 
     /** Hvert blad i hele arket, montert eller ikke. */
