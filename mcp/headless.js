@@ -244,6 +244,8 @@ export async function buildMapHeadless({
 
   let n50ArealStatus = null
   let n50VannStatus = null
+  let turruteStatus = null
+  let skiloypeStatus = null
   const osmFrist = osmFristMs ?? (osm === 'fallback' ? OSM_FRIST_FALLBACK_MS : null)
   const osmSignal = osmFrist ? AbortSignal.timeout(osmFrist) : undefined
   let osmFeil = null
@@ -279,9 +281,9 @@ export async function buildMapHeadless({
       }),
     // Merkede fotruter (Turrutebasen) — samme kilde som appen, så MCP-bygde
     // kart ikke mangler stier appen har. Tynnes mot OSM under.
-    fetchTurruteRoutes(bbox).catch(() => []),
+    fetchTurruteRoutes(bbox, { onStatus: s => { turruteStatus = s } }).catch(() => []),
     // Skiløypene fra samme WFS (v7.9.19), som i appen.
-    fetchSkiloyper(bbox).catch(() => []),
+    fetchSkiloyper(bbox, { onStatus: s => { skiloypeStatus = s } }).catch(() => []),
     // N50-stinettet. Kilden velges av n50StiKilde(): kallerens URL (Workeren
     // sender GitHub Pages-adressen), ellers repoets public/-katalog, ellers
     // ingenting. Se notatet ved n50StiKilde for hvorfor protokollen bestemmer
@@ -371,6 +373,8 @@ export async function buildMapHeadless({
     osmKilde: overpass?.meta?.kilde ?? null,
     osmFlisFeil: overpass?.meta?.flisFeil ?? osmFlisFeil,
     osmFeil,
+    turruteStatus,
+    skiloypeStatus,
   }
 }
 

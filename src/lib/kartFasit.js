@@ -578,7 +578,22 @@ export function ikkeSammenlignbar(referanse, ekteDem) {
   if (!ekteDem) return 'kartet ble bygd uten høydedata'
   if (!referanse?.metrikker) return 'referansen har ikke kartet'
   if (referanse.ekteDem === false) return 'referansen ble bygd uten høydedata'
+  if (referanse.kildefeil) return `referansen mangler en kilde: ${referanse.kildefeil}`
   return null
+}
+
+/**
+ * Svarte Turrutebasen? Den feiler stille til tom liste, og et kart uten den
+ * mangler stier uten at koden har endret seg.
+ *
+ * @param {{turruteStatus?: object, skiloypeStatus?: object}} bygget fra buildMapHeadless
+ * @returns {string|null} hva som ikke svarte, ellers null
+ */
+export function turrutebasenFeil({ turruteStatus, skiloypeStatus } = {}) {
+  const feil = [['fotruter', turruteStatus], ['skiløyper', skiloypeStatus]]
+    .filter(([, s]) => s?.state === 'feil')
+  if (!feil.length) return null
+  return `Turrutebasen svarte ikke (${feil.map(([navn, s]) => `${navn}: ${s.message}`).join('; ')})`
 }
 
 /**

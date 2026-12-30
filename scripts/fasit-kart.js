@@ -20,9 +20,11 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildMapHeadless } from '../mcp/headless.js'
-import { lesKartGeometri, sjekkInvarianter, avvikMotBaseline, ikkeSammenlignbar } from '../src/lib/kartFasit.js'
+import { lesKartGeometri, sjekkInvarianter, avvikMotBaseline, ikkeSammenlignbar, turrutebasenFeil } from '../src/lib/kartFasit.js'
 import { harEkteDem } from './kartcache-nokkel.mjs'
 import { STEDER } from './fasit/steder.js'
+
+const NYTT_FORSOK_MS = 20_000
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const FASIT_FIL = resolve(__dirname, 'fasit', 'baseline.json')
@@ -70,9 +72,10 @@ let ikkeMaalt = 0
 for (const sted of steder) {
   console.log(`\n${'─'.repeat(66)}\n▶ ${sted.navn}  (${sted.halfKm * 2} km)  — ${sted.hvorfor}`)
   let svg = null
+  let kildefeil = null
   const t0 = Date.now()
   try {
-    const bygget = await buildMapHeadless({
+    const bygg = () => buildMapHeadless({
       lat: sted.lat, lon: sted.lon, halfKm: sted.halfKm,
       // Fast detaljnivå: tetthets-sonderingen kan ellers justere bredden mellom
       // kjøringer, og da måler vi ikke samme kart som fasiten.
@@ -81,6 +84,17 @@ for (const sted of steder) {
       osmKilde,
       osmFlisBase,
     })
+    let bygget = await bygg()
+    kildefeil = turrutebasenFeil(bygget)
+    if (kildefeil) {
+      console.log(`  ${kildefeil} — prøver igjen om ${NYTT_FORSOK_MS / 1000} s`)
+      await new Promise(r => setTimeout(r, NYTT_FORSOK_MS))
+      bygget = await bygg().catch((e) => {
+        console.log(`  andre bygging feilet (${e.message}), bruker den første`)
+        return bygget
+      })
+      kildefeil = turrutebasenFeil(bygget)
+    }
     if (osmKilde !== 'overpass') console.log(`  OSM fra ${bygget.osmKilde}`)
     svg = bygget.svg
   } catch (e) {
@@ -94,8 +108,8 @@ for (const sted of steder) {
   // Mot en annen kjøring måles transporten, og de to kjøringene henter hvert
   // sitt DEM: svarer ikke Kartverket i den ene, er forskjellen ikke OSM sin.
   const ekteDem = harEkteDem(svg)
-  const uMaalt = referanse ? ikkeSammenlignbar(referanse[sted.id], ekteDem) : null
-  if (uMaalt && !ekteDem) {
+  const uMaalt = (referanse ? ikkeSammenlignbar(referanse[sted.id], ekteDem) : null) ?? kildefeil
+  if (referanse && uMaalt && !ekteDem) {
     console.log(`  bygget i ${sekunder} s · ${(svg.length / 1024).toFixed(0)} KB`)
     console.log(`  – ikke målt: ${uMaalt}`)
     ikkeMaalt++
@@ -116,7 +130,7 @@ for (const sted of steder) {
     console.log(`  ✗ AVVIK ${a.felt}: fasit ${a.fasit} → nå ${a.naa} (${a.avvikPst > 0 ? '+' : ''}${a.avvikPst} %)`)
   }
   if (uMaalt) {
-    console.log(`  – ikke sammenlignet: ${uMaalt}`)
+    console.log(`  – ikke sammenlignet${kildefeil && oppdater ? ', og fasiten er ikke endret' : ''}: ${uMaalt}`)
     ikkeMaalt++
   } else if (!invariantBrudd.length && !avvik.length) console.log('  ✓ alt innenfor fasit')
 
@@ -124,9 +138,10 @@ for (const sted of steder) {
   rapport.push({
     id: sted.id, navn: sted.navn, ekteDem, metrikker, invariantBrudd, advarsler, avvik,
     ...(uMaalt ? { ikkeMaalt: uMaalt } : {}),
+    ...(kildefeil ? { kildefeil } : {}),
     sekunder: Number(sekunder),
   })
-  if (oppdater) fasit[sted.id] = metrikker
+  if (oppdater && !kildefeil) fasit[sted.id] = metrikker
 }
 
 if (oppdater) {
@@ -138,7 +153,7 @@ if (jsonUt) writeFileSync(jsonUt, `${JSON.stringify(rapport, null, 2)}\n`)
 
 console.log(`\n${'═'.repeat(66)}`)
 if (byggFeil) console.log(`${byggFeil} sted(er) kunne ikke bygges (nett?) — ikke regnet som regresjon`)
-if (ikkeMaalt) console.log(`${ikkeMaalt} kart kunne ikke sammenlignes med referansen — ikke regnet som avvik`)
+if (ikkeMaalt) console.log(`${ikkeMaalt} kart kunne ikke sammenlignes — ikke regnet som avvik`)
 if (brudd) {
   console.log(`✗ ${brudd} brudd/avvik. Er endringen bevisst: les diffen, og kjør --oppdater.`)
   process.exit(1)
@@ -149,7 +164,7 @@ if (!maalt) {
   console.log(`✗ ingen av ${steder.length} kart kunne ${bygget ? 'sammenlignes' : 'bygges'} — ingenting er målt`)
   process.exit(2)
 }
-if (oppdater) console.log('✓ fasit oppdatert')
+if (oppdater) console.log(`✓ fasit oppdatert for ${maalt} av ${steder.length} kart`)
 else if (maalt < steder.length) console.log(`✓ ingen brudd eller avvik i ${maalt} av ${steder.length} kart — resten er ikke målt`)
 else console.log('✓ ingen brudd, ingen avvik')
 if (byggFeil) process.exit(2)
