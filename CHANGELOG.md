@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.11: Roligere bilde når du går en tur i 3D
+
+Øverst i 3D er det nå én linje med fire knapper: sol/måne, Kartlag, Info og lukk. Knappenåler, stier, høydekurver, hus og trær er blitt navngitte brytere i Kartlag, sammen med valget av nåletyper. Klokkeikonet er borte: det betydde «stopp ved severdigheter», og ligger nå der med navn. Turen styres fra ett kort nederst, med tall, tidsakse og knapper samlet, på én linje i liggende. Før start viser kortet bare retningene, uten spørsmålet over. Retur er en U-sving og «Avslutt turen» en firkant, og hold på en knapp (eller musa over) forklarer hva den gjør. Avslutter du ved et uhell, kan du angre og stå der du sto. Tempo er én knapp, og ↻ kommer når turen er gått, så «Start på nytt» og «Til ruta» trengs ikke lenger. I liggende havnet Play og Retur tidligere utenfor skjermen før start; det er rettet.
+
+---
+
 ## 2026-12-30 — v10.2.10: Velg din egen hovedfarge
 
 Under lyst og mørkt tema i hovedmenyen velger du nå hovedfarge: Lende-gul, Mose, Gran, Bre, Fjord, Fiol eller Lyng, eller en helt fri farge med pluss. Fargen følger knapper, brytere, slidere og ringer. Er den for svak mot lys eller mørk bakgrunn, flytter Lende lysheten til den holder WCAG 2.2 AA (4,5:1 for tekst, 3:1 for kontroller) og sier fra under fargene. Samtidig er blek aksenttekst i verneområde- og 3D-panelene gjort lesbar i lyst tema.

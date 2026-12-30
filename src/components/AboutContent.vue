@@ -505,20 +505,23 @@ function tilPersonvern() {
           <p class="text-[13px] leading-relaxed text-ink-2">
             Trykk <strong class="text-ink">3D</strong> i snarvei-raden, og hele
             kartet reiser seg som terreng: du ser utsnittet fra sentrum med utsyn
-            nordover, i sakte rotasjon til du tar over med fingeren. Slår du på
-            <strong class="text-ink">Sti</strong>, lyser stinettet opp så du
+            nordover, i sakte rotasjon til du tar over med fingeren. Under
+            <strong class="text-ink">Kartlag</strong> velger du hva som vises:
+            knappenåler, stier, høydekurver, hus og trær. Slår du på
+            <strong class="text-ink">Stier</strong>, lyser stinettet opp så du
             ser hvor det går an å gå, og
             <strong class="text-ink">trykker du på en sti, følger kameraet
             den</strong>. Går stien flere veier derfra, velger du selv, for
             eksempel «Gå nord i lende». I kryss fortsetter turen rett fram, eller
             du velger en annen himmelretning når krysset meldes.
-            <strong class="text-ink">Retur</strong> snur der du er og går tilbake
-            til start. En planlagt rute kan du gå fra start eller fra mål. Topper, vann, hytter,
+            U-svingen snur der du er og går tilbake til start, og firkanten
+            avslutter turen. Hold på en knapp, så sier den hva den gjør.
+            En planlagt rute kan du gå fra start eller fra mål. Topper, vann, hytter,
             kulturminner og NVEs målestasjoner står som fargekodede knappenåler
             (lilla for automatisk fredede kulturminner, grått for uavklarte —
             samme farger som i kartet); trykk på en nål og kameraet flyr dit, og
             kortet sier høyden over havet.
-            Hvilke nåler som vises styrer du fra panelet oppe til høyre, og tette
+            Hvilke nåler som vises, velger du også under Kartlag, og tette
             klynger tynnes automatisk så kartet aldri oversvømmes.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
@@ -663,12 +666,13 @@ function tilPersonvern() {
             blikket selv med fingeren.
             <strong class="text-ink">Pauser du, er kameraet ditt</strong>: fly
             dit du vil, eller trykk på en knappenål så flyr det dit for deg. Play
-            fester kameraet til turen igjen — med utsikten du nettopp valgte.
+            tar deg tilbake til ruta.
             Tjern, topper, naturreservater, kulturminner og NVEs vannmålestasjoner
             langs veien løftes fram med infokort, og du kan dra i tidsaksen for å
             spole fram og tilbake. Start, mål og delmål vises som grønne, røde og
-            gule punkter, nærmeste utfartsparkering med et P-skilt, og høydekurver
-            kan legges i terrenget med «Kurver»-knappen. Slik kan du
+            gule punkter, og nærmeste utfartsparkering med et P-skilt. Vil du at
+            turen skal vente ved severdighetene langs veien, slår du det på under
+            <strong class="text-ink">Kartlag</strong>. Slik kan du
             <strong class="text-ink">oppleve turen før du går den</strong>.
           </p>
           <ul class="text-[13px] leading-relaxed text-ink-2 space-y-1.5 list-disc pl-5">

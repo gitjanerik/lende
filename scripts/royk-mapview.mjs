@@ -108,6 +108,49 @@ const STØY = new RegExp([
 // Kast for å feile. `domene` peker på composable-en sjekken dekker, så det er
 // synlig hvilke uttrekk som IKKE har røykdekning ennå.
 
+// 3D-turens knapper i seks skjermformater: ingen utenfor skjermen eller kortet, ingen
+// under 44 px, og minst `minFritt` % av høyden fri for kart ved 100 % tekst.
+async function maal3dFormater(page, navn, minFritt) {
+  const settSkala = async (prosent) => {
+    await page.locator('[data-panelknapp="info"]').click()
+    const a = page.locator('[data-panel] button[aria-label^="Tekststørrelse i grensesnittet"]')
+    for (let i = 0; i < 4 && !(await a.getAttribute('aria-label')).includes(` ${prosent} prosent`); i++) await a.click()
+    await page.locator('[data-panelknapp="info"]').click()
+  }
+  const foer = page.viewportSize()
+  let naa = 1
+  for (const [b, h, skala] of [[332, 739, 1], [320, 568, 1], [739, 332, 1], [568, 320, 1], [568, 320, 2], [332, 739, 2]]) {
+    await page.setViewportSize({ width: b, height: h })
+    if (skala !== naa) await settSkala(skala * 100)
+    naa = skala
+    await page.waitForTimeout(350)
+    const m = await page.evaluate(() => {
+      const synlig = [...document.querySelectorAll('[role="dialog"][aria-label="3D-visning"] :is(button, [role="slider"])')]
+        .filter((e) => !e.closest('[data-toast]') && e.offsetParent && e.getBoundingClientRect().width)
+      const hva = (e) => e.ariaLabel || e.innerText.replace(/\s+/g, ' ')
+      const feil = []
+      for (const e of synlig) {
+        const r = e.getBoundingClientRect()
+        if (r.left < 0 || r.top < 0 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) feil.push(`${hva(e)} er utenfor`)
+        const kort = e.closest('[data-turkort]')
+        if (!kort) continue
+        const k = kort.getBoundingClientRect()
+        if (r.height < 43.5 || r.width < 43.5) feil.push(`${hva(e)} er ${Math.round(r.width)}×${Math.round(r.height)}`)
+        if (r.left < k.left || r.right > k.right) feil.push(`${hva(e)} stikker ut av kortet`)
+      }
+      const topp = document.querySelector('[data-panelknapp]').getBoundingClientRect().bottom
+      const flater = [...document.querySelectorAll('[data-turkort]')].map((e) => e.getBoundingClientRect().top)
+      return { feil, fritt: Math.round((Math.min(...flater) - topp) / innerHeight * 100) }
+    })
+    if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/${navn}-${b}x${h}-${skala * 100}.png` })
+    if (m.feil.length) throw new Error(`${navn} ${b}×${h} ved ${skala * 100} %: ${m.feil.join(', ')}`)
+    if (skala === 1 && m.fritt < minFritt) throw new Error(`${navn} ${b}×${h}: bare ${m.fritt} % av høyden er fri`)
+  }
+  await settSkala(100)
+  await page.setViewportSize(foer)
+  await page.waitForTimeout(300)
+}
+
 const SJEKKER = [
   {
     navn: 'kartet monterer',
@@ -5127,14 +5170,17 @@ const SJEKKER = [
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
       await klar.waitFor({ timeout: 20_000 })
       await page.waitForTimeout(6000)
-      const skog = page.locator('button[aria-label^="Skog"]')
-      if (await skog.getAttribute('aria-pressed') !== 'true') throw new Error('skogen står ikke på ved åpning')
+      const kartlag = page.locator('[data-panelknapp="lag"]')
+      await kartlag.click()
+      const skog = page.locator('[data-lag="modell"]')
+      if (await skog.getAttribute('aria-checked') !== 'true') throw new Error('skogen står ikke på ved åpning')
       await skog.click()
-      if (await skog.getAttribute('aria-pressed') !== 'false') throw new Error('skogen lot seg ikke skru av')
+      if (await skog.getAttribute('aria-checked') !== 'false') throw new Error('skogen lot seg ikke skru av')
       await skog.click()
+      await kartlag.click()
       const traer = async (vil) => page.waitForFunction(
         (v) => document.querySelector('[data-traer]')?.dataset.traer === v, vil, { timeout: 15_000 },
-      ).catch(async () => { throw new Error(`trærne er ${await skog.getAttribute('data-traer')} %, ventet ${vil}`) })
+      ).catch(async () => { throw new Error(`trærne er ${await page.locator('[data-traer]').getAttribute('data-traer')} %, ventet ${vil}`) })
       await traer('0')
       if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-0.png` })
       await page.mouse.move(195, 420)
@@ -5155,11 +5201,10 @@ const SJEKKER = [
       if (!traff) throw new Error('ingen nål lot seg velge, eller trærne kom ikke med den')
       await traer('100')
       const undertekst = await page.locator('[data-naal-undertekst]').innerText()
-      const rad = page.locator('[data-info-filter]')
-      if (await rad.isVisible()) throw new Error('info- og filterknappen står fortsatt når nålekortet er åpent')
+      if (await page.locator('[data-panel]').count()) throw new Error('kartlag-panelet står fortsatt når nålekortet er åpent')
       const dekket = await page.evaluate(() => {
         const kort = document.querySelector('[data-naal-undertekst]').closest('.rounded-xl').getBoundingClientRect()
-        return [...document.querySelectorAll('button[aria-pressed]')]
+        return [...document.querySelectorAll('[data-panelknapp], [aria-label="Lukk 3D-visning"]')]
           .map((b) => b.getBoundingClientRect())
           .filter((r) => r.width && r.bottom > kort.top + 1 && r.top < kort.bottom - 1 && r.right > kort.left && r.left < kort.right).length
       })
@@ -5167,7 +5212,7 @@ const SJEKKER = [
       if (!/\d+ moh/.test(undertekst)) throw new Error(`nålekortet mangler høyden: «${undertekst}»`)
       if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
       await page.locator('button[aria-label="Lukk"]').last().click()
-      await rad.waitFor({ timeout: 5000 })
+      await page.locator('[data-naal-undertekst]').waitFor({ state: 'detached', timeout: 5000 })
       await klar.click()
       await traer('0')
       await page.locator('[data-sollys-knapp]').click()
@@ -5559,22 +5604,15 @@ const SJEKKER = [
       // røyktest skal ikke feile på tredjeparts nedetid.
       if (!radSett) throw new Error('trykk på «Vær» viste ikke værraden')
 
-      // Værraden skal stå OVER Info-pilla (v5.27.0). Rekkefølgen er hele
-      // endringen, og den er lett å miste i en senere mal-omrokering uten at
-      // noe annet feiler. compareDocumentPosition er billig og entydig.
-      const rekkefolge = await evalMedTak(page, () => {
-        const info = document.querySelector('button[aria-label="Vis hjelp for 3D-visningen"]')
-        if (!info) return 'ingen-info-pille'
-        const rad = [...document.querySelectorAll('div')].find((d) => d.children.length
+      // Værraden står rett under topprada, uten å dekke knappene der.
+      const dekker = await evalMedTak(page, () => {
+        const topp = document.querySelector('button[aria-label^="Bytt til"]').getBoundingClientRect()
+        const rad = [...document.querySelectorAll('div')].filter((d) => d.children.length
           && /MET\s*Norway|Henter værvarsel|Værvarsel ikke tilgjengelig/i.test(d.textContent)
-          && !d.querySelector('button[aria-label="Vis hjelp for 3D-visningen"]'))
-        if (!rad) return 'ingen-værrad'
-        // 4 = DOCUMENT_POSITION_FOLLOWING: info kommer ETTER raden.
-        return (rad.compareDocumentPosition(info) & 4) ? 'rad-først' : 'info-først'
+          && !d.querySelector('[data-panelknapp]')).pop()
+        return rad ? rad.getBoundingClientRect().top < topp.bottom : null
       })
-      if (rekkefolge === 'info-først') {
-        throw new Error('værraden ligger UNDER Info-pilla — den skal ligge over')
-      }
+      if (dekker) throw new Error('værraden ligger oppå knappene øverst')
 
       // VÆRRADEN SKAL IKKE RULLE (v6.3.9). Den var en rulleflate med åtte faste
       // timer, og på en 430 px-telefon fikk seks plass — to timer lå gjemt bak en
@@ -5819,8 +5857,8 @@ const SJEKKER = [
     },
   },
   {
-    navn: 'Info og POI-filter åpner som nedtrekk og flytter ikke hverandre',
-    domene: 'Tour3dInfoPanel + Tour3dPinPanel',
+    navn: 'Kartlag og Info i 3D åpner under topprada, ett om gangen, innenfor skjermen',
+    domene: 'Tour3dKartlag + Tour3dInfoPanel',
     // Kunne i prinsippet kjørt uten DEM, men uten terreng er 3D-overlegget en
     // «Ingen høydedata»-melding og ingen av pillene finnes. Samme port som de
     // andre 3D-sjekkene.
@@ -5849,7 +5887,7 @@ const SJEKKER = [
         return 'ingen-dem-melding — pillene finnes ikke uten terreng'
       }
 
-      // DAGMODUS: både Info-pilla og POI-filteret er skjult i nattmodus, og 3D
+      // DAGMODUS: både Kartlag og Info er skjult i nattmodus, og 3D
       // åpner i den modusen himmelen faktisk er i. Modusen gis tilbake til slutt.
       const startSteg = await lesSolMaaneSteg(page)
       if (startSteg === 'Bytt til dag') {
@@ -5857,99 +5895,40 @@ const SJEKKER = [
         await page.waitForTimeout(1600)
       }
 
-      const infoPille = page.locator('button[aria-label="Vis hjelp for 3D-visningen"]')
-      if (!await infoPille.count()) throw new Error('Info-pilla finnes ikke i dagmodus')
-
-      // POI-pilla er kartets egen: finnes den ikke, er det ingen kollisjon å
-      // måle, og det er ikke en feil i denne koden. Den halvdelen rapporteres
-      // framfor å feile — men header-toggelen under prøves uansett.
-      const poi = page.locator('button[aria-label^="Vis filter for"]')
-      const boksFor = await poi.count() ? await poi.boundingBox() : null
-
-      await infoPille.click({ timeout: 5000 })
-      await page.waitForTimeout(500)
-
-      const kropp = page.locator('#tour3d-info-kropp')
-      if (!await kropp.count()) throw new Error('trykk på Info-headeren åpnet ikke hjelpekroppen')
-
-      // HEADEREN BLIR STÅENDE, og den er nå den eneste veien ut. Fram til
-      // v6.5.44 byttet pilla seg ut med boksen, og lukkeknappen fulgte boksen
-      // ut av skjermen når den vokste.
-      const lukkPille = page.locator('button[aria-label="Skjul hjelp for 3D-visningen"]')
-      if (!await lukkPille.count()) {
-        throw new Error('Info-headeren forsvant da kroppen åpnet seg — den skal bli stående og lukke igjen')
+      const knapp = (id) => page.locator(`[data-panelknapp="${id}"]`)
+      const plass = () => page.evaluate(() => [...document.querySelectorAll('[data-panelknapp], [aria-label="Lukk 3D-visning"]')]
+        .map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}` }).join(' '))
+      const lukket = await plass()
+      const maal = []
+      for (const [navn, b, h] of [['stående', 332, 700], ['liggende', 700, 332]]) {
+        const forrige = page.viewportSize()
+        await page.setViewportSize({ width: b, height: h })
+        for (const id of ['info', 'lag']) {
+          await knapp(id).click({ timeout: 5000 })
+          const panel = page.locator('[data-panel]')
+          await panel.waitFor({ timeout: 5000 })
+          if (await panel.count() !== 1) throw new Error('to paneler er åpne samtidig')
+          const r = await panel.boundingBox()
+          if (r.x < 0 || r.y < 0 || r.x + r.width > b + 1 || r.y + r.height > h + 1) {
+            throw new Error(`${id}-panelet stikker utenfor skjermen i ${navn}: ${JSON.stringify(r)}`)
+          }
+          maal.push(`${id} ${navn} ${Math.round(r.width)}×${Math.round(r.height)}`)
+          if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/panel-${id}-${navn}.png` })
+        }
+        await page.keyboard.press('Escape')
+        if (await page.locator('[data-panel]').count()) throw new Error('Escape lukket ikke panelet')
+        if (!await page.locator('canvas').count()) throw new Error('Escape lukket hele 3D-visningen, ikke bare panelet')
+        await page.setViewportSize(forrige)
       }
-
-      // KJERNEN: en åpen hjelp skal ikke flytte POI-filteret. Boksen er den
-      // eneste observasjonen som fanger det — markup-en er lik i begge
-      // tilfeller, det er LAYOUTEN som brakk.
-      let poiUtfall = 'POI-filteret finnes ikke i dette kartet'
-      if (boksFor) {
-        const boksEtter = await poi.boundingBox()
-        if (!boksEtter) throw new Error('POI-filteret forsvant da Info ble åpnet')
-        const flyttet = Math.round(Math.abs(boksEtter.x - boksFor.x) + Math.abs(boksEtter.y - boksFor.y))
-        if (flyttet > 1) {
-          throw new Error(`POI-filteret flyttet seg ${flyttet} px da Info ble åpnet — `
-            + 'raden skal være like bred åpen som lukket')
-        }
-        const vp = page.viewportSize()
-        if (boksEtter.x < 0 || boksEtter.x + boksEtter.width > vp.width + 1) {
-          throw new Error(`POI-filteret ligger utenfor skjermen med Info åpen `
-            + `(x ${Math.round(boksEtter.x)}–${Math.round(boksEtter.x + boksEtter.width)} av ${vp.width})`)
-        }
-        poiUtfall = 'POI-filteret sto stille og innenfor skjermen'
-      }
-
-      // TILBAKE TIL NØYTRAL TILSTAND: en åpen hjelpeboks dekker halve
-      // overlegget, og neste sjekk ville ikke funnet knappene sine.
-      await lukkPille.click({ timeout: 5000 })
-      await page.waitForTimeout(400)
-      if (await kropp.count()) throw new Error('trykk på headeren lukket ikke hjelpekroppen igjen')
-
-      // SPEILVENDT (v6.5.49): filteret skal like lite kunne flytte hjelpen.
-      // Det var den retningen som faktisk brakk — den grønne boksen vokste mot
-      // venstre til den nådde Info-pilla og rant så ut over høyre skjermkant.
-      let filterUtfall = 'POI-filteret finnes ikke i dette kartet'
-      if (boksFor) {
-        const infoFor = await infoPille.boundingBox()
-        await poi.click({ timeout: 5000 })
-        await page.waitForTimeout(500)
-
-        const filterKropp = page.locator('#tour3d-poi-kropp')
-        if (!await filterKropp.count()) {
-          throw new Error('trykk på filter-headeren åpnet ikke filterkroppen')
-        }
-        const skjulFilter = page.locator('button[aria-label^="Skjul filter for"]')
-        if (!await skjulFilter.count()) {
-          throw new Error('filter-headeren forsvant da kroppen åpnet seg — den skal bli stående og lukke igjen')
-        }
-
-        const infoEtter = await infoPille.boundingBox()
-        const infoFlyttet = Math.round(Math.abs(infoEtter.x - infoFor.x) + Math.abs(infoEtter.y - infoFor.y))
-        if (infoFlyttet > 1) {
-          throw new Error(`Info-pilla flyttet seg ${infoFlyttet} px da filteret ble åpnet — `
-            + 'raden skal være like bred åpen som lukket')
-        }
-
-        const vp = page.viewportSize()
-        const kroppBoks = await filterKropp.boundingBox()
-        if (kroppBoks.x < -1 || kroppBoks.x + kroppBoks.width > vp.width + 1) {
-          throw new Error('filterkroppen ligger utenfor skjermen '
-            + `(x ${Math.round(kroppBoks.x)}–${Math.round(kroppBoks.x + kroppBoks.width)} av ${vp.width})`)
-        }
-
-        await skjulFilter.click({ timeout: 5000 })
-        await page.waitForTimeout(400)
-        if (await filterKropp.count()) throw new Error('trykk på headeren lukket ikke filterkroppen igjen')
-        filterUtfall = 'filteret åpnet som nedtrekk uten å flytte Info'
-      }
+      await page.waitForTimeout(300)
+      if (await plass() !== lukket) throw new Error(`knappene øverst flyttet seg: ${lukket} → ${await plass()}`)
 
       if (startSteg === 'Bytt til dag' && await lesSolMaaneSteg(page) === 'Bytt til natt') {
         await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: 10_000 })
         await page.waitForTimeout(1600)
       }
       await lukk()
-      return `headeren åpnet og lukket hjelpen; ${poiUtfall}; ${filterUtfall}`
+      return maal.join('; ')
     },
   },
   {
@@ -9127,6 +9106,11 @@ const SJEKKER = [
         oppskrift: { start: { svgX: x0, svgY: y }, maal: { svgX: x1, svgY: y }, via: [] },
       }]
       return medSeedetKart(page, { id: 'royk-tur3d', navn: 'Tur-arket', tillegg: () => '', felt: { stier, dem } }, async () => {
+        // Som en telefon: uten mus finnes ikke kontrollsøyla til høyre.
+        await page.evaluate(() => {
+          const ekte = window.matchMedia.bind(window)
+          window.matchMedia = (q) => (/pointer: fine/.test(q) ? ekte('not all') : ekte(q))
+        })
         await klikkSnarvei(page, 'stier')
         await page.locator('[data-lagrede-stier] button[aria-label^="Følg «Turstien»"]').click()
         await page.waitForTimeout(600)
@@ -9144,25 +9128,72 @@ const SJEKKER = [
           throw new Error(`startvalget for en planlagt tur er ${JSON.stringify(start)}`)
         }
         if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d-start.png` })
+        await maal3dFormater(page, 'foer-start', 50)
+        const boble = page.locator('#lende-hjelpeboble')
+        const cdp = await page.context().newCDPSession(page)
+        const finger = async (knapp, ms) => {
+          const { x, y, width, height } = await knapp.boundingBox()
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] })
+          await page.waitForTimeout(ms)
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        }
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+        await finger(avslutt, 900)
+        await page.waitForTimeout(150)
+        if (!await avslutt.count()) throw new Error('et langt trykk avsluttet turen i stedet for å forklare knappen')
+        if (!await boble.count() || await boble.innerText() !== 'Avslutt turen') throw new Error('et langt trykk viste ingen hjelpetekst')
+        const over = await page.evaluate(() => document.querySelector('#lende-hjelpeboble').getBoundingClientRect().bottom
+          <= document.querySelector('[data-avslutt]').getBoundingClientRect().top)
+        if (!over) throw new Error('hjelpeteksten ligger under fingeren')
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/hjelpetekst.png` })
         const retur = page.locator('[data-retur]')
-        if (await retur.isEnabled()) throw new Error('«Retur» skal vente til man har gått noe')
-        await veier.nth(1).click()
-        await page.waitForFunction(() => document.querySelector('[data-retur]')?.disabled === false, null, { timeout: 15_000 })
+        await finger(veier.nth(1), 60)
+        await retur.waitFor({ timeout: 3000 })
+        if (await boble.count()) throw new Error('hjelpeteksten ble stående etter et trykk et annet sted')
+        const hastighet = page.locator('[data-tempo]')
+        await finger(hastighet, 700)
+        await boble.waitFor({ timeout: 1000 })
+        await finger(hastighet, 60)
+        await page.waitForTimeout(700)
+        if (await boble.count()) throw new Error('hjelpeteksten ble hengende etter et vanlig trykk på samme knapp')
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        await page.waitForFunction(() => document.querySelector('[data-retur]')?.ariaDisabled === 'false', null, { timeout: 15_000 })
         await page.waitForTimeout(1500)
         await retur.click()
-        await page.waitForFunction(() => /Snu/.test(document.querySelector('[data-retur]')?.innerText || ''), null, { timeout: 10_000 })
-        const utenfor = await page.evaluate(() => [...document.querySelectorAll('[role="radiogroup"][aria-label="Tempo"]')]
-          .map((e) => e.parentElement).flatMap((rad) => [...rad.querySelectorAll('button')])
-          .filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight }).length)
-        if (utenfor) throw new Error(`${utenfor} av turens knapper stikker utenfor skjermen`)
-        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d.png` })
+        await page.waitForFunction(() => /^Snu/.test(document.querySelector('[data-retur]')?.ariaLabel || ''), null, { timeout: 10_000 })
+        const tempo = page.locator('[data-tempo]')
+        const foerTempo = await tempo.innerText()
+        await tempo.click()
+        if (await tempo.innerText() === foerTempo) throw new Error('tempoknappen byttet ikke tempo')
+        await page.locator('[data-spill][aria-label="Sett turen på pause"]').click()
+        await maal3dFormater(page, 'under-tur', 50)
+        await retur.hover()
+        await boble.waitFor({ timeout: 2000 })
+        if (await boble.innerText() !== 'Snu og fortsett turen') throw new Error(`hjelpeteksten ved mouseover er «${await boble.innerText()}»`)
+        await page.keyboard.press('Escape')
+        if (await boble.count() || !await avslutt.count()) throw new Error('Escape skal lukke hjelpeteksten og bare den')
+        const gaatt = () => page.locator('[data-hud="tur"] dd').innerText()
+        const foerSlutt = await gaatt()
         await avslutt.click()
         await page.getByRole('button', { name: 'Oversikt' }).waitFor({ timeout: 10_000 })
         if (await avslutt.count()) throw new Error('turen sto igjen etter «Avslutt turen»')
         if (!await page.locator('canvas').count()) throw new Error('3D-visningen forsvant sammen med turen')
         if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d-etter.png` })
+        await page.locator('[data-toast] button', { hasText: 'Angre' }).click()
+        await avslutt.waitFor({ timeout: 5000 })
+        if (await gaatt() !== foerSlutt) throw new Error(`«Angre» ga ${await gaatt()}, turen sto på ${foerSlutt}`)
+        await page.locator('[data-turkort] [role="slider"]').press('End')
+        await page.locator('[data-spill][aria-label="Gå turen på nytt"]').click({ timeout: 5000 })
+        await page.locator('[data-spill][aria-label="Sett turen på pause"]').waitFor({ timeout: 5000 })
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+        await finger(avslutt, 60)
+        await page.locator('[data-toast]').waitFor({ timeout: 3000 })
+        await page.locator('[data-toast]').waitFor({ state: 'detached', timeout: 12_000 })
+          .catch(() => { throw new Error('«Turen er avsluttet» ble stående') })
+        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+        await cdp.detach()
         await page.locator('button[aria-label="Lukk 3D-visning"]').click()
-        return 'turen avsluttes, og terrenget står igjen til fri utforsking'
+        return 'alt får plass i seks skjermformater, et langt trykk forklarer uten å utføre, og en avsluttet tur kan angres'
       })
     },
   },
@@ -9223,8 +9254,9 @@ const SJEKKER = [
       return medSeedetKart(page, {
         id: 'royk-veivalg', navn: 'Veivalg-arket', felt: { dem },
         // Et stort kryss midt i arket: vest–øst og nord–sør.
-        tillegg: (b, h) => `<g data-layer="sti" data-iso="505"><path d="M${b * 0.1},${h / 2} L${b / 2},${h / 2} L${b * 0.9},${h / 2}" fill="none" stroke="#000"/>`
-          + `<path d="M${b / 2},${h * 0.1} L${b / 2},${h / 2} L${b / 2},${h * 0.9}" fill="none" stroke="#000"/></g>`,
+        tillegg: (b, h) => `<g data-layer="sti" data-iso="505"><path d="M${b * 0.1},${h / 2} L${b / 2},${h / 2} L${b * 0.62},${h / 2} L${b * 0.9},${h / 2}" fill="none" stroke="#000"/>`
+          + `<path d="M${b / 2},${h * 0.1} L${b / 2},${h / 2} L${b / 2},${h * 0.9}" fill="none" stroke="#000"/>`
+          + `<path d="M${b * 0.62},${h * 0.2} L${b * 0.62},${h / 2} L${b * 0.62},${h * 0.8}" fill="none" stroke="#000"/></g>`,
       }, async () => {
         await klikkSnarvei(page, 'tre-d')
         const bryter = page.locator('button[aria-label^="Bytt til"]')
@@ -9233,10 +9265,13 @@ const SJEKKER = [
         await page.getByRole('button', { name: 'Oversikt' }).click()
         await page.waitForTimeout(2500)
         // Nåler vinner over stier i et trykk, og demokartet har en midt i arket.
-        const naaler = page.locator('button[aria-label="Knappenåler"][aria-pressed="true"]')
+        await page.locator('[data-panelknapp="lag"]').click()
+        const naaler = page.locator('[data-lag="naaler"][aria-checked="true"]')
         if (await naaler.count()) await naaler.click()
-        const sti = page.locator('button[aria-label="Sti — vis stinettet"][aria-pressed="false"]')
+        const sti = page.locator('[data-lag="stier"][aria-checked="false"]')
         if (await sti.count()) await sti.click()
+        await page.locator('[data-lag="kryss"]').waitFor({ timeout: 3000 })
+        await page.locator('[data-panelknapp="lag"]').click()
         // Oversikten ser mot arkets midte; en liten leting tåler at blikkpunktet er litt høyere.
         const flate = await page.locator('canvas').first().boundingBox()
         const panel = page.locator('[data-veivalg]')
@@ -9244,7 +9279,7 @@ const SJEKKER = [
           await page.mouse.click(flate.x + flate.width / 2, flate.y + flate.height / 2 + dy)
           if (await panel.waitFor({ timeout: 1500 }).then(() => true, () => false)) break
           const avslutt = page.getByRole('button', { name: 'Avslutt turen' })
-          if (await avslutt.count()) await avslutt.click()
+          if (await avslutt.count()) await avslutt.first().click()
         }
         if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/veivalg.png` })
         const valg = await panel.locator('button').allInnerTexts()
@@ -9254,19 +9289,37 @@ const SJEKKER = [
         }
         const lav = await panel.locator('button').evaluateAll((l) => Math.min(...l.map((b) => b.getBoundingClientRect().height)))
         if (lav < 44) throw new Error(`veivalg-knappen er ${lav} px høy`)
-        await panel.locator('button').last().click()
-        await page.waitForFunction(() => document.querySelector('[data-retur]')?.disabled === false, null, { timeout: 15_000 })
+        await panel.locator('button', { hasText: 'Gå øst' }).click()
+        await page.waitForFunction(() => document.querySelector('[data-retur]')?.ariaDisabled === 'false', null, { timeout: 15_000 })
         if (/Hvilken vei/.test(await page.evaluate(() => document.body.innerText))) throw new Error('startvalget sto igjen etter valget')
-        await page.waitForTimeout(1000)
+        // Neste kryss: turen venter, og valget får plass sammen med turkortet.
+        await panel.waitFor({ timeout: 30_000 })
+        const iKryss = await panel.locator('button').count()
+        if (iKryss !== 3) throw new Error(`krysset ga ${iKryss} veier, ventet 3`)
+        await maal3dFormater(page, 'kryss', 30)
+        await panel.locator('button').first().click()
+        await panel.waitFor({ state: 'detached', timeout: 5000 })
+        await page.waitForTimeout(600)
         await page.locator('[data-retur]').click()
         await page.waitForFunction(() => {
           const t = document.body.innerText.match(/([\d,]+)\/([\d,]+) km/)
-          return /Snu/.test(document.querySelector('[data-retur]')?.innerText || '') && t && t[1] === t[2]
+          return /^Snu/.test(document.querySelector('[data-retur]')?.ariaLabel || '') && t && t[1] === t[2]
         }, null, { timeout: 30_000 })
         if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/hjemme.png` })
+        await page.setViewportSize({ width: 332, height: 739 })
+        await page.waitForTimeout(400)
+        const utAvKortet = await page.evaluate(() => {
+          const k = document.querySelector('[data-turkort]').getBoundingClientRect()
+          return [...document.querySelectorAll('[data-turkort] button')].filter((b) => {
+            const r = b.getBoundingClientRect()
+            return r.left < k.left || r.right > k.right
+          }).map((b) => b.ariaLabel)
+        })
+        await page.setViewportSize({ width: 390, height: 844 })
+        if (utAvKortet.length) throw new Error(`med mus på smal skjerm stikker ${utAvKortet.join(', ')} ut av turkortet`)
         await page.getByRole('button', { name: 'Avslutt turen' }).click()
         await page.locator('button[aria-label="Lukk 3D-visning"]').click()
-        return `${valg.length} veier (${retninger.join(', ')}), og returen gikk helt hjem`
+        return `${valg.length} veier (${retninger.join(', ')}), krysset får plass i seks skjermformater, og returen gikk helt hjem`
       })
     },
   },
@@ -9737,15 +9790,14 @@ const SJEKKER = [
           }, null, { timeout: 60_000 }).then((h) => h.jsonValue())
           let naler = 'ingen høydedata, 3D ikke målt'
           if (utfall === 'canvas') {
-            // Nålefilteret står bare i dagmodus, og 3D åpner i natt etter solnedgang.
+            // Kartlag står bare i dagmodus, og 3D åpner i natt etter solnedgang.
             const dag = page.locator('button[aria-label="Bytt til dag"]')
             if (await dag.count()) await dag.first().click()
-            const filter = page.locator('button[aria-label^="Vis filter for"]')
-            await filter.first().waitFor({ timeout: 15_000 })
-            await filter.first().click()
+            await page.locator('[data-panelknapp="lag"]').click()
+            await page.locator('[data-velg-typer]').click()
             await page.waitForTimeout(300)
             const antall = await page.evaluate(() => {
-              const rad = [...document.querySelectorAll('#tour3d-poi-kropp [role="checkbox"]')]
+              const rad = [...document.querySelectorAll('#tour3d-naaletyper [role="checkbox"]')]
                 .find((r) => /Brukerminne/.test(r.innerText))
               return rad ? Number(rad.lastElementChild.textContent.trim()) : 0
             })
