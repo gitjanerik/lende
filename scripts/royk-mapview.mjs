@@ -7222,7 +7222,7 @@ const SJEKKER = [
       if ((await meta.innerText()).trim() !== 'Av') {
         throw new Error('nedtellingen sto PÅ før noen dro i slideren')
       }
-      const ring = page.locator('[data-hovedmeny-knapp] svg circle')
+      const ring = page.locator('[data-hovedmeny-knapp] .vaken-bue')
       if (await ring.count()) throw new Error('ringen var tegnet før nedtellingen startet')
 
       await slider.fill('30')
@@ -7237,10 +7237,28 @@ const SJEKKER = [
       await ring.waitFor({ state: 'attached', timeout: 5000 })
       const strek = await ring.evaluate((e) => getComputedStyle(e).stroke)
       if (strek !== 'rgb(255, 216, 74)') throw new Error(`ringen er ikke gul, men «${strek}»`)
-      // Full andel = hele omkretsen tegnet, altså offset 0. Er den negativ her,
-      // spises ringen feil vei fra første bilde.
-      const offset = Number(await ring.getAttribute('stroke-dashoffset'))
-      if (offset !== 0) throw new Error(`ringen startet på dashoffset ${offset}, ikke 0`)
+      const andel = (await ring.getAttribute('stroke-dasharray')).split(' ').map(Number)
+      if (andel[0] / andel[1] < 0.98) throw new Error(`ringen startet på ${andel.join('/')}, ikke full`)
+
+      // Prikken skal stå i enden av buen, og den skal puste.
+      const prikk = page.locator('[data-hovedmeny-knapp] .vaken-prikk')
+      const avvik = await prikk.evaluate((e) => {
+        const bue = e.closest('button').querySelector('.vaken-bue')
+        const [igjen] = bue.getAttribute('stroke-dasharray').split(' ').map(Number)
+        const p = bue.getPointAtLength(Math.min(igjen, bue.getTotalLength())).matrixTransform(bue.getScreenCTM())
+        const r = e.getBoundingClientRect()
+        return Math.hypot(r.x + r.width / 2 - p.x, r.y + r.height / 2 - p.y)
+      })
+      if (avvik > 1.5) throw new Error(`prikken står ${avvik.toFixed(1)} px fra enden av buen`)
+      const [hvile, ute] = await prikk.evaluate((e) => {
+        const a = e.getAnimations()[0]
+        if (!a) return [0, 0]
+        a.pause()
+        const bredde = [0, 1000].map((t) => { a.currentTime = t; return e.getBoundingClientRect().width })
+        a.play()
+        return bredde
+      })
+      if (!(ute > hvile * 1.4)) throw new Error(`prikken puster ikke: ${hvile} → ${ute} px`)
       const label = await page.locator('[data-hovedmeny-knapp]').getAttribute('aria-label')
       if (!/våken i 30 minutter/.test(label ?? '')) {
         throw new Error(`hamburgerens aria-label sier ingenting om nedtellingen: «${label}»`)
@@ -7251,11 +7269,12 @@ const SJEKKER = [
       await slider.fill('0')
       if ((await meta.innerText()).trim() !== 'Av') throw new Error('0 slo ikke av nedtellingen')
       if (await ring.count()) throw new Error('ringen ble stående etter at nedtellingen ble slått av')
+      if (await prikk.count()) throw new Error('prikken ble stående etter at nedtellingen ble slått av')
       if (await merke.count()) throw new Error('merket ble stående etter at nedtellingen ble slått av')
 
       await page.keyboard.press('Escape')
       await meny.waitFor({ state: 'hidden', timeout: 8000 })
-      return 'slider → 30 min ga gul ring, merke «30» og aria-label; 0 ryddet dem bort'
+      return 'slider → 30 min ga gul ring, prikk som puster, merke «30» og aria-label; 0 ryddet dem bort'
     },
   },
   {

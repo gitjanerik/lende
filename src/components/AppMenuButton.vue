@@ -75,16 +75,12 @@ const { overleggSkala } = useUiTextScale()
 // `isFloat`, der den ellers ville hørt hjemme.
 const skala = computed(() => (props.variant === 'float' ? overleggSkala.value || 1 : 1))
 
-// «Hold skjermen våken» har ingen egen knapp og ingen tekst — den vises som en
-// gul ring rundt hamburgeren, og ringen ER indikatoren (v6.6.4). Den ligger her
-// og ikke i menyen fordi menyen er lukket i det man går: nedtellingen må kunne
-// leses av på skjermen man faktisk har foran seg. Fargen og streken er
-// FAB-knottenes hold-ring (#ffd84a, 3 px), så en gul ring betyr det samme to
-// steder i appen: «noe holder på nå».
+// Nedtellingen for «Hold skjermen våken» står her og ikke i menyen, fordi menyen
+// er lukket i det man går.
 const holdVaken = useHoldVaken()
 const RING_R = 22.5
-const RING_C = 2 * Math.PI * RING_R
-const ring = computed(() => ringDash(holdVaken.andel.value, RING_C))
+const ringStrek = computed(() => ringDash(holdVaken.andel.value, 2 * Math.PI * RING_R))
+const prikkStil = computed(() => ({ transform: `rotate(${holdVaken.andel.value * 360}deg)` }))
 
 const slotRef = ref(null)
 const pos = ref(null)
@@ -180,33 +176,49 @@ const skinClass = computed(() => (isFloat.value
           <span class="menu-bar bar-mid" />
           <span class="menu-bar bar-bot" />
         </span>
-        <!-- Analog nedtelling: streken spises MED klokka fra toppen
-             (`ringDash`). viewBox-en er fast, så samme ring passer både
-             float-knappen (40 px) og header-knappen (36 px). -->
-        <svg v-if="holdVaken.aktiv.value" viewBox="0 0 48 48"
-             class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-             aria-hidden="true">
-          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="var(--color-aksent-600)" stroke-width="3"
-                  stroke-linecap="round" :stroke-dasharray="ring.dasharray"
-                  :stroke-dashoffset="ring.dashoffset" transform="rotate(-90 24 24)" />
-        </svg>
-        <!-- Tallet i hjørnet (v6.6.5). Ringen sier HVOR LANGT det er igjen på
-             et blikk; merket sier NØYAKTIG hvor mange minutter. De to er
-             komplementære, ikke to utgaver av det samme — en ring alene kan
-             ikke skille 4 fra 6 minutter, og et tall alene viser ingen
-             bevegelse. Svart på gult er den ene kombinasjonen som holder
-             kontrasten uansett om knappen er den mørke flytende eller den lyse
-             i toppraden, og `aria-hidden` fordi nedtellingen alt står i
-             knappens navn. -->
-        <span v-if="holdVaken.aktiv.value" class="vaken-merke" aria-hidden="true">
-          {{ holdVaken.igjenMinutter.value }}
-        </span>
+        <template v-if="holdVaken.aktiv.value">
+          <svg viewBox="0 0 48 48"
+               class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+               aria-hidden="true">
+            <g fill="none" stroke-width="3">
+              <circle cx="24" cy="24" :r="RING_R" stroke="currentColor" opacity="0.2" />
+              <circle class="vaken-bue" cx="24" cy="24" :r="RING_R" stroke="var(--color-aksent-600)"
+                      stroke-linecap="round" :stroke-dasharray="ringStrek"
+                      transform="rotate(-90 24 24)" />
+            </g>
+          </svg>
+          <span class="vaken-arm" :style="prikkStil" aria-hidden="true"><i class="vaken-prikk" /></span>
+          <span class="vaken-merke" aria-hidden="true">{{ holdVaken.igjenMinutter.value }}</span>
+        </template>
       </button>
     </Teleport>
   </span>
 </template>
 
 <style scoped>
+/* HTML og ikke SVG: da kjører pulsen som transform på compositoren, uten å male
+   om noe. Den går så lenge skjermen holdes våken. */
+.vaken-arm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vaken-prikk {
+  position: absolute;
+  top: 3.125%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 999px;
+  background: var(--color-aksent-600);
+  box-shadow: 0 0 0 1.5px var(--color-overlay);
+  animation: vaken-pust 2s ease-in-out infinite;
+}
+@keyframes vaken-pust {
+  50% { transform: scale(1.6); }
+}
+
 /* Nedtellings-merket. Sitter PÅ kanten (negativ offset) så det leses som et
    merke og ikke som innhold i knappen, og har en ring i knappens egen
    bakgrunnsfarge så det skiller seg fra den gule ringen rett under. */
@@ -266,5 +278,6 @@ const skinClass = computed(() => (isFloat.value
 
 @media (prefers-reduced-motion: reduce) {
   .menu-bar { transition: none; }
+  .vaken-prikk { animation: none; }
 }
 </style>
