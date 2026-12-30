@@ -7194,7 +7194,7 @@ const SJEKKER = [
       await page.reload(); await page.waitForSelector('svg.ark', { timeout: 20_000 })
       if (await token('--color-aksent-600') !== justert) throw new Error('fargen overlevde ikke omlasting')
       await apne()
-      await page.locator('[data-hovedfarge]').getByRole('radio', { name: 'Lende-gul' }).check()
+      await page.locator('[data-hovedfarge]').getByRole('radio', { name: 'Soleie' }).check()
       await meny.getByRole('button', { name: 'Mørk', exact: true }).click()
       if (await token('--color-aksent-600') !== '#ffd84a') throw new Error('standardfargen kom ikke tilbake')
       await page.keyboard.press('Escape')
