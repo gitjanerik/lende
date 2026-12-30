@@ -51,12 +51,12 @@ function formatElevationDiff(m) {
         <!-- «Lukk»-knappen sto her til v9.0.0. Den avsluttet målingen, som
              X-en på måle-brikka øverst i kartet alt gjør — to knapper for det
              samme i samme bilde, og en tredje (arkets X) som gjør noe annet. -->
-        <div class="text-[11px] text-aksent-100/85 uppercase tracking-wide">
+        <div class="text-[11px] text-aksent-100 uppercase tracking-wide">
           Trykk på kartet for å plassere punkter
         </div>
         <div class="text-ink text-[14px] tabular-nums font-medium">
           {{ formatDistance(measureStats.distM) }}
-          <span v-if="measureClosed" class="text-aksent-200/85">
+          <span v-if="measureClosed" class="text-aksent-200">
             · {{ formatArea(measureStats.areaM2) }}
           </span>
           <span v-if="measureVertices.length === 0"
@@ -65,7 +65,7 @@ function formatElevationDiff(m) {
           </span>
         </div>
         <div v-if="measureStats.eleDiffM !== null && measureStats.eleDiffM !== undefined"
-             class="text-[11px] text-aksent-100/85 tabular-nums">
+             class="text-[11px] text-aksent-100 tabular-nums">
           Høyde A {{ formatElevation(measureStats.eleA) }} ·
           B {{ formatElevation(measureStats.eleB) }} ·
           differanse {{ formatElevationDiff(measureStats.eleDiffM) }}

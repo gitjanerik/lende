@@ -19,6 +19,7 @@ import GpsFeilVarsel from './GpsFeilVarsel.vue'
 import MapPickerContent from './MapPickerContent.vue'
 import VersjonSjekk from './VersjonSjekk.vue'
 import { useOsmOppdatering } from '../composables/useOsmOppdatering.js'
+import HovedfargeValg from './HovedfargeValg.vue'
 import { useFokusFelle } from '../composables/useFokusFelle.js'
 
 const { sistOppdatert: osmSistOppdatert } = useOsmOppdatering()
@@ -404,6 +405,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
                som snarveien «Natt»/«Dag» over kartet, altså på flata den
                endrer. Stemning-fana er siden borte (v7.8.12) — både kartstilene
                og stemningene velges i Innstillinger → Stil. -->
+          <HovedfargeValg />
         </div>
 
         <!-- TEKST I LENDE (v7.8.13). Etiketten var en `am-size-label` INNE i
@@ -502,9 +504,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   --am-text: #eceade;
   --am-dim: #8d9182;
   --am-line: #2c3026;
-  --am-accent: #ffd84a;
-  --am-on-accent: #1f1a05;
-  --am-accent-tekst: #ffd84a;
+  --am-accent: var(--color-aksent-600);
+  --am-on-accent: var(--color-on-aksent);
+  --am-accent-tekst: var(--color-aksent-400);
 
   position: fixed;
   top: 0;
@@ -534,8 +536,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
      360 kulører. Sveipen står i systemAksent.test.js. */
   --am-dim: #616558;
   --am-line: #dcd8c8;
-  /* Gult på papir er 1,3:1; som TEKST og ikon brukes en mørk gulbrun. */
-  --am-accent-tekst: #6b4e00;
 }
 
 /* SYSTEMETS AKSENTFARGE TONER OGSÅ MENYEN (v7.9.9). Den er den største flata i
@@ -758,9 +758,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 :root[data-liggende] .am-cta-meta:not(.is-svar) { display: none; }
 
 /* ── «Installer som app» ──
-   Menyens eneste gule flate. #ffd84a er appens egen aksent (hamburger-ringen,
-   våken-sporet), og den er lys i BEGGE temaer — derfor er teksten hardkodet
-   mørk her og ikke `var(--am-text)`, som ville blitt hvit-på-gult i mørkt tema.
+   Fylt med hovedfargen, så teksten er `--am-on-accent` og ikke `--am-text`.
    Lufta opp til «Mine kart» er rullefeltets BLOKK-gap (22 px). Ingen egen marg
    her — to kilder til samme avstand kommer i utakt første gang noen rører den
    ene. */
@@ -771,15 +769,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   width: 100%;
   padding: 15px 16px;
   border-radius: 16px;
-  background: #ffd84a;
-  color: #1a1d16;
+  background: var(--am-accent);
+  color: var(--am-on-accent);
   text-align: left;
 }
 .am-install:active { transform: scale(0.985); }
 .am-install-icon { display: grid; place-items: center; flex: 0 0 auto; }
 .am-install-tekst { display: flex; flex-direction: column; min-width: 0; }
 .am-install-tittel { font-size: 1.05em; font-weight: 600; }
-.am-install-meta { font-size: 0.78em; color: rgba(26, 29, 22, 0.72); }
+.am-install-meta { font-size: 0.78em; }
 
 /* ── Nivå 2: kontekst-rader ── */
 .am-block { display: flex; flex-direction: column; gap: 4px; }
@@ -863,14 +861,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .menu-slide-enter-from, .menu-slide-leave-to { transform: translateX(-100%); }
 
 /* ── Hold skjermen våken ──
-   Sporet er gult (samme #ffd84a som ringen rundt hamburgeren og FAB-ens
+   Sporet har hovedfargen (som ringen rundt hamburgeren og FAB-ens
    hold-ring), så sliderens fylte del og ringen leses som samme funksjon. */
 .am-wake { display: flex; flex-direction: column; gap: 4px; }
 .am-wake-range {
   width: 100%;
   height: 28px;
   background: transparent;
-  accent-color: #ffd84a;
+  accent-color: var(--am-accent-tekst);
   cursor: pointer;
 }
 .am-wake-meta {
@@ -879,5 +877,5 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   color: var(--am-dim);
   white-space: nowrap;
 }
-.am-wake-meta.is-on { color: #ffd84a; font-weight: 600; }
+.am-wake-meta.is-on { color: var(--am-accent-tekst); font-weight: 600; }
 </style>

@@ -71,7 +71,7 @@ const IKON = {
 .prove.paa > svg { filter: none; opacity: 1; }
 .hake {
   position: absolute; right: -6px; bottom: -6px; width: 16px; height: 16px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--color-aksent-600, #f5c33b); color: #221a02;
+  display: grid; place-items: center; background: var(--color-aksent-600); color: var(--color-on-aksent);
   box-shadow: 0 0 0 2px var(--color-modal);
 }
 </style>

@@ -100,7 +100,7 @@ function merkeFor(key) {
 
 const laster = () => ({ tekst: '…', tone: 'text-ink-4', tittel: 'Henter …' })
 
-function tall(n, hva, paaTone = 'text-aksent-300/80') {
+function tall(n, hva, paaTone = 'text-aksent-300') {
   const kjent = Number.isFinite(n)
   return {
     tekst: tellingMerke(n),

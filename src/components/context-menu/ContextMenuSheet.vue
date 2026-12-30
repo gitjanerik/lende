@@ -702,18 +702,18 @@ function formatDistance(m) {
             </svg>
             <div class="min-w-0">
               <div class="text-aksent-100 font-semibold text-[13px] leading-tight">{{ park.navn }}</div>
-              <div v-if="park.altNavn" class="text-aksent-200/70 text-[11px] italic">{{ park.altNavn }}</div>
-              <div class="text-aksent-200/80 text-[11px]">Nasjonalpark</div>
+              <div v-if="park.altNavn" class="text-aksent-200 text-[11px] italic">{{ park.altNavn }}</div>
+              <div class="text-aksent-200 text-[11px]">Nasjonalpark</div>
             </div>
           </div>
           <div class="space-y-1 text-[12px]">
             <div v-if="park.vernedato" class="flex flex-col">
-              <span class="text-aksent-200/55">Vernet</span>
+              <span class="text-ink-3">Vernet</span>
               <span class="text-aksent-50 tabular-nums">{{ formatVernedato(park.vernedato) }}</span>
             </div>
             <div v-if="park.forvaltning" class="flex flex-col">
-              <span class="text-aksent-200/55">Forvaltning</span>
-              <span class="text-aksent-50/90 truncate">{{ park.forvaltning }}</span>
+              <span class="text-ink-3">Forvaltning</span>
+              <span class="text-aksent-50 truncate">{{ park.forvaltning }}</span>
             </div>
           </div>
           <a v-if="park.faktaarkUrl" :href="park.faktaarkUrl" :target="eksternTarget" rel="noopener"
@@ -737,7 +737,7 @@ function formatDistance(m) {
               <div class="text-aksent-100 font-semibold text-[13px] leading-tight">
                 {{ verneQuery.area.navn }}
               </div>
-              <div v-if="verneQuery.area.verneform" class="text-aksent-200/80 text-[11px]">
+              <div v-if="verneQuery.area.verneform" class="text-aksent-200 text-[11px]">
                 {{ verneQuery.area.verneform }}
               </div>
             </div>
@@ -745,16 +745,16 @@ function formatDistance(m) {
 
           <div class="space-y-1 text-[12px]">
             <div v-if="verneQuery.area.vernedato" class="flex flex-col">
-              <span class="text-aksent-200/55">Vernet</span>
+              <span class="text-ink-3">Vernet</span>
               <span class="text-aksent-50 tabular-nums">{{ formatVernedato(verneQuery.area.vernedato) }}</span>
             </div>
             <div v-if="verneQuery.area.arealKm2 != null" class="flex flex-col">
-              <span class="text-aksent-200/55">Areal</span>
+              <span class="text-ink-3">Areal</span>
               <span class="text-aksent-50 tabular-nums">{{ formatAreaKm2(verneQuery.area.arealKm2) }} km²</span>
             </div>
             <div v-if="verneQuery.area.forvaltning" class="flex flex-col">
-              <span class="text-aksent-200/55">Forvaltning</span>
-              <span class="text-aksent-50/90 truncate">{{ verneQuery.area.forvaltning }}</span>
+              <span class="text-ink-3">Forvaltning</span>
+              <span class="text-aksent-50 truncate">{{ verneQuery.area.forvaltning }}</span>
             </div>
 
             <!-- Observerte rødlistearter: arter med GBIF-funn innenfor
@@ -764,12 +764,12 @@ function formatDistance(m) {
                  Trykk en kategori (CR/EN/VU/NT) for å folde ut artene,
                  gruppert etter dyre-/plantegruppe. -->
             <div v-if="verneQuery.species === 'loading'" class="flex flex-col">
-              <span class="text-aksent-200/55">Rødlistet</span>
-              <span class="text-aksent-200/50">vurderer arter …</span>
+              <span class="text-ink-3">Rødlistet</span>
+              <span class="text-ink-3">vurderer arter …</span>
             </div>
             <template v-else-if="verneQuery.species && verneQuery.species.redListNo && verneQuery.species.redListNo.count > 0">
               <div class="flex items-baseline gap-2">
-                <span class="text-aksent-200/70 font-medium">Observerte rødlistearter</span>
+                <span class="text-aksent-200 font-medium">Observerte rødlistearter</span>
                 <span class="text-rose-200 tabular-nums shrink-0">· {{ formatCount(verneQuery.species.redListNo.count) }}</span>
               </div>
               <!-- Klikkbare kategori-chips -->
@@ -784,31 +784,31 @@ function formatDistance(m) {
               <!-- Utvidet, gruppert artsliste for valgt kategori -->
               <div v-if="expandedRedCat" class="pr-1 pt-1 space-y-2">
                 <div v-for="grp in redListGroups(verneQuery.species.redListNo, expandedRedCat)" :key="grp.group">
-                  <div class="text-aksent-200/70 text-[11px] font-medium">
-                    {{ grp.group }} <span class="text-aksent-200/40">· {{ grp.species.length }}</span>
+                  <div class="text-aksent-200 text-[11px] font-medium">
+                    {{ grp.group }} <span class="text-ink-3">· {{ grp.species.length }}</span>
                   </div>
                   <ul class="mt-0.5 space-y-0.5">
                     <li v-for="sp in grp.species" :key="sp.key" class="leading-snug text-[11px]">
                       <span v-if="sp.vern" class="text-aksent-50">{{ sp.vern }}</span><span
-                            class="text-aksent-200/55 italic">{{ sp.vern ? ' · ' : '' }}{{ sp.sci }}</span>
+                            class="text-ink-3 italic">{{ sp.vern ? ' · ' : '' }}{{ sp.sci }}</span>
                     </li>
                   </ul>
                 </div>
                 <div v-if="!verneQuery.species.redListNo.species || verneQuery.species.redListNo.species.length === 0"
-                     class="text-aksent-200/45 text-[11px] italic">
+                     class="text-ink-3 text-[11px] italic">
                   Artsnavn oppdateres ved neste datagenerering.
                 </div>
               </div>
             </template>
             <div v-else-if="verneQuery.species" class="flex flex-col">
-              <span class="text-aksent-200/55">Rødlistet</span>
-              <span class="text-aksent-200/50">ingen observerte rødlistearter</span>
+              <span class="text-ink-3">Rødlistet</span>
+              <span class="text-ink-3">ingen observerte rødlistearter</span>
             </div>
           </div>
 
           <!-- Leksikon-ingress (Wikipedia) -->
           <div v-if="verneQuery.wiki && verneQuery.wiki !== 'loading' && verneQuery.wiki.extract"
-               class="text-[12px] text-aksent-50/80 leading-snug border-t border-aksent-400/15 pt-2">
+               class="text-[12px] text-aksent-50 leading-snug border-t border-aksent-400/15 pt-2">
             {{ verneQuery.wiki.extract }}
           </div>
 

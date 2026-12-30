@@ -231,7 +231,7 @@ function onSatContextMenu(sat) {
         <slot :name="sat.key" v-bind="sat" />
         <svg v-if="satPress.isHolding.value && activeSat?.key === sat.key" viewBox="0 0 48 48"
              class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
-          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
+          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="var(--color-aksent-600)" stroke-width="3"
                   stroke-linecap="round" :stroke-dasharray="RING_C"
                   :stroke-dashoffset="satRingOffset" transform="rotate(-90 24 24)"/>
         </svg>
@@ -267,7 +267,7 @@ function onSatContextMenu(sat) {
       <SnarveiIkon v-else id="chat" class="w-6 h-6 pointer-events-none" />
       <svg v-if="anchorPress.isHolding.value" viewBox="0 0 48 48"
            class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
-        <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
+        <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="var(--color-aksent-600)" stroke-width="3"
                 stroke-linecap="round" :stroke-dasharray="RING_C"
                 :stroke-dashoffset="ringOffset" transform="rotate(-90 24 24)"/>
       </svg>

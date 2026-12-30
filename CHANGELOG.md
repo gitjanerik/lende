@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.10: Velg din egen hovedfarge
+
+Under lyst og mørkt tema i hovedmenyen velger du nå hovedfarge: Lende-gul, Mose, Gran, Bre, Fjord, Fiol eller Lyng, eller en helt fri farge med pluss. Fargen følger knapper, brytere, slidere og ringer. Er den for svak mot lys eller mørk bakgrunn, flytter Lende lysheten til den holder WCAG 2.2 AA (4,5:1 for tekst, 3:1 for kontroller) og sier fra under fargene. Samtidig er blek aksenttekst i verneområde- og 3D-panelene gjort lesbar i lyst tema.
+
+---
+
 ## 2026-12-30 — v10.2.9: Høyde på små tjern og roligere brytere
 
 Holder du fingeren på et vann, står høyden over havet der også når NVE ikke har vannet, eller når du er uten dekning. Innsjødatabasen har ikke tjern under 2,5 dekar, og da sto det «Vannflate-høyde ikke tilgjengelig». Nå leses høyden av samme høydemodell som vanntallene i kartet, eller av bakken langs vannkanten der modellen har et hull. Den står med «ca.» og hvor den er hentet fra. Bryterne i «Valg» og Preferanser står nå på linje med tittelen, så forklaringen får hele bredden. På stor tekst flytter bryteren seg under tittelen.

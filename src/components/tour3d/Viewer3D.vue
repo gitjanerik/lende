@@ -1450,7 +1450,7 @@ function branchLabel(opt, i) {
 <template>
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
-         class="fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
+         class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>
@@ -1769,11 +1769,11 @@ function branchLabel(opt, i) {
           <div class="min-w-0 leading-tight">
             <div class="text-xs font-semibold truncate">
               {{ nordlysDemoNaa.navn }}
-              <span class="text-[0.625rem] font-normal text-aksent-200/70 tabular-nums">
+              <span class="text-[0.625rem] font-normal text-aksent-200 tabular-nums">
                 {{ nordlysDemoSteg + 1 }}/{{ NORDLYS_STEG.length }} · {{ nordlysDemoIgjen }} s
               </span>
             </div>
-            <div v-if="nordlysDemoNaa.merk" class="text-[0.625rem] text-aksent-100/65 truncate">
+            <div v-if="nordlysDemoNaa.merk" class="text-[0.625rem] text-aksent-100 truncate">
               {{ nordlysDemoNaa.merk }}
             </div>
           </div>

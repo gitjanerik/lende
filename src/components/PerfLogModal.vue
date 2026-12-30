@@ -87,7 +87,7 @@ function clear() {
           <div class="text-[9px] text-ink-4 tabular-nums mb-0.5">
             {{ new Date(e.t).toLocaleString('no-NO') }}
           </div>
-          <div class="text-[11px] text-aksent-200/90 font-mono break-all leading-snug">{{ e.msg }}</div>
+          <div class="text-[11px] text-aksent-200 font-mono break-all leading-snug">{{ e.msg }}</div>
         </div>
       </div>
     </div>
