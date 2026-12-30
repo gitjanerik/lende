@@ -63,7 +63,7 @@
      «ny/legg til», samme semantikk som ellers i appen. Egen token fordi den er
      tema-avhengig: på mørk overlay-flate primærgul, på lys papirflate en
      mørk gulbrun, ellers forsvinner den. */
-  --pil-farge: #ffd84a;
+  --pil-farge: var(--color-aksent-400);
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -75,7 +75,6 @@
   --color-overlay: #ffffff;
   --color-modal: #f6f4ea;      /* modalvinduer matcher hovedmenyens papirtone (--am-bg) */
   --color-ink: #1c1917;        /* varm mørk blekk */
-  --pil-farge: #6b4e00;        /* lesbar mot papirtonen */
   /* Behold anti-force-dark: temaet ER lyst, så «only light» er ærlig og
      hindrer at nettleseren auto-inverterer kart-SVG-en. */
   color-scheme: only light;
@@ -202,6 +201,12 @@ html { background: var(--color-app); }
   --color-ink-4: #90909a;
   --color-focus-ring: #ffffff;
   --color-border-strong: #a1a1aa;
+}
+
+/* 3D-visningen er mørk i begge temaer. */
+.paa-morkt {
+  --color-aksent-50: #fffbe6; --color-aksent-100: #fff4c2; --color-aksent-200: #ffec9c;
+  --color-aksent-300: #ffe273; --color-aksent-400: #ffd84a;
 }
 
 /* Paneler fylt med PRIMÆRFARGEN. Den er lys i begge temaer, så innholdet er

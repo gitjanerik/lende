@@ -126,7 +126,7 @@ const blekk = computed(() => kartBlekk(props.mork).ink)
                                transition: 'transform 0.2s linear' }" />
         <svg v-if="press.isHolding.value" viewBox="0 0 48 48"
              class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
-          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
+          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="var(--color-aksent-600)" stroke-width="3"
                   stroke-linecap="round" :stroke-dasharray="RING_C"
                   :stroke-dashoffset="ringOffset" transform="rotate(-90 24 24)"/>
         </svg>

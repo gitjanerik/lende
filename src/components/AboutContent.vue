@@ -287,7 +287,7 @@ function tilPersonvern() {
         beskrev det noe som strakte seg utover landskapet; etter hvert ble det et
         fast idiom for <em>overalt</em>, <em>så langt man kan se</em>.
       </p>
-      <blockquote class="border-l-2 border-[#ffd84a]/70 pl-3 text-[13px] leading-relaxed
+      <blockquote class="border-l-2 border-aksent-500/70 pl-3 text-[13px] leading-relaxed
                          text-ink-2 italic">
         Det er altså et uttrykk med røtter i norrønt språk, der lende viser til
         terrenget, og hele uttrykket maler et bilde av noe som brer seg utover
@@ -343,6 +343,11 @@ function tilPersonvern() {
         også som installert app. Kartarket er kvadratisk som standard — 8 × 8 km,
         og du kan velge alt fra 2 til 16 km i
         Valg → Preferanser → Nye kart.
+      </p>
+      <p class="text-[13px] leading-relaxed text-ink-2">
+        <strong class="text-ink">Hovedfarge</strong> velger du under lyst og mørkt
+        tema i hovedmenyen: sju ferdige farger, eller din egen med pluss. Lende
+        justerer den selv når den ellers ville blitt vanskelig å lese.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
         <strong class="text-ink">Tekststørrelse</strong> settes i hovedmenyen

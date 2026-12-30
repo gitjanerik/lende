@@ -150,7 +150,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 .ikon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; }
 .ikon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .ikon .fylt { fill: currentColor; }
-.spill { background: #f5c33b; color: #221a02; }
+.spill { background: var(--color-aksent-600); color: var(--color-on-aksent); }
 .skyv { display: flex; align-items: flex-start; gap: .75rem; padding-right: .5rem; }
 .spor { flex: 1; min-width: 0; }
 input[type=range] { appearance: none; width: 100%; height: 44px; background: none; cursor: pointer; touch-action: none; }
@@ -179,6 +179,6 @@ input[type=range]::-moz-range-thumb {
 }
 .dager label.paa { background: #fff; color: #161a17; }
 .dager input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.dager label:focus-within, .ikon:focus-visible { outline: 3px solid #f5c33b; outline-offset: 2px; }
-input[type=range]:focus-visible { outline: 3px solid #f5c33b; outline-offset: -4px; border-radius: 1rem; }
+.dager label:focus-within, .ikon:focus-visible { outline: 3px solid var(--color-aksent-400); outline-offset: 2px; }
+input[type=range]:focus-visible { outline: 3px solid var(--color-aksent-400); outline-offset: -4px; border-radius: 1rem; }
 </style>

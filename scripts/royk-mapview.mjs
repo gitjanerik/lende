@@ -7187,6 +7187,43 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'hovedfargen velges i menyen, justeres i lyst tema og overlever omlasting',
+    domene: 'HovedfargeValg + useHovedfarge + lib/hovedfarge',
+    async kjør(page) {
+      const token = (n) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), n)
+      const apne = async () => {
+        await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
+        await page.locator('[data-hovedfarge]').waitFor({ state: 'visible', timeout: 10_000 })
+      }
+      await apne()
+      const foer = await token('--color-aksent-600')
+      if (foer !== '#ffd84a') throw new Error(`standardfargen er ${foer}`)
+      const sma = await page.locator('.hf-prove').evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().width < 44).length)
+      if (sma) throw new Error(`${sma} fargeprøver er under 44 px`)
+
+      await page.locator('[data-hovedfarge]').getByRole('radio', { name: 'Fjord' }).check()
+      if (await token('--color-aksent-600') !== '#2f6fe0') throw new Error('Fjord ble ikke tatt i bruk')
+      if (await token('--color-on-aksent') !== '#ffffff') throw new Error('Fjord skal ha hvit tekst')
+
+      const meny = page.locator('aside[aria-label="Hovedmeny"]')
+      await meny.getByRole('button', { name: 'Lys', exact: true }).click()
+      await page.locator('[data-hovedfarge] input[type="color"]').fill('#ffb3c7')
+      await page.waitForFunction(() => /Egen farge.*justert.*lyst/s.test(document.querySelector('.hf-status')?.textContent))
+      const justert = await token('--color-aksent-600')
+      if (justert === '#ffb3c7') throw new Error('lys rosa ble ikke justert på lys bunn')
+
+      await page.reload(); await page.waitForSelector('svg.ark', { timeout: 20_000 })
+      if (await token('--color-aksent-600') !== justert) throw new Error('fargen overlevde ikke omlasting')
+      await apne()
+      await page.locator('[data-hovedfarge]').getByRole('radio', { name: 'Lende-gul' }).check()
+      await meny.getByRole('button', { name: 'Mørk', exact: true }).click()
+      if (await token('--color-aksent-600') !== '#ffd84a') throw new Error('standardfargen kom ikke tilbake')
+      await page.keyboard.press('Escape')
+      await meny.waitFor({ state: 'hidden', timeout: 8000 })
+      return `Fjord med hvit tekst, #ffb3c7 ble ${justert} i lyst`
+    },
+  },
+  {
     // v6.6.4: «Hold skjermen våken» har verken knapp eller tekst — sliderens tall
     // og den gule ringen rundt hamburgeren ER hele grensesnittet. Ringen tegnes
     // av `ringDash`, som er enhetstestet, men INGEN enhetstest kan se at ringen
@@ -7219,8 +7256,8 @@ const SJEKKER = [
       const merketekst = (await merke.innerText()).trim()
       if (merketekst !== '30') throw new Error(`merket i hjørnet sa «${merketekst}», ikke 30`)
       await ring.waitFor({ state: 'attached', timeout: 5000 })
-      const strek = await ring.getAttribute('stroke')
-      if (strek !== '#ffd84a') throw new Error(`ringen er ikke gul, men «${strek}»`)
+      const strek = await ring.evaluate((e) => getComputedStyle(e).stroke)
+      if (strek !== 'rgb(255, 216, 74)') throw new Error(`ringen er ikke gul, men «${strek}»`)
       // Full andel = hele omkretsen tegnet, altså offset 0. Er den negativ her,
       // spises ringen feil vei fra første bilde.
       const offset = Number(await ring.getAttribute('stroke-dashoffset'))

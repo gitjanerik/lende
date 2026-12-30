@@ -193,7 +193,7 @@ const skinClass = computed(() => (isFloat.value
         <svg v-if="holdVaken.aktiv.value" viewBox="0 0 48 48"
              class="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
              aria-hidden="true">
-          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="#ffd84a" stroke-width="3"
+          <circle cx="24" cy="24" :r="RING_R" fill="none" stroke="var(--color-aksent-600)" stroke-width="3"
                   stroke-linecap="round" :stroke-dasharray="ring.dasharray"
                   :stroke-dashoffset="ring.dashoffset" transform="rotate(-90 24 24)" />
         </svg>
@@ -225,8 +225,8 @@ const skinClass = computed(() => (isFloat.value
   height: 15px;
   padding: 0 3px;
   border-radius: 999px;
-  background: #ffd84a;
-  color: #000;
+  background: var(--color-aksent-600);
+  color: var(--color-on-aksent);
   font-size: 10px;
   font-weight: 700;
   line-height: 15px;

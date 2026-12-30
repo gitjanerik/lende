@@ -1276,7 +1276,7 @@ function celleTransform(i) {
 
 /* EN KNAPP SOM ER PÅ: av er den nøytrale grå flata, på er appens primærgule
    med mørkt innhold — samme par som hver vippebryter i skuffene. */
-.shortcut-btn--pa { background: #ffd84a; color: #1f1a05; }
+.shortcut-btn--pa { background: var(--color-aksent-600); color: var(--color-on-aksent); }
 .shortcut-btn--pa:hover { background: #f2c832; }
 
 /* SORTERINGS-MODUS. Cella er den samme knappen — samme størrelse, samme plass
@@ -1316,9 +1316,9 @@ function celleTransform(i) {
 /* Løftet med ETT trykk, venter på en plass (SC 2.5.7). Aksentfargen er radens
    egen «på»-gule: i denne boksen betyr gult allerede «denne er aktiv». */
 .shortcut-btn--valgt {
-  background: #ffd84a;
-  color: #1f1a05;
-  border-color: #1f1a05;
+  background: var(--color-aksent-600);
+  color: var(--color-on-aksent);
+  border-color: var(--color-on-aksent);
 }
 
 /* Footer-knappene. Samme form som snarvei-cellene, bare lavere: de hører til
@@ -1338,7 +1338,7 @@ function celleTransform(i) {
 .sorter-knapp:hover {
   box-shadow: inset 0 0 0 999px color-mix(in oklab, var(--color-ink) 12%, transparent);
 }
-.sorter-knapp--pa { background: #ffd84a; color: #1f1a05; }
+.sorter-knapp--pa { background: var(--color-aksent-600); color: var(--color-on-aksent); }
 .sorter-knapp--pa:hover { background: #f2c832; }
 /* «Ferdig» er veien ut, og den eneste knappen her som avslutter noe. */
 .sorter-knapp--ferdig {

@@ -1130,7 +1130,7 @@ onMounted(() => {
     <button @click="generateMap" :disabled="bygger" :aria-busy="bygger"
             class="w-full py-4 rounded-xl text-on-aksent font-semibold flex items-center justify-center gap-2
                    active:scale-[0.99] transition disabled:opacity-60
-                   bg-aksent-500 hover:bg-aksent-400">
+                   bg-aksent-500 hover:brightness-95">
       <div v-if="bygger"
            class="w-4 h-4 border-2 border-on-aksent/30 border-t-on-aksent rounded-full animate-spin"/>
       <template v-else>

@@ -338,6 +338,12 @@ nord.
   gir hvit tekst. De to er lette å forveksle.
 - **I lyst tema er `aksent-50…400` gulbrune** (#6b4e00, #7a5a00): gult på papir er 1,3:1. Menyen har
   `--am-accent-tekst` av samme grunn.
+- **Brukeren kan velge hovedfarge** (`HovedfargeValg.vue`, `lib/hovedfarge.js`). `lagPalett` utleder
+  alle `aksent-*` per tema: kulør og metning beholdes, lysheten flyttes til WCAG 2.2 AA holder.
+  Teksten på fyllet kan da bli HVIT, så bruk `text-on-aksent` og aldri en fast mørk farge.
+  Standardfargen legger ikke på noe stilark, og er unntatt 3:1 i lyst tema fordi den er bestilt.
+- **Ingen opasitet på `text-aksent-*`.** Paletten er målt for hele farger. Dempet tekst er `text-ink-3`.
+- **3D-visningen har klassen `paa-morkt`**, som gir de mørke aksenttrinnene også i lyst UI-tema.
 - **Varsler er `orange-*` og stjernemerker `amber-*`.** Ikke bland dem inn i `aksent`.
 - **Siktet, startprikken og målelinja på kartet er grønne med vilje.**
 - **Systemets aksentfarge toner kuløren, aldri lysheten** (`lib/systemAksent.js`,
