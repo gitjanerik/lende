@@ -12,7 +12,7 @@
 // Modellen er en var (MODEL i wrangler.toml) så bytte er en én-linjes deploy,
 // jf. leverandør-agnostisk design i AI_ARKITEKTUR.md.
 
-import { tilAnthropic } from './anthropic.js'
+import { harCache, tilAnthropic, utenCache } from './anthropic.js'
 
 const ALLOWED_ORIGINS = new Set([
   'https://gitjanerik.github.io',
@@ -32,7 +32,7 @@ function corsHeaders(origin) {
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept',
     'Access-Control-Max-Age': '86400',
-    'Access-Control-Expose-Headers': 'X-Lende-Modell, X-Lende-Feil',
+    'Access-Control-Expose-Headers': 'X-Lende-Modell, X-Lende-Feil, X-Lende-Utelatt',
     Vary: 'Origin',
   }
 }
@@ -44,19 +44,28 @@ function json(status, obj, cors) {
   })
 }
 
-// Resonnerings-innsats. Feltet finnes ikke på alle modeller, og et ukjent felt
-// kan avvises av skjemavalideringen — derfor kjøres kallet om igjen UTEN det
-// hvis første forsøk kaster. Treffer knotten ikke, blir den bare ignorert.
+// Kvote, kreditt, overlast og tidsavbrudd blir ikke bedre av et enklere kall.
+const IKKE_OM_IGJEN = /\b(2021|7007|402|429|503|529)\b|insufficient[^.]*credits|spend(ing)? limit|rate.?limit|too many requests|overloaded|time(d)? ?out|deadline/i
+
+// Innsats og cache-markører er valgfrie felt som skjemavalideringen kan avvise.
+// Da kjøres kallet om igjen UTEN dem, og `utelatt` sier fra: ellers ville hvert
+// kall gått to ganger uten at noen så det.
 async function kjor(env, modell, params) {
   const innsats = (env.REASONING_EFFORT ?? '').trim()
-  if (!innsats) return env.AI.run(modell, params)
+  const felt = modell.startsWith('anthropic/') ? 'output_config' : 'reasoning'
+  const valgfrie = [innsats && felt, harCache(params) && 'cache_control'].filter(Boolean)
+  const fullt = innsats ? { ...params, [felt]: { effort: innsats } } : params
+  if (!valgfrie.length) return { result: await env.AI.run(modell, fullt), utelatt: [] }
   try {
-    return await env.AI.run(modell, { ...params, reasoning: { effort: innsats } })
+    return { result: await env.AI.run(modell, fullt), utelatt: [] }
   } catch (err) {
+    if (IKKE_OM_IGJEN.test(String(err?.message))) throw err
+    const navn = valgfrie.join(' og ')
+    console.warn(`[lende-ai] ${modell} avviste kallet, prøver uten ${navn}: ${err?.message}`)
     try {
-      return await env.AI.run(modell, params)
+      return { result: await env.AI.run(modell, utenCache(params)), utelatt: valgfrie }
     } catch (err2) {
-      throw new Error(`med reasoning: ${err?.message} | uten: ${err2?.message}`)
+      throw new Error(`med ${navn}: ${err?.message} | uten: ${err2?.message}`)
     }
   }
 }
@@ -121,9 +130,9 @@ export default {
     // som at chatten er blitt dårligere, så heller et ærlig «ikke tilgjengelig»
     // — `detalj` og X-Lende-Feil bærer årsaken til konsollen og røyktesten.
     const modell = env.MODEL
-    let result
+    let result, utelatt
     try {
-      result = await kjor(env, modell, modell.startsWith('anthropic/') ? tilAnthropic(params) : params)
+      ;({ result, utelatt } = await kjor(env, modell, modell.startsWith('anthropic/') ? tilAnthropic(params) : params))
     } catch (err) {
       const detalj = String(err?.message ?? 'ukjent')
       console.warn(`[lende-ai] ${modell} feilet: ${detalj}`)
@@ -132,7 +141,10 @@ export default {
         detalj,
       }, { ...cors, 'X-Lende-Feil': detalj.replace(/[^\x20-\x7e]/g, '?').slice(0, 400) })
     }
-    const modellHode = { 'X-Lende-Modell': modell }
+    const modellHode = {
+      'X-Lende-Modell': modell,
+      ...(utelatt.length ? { 'X-Lende-Utelatt': utelatt.join(', ') } : {}),
+    }
 
     // Streaming gir en ReadableStream med SSE-bytes; ellers et JSON-objekt.
     // Formen varierer per modell — klassisk Workers AI ({ response }),

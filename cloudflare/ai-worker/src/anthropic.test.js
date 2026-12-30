@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { tilAnthropic } from './anthropic.js'
+import { harCache, tilAnthropic, utenCache } from './anthropic.js'
 
 const verktoy = [{
   type: 'function',
@@ -15,7 +15,7 @@ describe('tilAnthropic', () => {
     })
     expect(ut.system).toBe('Du er Lende.')
     expect(ut.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'Høyeste punkt?' }] }])
-    expect(ut.tools).toEqual([{ name: 'sok_sted', description: 'Søk', input_schema: verktoy[0].function.parameters }])
+    expect(ut.tools).toEqual([{ name: 'sok_sted', description: 'Søk', input_schema: verktoy[0].function.parameters, cache_control: { type: 'ephemeral' } }])
     expect(ut.max_tokens).toBe(1024)
   })
 
@@ -41,5 +41,39 @@ describe('tilAnthropic', () => {
       { type: 'tool_result', tool_use_id: 'a', content: '{"lat":59.68}' },
       { type: 'tool_result', tool_use_id: 'b', content: '{"feil":"x"}' },
     ])
+  })
+
+  const toDelt = () => ({
+    messages: [
+      { role: 'system', content: 'Faste regler.' },
+      { role: 'system', content: 'GPS: 59.1, 10.1' },
+      { role: 'user', content: 'Hei' },
+    ],
+    tools: [verktoy[0], { type: 'function', function: { name: 'siste' } }],
+  })
+
+  it('cache-markøren står på den faste systemdelen og siste verktøy, aldri på brukerdata', () => {
+    const ut = tilAnthropic(toDelt())
+    expect(ut.system).toEqual([
+      { type: 'text', text: 'Faste regler.', cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: 'GPS: 59.1, 10.1' },
+    ])
+    expect(ut.tools.map((t) => !!t.cache_control)).toEqual([false, true])
+    expect(ut.cache_control).toBeUndefined()
+    expect(JSON.stringify(ut.messages)).not.toContain('cache_control')
+  })
+
+  it('muterer ikke det som kommer inn', () => {
+    const inn = toDelt()
+    const for_ = structuredClone(inn)
+    utenCache(tilAnthropic(inn))
+    expect(inn).toEqual(for_)
+  })
+
+  it('utenCache fjerner alle markørene og ingenting annet', () => {
+    const ut = utenCache(tilAnthropic(toDelt()))
+    expect(harCache(ut)).toBe(false)
+    expect(ut.system.map((b) => b.text)).toEqual(['Faste regler.', 'GPS: 59.1, 10.1'])
+    expect(ut.tools.map((t) => t.name)).toEqual(['sok_sted', 'siste'])
   })
 })

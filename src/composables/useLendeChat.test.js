@@ -370,6 +370,21 @@ describe('useLendeChat — tur fra A til B', () => {
 })
 
 describe('useLendeChat — temasperre', () => {
+  it('den faste systemdelen er lik når konteksten endres, og bærer aldri brukerdata', async () => {
+    chatOnce.mockResolvedValue(svarTekst('ok'))
+    const systemdeler = async (lat) => {
+      chat.setChatContext({ kartId: 'kart-xyz', kartnavn: 'Testkollen', brukerPosisjon: { lat, lon: 10.12345 } })
+      await chat.send('Hva er høyest her?')
+      return chatOnce.mock.calls.at(-1)[0].messages.filter(m => m.role === 'system').map(m => m.content)
+    }
+    const [fastA, variabelA] = await systemdeler(59.11111)
+    const [fastB, variabelB] = await systemdeler(59.22222)
+    expect(fastB).toBe(fastA)
+    expect(fastA).not.toMatch(/59\.1|10\.12345|Testkollen|kart-xyz/)
+    expect(variabelA).toContain('59.11111')
+    expect(variabelB).toContain('59.22222')
+  })
+
   it('systemprompten avgrenser chatten til kart og Lende, med fast avvisning', async () => {
     chat.nySamtale()
     chatOnce.mockReset()

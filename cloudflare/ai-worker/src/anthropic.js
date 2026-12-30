@@ -6,6 +6,8 @@
 // Sender vi Anthropic-formen selv, er det ingenting å gjette på. Svaret kommer
 // som Anthropic-blokker, og klienten (src/lib/lendeAi.js) leser dem alt.
 
+const CACHE = { type: 'ephemeral' }
+
 function tekstAv(content) {
   if (typeof content === 'string') return content
   if (Array.isArray(content)) {
@@ -46,7 +48,7 @@ export function tilAnthropic(params) {
   const system = params.messages
     .filter((m) => m.role === 'system')
     .map((m) => tekstAv(m.content))
-    .join('\n\n')
+    .filter((t) => t.trim())
 
   // Anthropic krever at rollene veksler, og verktøysvar er BRUKER-meldinger.
   // Påfølgende meldinger med samme rolle slås derfor sammen til én.
@@ -62,16 +64,41 @@ export function tilAnthropic(params) {
   }
 
   const ut = { ...params, messages }
-  if (system) ut.system = system
+  // Bare den FASTE systemdelen (den første av flere) får cache-markør. Står det
+  // én systemmelding alene, kan den bære kartkontekst og GPS, og Personvern på
+  // /om lover at brukerdata slettes når svaret er sendt.
+  if (system.length > 1) {
+    ut.system = system.map((text, i) => (
+      i === 0 ? { type: 'text', text, cache_control: CACHE } : { type: 'text', text }
+    ))
+  } else if (system.length) {
+    ut.system = system[0]
+  }
   if (Array.isArray(params.tools)) {
-    ut.tools = params.tools.map((t) => {
+    ut.tools = params.tools.map((t, i) => {
       const f = t.function ?? t
       return {
         name: f.name,
         description: f.description ?? '',
         input_schema: f.parameters ?? { type: 'object', properties: {} },
+        ...(i === params.tools.length - 1 ? { cache_control: CACHE } : {}),
       }
     })
   }
+  return ut
+}
+
+function utenMarkor({ cache_control, ...resten }) {
+  return resten
+}
+
+export function harCache(params) {
+  return [params.system, params.tools].some((l) => Array.isArray(l) && l.some((b) => b.cache_control))
+}
+
+export function utenCache(params) {
+  const ut = { ...params }
+  if (Array.isArray(ut.system)) ut.system = ut.system.map(utenMarkor)
+  if (Array.isArray(ut.tools)) ut.tools = ut.tools.map(utenMarkor)
   return ut
 }
