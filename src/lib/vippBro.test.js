@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { blikkTilAvstand, avstandTilBlikk, tolkToFingre, flatTilVippet, vippetTilFlat, oyeAvstandPx, KART_VIPP } from './vippBro.js'
+import { blikkTilAvstand, avstandTilBlikk, tolkToFingre, flatTilVippet, vippetTilFlat, oyeAvstandPx, vippVedZoom, vertikalFov, KART_VIPP } from './vippBro.js'
 
 const p = (x, y) => ({ x, y })
 const skjerm = { w: 390, h: 844 }
@@ -49,6 +49,30 @@ describe('punkter på det vippede arket', () => {
     const topp = vippetTilFlat(195, -422, rom), bunn = vippetTilFlat(195, 422, rom)
     expect(-topp[1]).toBeGreaterThan(bunn[1])
     expect(topp[0]).toBeGreaterThan(bunn[0])
+  })
+})
+
+describe('vippVedZoom', () => {
+  it('går fra 15 grader med hele flisa synlig til full vipp tett på', () => {
+    const grader = (s) => vippVedZoom(s) * KART_VIPP * 180 / Math.PI
+    expect(grader(0.2)).toBeCloseTo(15, 6)
+    expect(grader(1)).toBeCloseTo(15, 6)
+    expect(grader(6)).toBeCloseTo(45, 6)
+    expect(grader(80)).toBeCloseTo(45, 6)
+  })
+  it('stiger jevnt med zoomen', () => {
+    let forrige = vippVedZoom(1)
+    for (let s = 1.05; s < 6; s *= 1.05) {
+      const v = vippVedZoom(s)
+      expect(v).toBeGreaterThan(forrige)
+      expect(v - forrige).toBeLessThan(0.04)
+      forrige = v
+    }
+  })
+  it('holder horisonten utenfor flata også på det bratteste', () => {
+    for (const [w, h] of [[390, 844], [1200, 760]]) {
+      expect(KART_VIPP * 180 / Math.PI).toBeLessThan(90 - vertikalFov(w, h) / 2 - 5)
+    }
   })
 })
 

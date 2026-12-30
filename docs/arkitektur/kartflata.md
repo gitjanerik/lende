@@ -70,10 +70,17 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Skjermpunkt ⇄ kartpunkt går gjennom `flatTilVippet`/`vippetTilFlat`**, både i kameraet
   (`tilSkjerm`, `tilKart`, `#fest`) og i `useMapExtend` (`clientToSvg`, `svgToClient`). Regn
   aldri et skjermpunkt av `translateX`/`scale` alene, og ta `vipp` med i watchen.
-- **`ramme` er det flata dekker på det flate arket.** På 30° er det 1,6 ganger bredden øverst
-  og 0,9 skjermhøyder oppover, så utsnittet er omtrent dobbelt så stort. `vippMaal` settes
-  FØR arket reiser seg, så alt er montert når det kommer til syne. Brattere enn 30° koster
-  mye mer montering.
+- **Hvor skrått følger zoomen** (`vippVedZoom` i `lib/vippBro.js`): 15° når hele flisa er
+  synlig, 45° fra 6x. Zoomet ut viser en bratt vinkel mest tom bakgrunn. Kameraet eier bare
+  `reist` (0 til 1, det fingrene og knappene styrer); `vipp` regnes ut av den og `s`, så
+  hver zoom endrer vinkelen av seg selv. Les kartpunktet FØR `s` endres og `#fest` det etterpå,
+  ellers glir det. 3D åpner fra vinkelen i `blikk().vipp`.
+- **`ramme` er det flata dekker på det flate arket.** På 45° er det 2,8 ganger bredden og
+  nesten to skjermhøyder øverst. `vippMaal` settes FØR arket reiser seg, så alt er
+  montert når det kommer til syne. `KART_VIPP` er 45° fordi flaten som tegnes, vokser fort:
+  tett på, uten skjermkort, kostet et bilde i et drag 93 ms på 38°, 156 på 45° og 257 på 50°. Over
+  ca. 57° i portrett kommer horisonten inn i bildet. Mål med pekerhendelser: `gaTil` i
+  løkke lar ro-timeren slå inn midt i draget og tegne arket på nytt.
 - **Skrått ligger zoomen på arkholderen INNI laget** (`#skrivSkraa`), og laget bærer bare
   perspektivet og endringen siden arket sist ble tegnet. Chrome rasteriserer et lag med
   perspektiv i skjermens tetthet uten å regne med zoomen, så med alt på ett element ble

@@ -212,8 +212,8 @@ function tilPersonvern() {
         <li><strong class="text-ink">Dobbelttrykk</strong> zoomer inn. Med to
           fingre zoomer og roterer du kartet.</li>
         <li><strong class="text-ink">Dra oppover med to fingre</strong>, og
-          kartet legger seg på skrå, så du ser lenger framover. Du flytter, zoomer og
-          trykker som før. Dra nedover med to fingre for å få det flatt igjen.
+          kartet legger seg på skrå, så du ser lenger framover. Jo tettere på du
+          zoomer, desto brattere ligger det. Du flytter, zoomer og trykker som før. Dra nedover med to fingre for å få det flatt igjen.
           Uten gesten bruker du «Skrå» i snarvei-raden, eller V på tastaturet.</li>
         <li><strong class="text-ink">«Vis i 3D»</strong> på det skrå kartet reiser
           terrenget der du står. Et raskt sveip ned med to fingre i 3D gir deg det

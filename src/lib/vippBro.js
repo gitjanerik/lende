@@ -1,8 +1,20 @@
 // Broen mellom 2D-kartets kamera og 3D-kameraet: samme sted, samme målestokk og
 // samme retning på begge sider, så overgangen ikke hopper.
 
-/** Hvor langt 2D-arket vippes. Brattere viser vesentlig mer ark, og alt av det må monteres. */
-export const KART_VIPP = 30 * Math.PI / 180
+/** Lengst 2D-arket vippes. Må holdes under horisonten: øverst i flata skal det finnes et kartpunkt. */
+export const KART_VIPP = 45 * Math.PI / 180
+
+const MINST_VIPP = 15 / 45
+const TETT_PAA = 6
+
+/**
+ * Hvor stor del av KART_VIPP et skrått kart får ved zoom `s` (1 = hele flisa i
+ * flata). Aldri null, så «Skrå» svarer synlig også helt ute.
+ */
+export function vippVedZoom(s) {
+  const t = Math.min(1, Math.max(0, Math.log(s) / Math.log(TETT_PAA)))
+  return MINST_VIPP + (1 - MINST_VIPP) * t * t * (3 - 2 * t)
+}
 
 /** Kameraets vertikale synsfelt i grader. Høyere i portrett, så ruta foran synes. */
 export const vertikalFov = (w, h) => (h > w ? 65 : 55)

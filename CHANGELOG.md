@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.6: Skråkartet følger zoomen
+
+Et skrått kart ligger nå brattere jo tettere på du er. Tett på terrenget er det 45 grader, mot 30 før, så du får bedre overblikk framover. Zoomer du ut, reiser kartet seg gradvis mot flatt, til 15 grader når hele kartet er synlig. Der viste en bratt vinkel mest tom bakgrunn. Punktet mellom fingrene står stille mens vinkelen endrer seg, og 3D åpner fra den vinkelen kartet har akkurat da.
+
+---
+
 ## 2026-12-30 — v10.2.5: Skrått kart uten 3D
 
 Drar du oppover med to fingre, legger kartet seg på skrå og blir der. Før åpnet gesten 3D av seg selv, og man måtte vente på lastingen selv om man bare ville se litt lenger framover. Nå er det det samme turkartet, og du flytter, zoomer, vrir og trykker som før. «Vis i 3D» og «Flatt kart» står nede til venstre, og 3D lastes først når du ber om det. Uten gesten bruker du «Skrå» i snarvei-raden eller V på tastaturet, og Escape legger kartet flatt.

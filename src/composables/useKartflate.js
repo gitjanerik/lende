@@ -54,13 +54,13 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
     translateX.fraKamera(t.tx)
     translateY.fraKamera(t.ty)
     rotation.fraKamera(t.grader)
+    vipp.value = kf.value.kamera.vippVed(t.s)
   }
 
   function les() {
     const k = kf.value?.kamera
     if (!k) return
     skrivSpeil(k.transform)
-    vipp.value = k.vipp
     skraa.value = k.vippMaal > 0
   }
 
@@ -165,7 +165,7 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
   /** Det kartet viser nå, i en form 3D-kameraet kan åpne fra. */
   function blikk() {
     const k = kf.value?.kamera
-    return k ? { x: k.cx, y: k.cy, pxPerM: k.pxPerM, r: k.r } : null
+    return k ? { x: k.cx, y: k.cy, pxPerM: k.pxPerM, r: k.r, vipp: k.vipp } : null
   }
 
   function settBlikk({ x, y, pxPerM, r }) {
