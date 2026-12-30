@@ -104,23 +104,9 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       <!-- Krav. Ordet er eierens, men modellen er en STRAFF og ikke et forbud:
            en rute som ikke finnes er det verste svaret, så en kort stump på
            feil underlag slipper alltid gjennom. Det står i forklaringen. -->
-      <label class="flex items-center justify-between gap-3 mt-3 cursor-pointer">
-        <span class="text-[12px] text-ink-2 leading-snug">
-          Strengt krav
-          <span class="block text-[11px] text-ink-4">
-            {{ ruteKrav
-              ? 'Avvik fra underlaget koster mye'
-              : 'Et kortere alternativ kan vinne' }}
-          </span>
-        </span>
-        <button type="button" role="switch" :aria-checked="ruteKrav"
-                @click="ruteKrav = !ruteKrav"
-                class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="ruteKrav ? 'bg-aksent-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
-                :class="ruteKrav ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
-        </button>
-      </label>
+      <PrefBryterRad v-model="ruteKrav" nostet tittel="Strengt krav">
+        {{ ruteKrav ? 'Avvik fra underlaget koster mye' : 'Et kortere alternativ kan vinne' }}
+      </PrefBryterRad>
 
       <!-- Slakken: hvor nær start, mål og vendepunkt preferansen slutter å
            gjelde. Hytta ligger der den ligger, og den siste stien fram til den
@@ -199,21 +185,9 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       </div>
       <!-- PÅ: tettheten gjelder konsekvent for alle kart. AV: valget over
            gjelder kun kartet du ser på nå (per-kart-overstyring). -->
-      <label class="flex items-center justify-between gap-3 mt-3 cursor-pointer">
-        <span class="text-[12px] text-ink-2 leading-snug">
-          Bruk på alle kart
-          <span class="block text-[11px] text-ink-4">
-            {{ densityApplyToAll ? 'Samme tetthet overalt' : 'Gjelder kun dette kartet' }}
-          </span>
-        </span>
-        <button type="button" role="switch" :aria-checked="densityApplyToAll"
-                @click="densityApplyToAll = !densityApplyToAll"
-                class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="densityApplyToAll ? 'bg-aksent-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
-                :class="densityApplyToAll ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
-        </button>
-      </label>
+      <PrefBryterRad v-model="densityApplyToAll" nostet tittel="Bruk på alle kart">
+        {{ densityApplyToAll ? 'Samme tetthet overalt' : 'Gjelder kun dette kartet' }}
+      </PrefBryterRad>
     </div>
     <!-- Eksterne lenker (flyttet fra hovedmenyen i v7.8.34). Se
          useEksterneLenker for hvorfor AV er standard: en `_blank`-åpning fra en

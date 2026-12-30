@@ -297,6 +297,8 @@ nord.
 - **En av/på-preferanse er en instans av `PrefBryterRad.vue`**, med forklaringen alltid synlig. En
   tekst som først kommer etter trykket kan ikke leses før man velger. Navnetetthet og underlaget for
   ruter er valg med flere verdier og har egen form.
+- **Bryteren deler linje med tittelen, aldri med forklaringen**, og flytter seg under når tittelen
+  ikke får plass. Som egen kolonne ga den fire ord per linje på 200 % tekst.
 - **3D-flaggene (vær, nordlys, himmel) går gjennom localStorage** (`useDemoFlagg`, `DEMO_NOKLER`).
   `Viewer3D` leser dem ved montering, og en test holder nøklene like. Refen caches per nøkkel,
   ellers spriker to kallsteder. `lende-myk-rotasjon` står utenfor: der betyr `'0'` på.

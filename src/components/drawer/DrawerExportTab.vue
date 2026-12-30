@@ -1,6 +1,7 @@
 <script setup>
 import HakeIkon from '../HakeIkon.vue'
 import TaMedValg from './TaMedValg.vue'
+import PrefBryterRad from './PrefBryterRad.vue'
 // Drawer-fane «Eksport», skilt ut fra MapView v1.0.8. Del kart (Web Share API
 // med clipboard-fallback), del med markert sted, offline-fil, og
 // SVG/PNG/PDF/print-eksport. All eksportlogikk blir i forelderen (den eier
@@ -125,31 +126,18 @@ defineEmits(['update:sannNord', 'update:taMed'])
          rene UTM-arket. Uansett hvilken vei bryteren står, skrives orienteringen
          ut i kolofonen nederst til venstre — et ark uten app rundt seg må si
          det selv. -->
-    <div class="rounded-lg bg-ink/5 px-3 py-2.5 mb-3">
-      <div class="flex items-center gap-3">
-        <div class="flex-1 min-w-0">
-          <div class="text-[13px] text-ink font-medium">Sann nord opp i fila</div>
-          <div class="text-[11px] text-ink-3 leading-snug">
-            Kartet er UTM-projisert, så rutenettets nord er ikke helt sann nord.
-            <template v-if="Math.abs(nordavvikDeg) >= 0.05">
-              Her er avviket
-              <span class="text-ink-2 font-medium tabular-nums">{{ Math.abs(nordavvikDeg).toFixed(1).replace('.', ',') }}°</span>
-              mot {{ nordavvikDeg >= 0 ? 'øst' : 'vest' }}.
-            </template>
-            <template v-else>Her er avviket forsvinnende lite.</template>
-            På: fila roteres, som skjermen. Av: det rene UTM-arket.
-          </div>
-        </div>
-        <button @click="$emit('update:sannNord', !sannNord)"
-                :aria-pressed="sannNord"
-                :aria-label="sannNord ? 'Eksporter uten nord-korreksjon' : 'Eksporter med sann nord opp'"
-                class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-                :class="sannNord ? 'bg-aksent-500' : 'bg-ink/15'">
-          <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
-                :class="sannNord ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
-        </button>
-      </div>
-    </div>
+    <PrefBryterRad :model-value="sannNord" @update:model-value="$emit('update:sannNord', $event)"
+                   tittel="Sann nord opp i fila"
+                   aria-av="Eksporter uten nord-korreksjon" aria-pa="Eksporter med sann nord opp">
+      Kartet er UTM-projisert, så rutenettets nord er ikke helt sann nord.
+      <template v-if="Math.abs(nordavvikDeg) >= 0.05">
+        Her er avviket
+        <span class="text-ink-2 font-medium tabular-nums">{{ Math.abs(nordavvikDeg).toFixed(1).replace('.', ',') }}°</span>
+        mot {{ nordavvikDeg >= 0 ? 'øst' : 'vest' }}.
+      </template>
+      <template v-else>Her er avviket forsvinnende lite.</template>
+      På: fila roteres, som skjermen. Av: det rene UTM-arket.
+    </PrefBryterRad>
 
     <div class="grid grid-cols-2 gap-2 mb-3">
       <button @click="onExportSvg" :disabled="!!exporting"

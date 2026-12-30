@@ -19,6 +19,7 @@ import {
 } from '../../composables/useMapSizePreference.js'
 import { breddeHintFor } from '../../lib/equidistanceRules.js'
 import { APP_VERSION } from '../../version.js'
+import PrefBryterRad from './PrefBryterRad.vue'
 
 defineProps({
   rebuildAtChosenSize: { type: Function, required: true },
@@ -157,24 +158,12 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
     <!-- Relieff av/på (GLOBAL standard — per-kart-overstyring gjøres bak
          tannhjulet i Relieff-snarveien): hillshade lages som ett bilde per
          kartflis og bruker minne/GPU. -->
-    <div class="rounded-lg bg-ink/5 px-3 py-2.5 mb-3 flex items-center gap-3">
-      <div class="flex-1 min-w-0">
-        <div class="text-[13px] text-ink font-medium">Relieff (terrengskygge)</div>
-        <div class="text-[11px] text-ink-3 leading-snug">
-          Standard for alle kart. Lages som ett bilde per kartflis og bruker mer
-          minne/GPU — slå av (eller senk antall fliser) på svake enheter.
-          Hold relieff-knappen på kartet for å overstyre kun dette kartet.
-        </div>
-      </div>
-      <button @click="globalReliefEnabled = !globalReliefEnabled"
-              :aria-pressed="globalReliefEnabled"
-              :aria-label="globalReliefEnabled ? 'Slå av relieff' : 'Slå på relieff'"
-              class="relative w-11 h-6 rounded-full transition-colors shrink-0"
-              :class="globalReliefEnabled ? 'bg-aksent-500' : 'bg-ink/15'">
-        <span class="absolute top-0.5 w-5 h-5 rounded-full shadow transition-all"
-              :class="globalReliefEnabled ? 'left-5 bg-on-aksent' : 'left-0.5 bg-white'" />
-      </button>
-    </div>
+    <PrefBryterRad v-model="globalReliefEnabled" tittel="Relieff (terrengskygge)"
+                   aria-av="Slå av relieff" aria-pa="Slå på relieff">
+      Standard for alle kart. Lages som ett bilde per kartflis og bruker mer
+      minne/GPU — slå av (eller senk antall fliser) på svake enheter.
+      Hold relieff-knappen på kartet for å overstyre kun dette kartet.
+    </PrefBryterRad>
     <p class="text-ink-4 text-[10px] mt-1">v{{ APP_VERSION }}</p>
   </div>
 </template>

@@ -23,6 +23,7 @@ import {
   bearingDeg, bearingToCompass,
   findNearestPlace, pointToPolylineDist,
 } from '../lib/mapContext.js'
+import { ringRundt, utledVannhoyde } from '../lib/vannflateHoyde.js'
 import { useSolHer } from './useSolHer.js'
 
 export function useContextLookups({
@@ -199,13 +200,13 @@ export function useContextLookups({
   // 302 tjern)? Brukes til å være ærlig om høyde: NHM_DTM er en bar-bakke-modell
   // uten retur over vann, så vannflater leses som nodata-fylt-til-0 («0 moh»).
   // Over innsjøer er den 0-en meningsløs (Tyrifjorden ligger på ~63 m, ikke 0),
-  // så vi viser «ikke tilgjengelig» istedenfor en falsk høyde. Saltvann (303)
+  // så høyden utledes i vannhoydeFraKartet når NVE ikke svarer. Saltvann (303)
   // utelates med vilje — der ER havnivå ≈ 0 riktig.
-  function pointOnFreshwater(svgX, svgY) {
+  function ferskvannVed(svgX, svgY) {
     const svg = svgHostRef.value?.querySelector('svg')
-    if (!svg || typeof svg.createSVGPoint !== 'function') return false
+    if (!svg || typeof svg.createSVGPoint !== 'function') return null
     const paths = svg.querySelectorAll('g[data-iso="301"] path, g[data-iso="302"] path')
-    if (!paths.length) return false
+    if (!paths.length) return null
     const rootPt = svg.createSVGPoint()
     rootPt.x = svgX
     rootPt.y = svgY
@@ -220,16 +221,27 @@ export function useContextLookups({
       if (ctm) {
         try { local = rootPt.matrixTransform(ctm.inverse()) } catch { continue }
       }
-      if (path.isPointInFill(local)) return true
+      if (path.isPointInFill(local)) return path
     }
-    return false
+    return null
+  }
+
+  // NVE mangler vann under 2,5 dekar, og svarer ikke uten dekning.
+  function vannhoydeFraKartet(path, svgX, svgY) {
+    const punkt = [svgX, svgY]
+    const ring = ringRundt(parseLinePoints(path.getAttribute('d')), punkt)
+    const flis = path.closest('svg')
+    const tall = [...flis.querySelectorAll('text[data-label="vann-tall"]')]
+      .filter((t) => t.closest('svg') === flis)
+      .map((t) => ({ x: Number(t.getAttribute('x')), y: Number(t.getAttribute('y')), moh: Number(t.textContent) }))
+    return utledVannhoyde({ punkt, ring, tall, dem: storedDem.value })
   }
 
   // Ligger punktet PÅ en vannflate (sjø ELLER ferskvann)? Punkt-i-fyll mot alle
   // vann-AREAL-koder (POLYGON_CODES-vannet i mapBuilder): 301/302 innsjø+elv-areal,
   // 303 sjø, 307 dybdeareal, 308/309. Linjer (304/305 elv/bekk) telles ikke — vi
   // vil bare avvise selve vannflaten. Brukes av Stifinner til å nekte start-/mål-
-  // punkt i vann. Samme CTM-invers-mønster som pointOnFreshwater (øy-hull via
+  // punkt i vann. Samme CTM-invers-mønster som ferskvannVed (øy-hull via
   // fill-rule evenodd teller som land).
   const WATER_AREA_SELECTOR = ['301', '302', '303', '307', '308', '309']
     .map(c => `g[data-iso="${c}"] path`).join(', ')
@@ -287,7 +299,7 @@ export function useContextLookups({
     pt.x = svgX
     pt.y = svgY
 
-    // 1) Vann-arealer — punkt-i-fyll (samme CTM-invers-mønster som pointOnFreshwater).
+    // 1) Vann-arealer — punkt-i-fyll (samme CTM-invers-mønster som ferskvannVed).
     let bestArea = null
     for (const path of svg.querySelectorAll(
       'g[data-iso="301"] path[data-name], g[data-iso="302"] path[data-name], g[data-iso="303"] path[data-name]')) {
@@ -378,7 +390,8 @@ export function useContextLookups({
     //      innlands-terreng ligger aldri på havnivå. Fanger store innsjøer
     //      (Mjøsa/Tyrifjorden) selv når 301-treffet glipper. På kyst-/ukjente
     //      kart er 0 m ekte havnivå, så da slår ikke (2) inn.
-    const onFreshwater = inside ? pointOnFreshwater(p.svgX, p.svgY) : false
+    const ferskvann = inside ? ferskvannVed(p.svgX, p.svgY) : null
+    const onFreshwater = !!ferskvann
     const inlandWaterArtifact = inside && Number.isFinite(ele) &&
       Math.abs(ele) < 0.5 && meta.value?.coastal === false
     const isWater = onFreshwater || inlandWaterArtifact
@@ -387,6 +400,7 @@ export function useContextLookups({
       lat, lon, inside,
       elevationM: (Number.isFinite(ele) && !isWater) ? ele : null,
       isWater,
+      vannhoyde: ferskvann ? vannhoydeFraKartet(ferskvann, p.svgX, p.svgY) : null,
       vannflateM: isWater && Number.isFinite(ele) ? ele : null,
       place,
       fromUser,
@@ -694,7 +708,7 @@ export function useContextLookups({
     clearLongPress, clientToSvgPoint, openContextMenuAt, closeContextMenu,
     onPointerDownLongPress, onPointerMoveLongPress, onPointerUpLongPress,
     onContextMenuEvent,
-    pointOnFreshwater, pointOnWater, findWaterFeatureAtPoint,
+    ferskvannVed, pointOnWater, findWaterFeatureAtPoint,
     sourceLabel, naturtypeVerdiClass, formatVernedato, formatCount,
     redListCats, redListGroups, toggleRedCat, formatAreaKm2, formatVolum,
     contextActionState, flashContextAction,

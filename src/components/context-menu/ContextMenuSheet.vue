@@ -554,6 +554,16 @@ function formatDistance(m) {
             <span class="text-ink-2 tabular-nums">{{ lakeQuery.live.waterTemp.value.toFixed(1) }} °C</span>
           </div>
         </template>
+        <!-- NVE har ikke svart eller mangler vannet: høyden er utledet av kartet. -->
+        <div v-else-if="contextMenuInfo.vannhoyde" data-vannhoyde class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Vannflate</span>
+          <span class="text-ink font-medium tabular-nums">
+            ca. {{ Math.round(contextMenuInfo.vannhoyde.moh) }} moh
+          </span>
+          <span class="text-ink-3">
+            {{ contextMenuInfo.vannhoyde.kilde === 'strand' ? 'Lest av bakken langs vannkanten' : 'Lest av høydemodellen' }}
+          </span>
+        </div>
         <!-- Vann, men NVE ennå ikke svart. -->
         <div v-else-if="contextMenuInfo.isWater && lakeQuery?.status === 'loading'"
              class="flex flex-col text-[12px]">

@@ -42,6 +42,13 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Innsjøene bakes ikke, selv om formatet har plass.** Elv alene er 3,9 MB, med innsjøer
   35,6 MB, og NVE er alt den samme geometrien (IoU 0,92–0,97). Se `docs/VANN_VURDERING.md`.
 
+## Høyden på vannet
+
+- **Punkt-arket spør NVE først, og utleder ellers** (`vannflateHoyde.js`): tallet kartet
+  viser i vannet, så høydemodellen i punktet, så bakken halvannen celle utenfor strandlinja
+  (nederste tidel). NVE har ikke vann under 2,5 dekar. Utledet høyde står med «ca.».
+- **Navnløse tjern deler én path**, så ringen rundt punktet må finnes før noe leses av den.
+
 ## Innsjødybden
 
 - **Maksdypet er bakt, ikke hentet.** `innsjoDybde.js` slår opp `vatnlnr` i den genererte

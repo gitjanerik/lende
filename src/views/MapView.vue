@@ -4160,7 +4160,7 @@ onUnmounted(() => {
         <div v-show="!drawer.isMinimized.value"
              class="shrink-0 mx-4 mb-2 border-b border-ink/10" :style="{ zoom: uiTextScale }">
           <button v-if="valgIAppen" id="valg-tilbake" type="button" @click="tilKartet"
-                  class="h-11 -ml-1 pr-3 flex items-center gap-1 text-[13px] font-semibold text-ink">
+                  class="text-left h-11 -ml-1 pr-3 flex items-center gap-1 text-[13px] font-semibold text-ink">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
                  stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6"/>
