@@ -1,22 +1,15 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-// Kart-hjem er hele appens forside — eager import så forsiden rendrer uten
-// ekstra chunk-rundtur. Alt annet lazy-lastes — UNNTATT Om-siden: den er liten,
-// statisk og MÅ virke offline. Som lazy chunk lastes den først ved klikk, og en
-// bruker som aldri åpnet /om mens de var på nett hadde ingen cachet chunk →
-// knappen «gjorde ingenting» offline. Eager import baker den inn i oppstarts-
-// grafen som service-workeren cacher, så den alltid er tilgjengelig uten nett.
+// Forsiden er i oppstartsbunten. Resten hentes ved behov: service workeren legger
+// dem i cachen ved installasjon (se vite.config.js), så de virker uten nett.
 import MapHomeView from './views/MapHomeView.vue'
-import AboutView from './views/AboutView.vue'
-// Eager av samme grunn: en ukjent adresse uten nett skal ikke bli en tom side.
-import IkkeFunnetView from './views/IkkeFunnetView.vue'
 
 const routes = [
   { path: '/',               name: 'kart-hjem',      component: MapHomeView },
   { path: '/nytt',           name: 'kart-nytt',      component: () => import('./views/MapPickerView.vue') },
   { path: '/kart/:id',       name: 'kart-vis',       component: () => import('./views/MapView.vue') },
   { path: '/tegnforklaring', name: 'tegnforklaring', component: () => import('./views/LegendView.vue') },
-  { path: '/om',             name: 'om',             component: AboutView },
+  { path: '/om',             name: 'om',             component: () => import('./views/AboutView.vue') },
   { path: '/about',          redirect: { name: 'om' } },
 
   // Bakoverkompatible stier fra svg-insights-tiden — gamle bokmerker,
@@ -40,7 +33,7 @@ const routes = [
   { path: '/beta',           redirect: { name: 'kart-hjem', query: {}, hash: '' } },
   // MÅ stå sist. GitHub Pages svarer med en kopi av index.html på hver ukjent
   // adresse, så uten denne starter appen og tegner en tom side.
-  { path: '/:sti(.*)*',      name: 'ikke-funnet',    component: IkkeFunnetView },
+  { path: '/:sti(.*)*',      name: 'ikke-funnet',    component: () => import('./views/IkkeFunnetView.vue') },
 ]
 
 const router = createRouter({

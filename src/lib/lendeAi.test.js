@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  extractInviteToken, parseSseBuffer, extractText, extractToolCalls, parseTextToolCalls,
+  extractInviteToken, extractText, extractToolCalls, parseTextToolCalls,
 } from './lendeAi.js'
 
 describe('parseTextToolCalls', () => {
@@ -195,17 +195,6 @@ describe('Responses-API-formen (gpt-oss, v6.5.80)', () => {
     expect(extractText({ type: 'response.completed', response: { output: [] } })).toBe('')
   })
 
-  it('parseSseBuffer plukker typede hendelser og lar tenkingen ligge', () => {
-    const { deltas, done } = parseSseBuffer(
-      'data: {"type":"response.reasoning_text.delta","delta":"hm"}\n' +
-      'data: {"type":"response.output_text.delta","delta":"Vard"}\n' +
-      'data: {"type":"response.output_text.delta","delta":"åsen"}\n' +
-      'data: [DONE]\n'
-    )
-    expect(deltas.join('')).toBe('Vardåsen')
-    expect(done).toBe(true)
-  })
-
   it('verktøykall: function_call-poster med call_id og argumenter som streng', () => {
     const kall = extractToolCalls({
       output: [
@@ -248,42 +237,6 @@ describe('extractInviteToken', () => {
 
   it('trimmer whitespace i token', () => {
     expect(extractInviteToken('?ai-token=%20abc%20').token).toBe('abc')
-  })
-})
-
-describe('parseSseBuffer', () => {
-  it('parser komplette data-linjer og beholder halv linje som rest', () => {
-    const buf = 'data: {"response":"Hei"}\ndata: {"response":" på deg"}\ndata: {"respo'
-    const { deltas, rest, done } = parseSseBuffer(buf)
-    expect(deltas).toEqual(['Hei', ' på deg'])
-    expect(rest).toBe('data: {"respo')
-    expect(done).toBe(false)
-  })
-
-  it('fanger [DONE]', () => {
-    const { deltas, done } = parseSseBuffer('data: {"response":"Ferdig."}\ndata: [DONE]\n')
-    expect(deltas).toEqual(['Ferdig.'])
-    expect(done).toBe(true)
-  })
-
-  it('hopper over tomme responses, ikke-data-linjer og ugyldig JSON', () => {
-    const buf = ': kommentar\n\ndata: {"response":""}\ndata: {ugyldig}\ndata: {"usage":{"total_tokens":3}}\ndata: {"response":"A"}\n'
-    const { deltas, done } = parseSseBuffer(buf)
-    expect(deltas).toEqual(['A'])
-    expect(done).toBe(false)
-  })
-
-  it('takler norske tegn i deltas', () => {
-    const { deltas } = parseSseBuffer('data: {"response":"Vardåsen er 349 møh — fint turmål."}\n')
-    expect(deltas[0]).toContain('Vardåsen')
-    expect(deltas[0]).toContain('møh')
-  })
-
-  it('parser OpenAI-stil stream-chunks', () => {
-    const buf = 'data: {"choices":[{"delta":{"reasoning":"hm"}}]}\ndata: {"choices":[{"delta":{"content":"Ekvidistansen"}}]}\ndata: [DONE]\n'
-    const { deltas, done } = parseSseBuffer(buf)
-    expect(deltas).toEqual(['Ekvidistansen'])
-    expect(done).toBe(true)
   })
 })
 

@@ -92,7 +92,7 @@ try {
     })
     if (!finalize) return { id, ingenFinalize: true }
     const ark = await finalize
-    const neste = flow.consumeMapFinalize(id)
+    const neste = (await import('/lende/src/lib/ferskKart.js')).consumeMapFinalize(id)
     let nesteFeil = null
     if (neste) { try { await neste } catch (e) { nesteFeil = String(e?.message ?? e) } }
     return {

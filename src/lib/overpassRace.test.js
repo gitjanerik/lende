@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fetchOverpass, overpassTimeoutForBbox } from './mapBuilder.js'
+import { fetchOverpass, overpassTimeoutForBbox } from './overpassSporring.js'
 
 const bbox = { south: 59, north: 59.01, west: 10, east: 10.01 }
 const okRes = (payload) => ({ ok: true, json: async () => payload })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { norwegianName, hasMultilangName } from './placeName.js'
+import { norwegianName } from './placeName.js'
 
 describe('norwegianName', () => {
   it('henter første ledd fra norsk - samisk - finsk', () => {
@@ -39,18 +39,5 @@ describe('norwegianName', () => {
   it('beholder navn der bindestreken ikke er et språk-skille', () => {
     // Bindestrek uten omkransende mellomrom er ikke et skilletegn.
     expect(norwegianName('E-6 rasteplass')).toBe('E-6 rasteplass')
-  })
-})
-
-describe('hasMultilangName', () => {
-  it('er sann for flerspråklige navn', () => {
-    expect(hasMultilangName('Bugøynes - Buođggák - Pykeijä')).toBe(true)
-    expect(hasMultilangName('Kåfjord / Gáivuotna')).toBe(true)
-  })
-
-  it('er usann for enspråklige og bindestreksnavn', () => {
-    expect(hasMultilangName('Trondheim')).toBe(false)
-    expect(hasMultilangName('Sør-Trøndelag')).toBe(false)
-    expect(hasMultilangName('')).toBe(false)
   })
 })

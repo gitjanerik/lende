@@ -1,11 +1,5 @@
 <script setup>
-// Ikonene til snarvei-raden, samlet ett sted (v6.6.0). De sto som sju
-// innrykkede <svg>-blokker midt i MapView-malen; nå trengs de tre steder —
-// raden, nedtrekket og sorterings-lista — og en kopi per sted er en kopi som
-// kommer i utakt.
-// STREK- OG RELIEFF-IKONENE ER UTE (v7.4.0), og med dem `bue`-propen: den bar
-// knott-gaugens geometri for de to gruppe-pillene, og pillene er slettet. Strek
-// og relieff er innstillinger og bor i Innstillinger → Stil.
+// Ikonene til snarvei-raden, samlet ett sted fordi flere steder tegner de samme.
 defineProps({
   id: { type: String, required: true },
 })
@@ -102,17 +96,14 @@ defineProps({
       <circle cx="12" cy="12" r="3"/>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.2.62.79 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
     </template>
-    <!-- NATT/DAG (v7.8.6). To ider og ikke ett ikon med en tilstand: snarveien
-         VISER handlingen, så cella ber om «natt» når kartet er lyst og «dag»
-         når det er mørkt. Månen er samme sigd som den gamle Stemning-fanens
-         «Mørkt» (fana er borte fra v7.8.12 — stemningene bor nederst i Stil). -->
+    <!-- Natt/dag er to ider og ikke ett ikon med en tilstand: snarveien VISER handlingen, så
+         cella ber om «natt» når kartet er lyst og «dag» når det er mørkt. -->
     <path v-else-if="id === 'natt'"
           d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>
     <template v-else-if="id === 'dag'">
       <circle cx="12" cy="12" r="4"/>
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
     </template>
-    <!-- «hjelp» heter Info fra v9.0.52 og har i-en; spørsmålstegnet er borte. -->
     <template v-else-if="id === 'hjelp'">
       <circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>
       <circle cx="12" cy="8" r="0.6" fill="currentColor"/>

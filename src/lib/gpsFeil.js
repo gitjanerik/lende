@@ -19,15 +19,3 @@ export const GPS_IKKE_STOTTET = 'Nettleseren støtter ikke GPS'
 export function gpsFeilTekst(code, fallback = 'GPS-feil') {
   return GPS_FEIL_TEKST[code] ?? fallback
 }
-
-// RÅDET ER BORTE (v7.8.16). `GPS_FEIL_RAAD` og `gpsFeilForklaring` bar en andre,
-// lengre variant av de samme tre feilene — «Trykk på låsikonet i adressefeltet og
-// sett Posisjon til «Tillat» — eller søk opp stedet i stedet.» og to søsken — og
-// levde fra v7.8.14 på ÉN kaller: utsnitts-velgeren, med den begrunnelsen at
-// boksen der har mer plass. Eieren ba om den korte overalt, og begrunnelsen holdt
-// ikke: plass er ikke et argument for å si mer, og to lengder på samme feil leses
-// som to ulike feil. Alle tre flatene bruker nå `GpsFeilVarsel`, som viser
-// etiketten og har en X.
-//
-// Skal rådet tilbake, hører det hjemme BAK X-en eller i en egen hjelp — ikke som
-// tre linjer nettleser-instruksjon over lista man kom for å lese.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildSvg, bboxFromCenter, viewportAspect, autoMapSquare, PRINT_ASPECT, makeLabelNameClaimer, klassifiserSmaabygg } from './mapBuilder.js'
+import { buildSvg, makeLabelNameClaimer, klassifiserSmaabygg } from './mapBuilder.js'
+import { bboxFromCenter, viewportAspect, PRINT_ASPECT } from './kartUtsnitt.js'
 import { syntheticDEM } from './dem.js'
 import { wgs84ToUtm32 } from './utm.js'
 
@@ -37,20 +38,7 @@ describe('viewportAspect — klampet [1, 2.2] (v10.1.10)', () => {
   })
 })
 
-describe('autoMapSquare — kvadratisk utsnitt (v11.0.32)', () => {
-  it('returnerer aspect = 1 (kvadrat)', () => {
-    expect(autoMapSquare(2).aspect).toBe(1)
-  })
-
-  it('beholder den skjerm-utledede høyden og utvider bredden til kvadrat', () => {
-    // I test-miljøet er viewportAspect()=1, så høyden = 2·halfKm = 4 km.
-    const sq = autoMapSquare(2)
-    const sqHeight = 2 * sq.halfKm * sq.aspect
-    const sqWidth = 2 * sq.halfKm
-    expect(sqHeight).toBeCloseTo(4, 6)          // høyden bevart
-    expect(sqWidth).toBeCloseTo(sqHeight, 6)    // bredde = høyde (kvadrat)
-  })
-
+describe('PRINT_ASPECT', () => {
   it('PRINT_ASPECT er √2 (A-format, brukt av format-valget i pickeren)', () => {
     expect(PRINT_ASPECT).toBeCloseTo(Math.SQRT2, 9)
   })

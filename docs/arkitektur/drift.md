@@ -93,6 +93,12 @@ Begge går i `.github/workflows/worker-boot.yml`.
 - **`gh-pages` er én foreldreløs commit som force-pushes hver gang.** Grenen er
   generert, og historikk ville lagt til et helt `dist/` per deploy. Den hentes
   bevisst ikke først.
+- **Forsiden laster bare det den viser.** Sidene, chatten, «Om Lende», «Nytt turkart»,
+  import og kartbyggingen er egne chunker. Komponenter lastes med `lastSenere()`, som prøver
+  tre ganger. Mål med `npm run maal:lasting -- dist <annen-dist>` før og etter en endring.
+- **Service workeren henter app-filene ved installasjon**, så en side man aldri har åpnet,
+  virker uten nett. Lista (`APP_FILER`) fylles av `offlineListe` i `vite.config.js`. 3D, PDF
+  og GeoTIFF hentes ved første bruk. Uendrede filer kopieres fra forrige utgave.
 - **`404.html` er en kopi av `index.html`**, så appen starter på enhver adresse.
 - **`build-redlist.yml` lager `public/data/redlist-no.json`** fra GBIF når
   scriptet eller CSV-en endres.

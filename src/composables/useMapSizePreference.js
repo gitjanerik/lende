@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { PRINT_ASPECT } from '../lib/mapBuilder.js'
+import { PRINT_ASPECT } from '../lib/kartUtsnitt.js'
 import { BREDDE_MIN_KM, BREDDE_MAKS_KM } from '../lib/mapDensityRules.js'
 import { EQUIDISTANSE_M, minEquidistanceForWidthKm as minEqFraBredde } from '../lib/equidistanceRules.js'
 

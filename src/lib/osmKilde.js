@@ -7,7 +7,7 @@
 // 'overpass' (bare Overpass). Fasit og probene som MÅLER Overpass-pipelinen
 // skal be om 'overpass' eksplisitt.
 
-import { fetchOverpass } from './mapBuilder.js'
+import { fetchOverpass } from './overpassSporring.js'
 import { hentOsm } from './osmFlisKlient.js'
 
 // Lenger enn en normal flis-henting (et 8 km-kart i Oslo er ~10 MB gzip), men

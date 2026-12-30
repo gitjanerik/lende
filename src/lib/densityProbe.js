@@ -14,7 +14,7 @@
 // `out count` gir ett element per kategori med tags {nodes, ways, relations,
 // total} og ingen geometri — hele svaret er noen hundre byte selv i Oslo.
 import { raceOverpassMirrors } from './overpassClient.js'
-import { bboxAreaKm2 } from './mapBuilder.js'
+import { bboxAreaKm2 } from './overpassSporring.js'
 import { fetchFredaCount } from './kulturminneWfs.js'
 
 // Kategoriene sonderes i DENNE rekkefølgen, og `out count`-elementene kommer

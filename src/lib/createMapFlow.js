@@ -15,7 +15,8 @@
 //   })
 //   router.push({ name: 'kart-vis', params: { id } })
 
-import { probeCoastline, bboxFromCenter, viewportAspect } from './mapBuilder.js'
+import { probeCoastline } from './overpassSporring.js'
+import { bboxFromCenter, viewportAspect } from './kartUtsnitt.js'
 import { fetchOsm } from './osmKilde.js'
 import { varmOsm } from './osmFlisKlient.js'
 import { APP_VERSION } from '../version.js'
@@ -45,36 +46,7 @@ import { probeDensityCached } from './densityProbe.js'
 import { havmaskeSvar } from './havmaske.js'
 import { tetthetsBeslutning } from './mapDensityRules.js'
 import { osmInnenFrist } from './n50Ark.js'
-
-// Terreng-først «finalize»-register: når et kart bygges terreng-først lagres
-// konturer+relieff straks, og den fulle byggingen (Overpass + OSM) fortsetter
-// som en promise her, nøklet på kart-id. MapView konsumerer den og re-render-er
-// når full SVG er klar. Lever på modul-nivå så den overlever navigasjonen til
-// den nye kart-visningen (samme JS-kontekst).
-const mapFinalizers = new Map()
-export function consumeMapFinalize(id) {
-  const p = mapFinalizers.get(id)
-  if (p) mapFinalizers.delete(id)
-  return p ?? null
-}
-
-// Entry-register: kart-entryen ligger ferdig i minnet når byggingen er over,
-// men MapView leste den ut av IndexedDB igjen (og finalize en gang til) — to
-// runder med strukturert kloning av en 1–5 MB SVG-streng og et DEM-buffer for
-// data vi nettopp hadde. Registeret leverer den ÉN gang til `loadMap`.
-//
-// ÉN plass, ikke en Map: registeret er en snarvei og ikke en cache, og et kart
-// som aldri blir hentet skal ikke holde megabyte i live lenger enn til neste
-// bygg. `loadMap` faller tilbake til IndexedDB for alt annet — gjenåpning,
-// nabofliser, og et bygg brukeren navigerte vekk fra.
-let ferskEntry = null
-export function consumeMapEntry(id) {
-  if (!ferskEntry || ferskEntry.id !== id) return null
-  const { entry } = ferskEntry
-  ferskEntry = null
-  return entry
-}
-function registrerEntry(id, entry) { ferskEntry = { id, entry } }
+import { registrerEntry, registrerFinalize } from './ferskKart.js'
 
 // Restbudsjett for sekundærkildene, målt fra at OSM + DEM + vann er inne.
 // Se assembleAndBuildFull for hvorfor det er så romslig som det er.
@@ -219,16 +191,9 @@ function withHardTimeout(promise, ms, fallback, label) {
   })
 }
 
-// DEM-probe-oppløsning: 20 m. Regelen er en avveining for kart i VANLIG
-// størrelse — den ser ikke på hvor stort arket er, så et lite ark får unødig
-// grov DEM. Overstyringen kom i v6.5.0 for Fritt lende, som ba om 10 m til sin
-// 10 m ekvidistanse fordi kotene ellers lå drøyt én celle fra hverandre i bratt
-// terreng og trappet seg synlig. INGEN KALLER SENDER DEN I DAG (modusen er
-// slettet i v7.8.14), men seamen står: den er den ene knotten et lite ark har
-// mot en regel skrevet for store, og det er et spørsmål som kommer tilbake.
-//
-// Egen eksportert funksjon fordi den ER en beslutning, og en beslutning som
-// bare finnes inne i en nettverksavhengig pipeline kan ikke enhetstestes.
+// DEM-probe-oppløsning: 20 m, en avveining for kart i VANLIG størrelse. Et lite ark får
+// unødig grov DEM, og kotene kan trappe seg i bratt terreng; `overstyring` er knotten mot
+// det. Egen funksjon så beslutningen kan enhetstestes uten nett.
 export function demProbeOpplosning(overstyring = undefined) {
   if (Number.isFinite(overstyring) && overstyring > 0) return overstyring
   return 20
@@ -777,12 +742,8 @@ export async function buildMapFromCenter({
     })
   }).catch(() => ({ ...EMPTY_SJOKART, failed: true })))
 
-  // ALLTID ET NYTT ID. Opsjonen `id` fantes fra v6.5.0 til v7.8.14 fordi Fritt
-  // lende bygde til det SAMME id-et hver gang — `saveMap` er en put, så put-en
-  // var «forrige ark slettes». Med modusen borte har et bygg som overskriver et
-  // eksisterende kart ingen lovlig avsender igjen, og en slik opsjon liggende er
-  // en stille datatap-vei: én kaller som sender feil id, og brukerens kart er
-  // borte uten en dialog.
+  // ALLTID ET NYTT ID. `saveMap` er en put, så en opsjon for id ville vært en stille
+  // datatap-vei: én kaller som sender feil id, og brukerens kart er overskrevet.
   const id = generateMapId()
   // Marker som ferskt kart så MapView gir det en garantert «litt kontur + litt
   // relieff»-baseline (relieff persisteres globalt — er det skrudd til 0 ville
@@ -1072,7 +1033,7 @@ export async function buildMapFromCenter({
   }
 
   // Terreng-først: vent KUN på DEM, bygg konturer + DEM-sjø straks og lagre, og
-  // fyll inn OSM/full bygging i bakgrunnen (mapFinalizers → MapView re-render).
+  // fyll inn OSM/full bygging i bakgrunnen (ferskKart.js → MapView re-render).
   // Gir bruker terreng å «lese» mens Overpass (flaskehalsen) fortsatt lastes.
   // Trygg fallback: syntetisk DEM eller feil → bygg full som vanlig.
   if (terrainFirst) {
@@ -1139,7 +1100,7 @@ export async function buildMapFromCenter({
           await saveMap(arkEntry)
           fullP = byggOgLagreFull()
           fullP.catch(() => { /* MapView-konsumenten håndterer feil */ })
-          mapFinalizers.set(id, fullP)
+          registrerFinalize(id, fullP)
           registrerEntry(id, arkEntry)
           return arkEntry
         })()
@@ -1147,7 +1108,7 @@ export async function buildMapFromCenter({
         finalize
           .then(() => fullP, () => null)
           .then(() => byggOkt.avslutt(), () => byggOkt.avslutt())
-        mapFinalizers.set(id, finalize)
+        registrerFinalize(id, finalize)
         return { id, entry, finalize }
       }
     } catch (e) {

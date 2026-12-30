@@ -6,7 +6,7 @@ import {
   DEFAULT_MAP_WIDTH_KM, MAP_SIZE_MIN_KM, MAP_SIZE_MAX_KM,
   MAP_FORMAT_OPTIONS, DEFAULT_MAP_FORMAT, MAP_EQ_OPTIONS, formatFraLagret,
 } from './useMapSizePreference.js'
-import { PRINT_ASPECT } from '../lib/mapBuilder.js'
+import { PRINT_ASPECT } from '../lib/kartUtsnitt.js'
 import { BREDDE_MIN_KM, BREDDE_MAKS_KM } from '../lib/mapDensityRules.js'
 
 describe('defaultMapDims — Standard-kartet er et fast 8 km kvadrat (v7.8.14)', () => {

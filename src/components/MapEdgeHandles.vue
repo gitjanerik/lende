@@ -1,57 +1,24 @@
 <script setup>
 import { ref, computed, onBeforeUnmount } from 'vue'
 
-// Kanthåndtak — de 8 vinklene på kartarkets kant som henter nye kartfliser
-// (v2.4.13, erstatter kompassrosene i kart-rommet; runde knapper til v5.25.5).
-// Rent presentasjonslag: geometrien (posisjon, retnings-vinkel,
-// pille-forskyvning, «+N») kommer ferdig regnet fra useMapExtend.
+// Kanthåndtak — de 8 vinklene på kartarkets kant som henter nye kartfliser. Rent
+// presentasjonslag: geometrien (posisjon, retnings-vinkel, pille-forskyvning, «+N»)
+// kommer ferdig regnet fra useMapExtend.
 //
-// Overlayet er søsken av det transformerte kart-divet, så knapp, hårlinje og
-// pille holder EKSAKT skjermstørrelse uansett zoom — men ankeret følger arket.
-// Sitter håndtaket utenfor viewporten (zoomet langt inn) er det klippet bort;
-// det er meningen — håndtakene hører til arkkanten, ikke skjermkanten.
+// Overlayet er søsken av det transformerte kart-divet, så knapp, hårlinje og pille
+// holder EKSAKT skjermstørrelse uansett zoom, mens ankeret følger arket. Er håndtaket
+// utenfor viewporten, er det klippet bort med vilje.
 //
-// v2.4.14: forhåndsvisningen rører ikke kartflaten i det hele tatt. Den
-// skalerte tidligere arket ned og tegnet mørkegrå spøkelsesceller for flisene
-// som kom; begge er borte (se useMapExtend for hvorfor). Igjen står knappen som
-// vokser og pilla med retningsnavn + kostnad.
+// Figuren er en vinkel i strek uten flate, så den ikke dekker kartet. Vinkelen er RETT
+// og ikke 60°: dreid 45° blir beina parallelle med arkets to kanter. `--color-ink` snur
+// med temaet, og en myk skygge i motsatt tone (--color-overlay) skiller streken fra
+// stup og konturer under.
 //
-// v5.25.2 ga knappen en flate å stå på — halvgjennomsiktig temafarge med
-// backdrop-blur — fordi kart-SVG-en har for mye kontrast (svarte stup, hvite
-// konturer, blått vann) for en ren kontur-knapp: ringen forsvant i konturene og
-// pila i vannet. Flaten løste lesbarheten, men åtte 38 px mørke skiver oppå
-// arket dominerte kartet de skulle ramme inn.
+// Treffområdet er 48 px sentrert på samme punkt, altså delvis inne på kartet: en 26 px
+// vinkel er for liten å sikte på med hansker.
 //
-// v5.25.5 gjorde håndtaket til en likesidet trekant (26 px side) fylt i
-// pil-grønn, og flyttet den UT av kartet: geometrien i useMapExtend skyver
-// punktet halve trekant-høyden utover, så basen flukter med arkets ytterkant
-// (kardinal) eller har midtpunktet i hjørnet (diagonal). Plasseringen står; det
-// var fyllet som fortsatt leste som et objekt oppå kartet.
-//
-// v5.25.6: bare de TO sidene av trekanten som peker utover tegnes — en tykk
-// vinkel («^») i blekkfargen, med runde ender og rund spiss. Basen er borte, og
-// med den den siste flaten: figuren er strek, ikke form, og legger seg over
-// kartet uten å dekke noe av det. Hjørnene har RETT vinkel og ikke 60°: dreid
-// 45° blir beina parallelle med arkets to kanter, og merket leser som et
-// hjørne-merke framfor en pil som tilfeldigvis står på skrå. Blekk framfor grønt fordi en fargeflekk uten
-// flate under er den svakeste av begge verdener — den grønne trekanten trengte
-// fyllet sitt for å lese som grønn. `--color-ink` snur med temaet (sort på
-// papir, hvit i mørkt), så streken har alltid maks kontrast mot kartet under.
-//
-// Lesbarheten som glorien holdt oppe før, ligger nå i en myk skygge i MOTSATT
-// tone (--color-overlay). Den er ikke en andre farge man ser; den er det som
-// skiller en sort strek fra en sort stup-kant og en hvit strek fra en hvit
-// kontur.
-//
-// Treffområdet er fortsatt 48 px og ligger sentrert på det samme punktet —
-// halve boksen dekker altså kartet innenfor kanten. Det er med vilje: fingeren
-// skal treffe der brukeren sikter, og en 26 px vinkel er for liten å sikte på
-// med hansker.
-//
-// `h.dokket` skiller de to plasseringene useMapExtend leverer — dokket til den
-// trygge rammen (kort avslørings-vindu) eller på selve arkkanten (brukeren har
-// panorert dit). Bare de dokkede fades inn; de på arkkanten glir inn med kartet
-// og skal ikke dobbelt-animeres.
+// `h.dokket` skiller håndtak dokket til den trygge rammen fra håndtak på selve
+// arkkanten. Bare de dokkede fades inn; de andre glir inn med kartet.
 
 const props = defineProps({
   handles: { type: Array, default: () => [] },   // { dir, name, count, x, y, knobDeg, lx, ly, dokket, hjorne }

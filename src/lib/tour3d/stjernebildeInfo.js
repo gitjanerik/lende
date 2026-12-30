@@ -327,11 +327,6 @@ export function folkeNavnFor(id) {
   return FOLKENAVN[id] ?? []
 }
 
-/** @param {string} id fra FORMASJONER */
-export function infoFor(id) {
-  return STJERNEBILDE_INFO[id] ?? null
-}
-
 /**
  * Alle søkbare navn for én stjerne: katalogens egennavn, Bayer-betegnelsen og
  * eventuelle norske navn.

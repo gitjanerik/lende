@@ -9,14 +9,14 @@
 //
 // Strategi:
 //   1. Inverter DEM-verdiene så sjø (≈ 0) blir høy og land blir negativ.
-//   2. Marching squares (d3-contour) ved threshold = −thresholdM gir ringer
+//   2. Marching squares (hoydekurveSpor.js) ved threshold = −thresholdM gir ringer
 //      som omslutter områder under havnivå-toleransen.
 //   3. NoData-piksler maskes som dypt-negativ → ute av sjø-polygonet.
 //
 // Returnerer polygoner i DEM-relative meters (samme koordinatrom som
 // `buildContours`-output), klare til å rendres direkte i SVG.
 
-import { contours as d3Contours } from 'd3-contour'
+import { isolinjer } from './hoydekurveSpor.js'
 import { simplifyDP, chaikin } from './pathUtils.js'
 
 // Glatt en (lukket) ring så sjø-/dybde-grenser bukter seg som høydekurver
@@ -142,7 +142,7 @@ export function buildSeaFromDem(dem, opts = {}) {
   // uansett er utenfor sjøen). Topologien er uendret — kun kant-plassering.
   const landClampM = thresholdM * 2
   let hasSea = false
-  const inverted = new Array(data.length)
+  const inverted = new Float64Array(data.length)
   for (let i = 0; i < data.length; i++) {
     if (seaVoids && seaVoids[i]) {
       inverted[i] = 0 // void nådd fra havflaten → sjø-kandidat (0 m)
@@ -159,11 +159,7 @@ export function buildSeaFromDem(dem, opts = {}) {
 
   if (!hasSea) return { polygons: [] }
 
-  const levels = d3Contours()
-    .size([cols, rows])
-    .thresholds([-thresholdM])(inverted)
-
-  if (!levels.length) return { polygons: [] }
+  const [sjo] = isolinjer(inverted, cols, rows, [-thresholdM])
 
   const px = transform.pixelWidth
   const py = transform.pixelHeight
@@ -183,7 +179,7 @@ export function buildSeaFromDem(dem, opts = {}) {
 
   const polygons = []
 
-  for (const poly of levels[0].coordinates) {
+  for (const poly of sjo.coordinates) {
     const rawRings = poly.map(ring =>
       ring.map(([col, row]) => [col * px, row * py])
     )
@@ -301,35 +297,24 @@ export function buildSeaShallowBands(dem, opts = {}) {
 
   // 3. Konverter chamfer-units → meter (gjennomsnitt av pixel-bredde og høyde)
   const pixSize = (Math.abs(px) + Math.abs(py)) / 2
-  const distM = new Float32Array(data.length)
-  for (let i = 0; i < data.length; i++) {
-    // Land = 0, sjø = chamfer/3 * pixSize. For land setter vi en stor verdi
-    // så d3-contour ikke ser det som "inni" sjø-omslutningen — vi ønsker
-    // grunn-bånd som ringer rundt land, ikke at land selv er inkludert.
-    distM[i] = sea[i] ? (dist[i] / 3) * pixSize : -1e6
-  }
-
-  // 4. For hvert bånd-threshold: generer ringer for området med distM <= T.
-  // d3-contour returnerer polygoner med value ≥ threshold, så vi inverterer:
-  // negVal = -distM, threshold = -bandThreshold → polygoner der distM ≤ bandThreshold.
-  const negDist = Array.from(distM, v => v <= -1e5 ? -1e9 : -v)
+  // 4. Ringer for området med avstand <= T per bånd. `isolinjer` gir flatene med
+  // verdi ≥ nivå, så avstanden snus. Land får en verdi under alle nivåer: båndene
+  // skal ringe rundt land, ikke dekke det.
+  const negDist = new Float32Array(data.length)
+  for (let i = 0; i < data.length; i++) negDist[i] = sea[i] ? -(dist[i] / 3) * pixSize : -1e9
 
   const bands = []
   for (const bandT of bandDistancesM) {
-    const levels = d3Contours()
-      .size([cols, rows])
-      .thresholds([-bandT])(negDist)
+    const [flate] = isolinjer(negDist, cols, rows, [-bandT])
     const polygons = []
-    if (levels.length) {
-      for (const poly of levels[0].coordinates) {
-        const rings = []
-        for (const ring of poly) {
-          const projected = smoothRing(ring.map(([col, row]) => [col * px, row * py]), simplifyM)
-          if (projected.length < 3) continue
-          rings.push(projected)
-        }
-        if (rings.length) polygons.push(rings)
+    for (const poly of flate.coordinates) {
+      const rings = []
+      for (const ring of poly) {
+        const projected = smoothRing(ring.map(([col, row]) => [col * px, row * py]), simplifyM)
+        if (projected.length < 3) continue
+        rings.push(projected)
       }
+      if (rings.length) polygons.push(rings)
     }
     bands.push({ maxDistanceM: bandT, polygons })
   }

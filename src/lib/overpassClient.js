@@ -1,11 +1,6 @@
-// Overpass-transport: speil-kappløp + retry med backoff. Flyttet ordrett ut av
-// mapBuilder.js (v12.1.0), så nettverkslaget kan brukes uten hele
-// kart-pipelinen.
-//
-// Overpass-ventetid er den dominerende flaskehalsen i kart-bygging (81–97 % av
-// total tid, målt v9.3.25 — 4,7–11,5 s), og det varierer hvilket speil som er
-// overlastet. Vi kjører derfor flere speil i kappløp (Promise.any) og tar det
-// første gyldige svaret. Alle støtter CORS for browser-fetch.
+// Overpass-transport: speil-kappløp + retry med backoff. Overpass-ventetid dominerer
+// kart-byggingen (81–97 % av total tid, 4,7–11,5 s), og det varierer hvilket speil som er
+// overlastet. Vi tar det første gyldige svaret (Promise.any). Alle støtter CORS.
 const OVERPASS_MIRRORS = [
   'https://overpass-api.de/api/interpreter',
   // Avviser nettleser-kall fra nov. 2026 (403 / CORS) og feiler da straks — står

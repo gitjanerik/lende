@@ -105,10 +105,10 @@ export function isolinjer(verdier, dx, dy, nivaaer, { tettMaks = 8_000_000 } = {
         if (a === b && b === c && c === d) continue
         const lav = Math.min(a, b, c, d), hoy = Math.max(a, b, c, d)
         if (lav === lav && hoy === hoy) {
-          const fra = over(lav), til = over(hoy)
-          if (til > fra) {
+          let k = over(lav)
+          if (k < T && nivaaer[k] <= hoy) {
             const kode = (y + 1) * bredde + (x + 1)
-            for (let k = fra; k < til; k++) bottene[k].push(kode)
+            do bottene[k].push(kode); while (++k < T && nivaaer[k] <= hoy)
           }
           continue
         }

@@ -9,7 +9,7 @@
 // buildOverpassQuery, så en ny linje der havner i flisene ved neste bake uten at
 // noen må huske en liste nummer to.
 
-import { buildOverpassQuery } from './mapBuilder.js'
+import { buildOverpassQuery } from './overpassSporring.js'
 
 export const OSM_FLIS_VERSJON = 2
 
@@ -192,24 +192,6 @@ export function filterNokler(selektorer) {
     for (const t of s.type === 'nwr' ? ['node', 'way', 'relation'] : [s.type]) per[t].add(nokkel)
   }
   return per
-}
-
-/** Omsluttende boks for et element i Overpass-form, eller null. */
-export function elementBbox(el) {
-  if (el.type === 'node') return { south: el.lat, north: el.lat, west: el.lon, east: el.lon }
-  let s = Infinity, n = -Infinity, w = Infinity, e = -Infinity
-  const ta = (g) => {
-    for (const p of g ?? []) {
-      if (!p) continue
-      if (p.lat < s) s = p.lat
-      if (p.lat > n) n = p.lat
-      if (p.lon < w) w = p.lon
-      if (p.lon > e) e = p.lon
-    }
-  }
-  if (el.type === 'way') ta(el.geometry)
-  else for (const m of el.members ?? []) m.geometry ? ta(m.geometry) : m.lat != null && ta([m])
-  return s === Infinity ? null : { south: s, north: n, west: w, east: e }
 }
 
 /** Id-ene til de delte elementene flisene peker på, uten duplikater. */

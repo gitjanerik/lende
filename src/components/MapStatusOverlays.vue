@@ -107,20 +107,13 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
 </script>
 
 <template>
-  <!-- KARTET BLE SLETTET MENS DET LÅ PÅ SKJERMEN (v7.8.13). Sletter man fra
-       «Mine kart» det kartet man står i, tok ingenting det bort: SVG-en lå
-       ferdig rendret i DOM-en med nabofliser rundt, og fortsatte å oppføre seg
-       som et kart helt til man lastet på nytt — altså et kart som ikke finnes.
-       Overlayet er OPAKT og dekker hele flata: et halvgjennomsiktig lag over et
-       kart man ikke lenger har, ville vært nettopp den tvetydigheten det skal
-       fjerne. Det står FØRST i kjeden fordi det er den sterkeste påstanden av
-       dem — en lasting eller en last-feil på et slettet kart er uten mening.
-       De to veiene videre er menyens egne modaler og ikke ruter: «Mine kart»
-       HAR ingen rute, og et anker til hamburgeren ville vært en blindvei.
-       z-[70] ER NØDVENDIG: snarvei-raden ligger på z-50 når den er åpen og
-       Lende-knappen på z-40, så et lavere lag ville latt brukeren måle avstander
-       og be om en rute i et kart som ikke finnes. Bare menyen og byggeoverlegget
-       (z-[219] og oppover) skal kunne legge seg over dette. -->
+  <!-- KARTET BLE SLETTET MENS DET LÅ PÅ SKJERMEN. Overlayet er OPAKT og dekker hele flata:
+       SVG-en er alt rendret, og uten det ville kartet oppføre seg som om det fantes. Det
+       står FØRST i kjeden, for en lasting eller en last-feil på et slettet kart er uten
+       mening. De to veiene videre er menyens egne modaler, fordi «Mine kart» ikke har noen
+       rute.
+       z-[70] ER NØDVENDIG: snarvei-raden ligger på z-50 når den er åpen. Bare menyen og
+       byggeoverlegget (z-[219] og oppover) skal kunne legge seg over dette. -->
   <div v-if="kartSlettet" role="alert"
        class="absolute inset-0 z-[70] flex flex-col items-center justify-center px-6 text-center"
        :class="isDark ? 'bg-[#1b1d1a] text-ink-2' : 'bg-[#f6f4ea] text-zinc-700'">

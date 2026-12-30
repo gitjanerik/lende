@@ -1,14 +1,10 @@
-// Stedsmerker på et kart — brukeren plasserer røde dråpe-pinner over det
-// auto-genererte arket. De lagres i IndexedDB sammen med kartet.
+// Stedsmerker på et kart — brukeren plasserer røde dråpe-pinner over det auto-genererte
+// arket. De lagres i IndexedDB sammen med kartet, som array på entry.annotations:
 //
 //   { id, type: 'point', isomCode, x, y, label?, opprettet }
 //
-// Dataformat lagres som array på kartet sin entry.annotations.
-//
-// DE FIRE ISOM-SYMBOLENE (knaus, stein, brønn, bro) ER FJERNET (v9.0.1), og
-// lista har bare stedsmerket igjen. Den er fortsatt en liste fordi lagrings-
-// formatet bærer `isomCode`: et kart med eldre annoteringer leses uten dem
-// (`load` filtrerer), og de skrives bort ved neste lagring.
+// Lista har bare stedsmerket, men er en liste fordi lagringsformatet bærer `isomCode`:
+// eldre annoteringer med andre symboler filtreres bort i `load`.
 
 import { ref } from 'vue'
 import { loadMap, saveMap } from '../lib/mapStorage.js'

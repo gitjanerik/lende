@@ -1,7 +1,7 @@
 // v12.0.17: server-timeout skalert til klient-taket, bygninger i egen
 // parallell spørring for store kart, og synlig progresjon under retries.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fetchOverpass, buildOverpassQuery, buildBuildingsQuery, bboxAreaKm2 } from './mapBuilder.js'
+import { fetchOverpass, buildOverpassQuery, buildBuildingsQuery, bboxAreaKm2 } from './overpassSporring.js'
 
 // ~3,3 km-kart rundt 59.8°N (< 16 km² → baseline-timeout, ingen bygnings-splitt)
 const smallBbox = { south: 59.785, north: 59.815, west: 10.37, east: 10.43 }

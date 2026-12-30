@@ -1,69 +1,20 @@
 <script setup>
-// Linjal + OSM-kreditt nederst til venstre i kartet, skilt ut fra MapView
-// v1.0.8. Rent presentasjonelt — skala-utregningen (candidate-step-algoritmen)
-// blir i forelderen som eier wrapper-målingen.
+// Linjal + OSM-kreditt nederst til venstre i kartet. Rent presentasjonelt: skalaen
+// regnes i forelderen, som eier wrapper-målingen. Print-målestokk, ekvidistanse og
+// DEM-kilde står i punkt-skuffen og i kolofonen (lib/mapColophon.js). ODbL-kreditten må
+// stå på kartet.
 //
-// v2.4.20: boksen er BARE linjalen. Print-målestokken og ekvidistansen var to
-// faste tekstlinjer som gjorde den nesten tre ganger så høy for tall du leser
-// én gang, ikke mens du går — de står nå øverst i punkt-skuffen, og i kolofonen
-// på eksporterte kart (se lib/mapColophon.js).
+// Ekvidistansen og avstanden er valgfrie prop-er for en visning uten punkt-skuff.
+// `avstandNaadd` er en TILSTAND og ikke en farge på kallstedet: linjalen eier sitt eget
+// uttrykk.
 //
-// v2.4.26: attribusjons-boksen nede til høyre er borte. ISOM-variant, DEM-kilde
-// og dybde-provenens er oppslags-fakta, ikke noe du leser mens du går — de står
-// i punkt-skuffen sammen med målestokk og ekvidistanse. Selve ODbL-kreditten må
-// stå på kartet, og ligger nå som en linje under linjalen.
-// v6.5.0–v6.5.27: en valgfri ekvidistanse-linje, og siden en AVSTAND FRA
-// SENTER, ble lagt til for Fritt lende, som verken hadde punkt-skuff eller en
-// annen plass å si det. Modusen er slettet (v7.8.14), men BEGGE prop-ene står
-// igjen — de er valgfrie, MapView sender dem ikke, og de er den eneste måten en
-// visning uten skuff kan få et tall på linjalen. `avstandNaadd` er fortsatt en
-// TILSTAND og ikke en farge på kallstedet: linjalen eier sitt eget uttrykk.
+// BUNNEN KOMMER UTENFRA: kallstedet sender den samme `bottom` som resten av bunnlinja
+// får, fra én `useFloatAboveSheets`. To knapper i samme kant som svarer ulikt på det
+// samme arket leses som en feil i den ene.
 //
-// v7.3.0: KOMPASSET BOR HER. Det sto som en fast knapp i snarvei-raden (med
-// posisjonen) foran en skillestrek, og var den ene tingen som gjorde radens
-// knapper ulikeverdige. Her hører det bedre hjemme: nede til venstre der
-// tommelen er, sammen med avstanden — og det koster ingen plass i raden.
-// Nåla har ingen etikett: den peker mot nord, og en rød nordende er
-// selvforklarende der ordet «Nord» bare er støy.
-//
-// v7.3.2: NÅLA ER FRISTILT IGJEN — den står PÅ KARTET, ikke inne i den mørke
-// linjal-boksen. Inne i boksen måtte de to dele høyde: en 44 px trykkflate
-// gjorde hele avlesningen dobbelt så høy for noe man leser i et øyekast, og
-// skillestreken var et element til. Nåla har derfor tilbake sin egen skive fra
-// v6.5.67 — halvgjennomsiktig hvit (mørk grå på et mørkt ark), så kartet
-// skinner svakt gjennom og knappen ikke blir en klistrelapp.
-//
-// v7.8.4: NÅLA ER FLYTTET UT AV DENNE FILA. Den bor nå i KompassKnapp.vue,
-// nede til HØYRE, rett over Lende-knappen — venstre kant hadde to ting som
-// vokser med tekststørrelsen, høyre kant hadde én knapp og ellers ingenting.
-// Avsnittet under beskriver det som var, og står som begrunnelse for at
-// linjalen begynner helt ute i venstrekanten.
-//
-// v7.6.0: NÅLA STO PÅ RADEN OVER LINJALEN, OG LINJALEN HELT TIL VENSTRE.
-// De sto side om side på samme bunnlinje, og det holdt så lenge begge var faste
-// i størrelse. Fra v7.6.0 følger kompass-knappen tekststørrelsen — et ikon
-// «leses» som tekst, og ved 200 % er nåla 96 px bred — mens linjalen samtidig
-// vokser med sin egen meterangivelse. Side om side ville de to spist bredden av
-// hverandre og dyttet linjalen inn mot midten av kartet, der man ikke leser den.
-// Stablet har hver sin fulle bredde, og linjalen begynner der venstrekanten er.
-//
-// Kolonnen er `items-start`, og BUNNEN KOMMER UTENFRA (v7.7.6): kallstedet
-// sender inn den SAMME `bottom` som Lende-FAB-en får, fra én
-// `useFloatAboveSheets`. Fram til nå hadde boksen en fast bunn her — riktig
-// nok FAB-ens egen hvilebunn (`safe-area-inset-bottom + 0.75rem`) og ikke en
-// naken `bottom-3`, så de to sto likt i ro — men et minimert bunn-ark løftet
-// bare FAB-en, og kompass-nåla ble liggende halvt bak arkets peek-kant. To
-// knapper i samme kant som svarer ulikt på det samme arket leses som en feil i
-// den ene. Defaulten er den gamle verdien, så komponenten står riktig alene.
-//
-// TEKSTSTØRRELSEN GJELDER TALLENE, IKKE KREDITTEN (v7.6.0). Målestokken og
-// avstanden er det man leser mens man går, og de skalerer med hovedmenyens
-// 100/125/150/200. ODbL-kreditten står der fordi lisensen krever det, ikke
-// fordi noen leser den — en linje som vokser til 18 px ville tatt plassen fra
-// nettopp tallene den står under. Selve LINJALSTREKEN skalerer heller ikke:
-// den er en MÅLESTOKK, altså en fysisk lengde på skjermen som svarer til
-// `scaleBar.label` meter i terrenget, og en zoomet strek ville løyet om
-// avstanden.
+// TEKSTSTØRRELSEN GJELDER TALLENE, ikke kreditten og ikke LINJALSTREKEN: streken er en
+// fysisk lengde på skjermen som svarer til `scaleBar.label` meter i terrenget, og en
+// zoomet strek ville løyet om avstanden.
 //
 // Kolonnen er `pointer-events-none` fordi den er en avlesning.
 

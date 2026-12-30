@@ -16,7 +16,7 @@
  *       Everything else → network only (Google Fonts, opentype from CDN, etc.)
  */
 
-const CACHE_VERSION = '10.2.12'
+const CACHE_VERSION = '10.2.13'
 // NAVNENE MÅ HA `lende-`-PREFIKSET, og det er ikke pynt: opprydningen under
 // gjenkjenner sine egne cacher på det, og github.io er ÉN origin delt med
 // eierens andre Pages-prosjekter — en opprydning uten prefiks ville slettet
@@ -71,6 +71,26 @@ const DATA_URLS = [
   `${BASE}maps/vardasen.svg`,
 ]
 
+// Appens JS og CSS, fylt inn av `offlineListe` i vite.config.js ved bygging. Uten
+// den ville en side man aldri har åpnet på nett, manglet i flymodus.
+const APP_FILER = []
+
+// Moduler hentes med Origin-hodet, filene over uten. Svarer serveren `Vary: Origin`,
+// ville oppslaget bommet på en fil som ligger i cachen.
+const HASHET = { ignoreVary: true }
+
+// Filnavnet bærer innholdets hash, så en fil forrige utgave alt har, kopieres i
+// stedet for å lastes ned på nytt. En fil som feiler hentes ved første bruk.
+function hentAppFiler() {
+  return caches.open(ASSET_CACHE).then((c) => Promise.all(APP_FILER.map((fil) => {
+    const url = `${BASE}${fil}`
+    return caches.match(url, HASHET)
+      .then((har) => har || fetch(url))
+      .then((res) => (res && res.ok ? c.put(url, res) : null))
+      .catch(() => null)
+  })))
+}
+
 // Absolute minimum to boot the app offline
 const SHELL_URLS = [
   `${BASE}`,
@@ -89,6 +109,7 @@ self.addEventListener('install', (e) => {
   // kontrollerer) aktiveres uansett umiddelbart — «waiting» oppstår kun når en
   // gammel SW allerede styrer klientene.
   e.waitUntil(Promise.all([
+    hentAppFiler(),
     caches.open(SHELL_CACHE).then((c) =>
       c.addAll(SHELL_URLS).catch(() => {
         // Ignore individual failures — a missing icon shouldn't block install
@@ -163,7 +184,7 @@ self.addEventListener('fetch', (e) => {
   // Hashed assets → cache-first (safe: filename changes when content changes)
   if (url.pathname.startsWith(`${BASE}assets/`)) {
     e.respondWith(
-      caches.match(req).then((hit) => {
+      caches.match(req, HASHET).then((hit) => {
         if (hit) return hit
         return fetch(req).then((res) => {
           if (res && res.ok) {

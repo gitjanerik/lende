@@ -39,10 +39,3 @@ export function attachTapDispatcher(el, onTap, {
     },
   }
 }
-
-/** Er dette et trykk? Ren variant for test og annen bruk. */
-export function isTap(from, to, { slopPx = TAP_SLOP_PX, maxMs = TAP_MAX_MS } = {}) {
-  if (!from || !to) return false
-  if (Math.hypot(to.x - from.x, to.y - from.y) > slopPx) return false
-  return to.t - from.t <= maxMs
-}

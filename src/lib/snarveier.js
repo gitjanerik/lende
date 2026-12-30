@@ -1,100 +1,31 @@
 /**
- * snarveier.js — katalogen over turkart-modusens FUNKSJONER, og reglene for
- * hvor mange av dem som får plass på snarvei-raden.
+ * Katalogen over turkartets FUNKSJONER, og reglene for hvor mange av dem som får plass på
+ * snarvei-raden. Innstillinger bor i «Valg»; alt man GJØR ligger i denne lista.
  *
- * SKILLET MELLOM FUNKSJON OG INNSTILLING BOR HER (v6.6.0). Måling, Sporing og
- * Annotering lå som faner i innstillings-skuffen ved siden av Kartlag og
- * Eksport, og det er to helt ulike ting i samme rad: en fane som *stiller inn*
- * kartet, og en fane som *gjør* noe med det. Innstillinger er nå bare det
- * første; alt man GJØR ligger i denne lista, og hver av funksjonene som trenger
- * et panel har fått sin egen skuff.
+ * REKKEFØLGEN ER BRUKERENS. Standarden under er en påstand om hva folk bruker mest, og på
+ * en smal skjerm avgjør rekkefølgen hva som havner bak håndtaket.
  *
- * REKKEFØLGEN ER BRUKERENS. Standarden under er en påstand om hva folk bruker
- * mest, ikke en sannhet — og på en smal skjerm er det nettopp rekkefølgen som
- * avgjør hva som havner bak håndtaket. Derfor kan den sorteres, og derfor står
- * «Sorter snarveier» som en fast, fristilt knapp under den ÅPNE raden. Den
- * heter det den gjør (v7.7.6): «Sorter» alene sto der uten et objekt, og
- * plassen finnes nå som navne-bryteren ved siden av er borte.
- *
- * Modulen er REN — ingen DOM, ingen Vue, ingen localStorage-lesing på
- * modulnivå — slik at reglene kan enhetstestes uten en nettleser.
+ * Modulen er REN — ingen DOM, ingen Vue, ingen localStorage-lesing på modulnivå — slik at
+ * reglene kan enhetstestes uten en nettleser.
  */
 
 export const SNARVEI_REKKEFOLGE_KEY = 'lende-snarvei-rekkefolge'
 
 /**
- * Cellas minstehøyde i piksler. 44 er WCAG 2.5.5 (AAA) og Apples minstemål.
- *
- * Tallet bor her og ikke i CSS-en fordi cella bærer `zoom` fra tekststørrelsen,
- * og minstehøyden settes inline på knappen.
- *
- * DEN SMALE VARIANTEN ER BORTE (v7.7.6). Fram til nå kunne navnene skrus av
- * sammenlagt, og da krympet cella til ikon-høyde. Bryteren er fjernet: ikonene
- * bærer ikke betydningen alene, og gevinsten var fjorten piksler på en rad som
- * uansett bare er ÉN rad sammenlagt. Navnene står alltid.
+ * Cellas minstehøyde i piksler. 44 er WCAG 2.5.5 (AAA) og Apples minstemål. Tallet bor her
+ * og ikke i CSS-en fordi cella bærer `zoom` fra tekststørrelsen, og minstehøyden settes
+ * inline på knappen.
  */
 export const SNARVEI_MIN_H = 44
 
-// `kunEgne` er samme port som fanene hadde: på de innebygde demokartene
-// (Vardåsen) finnes verken egne markeringer eller GPS-spor å vise.
+// `kunEgne`: på de innebygde demokartene (Vardåsen) finnes verken egne markeringer eller
+// GPS-spor å vise.
 //
-// KATALOGEN ER SLANKET TILBAKE (v7.2.0). I v7.0.0 og v7.1.0 vandret alt inn
-// hit — søket, innstillingene, de to eksterne lenkene, chatten og de to
-// knott-pillene — og topprada ble borte. Felttesten svarte: raden ble fire
-// linjer svart boks over kartet, og gevinsten «en stripe kart på toppen» ble
-// spist av at raden tok fire. Lærdommen er verdt å ha skrevet ned: en
-// FORENKLING som samler alt på ett sted er bare en forenkling hvis stedet
-// tåler alt som kommer.
+// Alle snarveier er likeverdige og sorterbare. Strek og relieff er innstillinger og hører
+// ikke hjemme her; samles alt i raden, dekker den mer kart enn den sparer.
 //
-// Det som gikk ut, og hvor det gikk:
-//   sok, innstillinger  → topprada, der de lå (MapView)
-//   utno, gmaps         → øverst i infopanelet (ContextMenuSheet)
-//   chat                → Lende-FAB-en nede til høyre
-//                         (og TILBAKE hit i v7.8.17, sist i lista — se under)
-//   strek, relieff      → Innstillinger → Kartstil (v7.4.0)
-//
-// STREK OG RELIEFF ER INNSTILLINGER, OG DE ENDTE DER (v7.4.0). De sto som to
-// gruppe-piller med tannhjul på linja raden åpnet — altså en tredje klasse
-// kontroll, med sin egen form, sitt eget bunn-ark og sitt eget hint, midt i en
-// rad som ellers bare bærer FUNKSJONER. Det er nøyaktig skillet denne fila
-// finnes for: en knott med et nivå stiller inn kartets uttrykk, og uttrykket
-// bor i Kartstil-fanen sammen med tema, lag og sti-farge. Pillene, tannhjulene,
-// gruppe-pille-formen og hele FabSettingsPanel er slettet — ikke flyttet.
-//
-// ALLE SNARVEIER ER LIKEVERDIGE (v7.3.0), og det er den siste tingen som
-// falt. Posisjon og kompasset sto en periode som en FAST venstregruppe foran
-// en skillelinje, fordi posisjonen er den ene knappen man rekker etter mens
-// man går. Prisen var at raden hadde to klasser knapper med hver sine regler,
-// at gruppa spiste av målingens budsjett, og at brukeren ikke kunne sortere
-// den ene knappen hen bryr seg mest om. Posisjonen er nå en vanlig, sorterbar
-// snarvei med plass #1 i standarden — den kan altså fortsatt ikke havne bak
-// «Mer» uten at brukeren selv har bestemt det — og kompasset har forlatt raden
-// helt: det bor i linjal-boksen nede til venstre, der retningen allerede
-// leses. Skillestreken er borte med dem.
-//
-// SKUFFEN HETER «VALG» NÅ, OG DEN ER EN SNARVEI (v7.6.0). Tannhjulet sto
-// øverst til høyre, ved siden av søket, og var det ene stedet i turkartet der en
-// kontroll bodde utenfor raden uten å være en av de tre faste runde knappene.
-// Den er nå SIST i standard-rekkefølgen — den er det man går til når man har
-// satt seg ned, ikke det man rekker etter mens man går.
-//
-// NAVNET ER «VALG» HELE VEIEN: etiketten i raden, `aria` på knappen og
-// overskriften i selve skuffa. Et kort ord i raden og «Innstillinger» i
-// headeren ville vært to navn på samme sted — den som trykker «Valg» og lander
-// i «Innstillinger» må selv slutte at det er det samme. Skillet mellom FUNKSJON
-// og INNSTILLING står likevel: skuffa bærer fortsatt bare innstillinger, det er
-// VEIEN dit og NAVNET som har flyttet.
-//
-// ETIKETTEN ER KORT, `aria` ER FULL (v7.6.0), og de to er ikke to navn på
-// samme ting — de svarer på hver sin ting. Navnene sto alltid skjult sammenlagt
-// fram til v7.5.0 og kom fram med draget; fra v7.6.0 står de ALLTID, og da er
-// det den LENGSTE etiketten som setter kolonnebredden for ALLE cellene — ett
-// «Annotering» gjorde hver av de ni så bred som det ordet, og halverte antallet
-// som fikk plass på en telefon. Etikettene er derfor kortformer man leser i et
-// øyekast (GPS, Rute, Mål, Merk, Spor), mens `aria` bærer det fulle navnet for
-// skjermleseren — der finnes ingen kolonnebredde å spare, og «Merk» alene sier
-// ingenting uten ikonet ved siden av. Legger du til en snarvei: hold etiketten
-// på fem tegn eller under, ellers betaler alle de andre for den.
+// ETIKETTEN ER KORT, `aria` ER FULL. Den LENGSTE etiketten setter kolonnebredden for ALLE
+// cellene, så hold den på fem tegn eller under.
 export const SNARVEIER = [
   { id: 'posisjon',   label: 'GPS',   aria: 'Posisjon' },
   // «RUTE» OG IKKE «STI» FRA v9.0.45: ved siden av «Lagret» (før «Stier») leste
@@ -118,28 +49,12 @@ export const SNARVEIER = [
   // samme en gang til med motsatt fortegn. Etiketten her er den lyse
   // stillingen; kallstedet bytter begge deler (`label`/`ikon`).
   { id: 'natt',       label: 'Natt',  aria: 'Mørkt turkart' },
-  // TEGNFORKLARINGEN ER EN SNARVEI (v7.8.13). Den lå som en rad i hovedmenyen,
-  // under ledeteksten «Hjelp i lende» — altså det ene stedet i appen der kartet
-  // den forklarer ikke er synlig, og fire trykk unna symbolet man lurer på.
-  // NEST SIST, rett foran «Valg», av samme grunn som «Valg» er sist: det er noe
-  // man slår opp i når man har stoppet, ikke noe man rekker etter mens man går.
-  //
-  // «INFO» FRA v9.0.52: Info-snarveien (punkt-arket på kartets senter) er
-  // borte — long-press gjør det samme — og navnet gikk hit. Id-en står, så
-  // lagrede rekkefølger beholder plassen. Panelet har «Om Lende» øverst.
+  // Nest sist, rett foran «Valg»: noe man slår opp i når man har stoppet. Id-en er `hjelp`
+  // fordi lagrede rekkefølger bærer den. Panelet har «Om Lende» øverst.
   { id: 'hjelp',      label: 'Info',  aria: 'Info og tegnforklaring' },
   { id: 'innstillinger', label: 'Valg', aria: 'Valg' },
-  // LENDE-CHATTEN ER EN SNARVEI IGJEN (v7.8.17), og den er den ENESTE som
-  // ikke finnes for alle: `kunChat` er samme port som Lende-FAB-en hadde —
-  // uten invitasjonstoken skal funksjonen ikke engang vises. Den sto her i
-  // v7.1.0, gikk ut med resten i v7.2.0 og fikk sin egen runde knapp nede til
-  // høyre; nå er den tilbake i raden, HELT SIST. Sist fordi de to foran den —
-  // «Hjelp» og «Valg» — er det man slår opp i når man har stoppet, og et
-  // spørsmål til Lende er det samme slaget: man skriver ikke en setning mens
-  // man går. Knappen nede til høyre er borte med den, og kompassnåla har rykket
-  // ned i hjørnet den etterlot (KompassKnapp.vue).
-  // Etiketten er «Chat» fra v9.0.52: «Lende» er appens navn og sa ikke hva
-  // knappen gjør.
+  // Sist av alle, og den eneste som ikke finnes for alle: `kunChat` er skjult uten
+  // invitasjonstoken.
   { id: 'chat',       label: 'Chat',  aria: 'Spør Lende om kartet', kunChat: true },
 ]
 
@@ -149,21 +64,11 @@ export const STANDARD_REKKEFOLGE = SNARVEIER.map(s => s.id)
 export const MAKS_I_RAD = 5
 
 /**
- * Normaliserer en lagret rekkefølge mot katalogen: ukjente ider droppes (en
- * funksjon kan ha blitt fjernet), og nye settes inn ETTER NABOEN SIN.
- *
- * NYE IDER LÅ BAKERST FRAM TIL v7.8.6, og begrunnelsen var riktig så langt den
- * rakk: en ny funksjon skal ikke flytte på noe brukeren har sortert. Men
- * «bakerst» er ikke bare fravær av et valg — det ER et valg om plassering, og
- * det var feil for «Natt», som hører hjemme foran «Valg» og ikke bak den. Den
- * nye id-en settes nå inn rett ETTER den nærmeste FORGJENGEREN fra katalogen
- * som brukeren faktisk har i lista si. Ingen eksisterende id bytter plass med
- * en annen: det eneste som skjer er en innsetting.
- *
- * FORGJENGER OG IKKE ETTERFØLGER, og forskjellen er målt i testene: med
- * etterfølger-regelen ville en liste som BEGYNTE med «Info» fått hele katalogen
- * dyttet inn foran den, altså nøyaktig det brukerens sortering ikke tåler. Uten
- * en forgjenger i lista legges id-en bakerst, som før.
+ * Normaliserer en lagret rekkefølge mot katalogen: ukjente ider droppes, og nye settes inn
+ * rett ETTER den nærmeste FORGJENGEREN fra katalogen som brukeren har i lista si. Ingen
+ * eksisterende id bytter plass med en annen. Med etterfølger-regelen ville en liste som
+ * begynte med «Info» fått hele katalogen dyttet inn foran den. Uten en forgjenger legges
+ * id-en bakerst.
  */
 export function normaliserRekkefolge(lagret) {
   const kjente = new Set(STANDARD_REKKEFOLGE)

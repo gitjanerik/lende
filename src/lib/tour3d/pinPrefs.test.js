@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {
-  standardPinPrefs, lesPinPrefs, skrivPinPrefs, paaGrupper, filtrerPaaPrefs,
+  standardPinPrefs, lesPinPrefs, skrivPinPrefs, paaGrupper,
 } from './pinPrefs.js'
 import { PIN_GROUPS } from './exploreData.js'
 
@@ -69,24 +69,5 @@ describe('paaGrupper', () => {
 
   it('tåler null', () => {
     expect(paaGrupper(null).size).toBe(0)
-  })
-})
-
-describe('filtrerPaaPrefs', () => {
-  it('beholder bare features i påslåtte grupper', () => {
-    const alle = standardPinPrefs()
-    const features = [
-      { kind: 'peak', name: 'Topp' },
-      { kind: 'vann-navn', name: 'Vann' },
-    ]
-    expect(filtrerPaaPrefs(features, alle)).toHaveLength(2)
-
-    // Slå av gruppa toppen hører til — da skal bare vannet stå igjen.
-    const igjen = filtrerPaaPrefs(features, { ...alle, topp: false })
-    expect(igjen.map(f => f.kind)).toEqual(['vann-navn'])
-  })
-
-  it('tåler tom liste', () => {
-    expect(filtrerPaaPrefs(null, standardPinPrefs())).toEqual([])
   })
 })

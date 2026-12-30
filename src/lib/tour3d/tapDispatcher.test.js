@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { attachTapDispatcher, isTap, TAP_SLOP_PX, TAP_MAX_MS } from './tapDispatcher.js'
+import { attachTapDispatcher, TAP_SLOP_PX, TAP_MAX_MS } from './tapDispatcher.js'
 
 // Minimal element-stubb: nok til å registrere lyttere og sende hendelser.
 function stubEl() {
@@ -11,20 +11,6 @@ function stubEl() {
     send(type, e) { handlers.get(type)?.(e) },
   }
 }
-
-describe('isTap', () => {
-  it('stille finger innen tidsvinduet er et trykk', () => {
-    expect(isTap({ x: 100, y: 100, t: 0 }, { x: 103, y: 98, t: 120 })).toBe(true)
-  })
-
-  it('for langt flyttet er et drag, ikke et trykk', () => {
-    expect(isTap({ x: 100, y: 100, t: 0 }, { x: 100 + TAP_SLOP_PX + 1, y: 100, t: 50 })).toBe(false)
-  })
-
-  it('for lenge nede er ikke et trykk', () => {
-    expect(isTap({ x: 100, y: 100, t: 0 }, { x: 100, y: 100, t: TAP_MAX_MS + 1 })).toBe(false)
-  })
-})
 
 describe('attachTapDispatcher', () => {
   const oppsett = () => {

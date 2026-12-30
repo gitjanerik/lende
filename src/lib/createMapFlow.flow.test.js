@@ -59,7 +59,7 @@ vi.mock('./protectedAreaCache.js', () => ({
 }))
 vi.mock('./perfLog.js', () => ({ logPerf: vi.fn() }))
 vi.mock('./densityProbe.js', () => ({ probeDensityCached: vi.fn(async () => null) }))
-vi.mock('./mapBuilder.js', async (importOriginal) => {
+vi.mock('./overpassSporring.js', async (importOriginal) => {
   const real = await importOriginal()
   return {
     ...real,
@@ -76,7 +76,8 @@ vi.mock('./osmFlisKlient.js', () => ({
   varmOsmManifest: vi.fn(),
 }))
 
-import { buildMapFromCenter, consumeMapFinalize, consumeMapEntry, TURRUTE_BUDSJETT_MS } from './createMapFlow.js'
+import { buildMapFromCenter, TURRUTE_BUDSJETT_MS } from './createMapFlow.js'
+import { consumeMapFinalize, consumeMapEntry } from './ferskKart.js'
 import { fetchNveLakePolygons } from './nveLakeFetcher.js'
 import { probeDensityCached } from './densityProbe.js'
 import { syntheticDEM } from './dem.js'

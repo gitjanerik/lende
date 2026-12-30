@@ -752,7 +752,7 @@ function tilPersonvern() {
       <p class="text-[13px] leading-relaxed text-ink-2">
         Bygget med <strong class="text-ink">Vue 3</strong>, <strong class="text-ink">Vite</strong>
         og <strong class="text-ink">Tailwind CSS</strong>. Kartgeometri behandles med
-        d3-contour, polygon-clipping og graphology. Appen kjører fullt og helt i
+        polygon-clipping og graphology. Appen kjører fullt og helt i
         nettleseren og kan installeres som app — ingen konto og ingen database hos oss.
         Kartdata hentes direkte fra kildene. Værvarsel, kulturminner og vannmålestasjoner
         hentes gjennom Lendes egen lille server, fordi de kildene ikke kan spørres

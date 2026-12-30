@@ -1,5 +1,5 @@
 // Vektor-relieff: terrengskygge som diskrete tone-bånd (polygoner) i stedet for
-// en innbakt base64-PNG (<image>). Gjenbruker d3-contour (samme marching-squares
+// en innbakt base64-PNG (<image>). Bruker hoydekurveSpor.js (samme marching-squares
 // som buildContours i dem.js) på selve shade-rasteret, og produserer noen få
 // gråtone-bånd som rene SVG <path>. Resultatet er knivskarpt ved zoom/print,
 // tema-bart, og bidrar med ~KB i SVG-en mot rasterets MB-er.
@@ -12,7 +12,7 @@
 //   screen   (mørke tema): hvitt overlegg, alfa = s
 // så vektor-relieffet matcher rasterets intensitet bånd for bånd.
 
-import { contours as d3Contours } from 'd3-contour'
+import { isolinjer } from './hoydekurveSpor.js'
 import { simplifyDP, chaikin } from './pathUtils.js'
 
 function fmt(n) { return Number(n.toFixed(1)) }
@@ -101,7 +101,7 @@ export function buildReliefBands(shade, opts) {
   // hjørne-artefakt.
   const thresholds = []
   for (let k = 0; k < bands; k++) thresholds.push(k / bands)
-  const levels = d3Contours().size([cols, rows]).thresholds(thresholds)(values)
+  const levels = isolinjer(values, cols, rows, thresholds)
 
   const out = []
   for (let k = 0; k < bands; k++) {

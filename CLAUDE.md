@@ -49,6 +49,7 @@ npm run royk            # MapView i Chromium; -- --bare=<regex> --hoppbygg for �
 npm run royk:ruter      # ruter og redirects
 npm run royk:kartflate  # kartflata mot dist/ — bygg først
 npm run royk:n50ark     # N50-arket mot ekte Kartverket (nett)
+npm run maal:lasting    # lastetid: -- dist <annen-dist>
 npm run fasit           # seks ekte kart mot invarianter (nett)
 npm run navnediff       # hva forsvant ut av MapView?
 npm run frie -- <fil>   # refererer composable-en noe den ikke har fått inn?

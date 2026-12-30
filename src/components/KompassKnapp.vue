@@ -1,18 +1,12 @@
 <script setup>
-// Kompassnåla nede til HØYRE, på linje med linjalen (v9.0.10).
+// Kompassnåla nede til HØYRE, på linje med linjalen: den er det man rekker etter mens
+// man går. Begge hviler over dokka og skjules når dokka åpnes eller et ark slås opp
+// (`bunnSkjult` i MapView).
 //
-// Nåla har flyttet seks ganger: FAB (til v1.0.77), fast knapp i snarvei-raden
-// (til v7.3.0), over linjalen nede til venstre (v7.3.2–v7.8.3), nede til høyre
-// (v7.8.4–v9.0.1), i topprada ved søket (v9.0.2–v9.0.9) og nå tilbake nede til
-// høyre. Topprada var feil sted: nåla er det man rekker etter mens man går,
-// og den deler bunnlinje med linjalen — begge hviler over dokka og skjules når
-// dokka åpnes eller et ark slås opp (`bunnSkjult` i MapView).
-//
-// TO BOKSER, OG SKILLET ER `zoom` — samme grep som i FabCluster: `zoom`
-// skalerer et elements EGNE offsets, så en `bottom` fra useFloatAboveSheets
-// ville blitt dobbelt så høy ved 200 %. Den ytre boksen bærer plasseringen i
-// ekte skjermpiksler, den indre bærer zoomen, forankret i hjørnet så knappen
-// vokser OPP og INN.
+// TO BOKSER, OG SKILLET ER `zoom`: `zoom` skalerer et elements EGNE offsets, så en
+// `bottom` fra useFloatAboveSheets ville blitt dobbelt så høy ved 200 %. Den ytre
+// boksen bærer plasseringen i ekte skjermpiksler, den indre bærer zoomen, forankret i
+// hjørnet så knappen vokser OPP og INN.
 import { computed } from 'vue'
 import SnarveiIkon from './SnarveiIkon.vue'
 import { useLongPress } from '../composables/useLongPress.js'

@@ -6,7 +6,8 @@
 // åpen mark. Testene her holder hele kjeden fast, for hvert ledd kan brytes
 // alene uten at noe annet feiler.
 import { describe, it, expect } from 'vitest'
-import { buildSvg, buildOverpassQuery } from './mapBuilder.js'
+import { buildSvg } from './mapBuilder.js'
+import { buildOverpassQuery } from './overpassSporring.js'
 import { classifyToIsom } from './symbolizer.js'
 import { ALL_LAYER_KEYS, DEFAULT_VISIBLE_LAYER_KEYS } from './mapLayerCatalog.js'
 import { KARTSTILER } from './kartStiler.js'

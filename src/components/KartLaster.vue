@@ -1,10 +1,6 @@
 <script setup>
-// Animert «landmåler»-ikon: topo-konturer tegnes inn mens en gul sveipelinje
-// roterer over kartet. Ren SMIL — ingen CSS-keyframes, ingen JS.
-//
-// Trukket ut av MapModeChips i v6.5.1 fordi Fritt lende skal ha nøyaktig den
-// samme, og en andre kopi ville drevet fra originalen. Markupen er flyttet
-// ordrett; endres den her, endres den begge steder — det er hensikten.
+// Animert «landmåler»-ikon: topo-konturer tegnes inn mens en gul sveipelinje roterer
+// over kartet. Ren SMIL — ingen CSS-keyframes, ingen JS.
 defineProps({
   // Tailwind-størrelse. Fritt lendes chip er lavere enn turkartets.
   storrelse: { type: String, default: 'w-7 h-7' },

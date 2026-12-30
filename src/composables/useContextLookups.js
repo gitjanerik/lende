@@ -360,11 +360,8 @@ export function useContextLookups({
     const waterHit = inside ? findWaterFeatureAtPoint(p.svgX, p.svgY) : null
     const place = waterHit ?? (inside ? findNearestPlace(mapSearch.index.value, p.svgX, p.svgY) : null)
 
-    // NB: «nærmeste sti/vei»-utregningen er bevisst fjernet (v9.1.22).
-    // findNearestPath sampler hver path i sti/vei/bekk-lagene med
-    // getPointAtLength — en synkron, layout-tvingende operasjon som blokkerte
-    // hovedtråden i sekunder på den ekte (CI-bygde) Vardåsen og frøs store
-    // bruker-kart helt. Informasjonen er uansett synlig direkte på kartet.
+    // «Nærmeste sti/vei» skal ikke regnes her: getPointAtLength er synkron og
+    // layout-tvingende, og frøs store kart i sekunder.
 
     // Avstand fra brukerens GPS-posisjon (kun synlig når GPS-en er aktiv
     // og brukeren er på kartet). Retning fra meg → punktet.

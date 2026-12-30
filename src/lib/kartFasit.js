@@ -325,24 +325,6 @@ function avstandTilSegment(p, a, b) {
 }
 
 /**
- * Hvor stor andel av punktene i `linjer` ligger inne i en av `flater`?
- * Rapporteres som metrikk (baseline fanger drift), men er for grov til å være
- * et brudd i seg selv — se punkterDyptInne.
- */
-export function andelPunkterInne(linjer, flater, { maksPunkter = 20000 } = {}) {
-  if (!flater.length) return { andel: 0, inne: 0, testet: 0 }
-  const alle = linjer.flat()
-  const steg = Math.max(1, Math.ceil(alle.length / maksPunkter))
-  let inne = 0
-  let testet = 0
-  for (let i = 0; i < alle.length; i += steg) {
-    testet++
-    if (punktIFlater(alle[i], flater)) inne++
-  }
-  return { andel: testet ? inne / testet : 0, inne, testet }
-}
-
-/**
  * Hvor mange sti-/veg-segmenter krysser en vannflate uten at det finnes en bro
  * (509) i nærheten? Klassen «ruter tvers over innsjøer» (Gjende, Verkensvannet).
  * Vi teller segmenter der BEGGE endepunkter ligger inne i samme vannflate — en

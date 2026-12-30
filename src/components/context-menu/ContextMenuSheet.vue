@@ -31,12 +31,10 @@ const props = defineProps({
   solHer: { type: Object, default: null },
   expandedRedCat: { type: String, default: null },
   mapDataLabel: { type: String, default: '' },
-  // Kart-fakta i headeren, rett under koordinatene: «1:10 000» og
-  // «Høydekurver pr 5 m» (flyttet hit fra linjal-boksen, v2.4.20).
+  // Kart-fakta i headeren: «1:10 000» og «Høydekurver pr 5 m».
   printScaleLabel: { type: String, default: '' },
   equidistanceLabel: { type: String, default: '' },
-  // ISOM-variant + DEM-kilde (+ dybde-kilde når Sjøkart leverte) og selve
-  // dybde-advarselen — flyttet hit fra attribusjons-boksen i kartet (v2.4.26).
+  // ISOM-variant + DEM-kilde (+ dybde-kilde når Sjøkart leverte) og dybde-advarselen.
   mapSourceLabel: { type: String, default: '' },
   depthEstimateWarning: { type: String, default: '' },
   ctxCanNavigate: { type: Boolean, default: false },
@@ -138,20 +136,11 @@ function formatDistance(m) {
         <div class="w-12 h-1.5 rounded-full bg-ink/40"
              :style="{ opacity: contextDrawer.handleOpacity.value }"></div>
       </div>
-      <!-- Header: kontrollrad øverst, tekstlinjene i FULL BREDDE under.
-           Fram til v6.5.77 sto A-knappen og X i SAMME rad som teksten og tok
-           ~80 px av en 380 px bred header. Kolonnen bærer `zoom`, så ved 200 %
-           er den effektive bredden halvert igjen: koordinatparet brakk etter
-           kommaet, og kart-faktaene under (som siden v7.8.5 står under
-           Detaljer) ble fire linjer med en tom høyrekant ved siden av. Samme grep som i kart-
-           og rutelista (v6.5.47/6.5.49): teksten får hele bredden, og det man
-           kan TRYKKE på ligger på en egen rad.
-           Raden koster ingen høyde — «Punkt»-etiketten sto der fra før og har
-           flyttet opp i den. Etiketten er zoomet FOR SEG og ikke raden: en
-           zoomet rad skalerer polstringen og dytter X-en ut av skjermen (samme
-           felle som 3D-overlegget gikk i, v6.3.12), så knappene står utenfor og
-           beholder sine 32 px. Kopier-knappen står derimot inne i tekst-
-           kolonnen og vokser med linja si — den hører til koordinatene. -->
+      <!-- Header: kontrollrad øverst, tekstlinjene i FULL BREDDE under. Kolonnen bærer `zoom`, så
+           ved 200 % er den effektive bredden halvert, og knapper på samme rad ville brukket
+           koordinatparet. «Punkt»-etiketten er zoomet FOR SEG og ikke raden: en zoomet rad
+           skalerer polstringen og dytter X-en ut av skjermen. Kopier-knappen står derimot inne i
+           tekst-kolonnen, for den hører til koordinatene. -->
       <div data-skuff-topp
              class="shrink-0 px-4 pb-2.5 bg-surface/95 border-b border-ink/8">
         <div class="flex items-center justify-between gap-2">
@@ -216,21 +205,9 @@ function formatDistance(m) {
            class="flex-1 overflow-y-auto"
            :style="{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.75rem)' }">
 
-      <!-- «ÅPNE STEDET I» ØVERST I KROPPEN (v7.2.0). De to lenkene var chips i
-           hovedmenyen (til v6.6.5) og så snarveier i raden (v6.6.5–v7.1.1).
-           Begge stedene var feil av samme grunn: de spør «vis meg DETTE STEDET
-           hos noen andre», og stedet er nettopp det dette arket handler om —
-           long-press-punktet, som er mer presist enn kartsenteret snarveien
-           måtte nøye seg med. Her leser man alt hva stedet heter, hvor høyt det
-           ligger og hva som er i nærheten; «se det hos noen andre» er neste
-           spørsmål, ikke et nytt.
-           De står ØVERST og ikke nederst: de forlater appen, og det er en ting
-           man gjør etter å ha lest, ikke etter å ha rullet forbi alt.
-           Ikke `<a href>`: URL-en avhenger av gjeldende zoom og regnes ut i
-           MapView når trykket kommer.
-           ETIKETTEN «Åpne stedet i» ER FJERNET (v7.8.5): to knapper med hvert
-           sitt «åpne i nytt vindu»-ikon og navnet på tjenesten sier det samme,
-           og etiketten dyttet dem ned på en egen linje ved stor tekst. -->
+      <!-- Åpne stedet hos noen andre. Øverst i kroppen fordi arket handler om nettopp dette
+           punktet. Ikke `<a href>`: URL-en avhenger av gjeldende zoom og regnes ut i MapView når
+           trykket kommer. -->
       <div class="px-4 pt-3 flex flex-wrap items-center gap-2"
            :style="{ zoom: uiTextScale }">
         <!-- Spør Lende står FØRST i raden (v8.0.11): punktet ligger i
@@ -617,8 +594,7 @@ function formatDistance(m) {
         </div>
         <!-- Ledeteksten står OVER verdien i alle radene her (v10.1.6): ved siden
              av hverandre fikk verdien under halve bredden ved stor tekst. -->
-        <!-- Arkets egne fakta samlet: størrelse, målestokk, ekvidistanse og
-             kilder. De sto under detaljkartet til det ble fjernet (v9.0.1). -->
+        <!-- Arkets egne fakta samlet: størrelse, målestokk, ekvidistanse og kilder. -->
         <div v-if="mapDataLabel || printScaleLabel || equidistanceLabel || mapSourceLabel"
              data-kartfakta class="flex flex-col text-[12px]">
           <span class="text-ink-4">Kartdata</span>
@@ -907,17 +883,9 @@ function formatDistance(m) {
 </template>
 
 <style scoped>
-/* Knapperutene brekker etter PLASS, ikke etter et fast kolonnetall (v6.5.49).
-   Hele kroppen ligger i en `zoom`-blokk som følger tekststørrelse-valget, og
-   ved 200 % er den effektive bredden halvert — «Del kart og sted» fikk da rundt
-   100 px og ble til fire ord under hverandre, «Parkering» til «Par-ke-ring», og
-   annoteringene ble klippet til «Kn…».
-
-   `auto-fit` + `minmax` løser det uten et eneste mediespørsmål eller en måling
-   i JS: minstebredden er den samme uansett zoom (rem løses fra rot-fonten,
-   altså utenfor zoomen, og oppfører seg her som px), så antallet kolonner
-   faller av seg selv når plassen blir borte. Minsteverdiene er valgt så det
-   fortsatt blir det VANTE antallet ved 100 %: 9.5rem gir to, 6.5rem gir tre. */
+/* Knapperutene brekker etter PLASS, ikke etter et fast kolonnetall: kroppen ligger i en
+   `zoom`-blokk, og ved 200 % er den effektive bredden halvert. Minsteverdiene er valgt så
+   det vanlige antallet står ved 100 %: 9.5rem gir to kolonner, 6.5rem gir tre. */
 .rutenett {
   display: grid;
   gap: 0.5rem;

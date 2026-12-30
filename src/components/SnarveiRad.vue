@@ -1,226 +1,46 @@
 <script setup>
-// ─────────────────────────────────────────────────────────────────────────────
-// SnarveiRad — turkart-modusens FUNKSJONER, som en skuff over kartet (v6.6.0).
+// SnarveiRad — turkartets FUNKSJONER, som en skuff i bunnen av kartet som åpnes OPPOVER.
+// Hvorfor den ser ut som den gjør: docs/arkitektur/grensesnitt.md, «Dokka».
 //
-// DOKKA STÅR I BUNNEN AV KARTET FRA v9.0.0, og skuffa åpnes OPPOVER.
-// Alt under er skrevet mens raden hang fra toppen, og beskriver fortsatt
-// hvordan den virker — gitteret, målingen, de tre nivåene, sorteringen. Det
-// som er speilet, er retningen: bula med håndtaket sitter ØVERST på pilla, et
-// drag OPP åpner ett nivå og et drag NED legger sammen, «Sorter snarveier» og
-// «Stil» står OVER pilla, og piltastene på håndtaket følger med (opp åpner).
-// Radene står i samme rekkefølge som før, første rad øverst: pilla vokser opp
-// og de neste radene kommer til syne under den første, som i et bunn-ark.
-// Der teksten under sier «ned» om å åpne og «under» om det som avdekkes, er
-// det skjermretningen fra før v9 — les det som «åpne» og «innenfor».
-// Hvorfor raden flyttet: se docs/arkitektur/grensesnitt.md, «Dokka».
+// TRE NIVÅER
+//   0  sammenlagt — første rad med funksjoner.
+//   1  alle radene, pluss «Sorter snarveier» og «Stil».
+//   2  strek og relieff, de to innstillingene man rører MENS man går. Det er en snarvei
+//      til Kartstil-fana, som fortsatt eier resten av kartets uttrykk.
 //
-// RADEN ER ET GITTER, OG DEN ER EN EKTE SKUFF (v7.5.0).
+// Åpne går ett nivå, legge sammen går i ett steg (`draSpenn` i lib/snarveier.js), og
+// spennet klemmes mens fingeren er nede. Høyden følger fingeren og dokker på slipp med
+// `pickSnapTarget`, samme regel som bunn-arkene. Et trykk på håndtaket åpner ett nivå, og
+// fra det øverste legger det sammen: alt som kan dras, må også nås uten drag (WCAG 2.5.7).
 //
-// Fram til nå var den en flex-rad som målte hver knapp for seg og la resten bak
-// et nedtrekk. To ting fulgte av det, og begge ble meldt fra felt:
-//   • antallet per linje endret seg med tilstanden (sju ikoner sammenlagt, fire
-//     med etikett utfoldet), så raden så ut til å stokke om på seg selv;
-//   • knappene var ulikt brede, fordi hver av dem var så bred som ordet sitt.
-// Nå er det ett gitter med FASTE, LIKE kolonner. Kolonnetallet regnes av den
-// BREDESTE cella, og er det samme i begge tilstandene. Sammenlagt vises første
-// rad; draget avdekker resten.
+// SEKS TING SOM MÅ STÅ
 //
-// NAVNET STÅR ALLTID, UTEN BRYTER (v7.7.6). Fram til v7.5.0 avdekket draget
-// etikettene; v7.6.0 snudde standarden og la et valg under pilla. Valget er nå
-// borte: ikonene bærer ikke betydningen alene — en linjal med to prikker, en
-// åttekant med streker og en pil er ikke selvforklarende — og gevinsten var
-// fjorten piksler på en rad som uansett bare er ÉN rad sammenlagt. Prisen var
-// en knott med et NIVÅ i en rad som ellers bare bærer funksjoner, og to
-// cellehøyder å måle og animere mellom. Draget avdekker nå bare FLERE RADER.
+// 1. HÅNDTAKET SKJULES ALDRI utenom i sorterings-modus. Det er eneste vei til «Sorter
+//    snarveier». Gripeflata er likevel HELE PILLA; se «Draget» nederst i skriptet for
+//    hvordan et drag skilles fra et trykk.
+// 2. BUDSJETTET ER VIEWPORTEN (`innerWidth − KANT_PX`), ikke en forelder: ingen boks
+//    klemmer raden, så en måling av forelderen ville målt radens egen bredde. Innpakningen
+//    må derfor være full bredde (`snarveiRadStyle` i MapView). Et absolutt plassert element
+//    med `left: 50%` får bare halve viewporten som tilgjengelig bredde.
+// 3. MÅLINGEN SKJER I ÉN SKJULT PASSERING, med gitteret AV. I et gitter er alle cellene
+//    like brede, så «bredeste celle» ville lest kolonnebredden vi nettopp valgte. Derfor
+//    `maalt = false` → flex → les → gitter. Tekstskala, fontlasting og vindusbredde utløser
+//    ommåling.
+// 4. HØYDENE ER MÅLT, IKKE REGNET. `hLukket` og `hApen` leses av den ekte layouten i samme
+//    passering. En utregning fra cellehøyde + gap ville klippet skuffa første gang noen
+//    endret en polstring, usynlig i enhetstester.
+// 5. `zoom` SETTES PÅ HVER KNAPP, IKKE PÅ GITTERET. Et zoomet gitter skalerer sitt eget
+//    gap, og da måles et budsjett i én enhet mot celler i en annen.
+// 6. LIGGENDE: ALLE KNAPPENE PÅ ÉN RAD. `passFaktor` klemmer per-celle-zoomen så de får
+//    plass. Den regnes på BASE-zoomen og nullstilles FØR bredden leses, ellers jager de to
+//    hverandre i annenhver passering.
 //
-// DRAGET ER KONTINUERLIG, som i punkt-arket og funksjons-skuffene (v7.5.0).
-// Håndtaket satte før bare en av/på: raden hoppet mellom to former. Nå følger
-// høyden fingeren hele veien (`dra`), de neste radene glir opp fra kanten, og
-// de toner inn med den. På slipp DOKKER den til nærmeste ende med appens
-// vanlige fjærkurve — og «nærmeste» er `pickSnapTarget` fra useDraggableDrawer,
-// samme retnings-baserte regel som hvert bunn-ark i appen: ett svakt drag i en
-// retning committer, man må ikke forbi midtpunktet.
-//
-// ─────────────────────────────────────────────────────────────────────────────
-// SKUFFA HAR TRE NIVÅER FRA v7.8.0, som infopanelet har det.
-//
-//   0  sammenlagt — første rad med funksjoner, og ingenting annet.
-//   1  alle radene, pluss «Sorter snarveier».
-//   2  KART-KNOTTENE: strek og relieff, de to innstillingene man rører MENS
-//      man går, og som ellers ligger et tannhjul og en fane unna.
-//
-// NIVÅ 2 ER EN SNARVEI TIL KARTSTIL-FANA, IKKE EN ANDRE BOLIG FOR DEN. Strek
-// og relieff flyttet ut av denne raden i v7.4.0 nettopp fordi kartets uttrykk
-// ikke skal stilles inn to steder, og den beslutningen står: fana eier fortsatt
-// per-element-strek, relieff-stilens forklaring, «angi som standard» og
-// «nullstill». Her står bare de to GROV-knottene — det man vil ha i hånda på en
-// sti, ikke det man setter opp hjemme. Forskjellen fra v7.0.0-pillene er at
-// knottene ikke er blandet INN blant funksjonene: de bor bak et eget drag, og
-// koster ingen kartflate før man har dratt to ganger.
-//
-// SKARP/MJUK-PILLA ER BORTE (v7.8.6), OG ET TANNHJUL STÅR I STEDET. Pilla var
-// den tredje tingen i en boks som ellers stiller ETT tall, og den viste hvilken
-// relieff-stil som var i bruk — men stilen er ikke noe man bytter mens man går:
-// den er valgt én gang, og raden trenger ikke rapportere den. Hver slider har
-// nå et lite tannhjul som åpner Innstillinger → Stil rullet til «Strek» og
-// «Relieff», altså veien til alt det raden bevisst ikke bærer. Verdien følger
-// det brukeren har valgt før (eller «vektor», standarden) — den leses og settes
-// bare der nå.
-//
-// ÅPNE GÅR ETT NIVÅ, LEGGE SAMMEN GÅR I ETT STEG (`draSpenn` i lib/snarveier.js).
-// Å åpne er et valg man tar ett hakk om gangen og ser resultatet av; å legge
-// sammen er å bli ferdig, og da skal man ikke måtte dra to ganger for å få
-// kartet tilbake. Spennet klemmes MENS fingeren er nede og ikke bare ved
-// slipp — et langt sveip ned fra sammenlagt skal stoppe på nivå 1 og VISE at
-// det stopper der.
-//
-// «STIL» ER DEN SYNLIGE VEIEN TIL NIVÅ 2 (v7.8.10). Draget er selvforklarende
-// bare for den som alt drar, og nivå 2 kunne derfor stå uoppdaget bak et andre
-// hakk. Knappen står ved siden av «Sorter snarveier» — begge handler om
-// SKUFFA — og deler dens synlighet: den toner ut med det samme draget som
-// toner knottene inn, så den er borte i det panelet er framme.
-//
-// «SORTER SNARVEIER» ER SKJULT PÅ NIVÅ 2. Den handler om raden, knottene om
-// kartet, og en knapp som står igjen under et panel den ikke hører til leses
-// som en del av panelet. Den toner ut med det samme draget som toner panelet
-// inn, så det er én bevegelse og ikke et bytte.
-// ─────────────────────────────────────────────────────────────────────────────
-//
-// ET TRYKK PÅ HÅNDTAKET ÅPNER ETT NIVÅ, og fra det øverste legger det sammen.
-// Alt som kan dras fram, må også kunne nås uten et drag (WCAG 2.5.7).
-//
-// OG GRIPEFLATA ER HELE PILLA (v7.6.0). Håndtaket er 44 px høyt nederst i en
-// boks som er dobbelt så høy, så man måtte sikte på den nederste tredjedelen —
-// bommet man, trykket man på en snarvei. Pekerhandlerne bor nå på pilla, og
-// håndtaket er igjen bare det det ser ut som: streken som SIER at boksen kan
-// dras, pluss tastatur-inngangen. Se «Draget» nederst i skriptet for hvordan
-// et drag skilles fra et trykk.
-//
-// HÅNDTAKET ER APPENS, IKKE RADENS. Samme grå pille, samme luft rundt seg
-// (`py-3`) som i punkt-arket og funksjons-skuffene — eieren så de to åpne
-// samtidig og meldte at lufta var ulik. Den er nå den samme overalt, og verdien
-// er LIK over og under: da er «lufta rundt håndtaket» det samme tallet enten
-// arket henger fra toppen eller fra bunnen.
-//
-// FIRE TING SOM MÅ STÅ:
-//
-// 1. HÅNDTAKET SKJULES ALDRI. Det er ikke bare «resten av funksjonene» — det
-//    er også eneste vei til «Sorter snarveier», og rekkefølgen er det
-//    som avgjør hva som havner bak det på en smal skjerm. Skjuler du håndtaket
-//    når alt får plass, forsvinner sorteringen på de skjermene der den er
-//    lettest å prøve ut.
-// 2. BUDSJETTET ER VIEWPORTEN, ikke en forelder. Raden er en pille som svever
-//    midt over kartet — det finnes ingen boks som klemmer den, så en måling av
-//    forelderens bredde ville målt radens egen bredde og jaget sin egen hale
-//    (værrad-fella, v6.3.12). Derfor `innerWidth − KANT_PX`.
-//    MEN DA MÅ INNPAKNINGEN VÆRE FULL BREDDE (v6.6.1). Raden lå i den vanlige
-//    `left: 50%` + `-translate-x-1/2`-innpakningen, og et absolutt plassert
-//    element med `left: 50%` får bare halve viewporten som tilgjengelig
-//    bredde — 180 px på en 360 px-skjerm. Kallstedet i MapView bruker nå
-//    `snarveiRadStyle` (full bredde + `justify-center`); flytter du raden,
-//    må den innpakningen bli med.
-// 3. MÅLINGEN SKJER I ÉN SKJULT PASSERING, med gitteret AV. Cellene må stå i
-//    sin naturlige bredde for at «bredeste celle» skal bety noe — i et gitter
-//    er de alle like brede per definisjon, så en måling der ville lest
-//    kolonnebredden vi nettopp valgte og jaget sin egen hale. Derfor
-//    `maalt = false` → flex → les → gitter. Raden står `visibility: hidden` det
-//    ene bildet det tar. Tekstskala, fontlasting og vindusbredde endrer
-//    bredden, så alle tre utløser ommåling. Merk at bredden måles med navnene
-//    PÅ uansett bryter: skrur man den av og på igjen, skal kolonnene ikke
-//    flytte seg.
-// 4. HØYDENE ER MÅLT, IKKE REGNET. `hLukket` (én rad) og `hApen` (alle rader)
-//    leses av den ekte layouten i samme skjulte passering, og med navnene i
-//    den tilstanden hver av de to faktisk har (`maalTvang`). En utregning fra
-//    cellehøyde + gap ville vært riktig helt til noen endret en polstring, og
-//    feilen ville vært en skuff som klipper det nederste av seg selv — usynlig
-//    i enhetstester.
-//
-// ALLE KNAPPENE ER LIKEVERDIGE (v7.3.0). Raden hadde en FAST venstregruppe —
-// posisjon og kompasset — som sto foran en skillelinje og aldri kollapset. Den
-// er borte: posisjonen er en vanlig sorterbar snarvei med plass #1 i standarden,
-// kompasset bor i linjal-boksen nede til venstre. En knapp som bærer en TILSTAND
-// (posisjonen) får aksentgrønn flate og `aria-pressed` — det er en egenskap ved
-// knappen, ikke en egen klasse knapper med egne plasseringsregler.
-//
-// SNARVEIENE SKALERER MED TEKSTSTØRRELSEN (v7.4.0). Hovedmenyens 100/125/150/
-// 200 gjelder ikon OG etikett her, som i skuffene: `zoom` settes på hver KNAPP
-// og ikke på gitteret, fordi et zoomet gitter også skalerer sitt eget gap — og
-// da måles et budsjett i én enhet mot celler i en annen. Med `zoom` på knappen
-// leser `getBoundingClientRect()` den ekte skjermbredden, altså nøyaktig det
-// målingen trenger. Ved 200 % blir det færre kolonner og flere rader, og det er
-// meningen: resten ligger ett drag unna.
-//
-// LIGGENDE: ALLE KNAPPENE PÅ ÉN RAD, UANSETT TEKSTSTØRRELSE (v7.8.31).
-// I liggende er det HØYDEN som er knapp og bredden som er rikelig — motsatt av
-// alt over. Kolonnetallet er derfor ikke lenger noe som regnes fram; det ER
-// antallet snarveier, og det som gir etter er cellene: `passFaktor` klemmer
-// per-celle-zoomen til akkurat det som får dem til å stå på linja. Merk at den
-// regnes av en måling gjort på BASE-zoomen — måler man med faktoren alt
-// påført, får man en ny faktor av den nye bredden, og de to jager hverandre i
-// annenhver passering. Derfor nullstilles den FØR bredden leses.
-//
-// RADEN SPISTE TOPPRADA I v7.1.0, OG SPYTTET DEN UT IGJEN I v7.2.0. Ett forsøk
-// samlet hamburgeren, kartnavnet, søket og innstillingene her inne sammen med
-// alt annet; felttesten ga en fire linjer høy svart boks over kartet. Topprada
-// er tilbake slik den var, og raden er igjen bare FUNKSJONENE.
-//
-// STREK OG RELIEFF ER UTE (v7.4.0). De sto som gruppe-piller med tannhjul på
-// linja raden åpnet, hver med sitt eget bunn-ark og sitt eget hint. De er ikke
-// funksjoner, de er innstillinger — og de bor nå i Innstillinger → Stil,
-// nederst, sammen med tema, lag og sti-farge. Se lib/snarveier.js.
-//
-// «SORTER» ER FRISTILT (v7.4.0, kortet ned i v7.7.1): sin egen midtstilte knapp
-// under den utfoldede skuffa. Den handler om RADEN og ikke om kartet, og en
-// plass mellom Måling og 3D ville gjort den til nok en ting man trykker på ved
-// et uhell. Den toner inn med draget, som alt annet som avdekkes. Ordet er ett:
-// «Sorter snarveier» sa «snarveier» om noe man ser på.
-//
-// ─────────────────────────────────────────────────────────────────────────────
-// SORTERINGEN SKJER I RADEN SELV (v7.7.0) — panelet er slettet, ikke flyttet.
-//
-// Fram til nå åpnet knappen en skuff med en LISTE: ni rader med et grep og to
-// pil-knapper, altså en modell av raden man nettopp sto i. Man sorterte én ting
-// mens man så på en annen, og det ENE spørsmålet sorteringen finnes for — hva
-// havner bak håndtaket på min skjerm? — kunne lista per konstruksjon ikke svare
-// på: den kjenner verken kolonnetallet eller hvor raden brytes. Nå flyttes
-// knappene der de står, i det ekte gitteret, så svaret er det man ser på.
-//
-// DET ER EN MODUS, IKKE EN ALLTID-PÅ-GEST, og det er ikke en forsiktighet.
-// Gripeflata er HELE PILLA (v7.6.0): et sveip ned hvor som helst i boksen åpner
-// skuffa. Den flata kan ikke også bety «løft denne knappen» — én flate, to
-// betydninger, og den ene er en gest man gjør hver gang man vil se resten. I
-// tillegg er raden sammenlagt KLIPPET, så en alltid-på-sortering ville latt deg
-// dra mot celler du ikke kan se. Modusen løser begge: `dra` låses til 1 (alt
-// står framme), pilla slipper draget, og cellene overtar det.
-//
-// TRE VEIER TIL EN FLYTTING, og de dekker hver sin sperre:
-//   • DRA cella dit den skal. De andre glir til side og viser gapet; et stiplet
-//     spøkelse blir igjen der den lå. Ingenting flyttes før fingeren slippes —
-//     samme regel som panelet hadde (v6.6.1), og grunnen er den samme: står
-//     rekkefølgen stille, er stegene konstante og målplassen ren aritmetikk.
-//   • TRYKK én celle, så plassen den skal til. Dette er SC 2.5.7 sitt krav om
-//     at en dra-bevegelse skal kunne gjøres med ett enkelt trykk — det var
-//     panelets opp/ned-knapper som bar det før, og det kravet er IKKE dekket av
-//     et tastatur-alternativ.
-//   • PILTASTENE på en fokusert celle flytter den ett hakk (venstre/høyre) eller
-//     én rad (opp/ned) — SC 2.1.1. Fokus følger cella til den nye plassen, ellers
-//     må man tabbe seg fram på nytt for hvert hakk.
-//
-// FOOTEREN ERSTATTER HÅNDTAKET MENS MODUSEN STÅR PÅ. Håndtaket skjules aldri
-// ellers (punkt 1 under), og begrunnelsen der er at det er eneste vei til
-// sorteringen — i sorterings-modus er man allerede framme, og et håndtak som
-// ikke kan dra noe er verre enn ingen. «Ferdig» legger raden sammen igjen, så
-// man ser resultatet: hva som ble stående på første linje.
-//
-// «TILBAKESTILL» FULGTE MED HIT. Den hørte hjemme i panelet fordi panelet var
-// det ene stedet man så på raden som et objekt — nå er det raden selv.
-//
-// «VIS NAVN» FULGTE OGSÅ MED HIT (v7.7.1), vandret ut av modusen og er nå
-// SLETTET (v7.7.6). Den var en knott med et NIVÅ i en rad som ellers bare bærer
-// funksjoner — samme klasse som strek og relieff, som gikk til Innstillinger i
-// v7.4.0 — og den betalte med to cellehøyder å måle og animere mellom. Navnene
-// står alltid.
-// ─────────────────────────────────────────────────────────────────────────────
+// SORTERINGEN SKJER I RADEN SELV, som en MODUS. Gripeflata er hele pilla, og én flate kan
+// ikke bety både «åpne» og «løft denne knappen». I modusen låses `dra` til 1, pilla slipper
+// draget og cellene overtar det. Tre veier til en flytting, og de dekker hver sin sperre:
+//   • DRA cella. Ingenting flyttes før fingeren slippes, så målplassen er ren aritmetikk.
+//   • TRYKK én celle, så plassen den skal til (SC 2.5.7 — dekkes ikke av tastaturet).
+//   • PILTASTENE flytter ett hakk eller én rad, og fokus følger cella (SC 2.1.1).
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import SnarveiIkon from './SnarveiIkon.vue'
 import {
@@ -550,12 +370,9 @@ const hvileHoyde = computed(() => {
 // ene bildet målingen tar ville sluppet linjalen og kompasset ned og opp igjen.
 watch(hvileHoyde, v => { if (v > 0) emit('hoyde', v) }, { immediate: true })
 watch(pilleB, v => { if (v > 0) emit('bredde', v) }, { immediate: true })
-// SETTET, IKKE REKKEFØLGEN (v7.7.0). Målingen leter etter den BREDESTE cella,
-// og den er den samme uansett hvilken rekkefølge de står i — mens en ommåling
-// koster en skjult passering der raden står `visibility: hidden`. Den passeringen
-// BLENDER cella man nettopp flyttet: et element uten synlighet kan ikke ha
-// fokus, så piltast-veien mistet fokus for hvert hakk (SC 2.1.1), og et drag
-// ville fått transformene sine nullstilt midt i seg selv.
+// SETTET, IKKE REKKEFØLGEN: den bredeste cella er den samme uansett sortering, mens en
+// ommåling skjuler raden et øyeblikk. Et usynlig element kan ikke ha fokus, så
+// piltast-veien ville mistet fokus for hvert hakk (SC 2.1.1).
 watch(() => [...props.snarveier.map(s => s.id)].sort().join(','), () => { void maal() })
 watch(() => props.uiTextScale, () => { void maal() })
 // En rotasjon bytter hele regelen for kolonnetallet — mål på nytt.
@@ -786,14 +603,9 @@ function leggSammen() {
 }
 defineExpose({ leggSammen })
 
-// HINTET ER USYNLIG FRA v7.8.4, IKKE FJERNET. «Dra en knapp dit du vil ha den»
-// og «Spor flyttet til plass 8 av 9» sto som en linje under gitteret, og eieren
-// strøk den: draget er selvforklarende i det man tar tak — cella løftes, et
-// stiplet spøkelse blir igjen, naboene glir til side — og en bruksanvisning
-// under en gest man allerede holder på med er ord man leser i stedet for å se.
-// Meldingen blir stående som et `sr-only` live-felt, fordi en flytting med
-// piltastene eller med to trykk ellers ikke har NOEN tilbakemelding for den som
-// ikke ser gitteret (SC 4.1.3). Den koster ingen piksler.
+// Meldingen er et `sr-only` live-felt: draget er selvforklarende for den som ser
+// gitteret, men en flytting med piltaster eller to trykk har ellers ingen tilbakemelding
+// for den som ikke gjør det (SC 4.1.3).
 const sorterHint = computed(() => {
   if (valgtCelle.value >= 0) {
     return `Trykk der «${props.snarveier[valgtCelle.value]?.label}» skal stå`
@@ -953,13 +765,8 @@ function celleTransform(i) {
       <button type="button" class="rad-knott" @click="startSortering">
         Sorter snarveier
       </button>
-      <!-- «STIL» ER VEIEN TIL NIVÅ 2 UTEN ET ANDRE DRAG (v7.8.10). Knottene
-           ligger ett hakk lenger ned, og det hakket er den eneste veien dit
-           for den som ikke vet at skuffa har to nivåer — draget avdekker seg
-           selv bare når man alt drar. Knappen står ved siden av «Sorter
-           snarveier» fordi begge handler om SKUFFA og ikke om kartet, og den
-           deler dens skjebne: toner ut med det samme draget som toner
-           knottene inn, og er borte i sorterings-modus. -->
+      <!-- «Stil» er veien til nivå 2 uten et andre drag. Den deler synlighet med «Sorter
+           snarveier»: toner ut med draget som toner knottene inn, og er borte i sorterings-modus. -->
       <button type="button" class="rad-knott" data-snarvei-stil
               @click="apneKnotter">
         Stil
@@ -1004,15 +811,10 @@ function celleTransform(i) {
               :style="{ opacity: drar ? 0.6 : 1 }"></span>
       </button>
 
-      <!-- SKROLL-BOKSEN (v7.8.4). Taket over står på PILLA, og innholdet ruller
-           inne i den — men bare det som TÅLER å rulle. Håndtaket står UTENFOR,
-           som siste barn av pilla, nettopp fordi det var det som forsvant: en
-           `overflow: auto` rundt hele pilla ville flyttet håndtaket ned i en
-           rulleflate man må finne før man kan legge skuffa sammen.
-           `min-h-0` er ikke valgfri — en flex-boks har `min-height: auto` og
-           nekter å krympe under sitt eget innhold, så uten den ville taket på
-           pilla bare klippet håndtaket bort igjen. `overscroll-contain` holder
-           rullingen inne: uten den forplanter den seg til kartet under. -->
+      <!-- SKROLL-BOKSEN. Taket står på PILLA, og innholdet ruller inne i den. Håndtaket står
+           UTENFOR, ellers må man rulle for å finne det. `min-h-0` er ikke valgfri: en flex-boks
+           nekter ellers å krympe under sitt eget innhold, og taket klipper håndtaket bort.
+           `overscroll-contain` hindrer at rullingen forplanter seg til kartet under. -->
       <div ref="skrollRef" data-snarvei-skroll
            class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain"
            :style="{ touchAction: rullbar ? 'pan-y' : 'none' }">
@@ -1286,14 +1088,9 @@ function celleTransform(i) {
    i bevegelse. */
 .shortcut-btn--sorter {
   cursor: grab;
-  /* BARE TYPE OG FARGE — bredden er den samme 1 px som i hvile, så cella har
-     nøyaktig samme mål i begge modusene. Se `.shortcut-btn`.
-
-     FARGEN ER HEVET TIL FULL INK (v7.8.6). Kanten ER der på 45 % — målt i
-     Chromium — men 1 px stiplet i under halv styrke leses ikke som en stiplet
-     kant på en telefon i dagslys; den leses som ingenting, og eieren meldte den
-     som borte. Den er det ENESTE signalet om at cellene nå er objekter man
-     flytter, så den skal være til å se uten å måtte lete. */
+  /* BARE TYPE OG FARGE — bredden er den samme 1 px som i hvile, så cella har nøyaktig samme
+     mål i begge modusene. Se `.shortcut-btn`. Full ink: 1 px stiplet i halv styrke leses
+     ikke på en telefon i dagslys, og kanten er det eneste signalet om at cellene kan flyttes. */
   border-style: dashed;
   border-color: var(--color-ink);
   transition: transform 0.18s ease, background 0.15s ease,

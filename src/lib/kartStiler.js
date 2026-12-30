@@ -1,30 +1,16 @@
 // Kartstiler — ÉN kilde til sannhet for hvordan kartet ser ut.
 //
-// ── Hvorfor denne fila finnes ──────────────────────────────────────────────
-// Fram til v5.23.0 styrte fire uavhengige akser utseendet, og ingen av dem
-// visste om de andre:
+// En kartstil binder fire akser til en helhet noen har tegnet med vilje:
 //
-//   tema (isomCatalog.themes)  → farger
-//   forhåndsvalg (LAYER_PRESETS) → BARE lag-synlighet
+//   tema (isomCatalog.themes)   → farger
+//   lag                         → synlighet
 //   strek (strokeOverrides)     → multiplikator per gruppe
-//   sti-farger (trailColors)    → fri {fg, bg}-fargevelger
+//   sti-farger (trailColors)    → {fg, bg}
 //
-// Resultatet var at ingen kombinasjon føltes designet, fordi ingen VAR
-// designet. Verst var forhåndsvalgene: de endret ikke ett eneste
-// piksel-uttrykk. «Detaljert» skilte seg fra «Tur» på ni lag-nøkler, hvorav
-// seks sjelden har data i innlandsterreng — i praksis var hele forskjellen
-// gårdsnavn og gjerder. Den er fjernet, ikke omdøpt: et navn som lover
-// detaljrikdom og leverer to lag er verre enn ingen knapp.
+// De frie knottene ligger under «Tilpass» og seedes fra kartstilen.
 //
-// En kartstil binder alle fire aksene til en helhet noen har tegnet med
-// vilje. De frie knottene er ikke borte — de ligger under «Tilpass» og
-// seedes fra kartstilen, så brukeren justerer fra et designet utgangspunkt
-// i stedet for fra ingenting.
-//
-// ── Delt vokabular ────────────────────────────────────────────────────────
-// Som mapLayerCatalog.js er dette delt med MCP-serveren (`juster_kart`) og
-// Lende-chatten (`styr_kartlag`, `bytt_kart_tema`). Legger du til en
-// kartstil her, kan chatten bytte til den uten flere endringer.
+// Delt med MCP-serveren (`juster_kart`) og Lende-chatten (`styr_kartlag`,
+// `bytt_kart_tema`): en ny kartstil her kan chatten bytte til uten flere endringer.
 
 import { ALL_LAYER_KEYS } from './mapLayerCatalog.js'
 
@@ -89,8 +75,6 @@ export const STI_PALETTER = Object.freeze([
     beskrivelse: 'Maksimal kontrast mot alt naturen har av farger.',
   },
 ])
-
-export const STI_PALETT_KEYS = STI_PALETTER.map((p) => p.key)
 
 export function stiPalett(key) {
   return STI_PALETTER.find((p) => p.key === key) ?? null

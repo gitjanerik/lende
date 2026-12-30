@@ -4,9 +4,7 @@ import { parkCoversBbox } from '../lib/nasjonalparkData.js'
 import { wgs84ToSvg } from '../lib/utm.js'
 import { ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate, strandLengde, lengdeTekst } from '../lib/strandSok.js'
 
-// readPeakLabel bodde her til v5.19.x. Den flyttet til lib/kartNavn.js fordi
-// spøkelses-lesingen trenger den også, og re-eksporteres for de som allerede
-// importerer den herfra.
+// Re-eksporteres for de som alt importerer den herfra.
 export { readPeakLabel }
 
 /**

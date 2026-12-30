@@ -61,21 +61,10 @@ export function generateMapId() {
   return 'kart_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 }
 
-// ARV ETTER FRITT LENDE (v6.5.0–v7.8.14). Modusen eide to faste id-er, fordi
-// arket ikke hadde kart-identitet: ett ark pluss én angre-slot, ikke en voksende
-// liste. Modusen er slettet, men RADENE finnes fortsatt i IndexedDB hos alle som
-// har brukt den — og de er 1–5 MB hver.
-//
-// Derfor to ting, og begge må stå til vi kan regne med at ingen har dem igjen:
-//   1. De filtreres fortsatt ut av lista. Uten filteret ville to navnløse ark
-//      dukket opp i «Mine kart» i det brukeren oppdaterte appen — en modus som
-//      er borte skal ikke etterlate seg søppel man må rydde selv.
-//   2. `ryddFrittLendeArk()` sletter dem for godt, og kalles én gang ved
-//      oppstart (App.vue). Å slette dem HER, i lese-stien, ville gjort listMaps
-//      til en funksjon med bivirkning; det er en egen, uttalt operasjon.
-//
-// Navnet beholdes med vilje: id-ene ER strengene 'fritt' og 'fritt-forrige' i
-// hver eneste installasjon, og et «nøytralt» navn ville skjult hva de kom fra.
+// Fritt lende er slettet, men radene (to faste id-er, 1–5 MB hver) ligger fortsatt i
+// IndexedDB hos alle som har brukt den. De filtreres ut av lista, og `ryddFrittLendeArk()`
+// sletter dem ved oppstart (App.vue). Å slette dem i lese-stien ville gitt listMaps en
+// bivirkning.
 export const FRITT_LENDE_ID = 'fritt'
 export const FRITT_LENDE_FORRIGE_ID = 'fritt-forrige'
 const SKJULTE_IDER = new Set([FRITT_LENDE_ID, FRITT_LENDE_FORRIGE_ID])

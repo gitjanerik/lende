@@ -3,7 +3,8 @@
 // Kjører i ren Node — ingen IndexedDB, ingen Web Worker.
 
 import { DOMParser, parseHTML } from 'linkedom'
-import { buildSvg, bboxFromCenter } from '../src/lib/mapBuilder.js'
+import { buildSvg } from '../src/lib/mapBuilder.js'
+import { bboxFromCenter } from '../src/lib/kartUtsnitt.js'
 import { fetchOsm } from '../src/lib/osmKilde.js'
 import { fetchDEM } from '../src/lib/demFetcher.js'
 import { fillDemVoidsFromTerrarium } from '../src/lib/terrariumDem.js'

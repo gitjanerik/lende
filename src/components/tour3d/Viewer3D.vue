@@ -1688,10 +1688,7 @@ function branchLabel(opt, i) {
                   :class="stjernemodus ? 'bg-black/60 text-white/70' : 'bg-black/72 text-white/90'">
             <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <!-- Måne (fylt) i natt, sol (strek) i dag. SKYA ER FJERNET (v6.3.0):
-                   den sto der for å skille «dag» fra «dag med vær», og de to er
-                   nå det samme steget. Sola fyller hele ikonet igjen, sentrert og
-                   uten forskyvning — den trenger ikke lenger gi plass til noe. -->
+              <!-- Måne (fylt) i natt, sol (strek) i dag. -->
               <path v-if="nightOn" fill="currentColor" stroke="none"
                     d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2z"/>
               <template v-else>
@@ -1844,10 +1841,7 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'ready' && valgtHimmel"
            class="relative z-10 px-3 mt-2 flex justify-center"
            :style="tekstBoks(96)">
-        <!-- `globe-aapen` er BORTE (v6.3.3): kortet brukte den bare til å velge
-             mellom to bruksanvisninger, og begge er fjernet. En prop ingen leser
-             er nettopp den stille gjelden navnediff finnes for.
-             `@fokus` kommer bare fra den MINIMERTE pilla (v6.3.5) — se kortet. -->
+        <!-- `@fokus` kommer bare fra den MINIMERTE pilla — se kortet. -->
         <Tour3dHimmelKort :objekt="valgtHimmel" :naboer="himmelNaboer"
                           :minimert="kortMinimert" :maks-hoyde="himmelKortHoyde"
                           @lukk="velgHimmel(null)" @velg="velgOgSe"

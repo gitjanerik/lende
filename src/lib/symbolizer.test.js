@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import isomCatalog from './isomCatalog.json'
-import { buildPointSymbolDef, buildPatternDef, isOsmWaterSalty, isFlowingWaterArea, classifyToIsom, isTrailheadParking, buildIsomCss, isNationalPark, nationalParkFacts } from './symbolizer.js'
+import { buildPointSymbolDef, buildPatternDef, isOsmWaterSalty, isFlowingWaterArea, classifyToIsom, isTrailheadParking, buildIsomCss, isNationalPark } from './symbolizer.js'
 import { kategoriForIsomKode } from './mapLayerCatalog.js'
 
 describe('isTrailheadParking — offentlig utfartsparkering vs. privat', () => {
@@ -333,34 +333,6 @@ describe('nasjonalpark — egen kategori, ikke ISOM 520 (v2.4.23)', () => {
     expect(isNationalPark(park.tags)).toBe(true)
     expect(isNationalPark({ boundary: 'national_park' })).toBe(false)
     expect(isNationalPark({ boundary: 'protected_area', name: 'X' })).toBe(false)
-  })
-
-  it('nationalParkFacts plukker Naturbase-feltene', () => {
-    expect(nationalParkFacts(park.tags)).toEqual({
-      navn: 'Rondane nasjonalpark',
-      altNavn: null,
-      ref: 'VV00001873',
-      faktaarkUrl: 'https://faktaark.naturbase.no/?id=VV00001873',
-      forvaltning: 'Rondane-Dovre nasjonalparkstyre',
-      vernedato: '1962-12-21',
-      wikidata: 'Q1245176',
-    })
-  })
-
-  it('samisk parallellnavn tas med når det finnes', () => {
-    const f = nationalParkFacts({
-      boundary: 'national_park', name: 'Børgefjell nasjonalpark', 'name:sma': 'Byrkije nasjonalparhke',
-    })
-    expect(f.altNavn).toBe('Byrkije nasjonalparhke')
-  })
-
-  it('ikke-http naturbase:url forkastes', () => {
-    const f = nationalParkFacts({ boundary: 'national_park', name: 'X nasjonalpark', 'naturbase:url': 'VV00001873' })
-    expect(f.faktaarkUrl).toBeNull()
-  })
-
-  it('nationalParkFacts returnerer null for alt annet enn nasjonalpark', () => {
-    expect(nationalParkFacts({ leisure: 'nature_reserve', name: 'Y' })).toBeNull()
   })
 })
 

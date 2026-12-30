@@ -18,6 +18,7 @@ const app = createApp(App)
 // på forsiden, og send brukeren dit med én gang hvis de står på en kart-rute.
 app.config.errorHandler = (err, _instance, info) => {
   console.error('[lende] uhåndtert feil:', err, info)
+  if (err?.valgfri) return
   try {
     localStorage.removeItem('lende-boot-pending')
     if (location.pathname.includes('/kart/')) {

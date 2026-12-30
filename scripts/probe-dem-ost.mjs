@@ -35,7 +35,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { fetchWCSDtm, WCS_ENDPOINTS } from '../src/lib/demFetcher.js'
-import { bboxFromCenter } from '../src/lib/mapBuilder.js'
+import { bboxFromCenter } from '../src/lib/kartUtsnitt.js'
 import { utm32BboxFromWgs84, wgs84ToUtm32 } from '../src/lib/utm.js'
 
 const UT = 'probe-ut'

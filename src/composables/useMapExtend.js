@@ -7,7 +7,7 @@
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
 import { flatTilVippet, vippetTilFlat } from '../lib/vippBro.js'
-import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { buildMapFromCenter, forhaandshentKartdata } from '../lib/byggKart.js'
 import { tellForeslatt, tellBygd } from '../lib/autoflisMaaling.js'
 import { velgAutoBygg, AUTO_VENT_MS } from '../lib/autoBygg.js'
 import { useAutofliser } from './useAutofliser.js'
@@ -302,29 +302,19 @@ export function useMapExtend({
   rammeChrome = null,
 }) {
   // ── Mosaikk + manuell utvidelse ───────────────────────────────────────────
-  // ARKET UTVIDES BARE PÅ BESTILLING (v6.5.22). Kanthåndtakene på arkkanten er
-  // den eneste veien: åtte piler som bygger en rad eller kolonne, med kostnaden
-  // skrevet på. Automatisk påfyll av nabofliser på dvele fantes (useAutoNabo,
-  // v5.19.0) og er FJERNET — se CHANGELOG. Promotering på dvele
-  // (AUTO_PROMOTE_MS) er noe annet og står fortsatt: den navigerer mellom
-  // fliser som ALLEREDE finnes, den bygger ingenting. Navn med «autoMap»-prefiks
-  // dekker delt infrastruktur (bygge-opts, toast, modus-gate).
+  // Kanthåndtakene bygger en rad eller kolonne, med kostnaden skrevet på. Promotering på
+  // dvele (AUTO_PROMOTE_MS) er noe annet: den navigerer mellom fliser som ALLEREDE finnes.
+  // Navn med «autoMap»-prefiks dekker delt infrastruktur (bygge-opts, toast, modus-gate).
   const buildingOnTheFly = ref(false)  // full-screen loader-flagg (gjenbrukes)
-  // Utvidelsen er ikke-blokkerende, men den kan ta et halvminutt per flis — og
-  // fram til v6.5.48 fantes det ingen vei ut av den. Avbryteren aborterer
-  // flisene som er under arbeid (inntil BYGG_SAMTIDIG, v7.8.8) og starter ingen
-  // nye; det som ALLEREDE er bygd beholdes og tegnes i finally, som er den
-  // samme stien en flis som feiler går. Ventelista er derfor fortsatt sannheten
-  // om hva som gjenstår.
+  // Avbryteren aborterer flisene som er under arbeid (inntil BYGG_SAMTIDIG) og starter ingen
+  // nye; det som ALLEREDE er bygd beholdes og tegnes i finally, samme sti som en flis som
+  // feiler går. Ventelista er derfor fortsatt sannheten om hva som gjenstår.
   let byggAvbryter = null
   function avbrytUtvidelse() { byggAvbryter?.abort() }
   const buildingProgress = ref('')
-  // RETNINGEN BYGGE-CHIPEN VISER (v6.5.22). Den fôrer flis-ikonet — arket i
-  // miniatyr, med rutene som ligger i retningen blinkende — og er null for alt
-  // annet enn en kant-utvidelse. Null betyr «vi vet ikke hvor», og ikonet svarer
-  // med et helt ark der alt jobber, som er sant for en utfylling til firkant.
-  // Ikke utled den av `hoveredDir`: den følger pekeren og er borte i det man
-  // slipper håndtaket, altså nøyaktig når byggingen starter.
+  // Retningen bygge-chipen viser. Null betyr «vi vet ikke hvor», og ikonet svarer med et
+  // helt ark der alt jobber. Ikke utled den av `hoveredDir`: den er borte i det man slipper
+  // håndtaket, altså nøyaktig når byggingen starter.
   const byggerFlisRetning = ref(null)
   const autoMapToast = ref('')      // transient melding (offline, flyttet, utvidet)
   let autoMapToastTimer = null
@@ -643,25 +633,9 @@ export function useMapExtend({
     planleggNaboVarming()
   })
 
-  // Forhåndsvisningen RØRER IKKE kartflaten (v2.4.14). Den gjorde to ting som
-  // begge måtte gå:
-  //
-  //  1. Den skalerte kartet ned så hele det kommende arket fikk plass, og satte
-  //     det tilbake ved slipp. Med åtte håndtak på arkkanten ble hver stryking
-  //     over kanten en serie zoom-ut/zoom-inn — utvidelsen føltes som hopp og
-  //     sprett. Kartet står nå bom stille.
-  //  2. Den tegnet mørkegrå spøkelsesceller for flisene trykket ville hente.
-  //     Kart-transformen animeres over 200 ms mens cellene er absolutt-
-  //     posisjonerte og hopper rett til sluttkoordinatene, så på mobil (der
-  //     trykk-og-hold er hele interaksjonen) lå de grå feltene oppå det ennå
-  //     ikke ferdig-animerte kartet. Cellene er fjernet helt.
-  //
-  // Det som er igjen er knappen som vokser og pilla «<Retning> i lende +N» —
-  // ingenting males i kartflaten, og «+N» sier presist hva trykket koster.
-  // Fjerningen tok også med seg et helt problemkompleks: da arket flyttet seg,
-  // gled håndtaket vekk under en stillestående peker, nettleseren fyrte
-  // pointerenter/-leave på layout-flyttingen, og visningen blinket i en løkke.
-  // Står kartet stille, holder vanlig pointerenter/-leave.
+  // Forhåndsvisningen RØRER IKKE kartflaten. Flytter arket seg, glir håndtaket vekk under en
+  // stillestående peker, nettleseren fyrer pointerenter/-leave på layout-flyttingen, og
+  // visningen blinker i en løkke.
   function previewExtend(dir) {
     if (!EDGE_DIR_VEC[dir] || !extendZonesVisible.value) return
     hoveredDir.value = dir
@@ -1190,11 +1164,8 @@ export function useMapExtend({
     for (const c of mosaicGapCells()) leggTil(autoMapBuildOpts(c.center), c.utmBbox)
     return ut
   }
-  // INGEN KAPPING ETTER BYGGING (v8.0.6). pruneAutoTiles telte auto-fliser i
-  // HELE lagringen og slettet de fjerneste over taket — og med taket som arkets
-  // og ikke cachens, var «de fjerneste» kanten av et annet ark man hadde bygd et
-  // annet sted. Porten (plassIArket) holder dette arket under taket; flisene er
-  // bygd på bestilling og slettes bare av brukeren.
+  // Ingen kapping etter bygging: porten (plassIArket) holder arket under taket, og flisene
+  // slettes bare av brukeren.
   function refreshMosaicGaps() {
     mosaicGapCount.value = manglendeFliser().length
     refreshFirkant()

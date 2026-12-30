@@ -1,8 +1,6 @@
 <script setup>
 // ─────────────────────────────────────────────────────────────────────────────
-// MapView — kartvisningen (/kart/:id). Fila er lang, og det er med vilje at
-// dette kartet står øverst: du leser aldri hele fila, og uten en oversikt
-// begynner hver økt med å famle.
+// MapView — kartvisningen (/kart/:id).
 //
 // HVA SOM BOR HER (og altså IKKE i en composable):
 //   • Montering og livssyklus — onMounted/onUnmounted, resize-observere,
@@ -10,20 +8,15 @@
 //   • KOMPOSISJONEN: 50 composable-kall i en rekkefølge som betyr noe. Flere
 //     kall MÅ stå der de står; når det er tilfellet står HVORFOR på kallstedet.
 //     Les TDZ- og hoisting-reglene i CLAUDE.md før du flytter et kall.
-//   • KARTFLATAS KROM (v9.0.0): dokka i bunnen (`dokkSynlig`), «ren
-//     kartflate» (`renFlate`), kart-skiva alt krom deler (`kartFlateStil`),
+//   • KARTFLATAS KROM: dokka i bunnen (`dokkSynlig`), «ren kartflate»
+//     (`renFlate`), kart-skiva alt krom deler (`kartFlateStil`),
 //     posisjons-knappen og `visHeleRuta`. Se docs/arkitektur/grensesnitt.md.
 //   • Modus-glue-en: Stifinner-handlerne, snarvei-raden og PUNKT-arkets
-//     handlinger. Hver handler rører fire domener —
-//     måling, annotering, sti, kontekstmeny — og et uttrekk ville trengt 23
-//     avhengigheter. Det er ikke en søm, det er et kryss. Se CLAUDE.md.
-//   • Malen (~840 linjer): stort sett prop-kabling til ferdig uttrukne
-//     komponenter (MapModeChips, SnarveiRad, ContextMenuSheet,
-//     Drawer*Tab). MERK skillet fra v6.6.0: innstillings-skuffen bærer BARE
-//     innstillinger, og alt man GJØR er en snarvei — tre av dem (Måling,
-//     Sporing, Annotering) i hver sin FunksjonDrawer. Se CLAUDE.md.
+//     handlinger. Hver handler rører fire domener — måling, annotering, sti,
+//     kontekstmeny. Det er ikke en søm, det er et kryss.
+//   • Malen: stort sett prop-kabling til uttrukne komponenter.
 //
-// HVA SOM ER FLYTTET UT (v5.8.0–v5.15.0) — rør domenet i composable-en, ikke her:
+// HVA SOM BOR I EN COMPOSABLE — rør domenet der, ikke her:
 //   3D-inngangen ......... use3dEntry            Deling (ut) ...... useKartDeling
 //   Delt tur (inn) ....... useDeltTur            Lag/presets ...... useLagStyring
 //   GPS + sporing ........ useGpsSpor            GPS-tips/toasts .. useGpsTips
@@ -36,9 +29,8 @@
 //   Mosaikk/utvidelse .... useMapExtend          Nabofliser ....... useArkFliser
 //   Long-press-oppslag ... useContextLookups
 //
-// FØR DU ENDRER NOE HER: `npm run royk` (14 sjekker i ekte nettleser) og
-// `npm run navnediff`. Verken enhetstestene eller byggetestene fanger en
-// monteringsfeil i denne fila — det har kostet fem feilsøkte runder å lære.
+// FØR DU ENDRER NOE HER: `npm run royk` og `npm run navnediff`. Verken
+// enhetstestene eller bygget fanger en monteringsfeil i denne fila.
 // ─────────────────────────────────────────────────────────────────────────────
 import { ref, computed, onMounted, onUnmounted, watch, nextTick, unref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -138,7 +130,7 @@ import DrawerDevTab from '../components/drawer/DrawerDevTab.vue'
 import ValgSeksjonHode from '../components/drawer/ValgSeksjonHode.vue'
 import ContextMenuSheet from '../components/context-menu/ContextMenuSheet.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
-import { useLendeChat } from '../composables/useLendeChat.js'
+import { useChatTilstand } from '../composables/useChatTilstand.js'
 import { hasAiToken } from '../lib/lendeAi.js'
 import { isomCatalog } from '../lib/symbolizer.js'
 import { formatDenom } from '../lib/mapColophon.js'
@@ -149,7 +141,7 @@ import { nullstillSideZoom } from '../lib/sideZoom.js'
 import { ruteUtsnitt } from '../lib/ruteUtsnitt.js'
 import { sampleProfile } from '../lib/elevationProfile.js'
 import { fetchDEM } from '../lib/demFetcher.js'
-import { buildMapFromCenter } from '../lib/createMapFlow.js'
+import { buildMapFromCenter } from '../lib/byggKart.js'
 import { setBuildBusy } from '../lib/swUpdate.js'
 import { countAutoTiles, flisTakForAreal } from '../lib/tileCache.js'
 import { renameMap, onKartSlettet } from '../lib/mapStorage.js'
@@ -454,11 +446,8 @@ const {
 // Maks-visning lar en tynn kart-stripe stå igjen i toppen (100dvh − denne) så
 // bruker ser at det ligger et kart under: 32px header-knapp + 12px lik marg over/under.
 const MAX_DRAWER_TOP_GAP_PX = 56
-// «Minimert» peek for hovedmeny-skuffen: høy nok til at håndtak + tittel er
-// synlig (v11.0.61) — før viste 32 px bare håndtaket, som forsvant bak
-// nav-baren. Fane-innholdet renderes da under skjermkanten. Tallet er skrudd
-// ned fra 138 i v6.5.68: det bar hurtigvalg-raden (Tegnforklaring/GPS/Kompass),
-// og med den borte sto peeken igjen med en tom stripe under tittelen.
+// «Minimert» peek for hovedmeny-skuffen: høy nok til at håndtak + tittel er synlig over
+// nav-baren. Fane-innholdet rendres da under skjermkanten.
 const MAIN_DRAWER_PEEK_PX = 84
 // Kontekst-skuffens minimerte peek: håndtak + koordinat-header synlig.
 const CONTEXT_DRAWER_PEEK_PX = 76
@@ -506,13 +495,9 @@ function lukkFunksjonsSkuffer() {
   lagretOpen.value = false
   avsluttAnnotering()
 }
-// Å lukke annoterings-arket avslutter OGSÅ plasserings-modusen (v6.6.3).
-// Arket er det eneste stedet modusen kan ses eller slås av: velger man
-// «Knaus» og trykker X, ble arket borte mens kartet sto igjen og ventet på et
-// trykk, med den lilla ringen rundt symbolene som eneste spor. Neste tapp
-// plasserte da et symbol man for lengst hadde gått bort fra. Regelen bor her
-// og ikke i `@lukk`-handleren, fordi hver modus-inngang går gjennom
-// `lukkFunksjonsSkuffer` og alle skal rydde det samme.
+// Å lukke annoterings-arket avslutter OGSÅ plasserings-modusen: arket er det eneste stedet
+// modusen kan ses eller slås av. Regelen bor her og ikke i `@lukk`-handleren, fordi hver
+// modus-inngang går gjennom `lukkFunksjonsSkuffer`.
 function avsluttAnnotering() {
   annoteringOpen.value = false
   annot.isAnnotateMode.value = false
@@ -711,13 +696,6 @@ async function ensureDem() {
   return !!storedDem.value
 }
 
-// «STANDARD ZOOM-NIVÅ» ER FJERNET (v7.0.0). Slideren bodde i «Zoom og
-// kartutsnitt», som var ett av tre paneler bak et lang-trykk på Lende-knappen
-// — altså bak en gest ingenting på skjermen fortalte om. Den er ikke flyttet:
-// tallet den satte var et GULV under dekningsskalaen, og dekningen er den som
-// faktisk svarer på «fyller kartet skjermen?». Et gulv over den ville dessuten
-// zoomet forbi arket på en liten skjerm.
-
 // Kompassnålas modus (v7.8.34). Modulnivå-singleton, så Preferanse-fana og
 // kartet leser SAMME tilstand uten en prop-kjede gjennom MapView.
 const { zoomUt: kompassZoomUt } = useKompassNord()
@@ -900,12 +878,9 @@ function navnesprakI(root) {
     ? [root] : root.querySelectorAll('text[data-label]')
   for (const t of tekster) {
     if (!NAME_LABEL_KINDS.has(t.getAttribute('data-label'))) continue
-    // Topp-labels (v12.0.7+) har høyden som inline <tspan data-label=
-    // "peak-ele"> INNI navne-teksten. textContent-basert lesing/skriving
-    // (v12.1.28 og eldre) (1) forurenset data-name-full med tallet
-    // («Vardåsen349» i søket) og (2) SLETTET tspan-en ved tilbakeskriving,
-    // så høyde-tallet forsvant fra kartet. Les/skriv derfor kun tekst-nodene
-    // når en inline høyde-tspan finnes.
+    // Topp-labels har høyden som inline <tspan data-label="peak-ele"> INNI navne-teksten.
+    // textContent-skriving ville forurenset data-name-full med tallet og slettet tspan-en, så
+    // les/skriv kun tekst-nodene når den finnes.
     const inline = t.querySelector('[data-label="peak-ele"]')
     let current
     if (inline) {
@@ -1191,20 +1166,9 @@ async function rebuildAtChosenSize(km = mapSizeKm.value) {
   }
 }
 
-// ARKETS TAK ER ET AREAL FRA v8.0.6: 32 × 32 km, omregnet til fliser av
-// aktiv flis' størrelse (flisTakForAreal i tileCache.js — der står hvorfor).
-// Fram til nå var det et fast antall: en slider til v7.0.0, så 25, så 9 fra
-// v7.8.15 da byggingen tok et halvt minutt per flis.
-//
-// Taket er ARKETS, og ikke lenger cachens: pruneAutoTiles telte auto-fliser i
-// HELE lagringen og slettet de fjerneste over grensa — altså kanten av et annet
-// ark man hadde bygd et annet sted. Porten (plassIArket) hindrer at et ark
-// vokser forbi taket, og flisene er bygd på bestilling, så det finnes ingen
-// cache å kappe. Kappingen er tatt ut av useMapExtend.
-//
-// Merk at `useArkFliser`' flis-tak er max(12, maxTiles), så
-// modellen rekker minst like langt som arket: den skal aldri være det som
-// begrenser. Tallet står i Utvikler-fana som `autoTileCount / maxTiles`.
+// Arkets tak er et AREAL, 32 × 32 km, omregnet til fliser av aktiv flis' størrelse
+// (flisTakForAreal i tileCache.js). `useArkFliser`' flis-tak er max(12, maxTiles), så
+// modellen rekker minst like langt som arket.
 const maxTiles = computed(() => flisTakForAreal(meta.value?.widthM, meta.value?.heightM))
 
 // Flerspråklige navn (norsk - samisk - finsk) i Nord-Norge. Default AV = vis
@@ -1227,20 +1191,6 @@ watch(showFullNames, () => {
 
 watch([densityId, densityApplyToAll], () => scheduleNameLOD())
 
-// ── LENDE-KNAPPEN ER BORTE (v7.0.0) ─────────────────────────────────────
-// Ankeret nede til høyre bar tre knotter bak en toggle, hver med et panel bak
-// et lang-trykk på 600 ms. Det var appens siste sted der en funksjon bare
-// fantes for den som gjettet en gest — og gesten sa ingenting om hva den
-// gjorde. Knottene «Strek» og «Relieff» er nå snarveier med et tannhjul
-// (se SNARVEI_HANDLING), «Sentrer» er absorbert av «Nord opp» i nav-gruppen,
-// og «Zoom og kartutsnitt» er slettet: alt den bar sto allerede i
-// Innstillinger, eller er nå et fast tall.
-//
-// Chatten er en snarvei helt sist, gatet på invitasjonstoken som før — og fra
-// v7.8.17 er det igjen bokstavelig sant: den runde chat-knappen nede til høyre
-// er borte, og `lendeChatEnabled` gater nå SNARVEIEN (`chat` inn i
-// `snarveierIRekkefolge`). Logo-URL-en gikk med knappen: raden tegner sin egen
-// snakkeboble fra SnarveiIkon.
 const lendeChatEnabled = hasAiToken()
 
 // «Utenfor kartet» måles mot HELE arket (aktiv flis ∪ nabofliser), ikke mot
@@ -1250,11 +1200,6 @@ const userPos = useUserPosition(() => meta.value, () => extendZonesBounds())
 const proximity = useProximityAlert(() => userPos, () => punktSkala.value)
 const compass = useCompass()
 
-// Kompass-FAB-en (pointNorth) er fjernet (v1.0.77): «Sentrer»-knappen i FAB-
-// stacken nullstiller allerede zoom OG rotasjon, og bærer nå kompassnåla som
-// ikon. Kompass-FØLGE (heading-modus) toggles fortsatt via «Kompass»-knappen i
-// Innstillinger-skuffen.
-
 // Annoteringsmodus — point-symboler over auto-generert kart
 const mapId = computed(() => route.params.id ?? 'vardasen')
 
@@ -1262,20 +1207,10 @@ const mapId = computed(() => route.params.id ?? 'vardasen')
 // Innebygde kart (Vardåsen) ligger ikke i lagringen og kan ikke gis nytt navn.
 const canRenameMap = computed(() => !BUILTIN[mapId.value])
 
-// ── Kartet ble slettet under føttene på oss (v7.8.13) ───────────────────────
-// «Mine kart» kan slette det kartet man STÅR i, og fram til nå skjedde det
-// ingenting på skjermen: SVG-en var alt rendret, spøkelsesflisene lå rundt, og
-// visningen oppførte seg som et kart helt til neste last. Eieren meldte det som
-// at «Lende har kartet i minnet fortsatt», og det er en presis beskrivelse.
-//
-// VI NAVIGERER IKKE BORT AV OSS SELV. Et kart som forsvinner og en visning som
-// samtidig hopper et annet sted er to ting på én gang, og den som nettopp
-// ryddet i lista skal få se hva som skjedde. Overlayet dekker flata og bærer de
-// to veiene videre.
-//
-// Innebygde demokart kan ikke slettes, så de trenger ingen sjekk — men `null`
-// (Slett alle) tar med seg alt som IKKE er innebygd, og det er nettopp det
-// `BUILTIN`-porten her sier.
+// Kartet ble slettet under føttene på oss: «Mine kart» kan slette det kartet man STÅR i,
+// mens SVG-en fortsatt er rendret. Vi navigerer ikke bort av oss selv; overlayet dekker
+// flata og bærer veiene videre. `null` (Slett alle) tar med seg alt som IKKE er innebygd,
+// og det er det `BUILTIN`-porten sier.
 const kartSlettet = ref(false)
 const { openMenuSheet, byggNyttTurkartHer } = useAppMenu()
 const stoppSlettLytter = onKartSlettet((id) => {
@@ -1489,7 +1424,7 @@ watch(scale, () => { if (proximity.active.value) renderProximityTarget() })
 // Lende-chat-konteksten settes lenger ned (etter stiSelectedClimb) — watcheren
 // trenger klatretallene, og en referanse hit oppe ga TDZ-krasj ved mount
 // (v4.2.5-regresjonen: svart skjerm + tilbake til forsiden).
-const { setChatContext, openChat, chatOpen } = useLendeChat()
+const { setChatContext, openChat, chatOpen } = useChatTilstand()
 onUnmounted(() => setChatContext(null))
 
 function maybeHighlightFromQuery() {
@@ -2158,25 +2093,15 @@ const {
 })
 
 
-// ── BUNNLINJA (v4.8.2, gjenopprettet i v7.2.0, delt med kompasset i v7.7.6) ──
-// Ett flytende element nederst til høyre (Lende-FAB-en) og ett nederst til
-// venstre (linjalen; kompassnåla flyttet til topprada i v9.0.2) står fast nederst, dokker rett over en
-// minimert peek-kant, og forsvinner når et ark er dratt opp. ALLE arkene mates
-// inn, også hjelpe-arkene: de deler z-40 med FAB-en, og et ark senere i DOM-en
-// ville dekket den stille. Deklarert her fordi contextMenuOpen kommer fra
-// useContextLookups over.
+// ── BUNNLINJA ──
+// Kompassnåla nederst til høyre og linjalen nederst til venstre dokker rett over en
+// minimert peek-kant, og forsvinner når et ark er dratt opp. ALLE arkene mates inn, også
+// hjelpe-arkene: de ligger senere i DOM-en og ville dekket dem stille. Deklarert her fordi
+// contextMenuOpen kommer fra useContextLookups over. Én `useFloatAboveSheets` og ikke to:
+// to instanser med hver sine tall kan komme i utakt uten at noen test ser det.
 //
-// DE TO DELER ÉN REGEL, OG DET ER HELE POENGET (v7.7.6). Fram til nå hadde
-// linjalen ingen: den sto på sin egen faste bunn og ble liggende HALVT BAK et
-// minimert ark, mens FAB-en på samme bunnlinje lå pent over det. To knapper i
-// samme kant som svarer ulikt på det samme arket leses som en feil i den ene.
-// Én `useFloatAboveSheets` og ikke to: to instanser med hver sine tall er
-// nøyaktig det som kan komme i utakt uten at noen test ser det, og bredde-
-// unntaket (`roomy`) er symmetrisk — arket er midtstilt, så det er like mye
-// kart igjen på hver side.
-// Flata alt krom PÅ arket deler. Den følger UI-TEMAET fra v9.0.2 (bestilt):
-// knappene er appens og skal se ut som appen, også når kartet står i «Natt».
-// Linjalen tegnes derimot rett på arket og følger fortsatt `isDark`.
+// Flata alt krom PÅ arket deler følger UI-TEMAET: knappene er appens, også når kartet står
+// i «Natt». Linjalen tegnes derimot rett på arket og følger `isDark`.
 const { resolved: uiTema } = useUiTheme()
 const uiMork = computed(() => uiTema.value === 'dark')
 const kartFlateStil = computed(() => ({
@@ -2661,11 +2586,8 @@ const SNARVEI_HANDLING = {
   // men VEIEN dit er nå raden og ikke et tannhjul i topprada. `openDrawer`
   // lukker kontekstmenyen og funksjons-skuffene først, som før.
   innstillinger: () => openDrawer(),
-  // SAMME TILSTAND SOM STEMNING-FANA, og den eneste veien til den utenfor
-  // skuffa (v7.8.6). Bryteren «Turkart i mørkt tema» i hovedmenyen er borte:
-  // den gjaldt kartflaten og ikke appen, og en kart-innstilling hører hjemme
-  // over kartet. `setDarkMap(false)` gir kartets standardpalett tilbake — også
-  // fra et monokrom-tema — nøyaktig som bryteren gjorde.
+  // Samme tilstand som stemningene i Stil. `setDarkMap(false)` gir kartets standardpalett
+  // tilbake, også fra et monokrom-tema.
   natt: () => setDarkMap(!isDark.value),
   // TEGNFORKLARINGEN (v7.8.13). Den lå i hovedmenyen, altså bak hamburgeren og
   // vekk fra kartet den forklarer. Samme modal-skall som menyen brukte, åpnet
@@ -2788,23 +2710,11 @@ function vippRenFlate(e) {
 }
 onUnmounted(() => { clearTimeout(renTimer); clearTimeout(renHintTimer); clearTimeout(kompassFeilTimer) })
 
-// ── ET ARK SOM ÅPNES LEGGER SNARVEI-RADEN SAMMEN (v7.8.25) ──────────────────
-// Raden svever i `--ovl-top`-sloten midt over kartet, og utfoldet er den flere
-// linjer høy. Et ark som åpnes DEKKER den nedenfra: overlappet ble meldt fra
-// felt med PUNKT-arket, der koordinat-headeren og snarvei-gitteret sto oppå
-// hverandre og begge var uleselige.
+// Et ark som åpnes legger snarvei-raden sammen, ellers ligger de to oppå hverandre. Arkene
+// som åpnes fra KARTET går aldri gjennom raden, så regelen bor her, ETT sted for alle.
 //
-// Halve regelen fantes alt, men bodde i RADEN: et trykk på en snarvei eller på
-// et tannhjul legger den sammen, fordi begge fører bort fra raden. Arkene som
-// åpnes fra KARTET — long-trykk, et kulturminne, en målestasjon — går aldri
-// gjennom raden, og for dem fantes ingen regel. Den bor nå her, ETT sted for
-// alle arkene, av samme grunn som `bunnFloat`: en liste over arkene inne i
-// raden ville vært en andre kopi som kommer i utakt første gang noen legger til
-// et ark.
-//
-// LISTA ER ÅPNINGER, IKKE TILSTAND: watchen fyrer bare på falsk → sann, så et
-// ark som lukkes lar raden være der brukeren etterlot den, og et ark som
-// minimeres eller maksimeres rører den ikke.
+// Lista er ÅPNINGER, ikke tilstand: watchen fyrer bare på falsk → sann, så et ark som
+// lukkes lar raden være der brukeren etterlot den.
 const snarveiRadRef = ref(null)
 const apneArk = computed(() => [
   showControls.value, contextMenuOpen.value, kulturminneOpen.value,
@@ -2815,25 +2725,10 @@ watch(apneArk, (na, for_) => {
   if (na.some((v, i) => v && !for_[i])) snarveiRadRef.value?.leggSammen()
 })
 
-// ── Snarvei-radens nivå 2: strek og relieff (v7.8.0) ────────────────────────
-// Raden har fått et tredje dra-nivå med de to knottene man rører mens man går.
-// Den er en SNARVEI til Kartstil-fana og ikke en andre bolig for den: strek er
-// samme globale trinn begge steder, og fana eier fortsatt per-element-strek,
-// «angi som standard» og forklaringene.
-//
-// RELIEFF ER TO TILSTANDER OG ÉN SLIDER, og sammenhengen bor HER og ikke i
-// komponenten. Av/på lagres PER KART, styrken er GLOBAL — to ulike ting på to
-// ulike steder — men brukeren stiller dem med ÉN skyveknapp, der «0» betyr av.
-// Slideren SKRIVER derfor begge: trinnet, og av/på som `trinn > 0`.
-//
-// OG NÅ GJELDER DET BEGGE FLATENE (v7.8.4). Fram til nå hadde Kartstil-fana en
-// egen av/på-bryter ved siden av styrke-slideren, mens raden hadde bare
-// slideren. To flater med hver sin modell for det samme spørsmålet er én for
-// mye: den som skrudde relieffet av i fana og siden dro radens knott opp, fikk
-// ingenting å se. Fana bruker nå samme setter, og bryteren er borte.
-// Temaets auto-av ryddes av samme grunn — en knott man rører er en uttalelse
-// om relieffet, og den skal vinne over et monokromt tema (samme regel som
-// av/på-bryteren i fana har hatt siden v7.4.0).
+// Snarvei-radens nivå 2: strek og relieff. RELIEFF ER TO TILSTANDER OG ÉN SLIDER, og
+// sammenhengen bor HER: av/på lagres PER KART, styrken er GLOBAL, men «0» betyr av. Slideren
+// SKRIVER derfor begge, og Kartstil-fana bruker samme setter. Temaets auto-av ryddes: en
+// knott man rører skal vinne over et monokromt tema.
 const snarveiReliefTrinn = computed(() => (reliefEnabled.value ? reliefStepIndex.value : 0))
 const snarveiReliefProsent = computed(() =>
   Math.round(RELIEF_STEPS[snarveiReliefTrinn.value] * 100))
@@ -3485,9 +3380,8 @@ const printScaleLabel = computed(() => (
   meta.value?.scaleDenom ? `1:${formatDenom(meta.value.scaleDenom)}` : ''
 ))
 
-// Provenens som sto i attribusjons-boksen nede til høyre i kartet (fjernet
-// v2.4.26): ISOM-variant, DEM-kilde/-oppløsning og — når Sjøkart-WFS faktisk
-// leverte — dybde-kilden. Slås opp i punkt-skuffen, ikke lest mens du går.
+// Provenens som slås opp i punkt-skuffen: ISOM-variant, DEM-kilde/-oppløsning og, når
+// Sjøkart-WFS faktisk leverte, dybde-kilden.
 const mapSourceLabel = computed(() => {
   const m = meta.value
   if (!m) return ''
@@ -3609,26 +3503,8 @@ onUnmounted(() => {
        :class="isDark ? 'bg-surface' : 'bg-stone-100'"
        :style="{ '--dokk-fri': dokkFri }">
 
-    <!-- TOPPRADA ER TILBAKE (v7.2.0). Den ble fjernet i v7.1.0 for å gi kartet
-         stripa den tok, og alt den bar — hamburgeren, kartnavnet, søket og
-         innstillingene — flyttet inn i snarvei-raden. Felttesten svarte at
-         summen ble verre: raden ble fire linjer svart boks midt over kartet,
-         altså mer dekket flate enn den ene stripa som ble spart, og navnet lå
-         gjemt bak et nedtrekk man måtte åpne for å se hvilket kart man sto i.
-         Rada er nøyaktig den fra v6.6.5 — hamburger, navn, søk, oppsett.
-
-         TANNHJULET ER UTE (v7.6.0). Innstillingene er en snarvei igjen, sist i
-         raden og under navnet «Valg» — se lib/snarveier.js. Det som står igjen
-         her er de to FASTE ikonene: hamburgeren og søket. De er de eneste to
-         kontrollene i turkartet som verken er en funksjon eller en innstilling,
-         og de trenger ingen etikett — men de SKALERER med tekststørrelsen, for
-         et ikon leses som tekst. Kartnavnet er tekst og gjør det samme.
-
-         KARTNAVNET STÅR IKKE HER LENGER (v9.0.2). Det bor øverst i
-         søkepanelet, med rediger-knappen ved siden av: navnet er noe man slår
-         opp, ikke noe man leser mens man går, og pilla lå midt over den delen
-         av kartet man oftest ser MOT. Kompassnåla sto i plassen det ga fra seg
-         (v9.0.2–v9.0.9), men er tilbake nede til høyre på linje med linjalen. -->
+    <!-- TOPPRADA: hamburgeren og søket, de to kontrollene som verken er en funksjon eller en
+         innstilling. De skalerer med tekststørrelsen. Kartnavnet bor øverst i søkepanelet. -->
     <div data-topprad
          class="absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 pb-3
                 pointer-events-none transition-[right] duration-200"
@@ -3731,9 +3607,6 @@ onUnmounted(() => {
       @select="selectSearchResult"
       @select-global="onSelectGlobalPlace" />
 
-    <!-- Kompass-FAB-en er fjernet (v1.0.77) — nåla bor nå som ikon på
-         «Sentrer»-knappen i FAB-stacken (som uansett nullstiller rotasjonen).
-         Containeren består for desktop-sliderne + kompass-feilmelding. -->
     <!-- SØYLA BÆRER SIN EGEN HØYDE (v6.5.68). På en liggende telefon (430 px
          høy, men bred nok til at appen regner seg som desktop) er zoom-skyven,
          retningsrosa, posisjonen og tekststørrelsen til sammen høyere enn det
@@ -3801,15 +3674,6 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
-
-    <!-- LENDE-FAB-EN ER BORTE HERFRA (v7.8.17). Den var appens siste runde
-         knapp i turkartet: ETT trykk = spør Lende, nede til høyre siden
-         v7.2.0. Chatten er nå radens siste snarvei (lib/snarveier.js), og da
-         er knappen en andre inngang til det samme — den samme dobbeltboligen
-         som strek og relieff hadde i v7.4.0. Porten er uendret: uten
-         invitasjonstoken finnes snarveien ikke, som knappen ikke gjorde.
-         Hjørnet den etterlot er kompassnålas nå — se lenger ned.
-         Innholdssidene beholder sin FAB (LendeChatFab). -->
 
     <!-- Kart-flate. Unified transform (translate ∘ rotate ∘ scale) på ett
          enkelt indre div. Lar finger-pivot styre rotasjons-/zoom-senter
@@ -4064,11 +3928,9 @@ onUnmounted(() => {
       @flatt="flattKart"
       @aapne-3d="openFraVipp(flate.blikk())" />
 
-    <!-- KOMPASSNÅLA DELER BUNNLINJE MED LINJALEN (v9.0.10), nede til høyre:
-         samme `bunnFloat`, samme `bunnSkjult` — den hviler over dokka og er
-         borte mens dokka er åpen eller et ark er slått opp. Ren kartflate
-         lar den stå når arket ikke står mot nord: da er den det eneste som
-         sier hvor nord er. -->
+    <!-- Kompassnåla deler bunnlinje med linjalen: samme `bunnFloat`, samme `bunnSkjult`. Ren
+         kartflate lar den stå når arket ikke står mot nord: da er den det eneste som sier hvor
+         nord er. -->
     <KompassKnapp
       :visible="hasTouch && !loading && !bunnSkjult && !(renFlate && rotationSliderDeg === 0)"
       :azimut="rotationSliderDeg"
@@ -4519,11 +4381,8 @@ onUnmounted(() => {
         <FlisIkon v-if="byggerFlisRetning" :retning="byggerFlisRetning" :ark="arkRutenett" />
         <span v-else class="w-3.5 h-3.5 rounded-full border-2 border-ink/25 border-t-ink/80 animate-spin shrink-0"></span>
         <span class="truncate" :style="{ zoom: overleggSkala }">{{ buildingProgress || 'Oppretter kart …' }}</span>
-        <!-- Chippen er ikke-blokkerende, men byggingen kan ta et halvminutt per
-             flis. X-en aborterer flisene som er under arbeid (to i flukt,
-             v7.8.8) og starter ingen nye; det som alt er bygd beholdes. Derfor er
-             pointer-events tilbake på chippen (den er 12 px høy og står midt
-             oppe — den stjeler ikke kartflate). -->
+        <!-- Avbryt-knappen er grunnen til at chippen har pointer-events. Den aborterer flisene som er
+             under arbeid og starter ingen nye; det som alt er bygd beholdes. -->
         <button type="button" @click="avbrytUtvidelse"
                 aria-label="Avbryt byggingen"
                 class="shrink-0 -mr-1 w-6 h-6 rounded-full flex items-center justify-center

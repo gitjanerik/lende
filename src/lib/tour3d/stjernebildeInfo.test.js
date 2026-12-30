@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { STJERNEBILDE_INFO, FOLKENAVN, infoFor, folkeNavnFor } from './stjernebildeInfo.js'
+import { STJERNEBILDE_INFO, FOLKENAVN, folkeNavnFor } from './stjernebildeInfo.js'
 import { FORMASJONER, STJERNER } from './stjerner.js'
 
 // Denne testen finnes for ÉN feilmodus: baken lager id-ene av det norske
@@ -57,12 +57,6 @@ describe('stjernebildeInfo mot FORMASJONER', () => {
       expect(nevnt, `${f.navn} nevner ingen av sine egne stjerner: ${egne.join(', ')}`)
         .toBe(true)
     }
-  })
-
-  it('infoFor svarer null på ukjent id framfor å kaste', () => {
-    expect(infoFor('karlsvogna')).toBeTruthy()
-    expect(infoFor('sagittarius')).toBeNull()
-    expect(infoFor(undefined)).toBeNull()
   })
 })
 

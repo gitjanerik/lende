@@ -2,39 +2,22 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { hasAiToken } from '../lib/lendeAi.js'
-import { useLendeChat } from '../composables/useLendeChat.js'
+import { useChatTilstand } from '../composables/useChatTilstand.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import FabCluster from './FabCluster.vue'
 
-// Inngangen til Lende-chatten på innholdssidene (forsiden, kartvelgeren,
-// tegnforklaringen, om). Rendrer ingenting uten invitasjonstoken — uinviterte
-// ser ikke at funksjonen finnes. Her har ankeret ingen kart-knotter, så det ER
-// chat-knappen: tap OG lang-trykk gir samme resultat, slik at gesten man lærer
-// i kartvisningene aldri stopper i en blindgate.
+// Inngangen til Lende-chatten på innholdssidene. Rendrer ingenting uten
+// invitasjonstoken. Her har ankeret ingen kart-knotter, så tap OG lang-trykk åpner
+// chatten, og gesten man lærer i kartvisningene stopper aldri i en blindgate.
 //
-// Fra v4.8.2 er dette en tynn wrapper rundt FabCluster, så knappen har samme
-// størrelse (48 px) og samme anker nede til høyre overalt — den byttet før
-// størrelse (56 → 48) og posisjoneringsmodell ved navigering.
+// z-[60] ligger under meny-backdrop (200) og modaler (210), så knappen dekkes uten
+// tilstands-wiring.
 //
-// Ligger på z-[60]: under meny-backdrop (200) og modaler (210), så den dekkes
-// naturlig når noe annet er åpent — ingen tilstands-wiring trengs.
-//
-// Ruta under får IKKE den globale knappen:
-//
-//   kart-vis               — chatten er en SNARVEI i raden over kartet
-//     (v7.8.17, lib/snarveier.js). Fram til v7.8.16 var grunnen en egen
-//     FabCluster nede til høyre; den knappen er borte, og hjørnet er
-//     kompassnålas. Grunnen består altså, men den er en annen: en global FAB
-//     her ville vært en ANDRE inngang til chatten, og den ville dessuten lagt
-//     seg oppå nåla. Merk at porten er den samme i begge ender — snarveien
-//     bærer `kunChat`, og `hasAiToken()` gater denne knappen.
-//
-// `fritt-lende` sto her til v7.8.14 med en TREDJE grunn — modusen var bevisst
-// funksjonsløs og skulle ikke ha chat i det hele tatt. Ruta er slettet, og med
-// den den eneste oppføringen som ikke handlet om en FabCluster.
+// På `kart-vis` er chatten en snarvei i dokka (lib/snarveier.js), og en global knapp
+// ville lagt seg oppå kompassnåla.
 const UTEN_GLOBAL_CHAT = ['kart-vis']
 
-const { openChat } = useLendeChat()
+const { openChat } = useChatTilstand()
 // `overleggSkala`: knappen svever oppå innholdet, altså chrome — og i liggende
 // har chromet et tak (se useUiTextScale.js). Sida under beholder brukerens
 // egen skala.
