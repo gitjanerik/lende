@@ -22,14 +22,18 @@ binding = "AI"
 # holdt ikke mål i en ny runde (v8.0.10).
 # Claude Haiku 5.5 (v8.0.11): partnermodell via Workers AI, $0,10 inn / $0,50
 # ut per M (under 100K tokens). Det er INPUT som dominerer — prompten og
-# verktøyskjemaene sendes på nytt hver verktøyrunde. Valget i Utvikler-fana
+# verktøyskjemaene sendes på nytt hver verktøyrunde. Fra v10.2.15 har de
+# cache-markører, og cachet input koster en tidel (anthropic.js). Valget i Utvikler-fana
 # er fjernet: én modell. Reserven (gpt-oss-120b) ble fjernet i v8.0.15 —
 # feiler Haiku, sier chatten «ikke tilgjengelig» i stedet for å bytte modell.
 [vars]
 MODEL = "anthropic/claude-haiku-5.5"
 
-# Lav innsats: en chat skal svare, ikke resonnere i lengden. Feltet sendes,
-# og kallet kjøres om uten det hvis modellen avviser det (kjor() i index.js).
+# Lav innsats: en chat skal svare, ikke resonnere i lengden. Sendes som
+# `output_config` til anthropic/-modeller og som `reasoning` til andre. Før
+# v10.2.15 fikk også Haiku `reasoning`, så den gikk trolig på standarden
+# (medium). Avvises feltet, kjøres kallet om uten, og svaret bærer
+# X-Lende-Utelatt (kjor() i index.js).
 # Tom verdi = ikke send feltet i det hele tatt.
 REASONING_EFFORT = "low"
 

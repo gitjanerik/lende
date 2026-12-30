@@ -114,6 +114,30 @@ jobs:
                   "max_tokens":200}')
             echo "$FORSTE" | head -c 400; echo
             test "$(echo "$FORSTE" | tail -1)" = "200" || { echo "::error::Første runde med tools ble avvist"; exit 1; }
+            echo "— prompt-cache: samme forespørsel to ganger —"
+            # Advarsel og ikke feil: Cloudflare er sett å fjerne cache-tallene
+            # fra usage selv ved treff (withastro/flue#662). Fasit er
+            # Gateway-loggen.
+            FAST=$(for i in $(seq 1 120); do printf 'Regel %s: svar kort og konkret på norsk om kartet, stedene og turene. ' "$i"; done)
+            jq -n --arg fast "$FAST" '{
+              messages: [
+                {role: "system", content: $fast},
+                {role: "system", content: "Brukeren står på forsiden."},
+                {role: "user", content: "Si hei."}
+              ],
+              tools: [{type: "function", function: {name: "sok_sted", description: "Søk etter et stedsnavn.", parameters: {type: "object", properties: {navn: {type: "string"}}, required: ["navn"]}}}],
+              max_tokens: 300
+            }' > cache.json
+            for n in 1 2; do
+              curl -sS -D cachehoder.txt -o cachesvar.json -X POST "$BASE/api/ai" \
+                -H "Authorization: Bearer $TOK" -H 'Content-Type: application/json' -d @cache.json || true
+              echo "kall $n: $(head -1 cachehoder.txt | tr -d '\r') usage: $(jq -c '.usage' cachesvar.json 2>/dev/null || true)"
+            done
+            LEST=$(jq -r '.usage.cache_read_input_tokens // 0' cachesvar.json 2>/dev/null || echo 0)
+            if [ "${LEST:-0}" -gt 0 ] 2>/dev/null; then echo "OK ($LEST tokens lest fra cache)"; else
+              echo "::warning::Ingen cache-treff i usage på andre kall — sjekk Gateway-loggen."; fi
+            if grep -qi '^x-lende-utelatt' cachehoder.txt; then
+              echo "::warning::Modellen avviste valgfrie felt, så hvert kall går to ganger: $(grep -i '^x-lende-utelatt' cachehoder.txt | tr -d '\r')"; fi
           fi
         env:
           LENDE_AI_TOKENS: ${{ secrets.LENDE_AI_TOKENS }}

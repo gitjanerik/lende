@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.15: Lende-chatten blir billigere i drift
+
+Chatten sendte innstillingen for lav innsats i et felt Claude Haiku ikke bruker, så den hadde trolig ingen virkning. Nå går den i riktig felt (`output_config`), og svarene kan bli litt kortere og raskere. Instruksjonene og verktøyene, som er like i hvert kall, merkes for leverandørens prompt-cache, der gjenbrukt tekst koster en tidel. Meldingene, kartkonteksten og posisjonen din merkes ikke. Avviser modellen et av feltene, kjøres kallet om igjen uten, og Workeren sier fra i loggen og i headeren `X-Lende-Utelatt`. Røyktesten i deploy-jobben sender samme forespørsel to ganger og advarer hvis cachen ikke treffer.
+
+---
+
 ## 2026-12-30 — v10.2.14: Nedtellingen rundt menyknappen puster
 
 Holder du skjermen våken, viser ringen rundt menyknappen hvor lenge det er igjen. Den så ut som en vanlig kantlinje, særlig de første minuttene. Nå står det en prikk i enden av ringen som puster rolig ut og inn, og et svakt spor bak viser tiden som er brukt. Ringen trekker seg tilbake mot toppen som på en eggeklokke, og den flytter seg hvert sekund i stedet for hvert femtende. Har du slått på redusert bevegelse på telefonen, står prikken stille.
