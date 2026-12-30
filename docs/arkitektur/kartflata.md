@@ -87,6 +87,10 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
   kartet uklart. Arket tegnes på nytt i ro, ved 1,5x zoom og når utsnittet forlater
   klippet. Mål skarphet med `--force-device-scale-factor`, ikke Playwrights
   `deviceScaleFactor`: den emulerte tettheten gir 1x raster på slike lag.
+- **På skrått kart er bare aktiv flis montert** (`bareAktiv` i `kartflate.js`, `bareFlis` i
+  `virtuellArk.js` og `relieff.js`). Naboene står som gule ruter (`[data-flisruter]`), fordi
+  et stort ark ble for tungt på telefonen. Går man inn på en rute, blir den aktiv flis.
+  Rutene tas ut når hele arket leses, så de ikke havner i eksport eller 3D.
 - **Linjalen og lende-pilene er borte på skrått kart**: målestokken er ulik oppe og nede, og
   pilenes ramme er regnet for et flatt ark.
 - **Fingeren som blir igjen etter et knip, flytter ikke kartet.**

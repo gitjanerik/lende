@@ -214,7 +214,9 @@ function tilPersonvern() {
         <li><strong class="text-ink">Dra oppover med to fingre</strong>, og
           kartet legger seg på skrå, så du ser lenger framover. Jo tettere på du
           zoomer, desto brattere ligger det. Du flytter, zoomer og trykker som før. Dra nedover med to fingre for å få det flatt igjen.
-          Uten gesten bruker du «Skrå» i snarvei-raden, eller V på tastaturet.</li>
+          Uten gesten bruker du «Skrå» i snarvei-raden, eller V på tastaturet. Har
+          kartet flere fliser, legges bare den du står på, på skrå. De andre vises
+          som gule ruter til du flytter deg inn på dem.</li>
         <li><strong class="text-ink">«Vis i 3D»</strong> på det skrå kartet reiser
           terrenget der du står. Et raskt sveip ned med to fingre i 3D gir deg det
           flate kartet tilbake på samme sted.</li>
@@ -529,7 +531,7 @@ function tilPersonvern() {
             Sol/måne-knappen oppe til venstre har to stillinger: dag og natt.
             3D-visningen <strong class="text-ink">åpner i den himmelen som
             faktisk er ute</strong> — står sola under horisonten der kartet
-            ligger, starter du i natt. Om dagen vises alltid værvarselet.
+            ligger, starter du i natt. Værvarselet slår du på med «Vær» nede i bildet.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
             <strong class="text-ink">Natt er stjernekikkeren.</strong> Blikket
@@ -573,7 +575,7 @@ function tilPersonvern() {
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
             <strong class="text-ink">Er det nordlys ute, står det på
-            himmelen.</strong> I nattmodus henter Lende nordlysvarselet fra
+            himmelen.</strong> Trykk «Nordlys» nede til venstre i nattmodus, så henter Lende nordlysvarselet fra
             <strong class="text-ink">NOAA</strong>, USAs vær- og havbyrå, og legger
             grønne gardiner over den nordlige himmelen — loddrette stråler som
             folder seg langsomt, slik nordlyset gjør fordi det følger jordas

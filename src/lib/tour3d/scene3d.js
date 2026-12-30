@@ -696,7 +696,7 @@ export async function create3dScene(container, {
   }
 
   function endTrip() {
-    if (!trip || trip.fixed) return
+    if (!trip) return
     const p = tripLookup?.at(playback?.alongM ?? 0)
     const distM = p
       ? Math.hypot(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2])

@@ -148,7 +148,8 @@ export function lagRelieff({ blanding, meld = () => {} }) {
     const nokkel = `${valg.stil}|${blanding()}`
     for (const t of tilstand.values()) {
       const onsket = valg.paa && valg.styrke > 0 && !!t.dem
-      if (!onsket || !overlapper(t.flis.boks, utsnitt.ytre)) { taUt(t); continue }
+      const utelatt = utsnitt.bareFlis != null && t.flis.id !== utsnitt.bareFlis
+      if (!onsket || utelatt || !overlapper(t.flis.boks, utsnitt.ytre)) { taUt(t); continue }
       if (!overlapper(t.flis.boks, utsnitt.indre)) continue
       if (bygg || (t.el && t.nokkel === nokkel)) sorgFor(t)
     }

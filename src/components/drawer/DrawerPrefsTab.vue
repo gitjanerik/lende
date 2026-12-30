@@ -167,7 +167,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       flisene utenfor uten at du trykker på en pil. Høyst fire fliser om gangen
       og tolv per økt, og aldri uten nett eller med datasparing på. Bruker
       mobildata og lagring. Fliser du ikke ser på igjen, ryddes når kartet blir
-      fullt. Pilene virker som før.
+      fullt. Pilene virker som før. På skrått kart utvides ingenting.
     </PrefBryterRad>
     <!-- Flerspråklige navn (norsk - samisk - kvensk) i Nord-Norge.
          Default AV = vis kun det norske navnet for et renere kart. -->

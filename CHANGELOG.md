@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.7: Roligere 3D og lettere skråkart
+
+3D åpner nå uten værrad og nordlyspanel. Du slår dem på med «Vær» ved siden av «Sollys» om dagen og «Nordlys» nede til venstre om natta, og varselet hentes først da. Knappen «Stjernekikker» som dukket opp når man så opp i himmelen, er borte: klokka avgjør om du kommer inn i dag eller natt, også fra det skrå kartet. «Avslutt turen» finnes nå for alle turer i 3D, også planlagte, og terrenget blir stående etterpå. På skrått kart er det bare flisa du står på som ligger på skrå. De andre flisene vises som gule ruter, og kartet utvider seg ikke av seg selv før det er flatt igjen.
+
+---
+
 ## 2026-12-30 — v10.2.6: Skråkartet følger zoomen
 
 Et skrått kart ligger nå brattere jo tettere på du er. Tett på terrenget er det 45 grader, mot 30 før, så du får bedre overblikk framover. Zoomer du ut, reiser kartet seg gradvis mot flatt, til 15 grader når hele kartet er synlig. Der viste en bratt vinkel mest tom bakgrunn. Punktet mellom fingrene står stille mens vinkelen endrer seg, og 3D åpner fra den vinkelen kartet har akkurat da.

@@ -4631,6 +4631,7 @@ onUnmounted(() => {
    det — flisene ligger i arkets meter under den. */
 .kartflate-lag { transform-origin: 0 0; }
 .kartflate-lag svg.ark { display: block; width: 100%; height: 100%; overflow: visible; }
+.kartflate-lag [data-flisruter] { fill: var(--color-aksent-400); fill-opacity: 0.45; }
 
 /* Høydelinja er merking oppå kartet: fast skjermbredde, og en farge ISOM ikke bruker. */
 .hoydelinje-prikk { fill: #d3127c; stroke: #fff; stroke-width: calc(2.5 * var(--px)); }
