@@ -171,8 +171,10 @@ nord.
 - **Hamburgeren flyttes aldri i DOM-en.** Den er `fixed` og plassert etter en plassholder. Flyttes
   den, kanselleres animasjonen til kryss. Koordinaten må deles på skalaen, fordi knappen bærer
   `zoom`. Observeren må se hele forelderkjeden, siden plassholderen selv aldri endrer størrelse.
-- **Den gule ringen rundt hamburgeren er nedtellingen for «Hold skjermen våken».** Den har ingen
-  tekst, fordi menyen er lukket når man går.
+- **Ringen rundt hamburgeren er nedtellingen for «Hold skjermen våken».** Den står der fordi
+  menyen er lukket når man går. En full ring leses som en kantlinje, så prikken i enden av buen
+  puster. Den er HTML og ikke SVG, så pulsen går på compositoren. Prikken går bak minuttallet når
+  7–18 % av tiden er igjen, og det er med vilje: da er tallet det viktigste.
 
 ## Linjalen
 

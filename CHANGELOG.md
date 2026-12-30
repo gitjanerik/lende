@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.14: Nedtellingen rundt menyknappen puster
+
+Holder du skjermen våken, viser ringen rundt menyknappen hvor lenge det er igjen. Den så ut som en vanlig kantlinje, særlig de første minuttene. Nå står det en prikk i enden av ringen som puster rolig ut og inn, og et svakt spor bak viser tiden som er brukt. Ringen trekker seg tilbake mot toppen som på en eggeklokke, og den flytter seg hvert sekund i stedet for hvert femtende. Har du slått på redusert bevegelse på telefonen, står prikken stille.
+
+---
+
 ## 2026-12-30 — v10.2.13: Forsiden åpner raskere, og alle sidene virker i flymodus
 
 Forsiden henter nå bare det den viser. «Nytt turkart», «Om Lende», chatten, import av kart og selve kartbyggeren lastes først når du trenger dem, så appen er klar omtrent dobbelt så fort på et tregt mobilnett. Kartene bygges også litt raskere: punktprojeksjonen, sjøflatene, stupene og bymassen regner mindre for nøyaktig samme kart. I flymodus ble «Nytt turkart», tegnforklaringen og kartet tidligere en tom side hvis du ikke hadde åpnet dem på nett først. Nå legges de klare når appen installeres eller oppdateres. Avbrøt du byggingen av et kart fra «Mine kart» i et uheldig øyeblikk, kunne appen kaste en feil; det er rettet. Ellers er død kode og gamle kommentarer ryddet bort, så koden er lettere å lese.

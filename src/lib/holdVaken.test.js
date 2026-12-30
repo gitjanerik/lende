@@ -33,20 +33,15 @@ describe('andelIgjen', () => {
 })
 
 describe('ringDash', () => {
-  const C = 100
-
-  it('tegner hele ringen ved full andel', () => {
-    expect(ringDash(1, C)).toEqual({ dasharray: '100 100', dashoffset: '0' })
+  it('tegner den delen av omkretsen som er igjen', () => {
+    expect(ringDash(1, 100)).toBe('100 100')
+    expect(ringDash(0.5, 100)).toBe('50 100')
+    expect(ringDash(0, 100)).toBe('0 100')
   })
 
-  it('spiser MED klokka: streken starter senere, enden står fast på toppen', () => {
-    // Halv tid igjen → siste halvdel av omkretsen er tegnet (fra 50 til 100),
-    // altså er den FØRSTE halvparten — den med klokka fra toppen — borte.
-    expect(ringDash(0.5, C)).toEqual({ dasharray: '50 100', dashoffset: '-50' })
-    expect(ringDash(0.1, C)).toEqual({ dasharray: '10 100', dashoffset: '-90' })
-  })
-
-  it('tegner ingenting ved null', () => {
-    expect(ringDash(0, C).dasharray).toBe('0 100')
+  it('klemmer ugyldige andeler', () => {
+    expect(ringDash(1.4, 100)).toBe('100 100')
+    expect(ringDash(-1, 100)).toBe('0 100')
+    expect(ringDash(NaN, 100)).toBe('0 100')
   })
 })

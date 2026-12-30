@@ -32,18 +32,9 @@ export function andelIgjen(gjenstaarMs, totalMs) {
   return Math.min(1, Math.max(0, a))
 }
 
-// Ringen rundt hamburgeren: en analog klokke som spises MED klokka fra toppen.
-//
-// Streken tegnes fra `C·(1−andel)` og fram til slutten av omkretsen, altså med
-// FAST ende ved toppen og en start som vandrer med klokka. Den nærliggende
-// varianten — `dasharray: C`, `dashoffset: C·(1−andel)` som FAB-knottenes
-// hold-ring bruker — har fast START og en ende som trekker seg MOT klokka.
-// Begge krymper; bare denne ser ut som en nedtelling.
+// Stroke-dasharray for buen som er igjen. Den begynner på toppen og går med
+// klokka, så enden trekker seg tilbake mot null som på en eggeklokke.
 export function ringDash(andel, omkrets) {
   const a = Math.min(1, Math.max(0, Number(andel) || 0))
-  const tegnet = omkrets * a
-  return {
-    dasharray: `${tegnet} ${omkrets}`,
-    dashoffset: `${tegnet - omkrets}`,
-  }
+  return `${omkrets * a} ${omkrets}`
 }

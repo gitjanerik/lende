@@ -22,12 +22,9 @@ import { ref, computed } from 'vue'
 import { useScreenWakeLock } from './useScreenWakeLock.js'
 import { klemMinutter, minutterIgjen, andelIgjen, MS_PER_MIN } from '../lib/holdVaken.js'
 
-// Hvor ofte ringen tegnes om. Eieren ba om ett minutt; 15 s koster ingenting og
-// gjør nedtellingen jevn framfor hakkete over en time. Tallet er KUN
-// oppfriskning — `gjenstaarMs` regnes alltid av `frist − Date.now()`, så en
-// bakgrunnsfane som får timeren strupet tar igjen det tapte ved neste tikk i
-// stedet for å telle for lite.
-const TIKK_MS = 15_000
+// Bare oppfriskning: `gjenstaarMs` regnes av `frist − Date.now()`, så en
+// bakgrunnsfane med strupet timer tar igjen det tapte ved neste tikk.
+const TIKK_MS = 1000
 
 const valgteMinutter = ref(0)
 const gjenstaarMs = ref(0)
