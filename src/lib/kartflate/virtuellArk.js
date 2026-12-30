@@ -284,6 +284,8 @@ export class VirtuellArk {
     this.totalt = 0
     this.gen = 0
     this.utenEtiketter = false
+    // Er den satt, monteres bare blader fra denne flisa.
+    this.bareFlis = null
   }
 
   leggTil(flis) {
@@ -334,6 +336,7 @@ export class VirtuellArk {
   }
 
   #synlig(b, trinn, { symbolMm = 0, storM = 0 } = {}) {
+    if (this.bareFlis != null && b.flis !== this.bareFlis) return false
     const slakk = b.montert ? SMAATT_HYSTERESE : 1
     if (b.symbolMm && b.symbolMm < symbolMm * slakk) return false
     if (b.storM < storM * slakk) return false

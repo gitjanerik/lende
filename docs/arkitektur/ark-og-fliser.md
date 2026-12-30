@@ -79,6 +79,8 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Kartet må flyttes mellom to autobygg** (`autoRort`), ellers vokser arket av seg selv.
   Høyst 12 fliser per økt (`AUTO_MAKS_OKT`).
 - **X-en på bygge-chipen stopper autobygg for resten av økta** (`autoPause`).
+- **På skrått kart står varming og autobygg stille** (`staarSkraa` i `useMapExtend`), og
+  fortsetter når kartet er flatt.
 - **`autoBygd` føres ikke i bokføringen.** Det «Fyll hullene» bygger er bestilt og skal
   ikke ryddes. Feltmålingen teller heller ikke autobygg.
 - **Pila varsler fra varmingen starter** (`autoVarsel` → `auto` på `MapEdgeHandles`), fordi

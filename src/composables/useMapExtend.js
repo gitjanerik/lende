@@ -552,7 +552,9 @@ export function useMapExtend({
     autoVarsel.value = null
     varmTimer = setTimeout(() => { varmTimer = null; varmNaboer() }, VARM_VENT_MS)
   }
+  const staarSkraa = () => (vipp?.value ?? 0) > 0
   function varmNaboer() {
+    if (staarSkraa()) return
     if (isGesturing?.value || !extendZonesVisible.value || !meta.value) return
     if (typeof navigator !== 'undefined' &&
         (navigator.onLine === false || navigator.connection?.saveData)) return
@@ -626,6 +628,7 @@ export function useMapExtend({
     })
   }
   function provAutoBygg() {
+    if (staarSkraa()) return
     if (isGesturing?.value || !extendZonesVisible.value || !meta.value || hoveredDir.value) return
     if (typeof navigator !== 'undefined' &&
         (navigator.onLine === false || navigator.connection?.saveData)) return
@@ -634,7 +637,7 @@ export function useMapExtend({
     if (dir) extendMap(dir, { auto: true })
   }
   onMounted(() => {
-    watch([scale, rotation, translateX, translateY, hoveredDir, extendZonesVisible,
+    watch([scale, rotation, translateX, translateY, staarSkraa, hoveredDir, extendZonesVisible,
       () => ghostRects.value.length], planleggNaboVarming)
     watch([scale, rotation, translateX, translateY], () => { autoRort = true })
     planleggNaboVarming()

@@ -270,13 +270,6 @@ const finPeker = (() => {
   try { return window.matchMedia('(hover: hover) and (pointer: fine)').matches } catch { return false }
 })()
 
-// «Klikk» er feil ord på en telefon og «trykk» er feil på en maskin. Samme
-// peker-tilpasning som hjelpepanelet gjør for gestene. MÅ stå etter finPeker:
-// den er en `const`, altså ikke hoistet — se TDZ-regelen i CLAUDE.md.
-const STJERNEKIKKER_TEKST = finPeker
-  ? 'Klikk for å åpne natthimmelen'
-  : 'Trykk for å åpne natthimmelen'
-
 // NAVIGASJONSSØYLA EIER SIN EGEN KANT (v6.5.20). Den ligger absolutt plassert på
 // høyre side og er en KONTROLL — et trykk der hører til zoomen og rosa. Da må
 // flyt-innholdet holde seg unna, og det gjorde det ikke: infokortet er sentrert
@@ -469,7 +462,7 @@ const errorText = computed(() => ({
 // utforsking har kryssvalg.
 const INFO_KNAPPER = computed(() => [
   { navn: 'Nåler', tekst: 'viser interessepunkter — trykk på en for å fly dit. Filteret ved siden av velger hvilke.' },
-  { navn: 'Sol/måne', tekst: 'veksler mellom dag og natt, og åpner i den himmelen som faktisk er ute. Værsymbolene er varselet fra MET Norway for dette kartet, og himmelen følger været — X-en i værraden tar bort både raden og skyene. Natt er stjernekikkeren: blikket løftes opp av seg selv, kurver, stier og nåler tas bort, og stjernene, planetene og månen står der de faktisk står over dette kartet i kveld. Dra nedover for å se landskapet igjen.' },
+  { navn: 'Sol/måne', tekst: 'veksler mellom dag og natt, og åpner i den himmelen som faktisk er ute. Natt er stjernekikkeren: blikket løftes opp av seg selv, kurver, stier og nåler tas bort, og stjernene, planetene og månen står der de faktisk står over dette kartet i kveld. Dra nedover for å se landskapet igjen.' },
   { navn: 'Sti', tekst: 'tegner stinettet oppå terrenget — og må være på for å kunne følge en sti.' },
   fixedTour.value
     ? { navn: 'Stopp', tekst: 'lar turen stoppe ved severdigheter langs veien.' }
@@ -478,6 +471,9 @@ const INFO_KNAPPER = computed(() => [
   ...(!harModell.value ? [] : [
     { navn: 'Skog', tekst: 'viser hus som former på kartet. Trærne kommer fram når du zoomer tett inn eller trykker på en nål.' },
     { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene kaster skygge på hverandre, også de rundt kartet når de er hentet. Panelet sier om de er med.' },
+  ]),
+  ...(innsjoModus.value ? [] : [
+    { navn: 'Vær', tekst: 'viser varselet fra MET Norway for dette kartet, og himmelen følger været. Om natta heter knappen Nordlys. X-en tar det bort igjen.' },
   ]),
   walking.value
     ? { navn: 'Til ruta', tekst: 'fester kameraet tilbake til turen etter en avstikker.' }
@@ -642,7 +638,7 @@ async function byggMotor() {
         tvingHimmel: himmelTvang,
         // Bare når man åpner 3D i dagslys, ikke når motoren bygges om underveis.
         reis: !nightOn.value && !byggerOm,
-        startBlikk: byggerOm ? null : toRaw(props.startBlikk),
+        startBlikk: byggerOm || nightOn.value ? null : toRaw(props.startBlikk),
       },
     })
 
@@ -712,6 +708,9 @@ async function byggMotor() {
     })
     engine.on('trip-end', () => {
       walking.value = false
+      fixedTour.value = false
+      finished.value = false
+      stopFeature.value = null
       playing.value = false
       junction.value = null
       wake.stop()
@@ -767,7 +766,7 @@ async function byggMotor() {
     // da skal stjernemodus gjelde her også, ikke bare når man trykker seg inn i
     // den. Etter phase='ready' med vilje: løftet skal skje i et bilde brukeren
     // ser, ikke bak lasteskjermen.
-    if (stjernemodus.value) aapneStjernemodus({ loft: !props.startBlikk })
+    if (stjernemodus.value) aapneStjernemodus()
 
     // Nettbaserte kilder popper inn asynkront — feil svelges stille, som før.
     // Kartet skal aldri stå og vente på Riksantikvaren.
@@ -918,8 +917,6 @@ function lukkSollys() {
 // Faller utregningen igjennom (ark uten brukbar posisjon), er kart-temaet
 // fortsatt et bedre gjett enn en fast verdi.
 const nightOn = ref((() => {
-  // Vipper man kartet opp, skal kartet fortsette i 3D, ikke bytte til stjernene.
-  if (props.startBlikk) return props.isDark
   const m = props.meta
   if (m?.widthM && m?.heightM) {
     try {
@@ -931,25 +928,19 @@ const nightOn = ref((() => {
   return props.isDark
 })())
 
-// VÆRET ER ALLTID PÅ OM DAGEN (v6.1.0). Det var en egen bryter, og den var et
-// steg brukeren måtte gjennom for å komme til noe hun nesten alltid ville ha:
-// varselet for arket er billig (ett oppslag, 30 min cache), og en dagshimmel
-// uten skyer er ikke mer «nøytral» enn en med — den er bare mindre sann. Om
-// natta er været av, fordi nattmodus er stjernekikkeren.
-// Været LUKKET for denne økta, med X-en i værraden. Erstatter det tredje steget
-// sol/måne-knappen hadde fram til v6.1.0, og hører bedre her: knappen svarer på
-// «dag eller natt», mens dette er «vis meg været eller ikke».
-//
-// LAGRES IKKE, og det er bestillingen: dag/natt avgjøres av klokka, så neste gang
-// 3D åpnes er været med igjen. En bryter som huskes ville dessuten stått i veien
-// for seg selv — man ville åpnet en dagshimmel uten vær uten å huske hvorfor.
-//
-// Nullstilles av et bytte til eller fra natt (se watch under), som er den ene
-// veien tilbake i samme økt.
-const vaerAvvist = ref(false)
+// Vær og nordlys er av til brukeren ber om dem, og valget lagres ikke.
+const vaerVist = ref(false)
+const nordlysVist = ref((() => {
+  try { return localStorage.getItem(NORDLYSDEMO_KEY) === '1' } catch { return false }
+})())
 
 // Innsjø-modusen viser NVE-målingene i stedet: man har åpnet 3D for vannet.
-const vaerOn = computed(() => !nightOn.value && !vaerAvvist.value && !innsjoModus.value)
+const vaerOn = computed(() => !nightOn.value && vaerVist.value && !innsjoModus.value)
+
+function lukkVarsel() {
+  (nightOn.value ? nordlysVist : vaerVist).value = false
+  nextTick(() => document.querySelector('[data-varsel-knapp]')?.focus({ preventScroll: true }))
+}
 
 async function applyNight(on) {
   if (!engine) return
@@ -1070,12 +1061,11 @@ function leggVaerPaaHimmelen() {
 // været, og en fil som har ligget en uke i en chat ville meldt forrige ukes storm
 // som om den gjaldt i kveld.
 const nordlys = ref(null)
-const nordlysAvvist = ref(false)
 let nordlysHentet = false
 
 // Panelet og gardinene henger på det SAMME flagget, så X-en tar bort begge —
 // nøyaktig som værradens X tar bort både raden og værhimmelen (v6.3.8).
-const nordlysOn = computed(() => stjernemodus.value && !nordlysAvvist.value)
+const nordlysOn = computed(() => stjernemodus.value && nordlysVist.value)
 
 // Skydekket kommer fra MET-varselet vi ALLEREDE har hentet for arket. Vi spør
 // ikke på nytt: panelet trenger tallet, ikke en ny forespørsel.
@@ -1125,7 +1115,7 @@ async function hentNordlysdata() {
 // tilstand som er sann fra første frame ser ut som «ingen endring».
 function startNordlys() {
   if (nordlysDemoPaa.value) nordlysDemoStart()
-  else void hentNordlysdata()
+  else if (nordlysOn.value) void hentNordlysdata()
 }
 
 function leggNordlysPaaHimmelen() {
@@ -1205,7 +1195,8 @@ function toggleNordlysDemo() {
 }
 
 watch(nordlysOn, (on) => {
-  if (on) void hentNordlysdata()
+  // Panelet viser skydekket ved siden av styrken, og det kommer fra værvarselet.
+  if (on) { void hentNordlysdata(); void hentVaer() }
   leggNordlysPaaHimmelen()
 })
 
@@ -1265,11 +1256,7 @@ watch(vaerOn, (on) => {
 // Bytter man dag/natt mens været står på, skal himmelen males om (grunnfargen
 // for torden-blinket henger på natt/dag inne i motoren).
 watch(nightOn, () => {
-  // Et bytte av lysmodus gir været tilbake. Nullstilles FØR himmelen males om,
-  // ellers ville vaerOn fortsatt vært falsk og været blitt liggende av.
-  vaerAvvist.value = false
   if (vaerOn.value) leggVaerPaaHimmelen()
-  nordlysAvvist.value = false
 })
 // Stjernekikkeren følger natta, men ikke i innsjø-modus. Slutter innsjø-modusen
 // om natta, kommer stjernekikkeren uten løftet: kameraet står i fugleperspektiv
@@ -1450,45 +1437,6 @@ function branchLabel(opt, i) {
             {{ t.norsk ?? t.navn }}
           </span>
         </div>
-      </div>
-
-      <!-- STJERNEKIKKER: veien fra en tom dagshimmel til natthimmelen.
-           Løfter man blikket om dagen, er det ingenting der — blå flate og
-           noen skyer — og det ene stedet i appen der det ER noe å se opp på,
-           nattmodus, nås fra en sol/måne-knapp helt nede i venstre hjørne som
-           ikke handler om himmelen man nettopp så opp i. Knappen står derfor
-           DER blikket er, og bare der: den vises på `serOpp` og forsvinner i
-           det man drar seg ned igjen, så den koster ingen kartflate.
-
-           Tre ting som må stå:
-             · `z-[9]`, altså UNDER resten av overlegget (z-10). Hjelpens
-               nedtrekk og værraden skal male over den, ikke omvendt.
-             · `pointer-events-none` på raden og `auto` på knappen. Raden
-               spenner hele bredden, og uten dette ville den svelget nettopp
-               det draget nedover som er veien tilbake til kartet.
-             · Skjult under en gående tur: der er kameraet turens, og et bytte
-               til natt midt i den er ikke det man ber om ved å se opp.
-             · Skjult i innsjø-visningen: der er det vannet man har åpnet 3D for,
-               og en plakat midt i bildet er bare støy. -->
-      <div v-if="phase === 'ready' && serOpp && !stjernemodus && !walking && !innsjoInfo"
-           class="absolute left-0 right-0 top-[32%] z-[9] flex justify-center px-4
-                  pointer-events-none">
-        <button type="button" @click="toggleNight"
-                aria-label="Stjernekikker — åpne natthimmelen"
-                class="pointer-events-auto max-w-full rounded-2xl bg-black/72 backdrop-blur
-                       ring-1 ring-white/20 shadow-lg px-4 py-2.5 text-white/90
-                       flex items-center gap-2.5 active:scale-[0.97] transition"
-                :style="tekstBoks(80)">
-          <svg viewBox="0 0 24 24" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor"
-               stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2z"/>
-            <path d="M17.2 3.1l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="currentColor" stroke="none"/>
-          </svg>
-          <span class="min-w-0 text-left leading-tight">
-            <span class="block text-[0.8125rem] font-semibold">Stjernekikker</span>
-            <span class="block text-[0.6875rem] text-white/80">{{ STJERNEKIKKER_TEKST }}</span>
-          </span>
-        </button>
       </div>
 
       <!-- Topprad: Sol/måne · Pin · Sti · Kryss|Stopp · Kurver — venstrestilt,
@@ -1827,7 +1775,7 @@ function branchLabel(opt, i) {
           <Tour3dNordlysPanel :nordlys="nordlys" :skydekke="nordlysSkydekke"
                               :er-natt="true"
                               :demo="nordlysDemoPaa ? nordlysDemoNaa.navn : ''"
-                              @lukk="nordlysAvvist = true"/>
+                              @lukk="lukkVarsel"/>
         </div>
       </div>
 
@@ -1914,7 +1862,7 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'ready' && vaerOn && !walking && !stjernemodus && !dykker && !sollysApen"
            class="relative z-10 px-3 mt-2">
         <div class="flex justify-center" :style="{ zoom: uiTextScale }">
-          <Tour3dVaerRad :vaer="vaer" @lukk="vaerAvvist = true"/>
+          <Tour3dVaerRad :vaer="vaer" @lukk="lukkVarsel"/>
         </div>
       </div>
       <div v-else-if="phase === 'ready' && innsjoModus && innsjoNve && !nveAvvist && !walking && !stjernemodus && !dykker"
@@ -2037,7 +1985,7 @@ function branchLabel(opt, i) {
         <Tour3dHud v-if="walking" :stats="stats" :felter="HUD_FELTER"
                    @scrub-start="onScrubStart" @scrub="onScrub" @scrub-end="onScrubEnd"/>
 
-        <div v-if="walking" class="flex items-center gap-2">
+        <div v-if="walking" class="flex flex-wrap items-center gap-2">
           <!-- Start på nytt — bare for en planlagt tur. En generert sti-tur
                starter man på nytt ved å trykke på en sti. -->
           <button v-if="fixedTour" @click="restart"
@@ -2060,7 +2008,7 @@ function branchLabel(opt, i) {
             <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor">
               <polygon points="8,5 8,19 19,12"/></svg>
           </button>
-          <button v-if="!fixedTour" @click="stopTrip"
+          <button @click="stopTrip"
                   class="h-12 px-4 rounded-full bg-black/72 backdrop-blur text-white/85
                          text-xs font-medium active:scale-95">
             Avslutt turen
@@ -2101,6 +2049,17 @@ function branchLabel(opt, i) {
               <path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.500 10.500l2 2M19.500 10.500l-2 2"/>
             </svg>
             Sollys
+          </button>
+          <button v-if="arkSenter && !innsjoModus" type="button" data-varsel-knapp @click="vaerVist = !vaerVist"
+                  :aria-pressed="vaerVist"
+                  class="shrink-0 h-11 px-3 rounded-full backdrop-blur text-xs font-medium
+                         flex items-center gap-1.5 active:scale-95"
+                  :class="vaerVist ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 19h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.200 11.100 4 4 0 0 0 7 19z"/>
+            </svg>
+            Vær
           </button>
           <!-- Innsjø-volumet: navnet, dybden og forsterkningen. Forsterkningen
                står skrevet fordi den ellers er en skjult løgn om hvor bratt
@@ -2184,6 +2143,20 @@ function branchLabel(opt, i) {
         </button>
       </div>
 
+      <div v-if="phase === 'ready' && stjernemodus && !dykker && arkSenter" class="absolute left-0 bottom-0 z-10 nordlys-hjorne">
+        <button type="button" data-varsel-knapp @click="nordlysVist = !nordlysVist" :aria-pressed="nordlysVist"
+                class="h-11 px-3 rounded-full border border-white/15 backdrop-blur text-xs font-medium
+                       flex items-center gap-1.5 active:scale-95"
+                :class="nordlysVist ? 'bg-white/25 text-white' : 'bg-black/60 text-white/85'"
+                :style="{ zoom: uiTextScale }">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 15c3-4 6 1 9-3s6 0 9-4M5 9V4M10 9.500V3M15 7V3M19 5V3M3 20h18"/>
+          </svg>
+          Nordlys
+        </button>
+      </div>
+
       <!-- HIMMELKOMPASSET, nede til høyre i nattmodus. Egen absolutt plassert
            flate og ikke en plass i bunnraden: bunnraden ER skjult om natta, og
            kompasset skal ligge i hjørnet uansett hva annet som står på skjermen.
@@ -2228,6 +2201,9 @@ function branchLabel(opt, i) {
 .dykk-kant {
   padding-left: max(env(safe-area-inset-left), 0.75rem);
   padding-right: max(env(safe-area-inset-right), 0.75rem);
+}
+.nordlys-hjorne {
+  padding: 0 0 max(env(safe-area-inset-bottom), 12px) max(env(safe-area-inset-left), 0.75rem);
 }
 .kompass-hjorne {
   --loft: 0rem;

@@ -5216,6 +5216,14 @@ const SJEKKER = [
     krever: 'ektekart',
     async kjør(page) {
       const ctx = await egenKontekst(page, { viewport: { width: 390, height: 780 }, hasTouch: true })
+      // 3D følger klokka, og sveipet ned gjelder dagmodus.
+      await ctx.addInitScript((maal) => {
+        const Ekte = Date, delta = maal - Ekte.now()
+        window.Date = class extends Ekte {
+          constructor(...a) { super(...(a.length ? a : [Ekte.now() + delta])) }
+          static now() { return Ekte.now() + delta }
+        }
+      }, Date.UTC(2026, 5, 15, 10, 0, 0))
       try {
         const p = await ctx.newPage()
         await p.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
@@ -5498,9 +5506,11 @@ const SJEKKER = [
       const start = await lesSteg()
       if (!start) throw new Error('fant ikke sol/måne-knappen')
       const sett = [start]
-      let radSett = start === 'Bytt til natt'
-        && await evalMedTak(page, () =>
-          /Henter værvarsel|Værvarsel ikke tilgjengelig|MET\s*Norway/i.test(document.body.innerText))
+      const radStaar = () => evalMedTak(page, () =>
+        /Henter værvarsel|Værvarsel ikke tilgjengelig|MET\s*Norway/i.test(document.body.innerText))
+      const varselKnapp = page.locator('[data-varsel-knapp]')
+      let radSett = false
+      if (await radStaar()) throw new Error('værraden skal være av til man trykker «Vær»')
       for (let i = 0; i < SOLMAANE_STEG.length; i++) {
         // Ekte Playwright-klikk, så et overlay som dekker knappen gir en feil og
         // ikke en stille no-op (v5.18.4-fella).
@@ -5509,11 +5519,13 @@ const SJEKKER = [
         const na = await lesSteg()
         if (!na) throw new Error(`knappen forsvant etter trykk ${i + 1}`)
         sett.push(na)
-        // «Bytt til natt» betyr at vi står i DAG, og da skal værraden være der:
-        // været er alltid på om dagen fra v6.1.0, uten en egen bryter.
+        const navn = (await varselKnapp.innerText()).trim()
+        if (navn !== (na === 'Bytt til natt' ? 'Vær' : 'Nordlys')) throw new Error(`varselknappen heter «${navn}»`)
         if (na === 'Bytt til natt') {
-          radSett = radSett || await evalMedTak(page, () =>
-            /Henter værvarsel|Værvarsel ikke tilgjengelig|MET\s*Norway/i.test(document.body.innerText))
+          if (await radStaar()) throw new Error('værraden skal være av til man trykker «Vær»')
+          await varselKnapp.click({ timeout: 10_000 })
+          await page.waitForTimeout(700)
+          radSett = await radStaar()
         }
       }
       if (sett[sett.length - 1] !== start) {
@@ -5524,7 +5536,7 @@ const SJEKKER = [
       // varselet, «Henter …» eller den ærlige «ikke tilgjengelig». Vi krever ikke
       // ekte MET-data — api.met.no er ikke nåbart fra alle miljøer, og en
       // røyktest skal ikke feile på tredjeparts nedetid.
-      if (!radSett) throw new Error('værsymbolraden dukket aldri opp i dagmodus')
+      if (!radSett) throw new Error('trykk på «Vær» viste ikke værraden')
 
       // Værraden skal stå OVER Info-pilla (v5.27.0). Rekkefølgen er hele
       // endringen, og den er lett å miste i en senere mal-omrokering uten at
@@ -5633,7 +5645,7 @@ const SJEKKER = [
       }
 
       // X-EN I VÆRRADEN (v6.3.8) tar bort både raden og værhimmelen, og gir dem
-      // tilbake ved et bytte av lysmodus. Den erstatter det tredje steget
+      // tilbake med «Vær»-knappen. Den erstatter det tredje steget
       // sol/måne-knappen hadde fram til v6.1.0.
       //
       // Vi må stå i DAGMODUS for at raden skal finnes; syklusen over endte der vi
@@ -5651,17 +5663,10 @@ const SJEKKER = [
         await lukkVaer.click({ timeout: 5000 })
         await page.waitForTimeout(700)
         if (await radFinnes()) throw new Error('trykk på X-en fjernet ikke værraden')
-        // OG DEN SKAL KOMME TILBAKE av et bytte til natt og tilbake. Uten denne
-        // halvparten kunne X-en vært en enveisbillett ut av været for hele økta.
-        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: 10_000 })
-        await page.waitForTimeout(1600)
-        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
-        await page.waitForTimeout(1800)
-        if (!await radFinnes()) {
-          throw new Error('værraden kom ikke tilbake etter en runde om natta — '
-            + 'da er X-en en enveisbillett')
-        }
-        vaerXUtfall = 'X-en tok bort raden, natt-runden ga den tilbake'
+        await varselKnapp.click({ timeout: 10_000 })
+        await page.waitForTimeout(700)
+        if (!await radFinnes()) throw new Error('«Vær» ga ikke raden tilbake etter X-en')
+        vaerXUtfall = 'X-en tok bort raden, «Vær» ga den tilbake'
       }
 
       // To trykk er en hel runde, så vi står der vi startet. En sjekk skal ikke
@@ -5777,28 +5782,11 @@ const SJEKKER = [
         /Ser opp i himmelen/i.test(document.body.innerText))
       if (nede) throw new Error('«Oversikt» nullstilte ikke himmelvippen')
 
-      // STJERNEKIKKER (v6.5.44): veien fra en tom dagshimmel til natthimmelen.
-      // Den finnes BARE mens blikket står oppe, så den kan ikke prøves før vi
-      // har løftet det igjen — og «Oversikt» over tok det nettopp ned, som er
-      // den negative halvdelen av sjekken. Den ligger SIST med vilje: et trykk
-      // åpner nattmodus, som stiller kameraet om (apneStjernehimmel), og et
-      // bytte midt i sjekken ville flyttet grunnen under målingene over.
-      const stjernekikker = page.locator('button[aria-label="Stjernekikker — åpne natthimmelen"]')
-      if (await stjernekikker.count()) {
-        throw new Error('Stjernekikker-knappen står i kartbildet — den skal bare vises med blikket i himmelen')
-      }
+      // Dag og natt følger klokka. En vei til natta midt i dagshimmelen forvirret.
       await dra(1)
-      if (!await stjernekikker.count()) {
-        throw new Error('Stjernekikker-knappen kom ikke fram da blikket sto i himmelen')
-      }
-      await stjernekikker.click({ timeout: 5000 })
-      await page.waitForTimeout(1800)
-      if (await lesSolMaaneSteg(page) !== 'Bytt til dag') {
-        throw new Error('trykk på Stjernekikker åpnet ikke nattmodus')
-      }
-      // Tilbake til dag, så modus-gjenopprettingen under regner på det den tror.
-      await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
-      await page.waitForTimeout(1800)
+      const innganger = await page.locator('button', { hasText: 'Stjernekikker' }).count()
+      if (innganger) throw new Error('«Stjernekikker» skal ikke tilbys når man ser opp om dagen')
+      await klikkTekst(page, /^Oversikt$/)
 
       // Tilbake til modusen vi arvet, så neste sjekk står i samme bilde.
       if (startSteg === 'Bytt til dag' && await lesSolMaaneSteg(page) === 'Bytt til natt') {
@@ -5806,7 +5794,7 @@ const SJEKKER = [
         await page.waitForTimeout(1600)
       }
       await lukk()
-      return 'vippet opp i himmelen, Oversikt tok blikket ned igjen, Stjernekikker åpnet natta'
+      return 'vippet opp i himmelen, Oversikt tok blikket ned igjen'
     },
   },
   {
@@ -6799,11 +6787,8 @@ const SJEKKER = [
     },
   },
   {
-    // v6.5.57. Sjekken over går inn i natta ved å TRYKKE. Denne åpner 3D som
-    // allerede står der — og det var nettopp den stien som var brutt: mount-
-    // lista startet nordlysdemoen, men ikke det ekte varselet, så `nightOn`
-    // endret seg aldri, watch(nightOn) fyrte aldri, og panelet kom først etter
-    // en tur innom dag og tilbake.
+    // Sjekken over går inn i natta ved å trykke. Denne åpner 3D fra et skrått
+    // kart etter solnedgang.
     //
     // TO TING GJØR DEN DETERMINISTISK, og begge er nødvendige:
     // 1. EGEN KONTEKST MED FORSKJØVET KLOKKE. Om 3D åpner i natt avgjøres av
@@ -6816,7 +6801,7 @@ const SJEKKER = [
     // 2. NOAA STUBBES. Panelet skal vises fordi hentingen ble STARTET, ikke
     //    fordi sola tilfeldigvis er urolig — OVATION ga 0 % over Vardåsen den
     //    natta laget ble bygget. Stubben gir 42 % rett over arket.
-    navn: 'nordlysvarselet kommer også når 3D åpner rett i natt',
+    navn: '3D fra skrått kart åpner i natt når sola er nede, og nordlyset hentes først på knappen',
     domene: 'Viewer3D (nordlys ved montering)',
     krever: 'ektekart',
     maksMs: 180_000,
@@ -6875,7 +6860,10 @@ const SJEKKER = [
         await p2.waitForFunction(() => !!document.querySelector('svg.isom-map'),
           null, { timeout: 30_000 })
         await lukkDrawer(p2)
-        await klikkSnarvei(p2, 'tre-d')
+        await ventPåFerdigKart(p2)
+        await p2.locator('[role="application"]').focus()
+        await p2.keyboard.press('v')
+        await p2.getByRole('button', { name: 'Vis i 3D' }).click()
         const klar = await p2.waitForFunction(() => {
           const c = document.querySelector('canvas')
           if (c && c.width > 0) return 'canvas'
@@ -6908,22 +6896,26 @@ const SJEKKER = [
             + 'klokke-skjøvet i denne sjekken virker ikke lenger')
         }
 
-        // Panelet — uten et eneste trykk.
+        await p2.waitForTimeout(1000)
+        if (noaa.length || await p2.evaluate(() => /SJANSE/i.test(document.body.innerText))) {
+          throw new Error('nordlyset skal være av til man trykker «Nordlys»')
+        }
+        await p2.locator('[data-varsel-knapp]').click({ timeout: 10_000 })
         const tekst = await p2.waitForFunction(() => {
           const t = document.body.innerText
           return /NORDLYS/i.test(t) && /SJANSE/i.test(t) ? t : false
         }, null, { timeout: 30_000 }).then((h) => h.jsonValue())
           .catch(() => null)
         if (!tekst) {
-          throw new Error('nordlyspanelet kom ikke av seg selv i natt — '
-            + `mount-stien starter det ikke (NOAA-kall: ${noaa.length})`)
+          throw new Error('nordlyspanelet kom ikke av knappen '
+            + `(NOAA-kall: ${noaa.length})`)
         }
         if (!noaa.length) throw new Error('nordlyspanelet står der, men NOAA ble aldri spurt')
         if (!/42\s*%/.test(tekst)) {
           throw new Error(`sjansen fra stubben (42 %) står ikke i panelet: ${tekst.slice(0, 200)}`)
         }
         if (jsFeil.length) throw new Error(`JS-feil i natt-konteksten: ${jsFeil[0]}`)
-        return `panelet kom uten et trykk, med 42 % fra ${noaa.length} NOAA-kall`
+        return `natt fra skrått kart, og «Nordlys» ga 42 % fra ${noaa.length} NOAA-kall`
       } finally {
         await nattCtx.close().catch(() => {})
       }
@@ -9051,6 +9043,55 @@ const SJEKKER = [
         await page.waitForTimeout(400)
         return `ruta ligger ${-m.overPanelBunn} px under panelet og helt innenfor kartflata; ingen 3D-pinner på kartet; `
           + `minimert: panel ${apen.panelH} → ${liten.panelH} px, rute ${apen.hoyde} → ${liten.hoyde} px`
+      })
+    },
+  },
+  {
+    navn: '«Avslutt turen» finnes også når 3D følger en planlagt rute, og lar scenen stå',
+    domene: 'Viewer3D + scene3d.endTrip',
+    maksMs: 120_000,
+    async kjør(page) {
+      const mål = await evalMedTak(page, async () => {
+        const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+        const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+        return { b: Number(vb[1]), h: Number(vb[2]) }
+      })
+      const N = 101, celle = mål.b / (N - 1), rader = Math.ceil(mål.h / celle) + 1
+      const dem = {
+        buffer: Array.from({ length: N * rader }, (_, i) => 100 + 60 * Math.sin((i % N) / 12) * Math.cos(Math.floor(i / N) / 12)),
+        cols: N, rows: rader, noData: -9999,
+        transform: { originX: 0, originY: 0, pixelWidth: celle, pixelHeight: celle },
+      }
+      const y = mål.h / 2, x0 = mål.b * 0.2, x1 = mål.b * 0.8
+      const stier = [{
+        id: 'stur', navn: 'Turstien', opprettet: Date.now(), type: 'sti', synlig: true,
+        coordinates: [[x0, y], [x1, y]], lengthM: x1 - x0, stigningM: 0, fallM: 0, gangtidMin: 10,
+        oppskrift: { start: { svgX: x0, svgY: y }, maal: { svgX: x1, svgY: y }, via: [] },
+      }]
+      return medSeedetKart(page, { id: 'royk-tur3d', navn: 'Tur-arket', tillegg: () => '', felt: { stier, dem } }, async () => {
+        await klikkSnarvei(page, 'stier')
+        await page.locator('[data-lagrede-stier] button[aria-label^="Følg «Turstien»"]').click()
+        await page.waitForTimeout(600)
+        await page.locator('button:visible', { hasText: 'Turstien' }).first().click()
+        await page.waitForTimeout(400)
+        await page.locator('button:visible', { hasText: 'Vis i 3D' }).first().click()
+        const bryter = page.locator('button[aria-label^="Bytt til"]')
+        await bryter.waitFor({ timeout: 60_000 })
+        if (await bryter.getAttribute('aria-label') === 'Bytt til dag') await bryter.click()
+        const avslutt = page.getByRole('button', { name: 'Avslutt turen' })
+        await avslutt.waitFor({ timeout: 10_000 })
+        const utenfor = await page.evaluate(() => [...document.querySelectorAll('[role="radiogroup"][aria-label="Tempo"]')]
+          .map((e) => e.parentElement).flatMap((rad) => [...rad.querySelectorAll('button')])
+          .filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight }).length)
+        if (utenfor) throw new Error(`${utenfor} av turens knapper stikker utenfor skjermen`)
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d.png` })
+        await avslutt.click()
+        await page.getByRole('button', { name: 'Oversikt' }).waitFor({ timeout: 10_000 })
+        if (await avslutt.count()) throw new Error('turen sto igjen etter «Avslutt turen»')
+        if (!await page.locator('canvas').count()) throw new Error('3D-visningen forsvant sammen med turen')
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d-etter.png` })
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click()
+        return 'turen avsluttes, og terrenget står igjen til fri utforsking'
       })
     },
   },

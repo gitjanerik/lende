@@ -179,6 +179,7 @@ export function useArkFliser({ kf, meta, mapId, isAlive, maxTiles, pa = null, ho
     const m = meta.value
     const gyldig = () => mitt === token && isAlive() && kf.value === flate
     if (!flate || !m) return
+    if (flate.bareAktiv && !hold) return
     const rekter = ghostRects.value
     const utsnitt = flate.kamera.utsnitt()
     const inne = new Set(flate.fliser.slice(1).map((f) => f.id))

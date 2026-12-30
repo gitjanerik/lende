@@ -536,6 +536,29 @@ try {
     ut.ok && ut.fliser === ut.for_.fliser - 1 && ut.totalt === ut.for_.totalt - ut.blader && !ut.iDom && !ut.aktiv,
     `${ut.for_.fliser} → ${ut.fliser} fliser, ${ut.for_.totalt} → ${ut.totalt} blader`)
 
+  // ---------- Skrått kart ----------
+  const skraa = await page.evaluate(async () => {
+    const kf = document.querySelector('[data-kartflate]').kartflate, k = kf.kamera
+    const vent = async (klar) => {
+      for (let i = 0; i < 100 && !klar(naa()); i++) await new Promise((ok) => setTimeout(ok, 100))
+      return naa()
+    }
+    const naa = () => ({
+      fliser: new Set([...kf.ark.montert].map((b) => b.flis)).size,
+      ruter: document.querySelectorAll('[data-flisruter] rect').length,
+    })
+    k.gaTil({ x: k.breddeM, y: k.hoydeM, s: 0.6, ms: 0 })
+    const flatt = await vent((n) => n.fliser > 1)
+    k.vippTil(1, 0)
+    const oppe = await vent((n) => n.fliser === 1 && n.ruter === 8)
+    const klone = kf.medHeleArket((svg) => svg.querySelectorAll('[data-flisruter]').length)
+    k.vippTil(0, 0)
+    return { flatt, oppe, klone, nede: await vent((n) => n.fliser > 1 && !n.ruter) }
+  })
+  sjekk('skrått kart monterer bare aktiv flis, og de åtte andre står som ruter',
+    skraa.flatt.fliser > 1 && !skraa.flatt.ruter && skraa.oppe.fliser === 1 && skraa.oppe.ruter === 8 &&
+    skraa.klone === 0 && skraa.nede.fliser > 1 && !skraa.nede.ruter, JSON.stringify(skraa))
+
   // ---------- Et annet kart ----------
   // Ruta byttes i appen, uten ny sidelasting: flata som sto skal ryddes ut.
   await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/kart/vardasen'))

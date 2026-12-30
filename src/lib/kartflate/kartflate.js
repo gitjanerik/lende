@@ -39,6 +39,9 @@ const MM = 96 / 25.4
 const OVERSIKT_S = 0.5
 const OVERSIKT_SYMBOL_PX = 8
 const OVERSIKT_STREK_PX = 0.75
+// Luft rundt og hjørner på en rute, som andel av flisas bredde.
+const RUTE_LUFT = 0.02
+const RUTE_RUNDING = 0.03
 const HELE = [-Infinity, -Infinity, Infinity, Infinity]
 const HENDELSER = ['endring', 'ro', 'trykk', 'montert', 'relieff']
 
@@ -277,11 +280,13 @@ export function apneKartflate({
 
   function oppdater({ ro, marg = INN_MARG }) {
     if (holdtHel) return
+    ark.bareFlis = bareAktiv ? prim.id : null
     indre = alt ? HELE : margBoks(marg)
     // Under en knipe-zoom står navnevalget stille: boksene endrer størrelse for
     // hvert bilde, og et nytt valg per bilde ville fått navnene til å blinke.
     const zoomer = !ro && Math.abs(kamera.s / navnS - 1) > 0.02
     sisteValg = {
+      bareFlis: ark.bareFlis,
       indre,
       ytre: alt ? HELE : margBoks(Math.max(UT_MARG, marg)),
       navnBoks: margBoks(marg),
@@ -312,6 +317,40 @@ export function apneKartflate({
     si('montert', { ...sist, nye })
     cancelAnimationFrame(restBedt)
     if (sist.rest) restBedt = requestAnimationFrame(() => kjor(() => vist))
+  }
+
+  // ---------- Skrått kart: bare aktiv flis er kart ----------
+
+  let bareAktiv = false
+  let ruter = null
+
+  // Naboflisene er store å tegne i perspektiv. De står som ruter til man går inn
+  // på dem og de blir aktiv flis.
+  function tegnRuter() {
+    ruter?.remove()
+    ruter = null
+    if (!bareAktiv) return
+    const bokser = new Map([...plasser, ...fliser.slice(1).map((f) => f.boks)].map((b) => [`${b[0]},${b[1]}`, b]))
+    if (!bokser.size) return
+    ruter = dok.createElementNS(NS, 'g')
+    ruter.setAttribute('data-flisruter', '')
+    const luft = prim.breddeM * RUTE_LUFT
+    for (const [x0, y0, x1, y1] of bokser.values()) {
+      const r = dok.createElementNS(NS, 'rect')
+      const maal = { x: x0 + luft, y: y0 + luft, width: x1 - x0 - 2 * luft, height: y1 - y0 - 2 * luft, rx: prim.breddeM * RUTE_RUNDING }
+      for (const [n, v] of Object.entries(maal)) r.setAttribute(n, v)
+      ruter.append(r)
+    }
+    svg.insertBefore(ruter, prim.rot)
+  }
+
+  function folgSkraa() {
+    const skal = kamera.vippMaal > 0 || kamera.reist > 0
+    if (skal === bareAktiv) return
+    bareAktiv = skal
+    if (holdtHel) return
+    tegnRuter()
+    oppdater({ ro: !skal })
   }
 
   // ---------- Rotasjon: navn og symboler står opp ----------
@@ -410,6 +449,7 @@ export function apneKartflate({
   // ---------- Kobling til kameraet ----------
 
   kamera.paEndring = () => {
+    folgSkraa()
     folgRotasjon()
     if (!alt && indre) {
       const u = kamera.utsnitt()
@@ -419,6 +459,7 @@ export function apneKartflate({
   }
   kamera.paAnker = () => { if (!alt) oppdater({ ro: false }) }
   kamera.paRo = () => {
+    folgSkraa()
     skrivTrinn()
     oppdater({ ro: true })
     oppLive = true
@@ -457,6 +498,7 @@ export function apneKartflate({
   function nyttArk() {
     if (lagSatt) ark.settLag(synlige, ALL_LAYER_KEYS)
     kamera.settGrenser(grenser())
+    if (bareAktiv && !holdtHel) tegnRuter()
     oppdater({ ro: true })
   }
 
@@ -474,6 +516,8 @@ export function apneKartflate({
   // er hel, og tar så utsnittet på nytt. Til det som må lese eller klone HELE
   // arket (eksport, 3D-tekstur).
   function monterAlt() {
+    ruter?.remove()
+    ruter = null
     cancelAnimationFrame(restBedt)
     const { nye } = ark.oppdater({ indre: HELE, helt: true })
     tattInn(nye)
@@ -482,6 +526,7 @@ export function apneKartflate({
 
   function slippAlt() {
     ark.slippHelt()
+    tegnRuter()
     oppdater({ ro: true })
   }
 
@@ -528,6 +573,8 @@ export function apneKartflate({
     tilKart: (px, py) => kamera.tilKart(px, py),
     get tilstand() { return sist },
     get trinn() { return trinn },
+    /** Skrått kart: bare aktiv flis er montert, naboene står som ruter. */
+    get bareAktiv() { return bareAktiv },
     get pxPerM() { return kamera.pxPerM },
 
     /**
@@ -627,6 +674,7 @@ export function apneKartflate({
     settPlasser(bokser) {
       plasser = bokser
       kamera.settGrenser(grenser())
+      if (bareAktiv && !holdtHel) tegnRuter()
     },
 
     /** Tar en naboflis ut. Aktiv flis kan ikke fjernes. */
