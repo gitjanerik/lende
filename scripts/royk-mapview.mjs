@@ -9080,6 +9080,19 @@ const SJEKKER = [
         if (await bryter.getAttribute('aria-label') === 'Bytt til dag') await bryter.click()
         const avslutt = page.getByRole('button', { name: 'Avslutt turen' })
         await avslutt.waitFor({ timeout: 10_000 })
+        const veier = page.locator('[data-veivalg] button')
+        const start = await veier.allInnerTexts()
+        if (start.length !== 2 || !/^Gå øst i lende\s+Fra start/i.test(start[0]) || !/^Gå vest i lende\s+Fra mål/i.test(start[1])) {
+          throw new Error(`startvalget for en planlagt tur er ${JSON.stringify(start)}`)
+        }
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d-start.png` })
+        const retur = page.locator('[data-retur]')
+        if (await retur.isEnabled()) throw new Error('«Retur» skal vente til man har gått noe')
+        await veier.nth(1).click()
+        await page.waitForFunction(() => document.querySelector('[data-retur]')?.disabled === false, null, { timeout: 15_000 })
+        await page.waitForTimeout(1500)
+        await retur.click()
+        await page.waitForFunction(() => /Snu/.test(document.querySelector('[data-retur]')?.innerText || ''), null, { timeout: 10_000 })
         const utenfor = await page.evaluate(() => [...document.querySelectorAll('[role="radiogroup"][aria-label="Tempo"]')]
           .map((e) => e.parentElement).flatMap((rad) => [...rad.querySelectorAll('button')])
           .filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight }).length)
@@ -9092,6 +9105,71 @@ const SJEKKER = [
         if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tur3d-etter.png` })
         await page.locator('button[aria-label="Lukk 3D-visning"]').click()
         return 'turen avsluttes, og terrenget står igjen til fri utforsking'
+      })
+    },
+  },
+  {
+    navn: 'en sti midt i 3D-kartet spør hvilken vei man vil gå, og «Retur» går hjem igjen',
+    domene: 'turretning + scene3d + Viewer3D',
+    maksMs: 120_000,
+    async kjør(page) {
+      const mål = await evalMedTak(page, async () => {
+        const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+        const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+        return { b: Number(vb[1]), h: Number(vb[2]) }
+      })
+      const N = 101, celle = mål.b / (N - 1), rader = Math.ceil(mål.h / celle) + 1
+      const dem = {
+        buffer: Array.from({ length: N * rader }, () => 100), cols: N, rows: rader, noData: -9999,
+        transform: { originX: 0, originY: 0, pixelWidth: celle, pixelHeight: celle },
+      }
+      return medSeedetKart(page, {
+        id: 'royk-veivalg', navn: 'Veivalg-arket', felt: { dem },
+        // Et stort kryss midt i arket: vest–øst og nord–sør.
+        tillegg: (b, h) => `<g data-layer="sti" data-iso="505"><path d="M${b * 0.1},${h / 2} L${b / 2},${h / 2} L${b * 0.9},${h / 2}" fill="none" stroke="#000"/>`
+          + `<path d="M${b / 2},${h * 0.1} L${b / 2},${h / 2} L${b / 2},${h * 0.9}" fill="none" stroke="#000"/></g>`,
+      }, async () => {
+        await klikkSnarvei(page, 'tre-d')
+        const bryter = page.locator('button[aria-label^="Bytt til"]')
+        await bryter.waitFor({ timeout: 60_000 })
+        if (await bryter.getAttribute('aria-label') === 'Bytt til dag') await bryter.click()
+        await page.getByRole('button', { name: 'Oversikt' }).click()
+        await page.waitForTimeout(2500)
+        // Nåler vinner over stier i et trykk, og demokartet har en midt i arket.
+        const naaler = page.locator('button[aria-label="Knappenåler"][aria-pressed="true"]')
+        if (await naaler.count()) await naaler.click()
+        const sti = page.locator('button[aria-label="Sti — vis stinettet"][aria-pressed="false"]')
+        if (await sti.count()) await sti.click()
+        // Oversikten ser mot arkets midte; en liten leting tåler at blikkpunktet er litt høyere.
+        const flate = await page.locator('canvas').first().boundingBox()
+        const panel = page.locator('[data-veivalg]')
+        for (const dy of [0, 20, -20, 40, -40, 60, -60, 90, -90]) {
+          await page.mouse.click(flate.x + flate.width / 2, flate.y + flate.height / 2 + dy)
+          if (await panel.waitFor({ timeout: 1500 }).then(() => true, () => false)) break
+          const avslutt = page.getByRole('button', { name: 'Avslutt turen' })
+          if (await avslutt.count()) await avslutt.click()
+        }
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/veivalg.png` })
+        const valg = await panel.locator('button').allInnerTexts()
+        const retninger = valg.map((v) => /^Gå (\S+) i lende/.exec(v)?.[1])
+        if (valg.length < 2 || retninger.some((r) => !r) || new Set(retninger).size !== valg.length) {
+          throw new Error(`veivalget er ${JSON.stringify(valg)}`)
+        }
+        const lav = await panel.locator('button').evaluateAll((l) => Math.min(...l.map((b) => b.getBoundingClientRect().height)))
+        if (lav < 44) throw new Error(`veivalg-knappen er ${lav} px høy`)
+        await panel.locator('button').last().click()
+        await page.waitForFunction(() => document.querySelector('[data-retur]')?.disabled === false, null, { timeout: 15_000 })
+        if (/Hvilken vei/.test(await page.evaluate(() => document.body.innerText))) throw new Error('startvalget sto igjen etter valget')
+        await page.waitForTimeout(1000)
+        await page.locator('[data-retur]').click()
+        await page.waitForFunction(() => {
+          const t = document.body.innerText.match(/([\d,]+)\/([\d,]+) km/)
+          return /Snu/.test(document.querySelector('[data-retur]')?.innerText || '') && t && t[1] === t[2]
+        }, null, { timeout: 30_000 })
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/hjemme.png` })
+        await page.getByRole('button', { name: 'Avslutt turen' }).click()
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click()
+        return `${valg.length} veier (${retninger.join(', ')}), og returen gikk helt hjem`
       })
     },
   },
