@@ -4288,6 +4288,27 @@ const SJEKKER = [
         }
       }
 
+      // Bryteren skal ikke ta en kolonne fra forklaringen, uansett tekststørrelse.
+      const smale = await page.evaluate(() => {
+        const rader = [...document.querySelectorAll('#drawer-panel-pref button[role="switch"]')]
+          .map((b) => b.parentElement.parentElement)
+        const flate = document.querySelector('#drawer-panel-pref > div')
+        const foer = flate.style.zoom
+        const feil = []
+        for (const zoom of ['1', '1.5', '2']) {
+          flate.style.zoom = zoom
+          for (const rad of rader) {
+            const [topp, tekst] = rad.children
+            const k = topp.querySelector('button').getBoundingClientRect(), r = rad.getBoundingClientRect()
+            if (tekst.getBoundingClientRect().width < topp.getBoundingClientRect().width - 1
+              || k.bottom > tekst.getBoundingClientRect().top + 1 || k.right > r.right + 1) feil.push(`${topp.innerText.trim()} på ${zoom}`)
+          }
+        }
+        flate.style.zoom = foer
+        return { feil, antall: rader.length }
+      })
+      if (smale.antall < 8 || smale.feil.length) throw new Error(`bryteren tar plass fra forklaringen: ${JSON.stringify(smale)}`)
+
       // ANDRE ENDEN: ingen av dem står igjen der de kom fra.
       await velgValg(page, 'om')
       await page.waitForTimeout(400)
@@ -9106,6 +9127,45 @@ const SJEKKER = [
         await page.locator('button[aria-label="Lukk 3D-visning"]').click()
         return 'turen avsluttes, og terrenget står igjen til fri utforsking'
       })
+    },
+  },
+  {
+    navn: 'et tjern NVE ikke har, får høyden fra kartet i punkt-arket',
+    domene: 'vannflateHoyde + useContextLookups + ContextMenuSheet',
+    async kjør(page) {
+      const mål = await evalMedTak(page, async () => {
+        const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
+        const vb = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg)
+        return { b: Number(vb[1]), h: Number(vb[2]) }
+      })
+      const N = 101, celle = mål.b / (N - 1), rader = Math.ceil(mål.h / celle) + 1
+      const r = celle * 6, cx = mål.b / 2, cy = mål.h / 2
+      // Høydemodellen har et hull der tjernet er.
+      const dem = {
+        buffer: Array.from({ length: N * rader }, (_, i) => {
+          const dx = Math.abs((i % N) * celle - cx), dy = Math.abs(Math.floor(i / N) * celle - cy)
+          return dx <= r && dy <= r ? 0 : 187
+        }),
+        cols: N, rows: rader, noData: -9999,
+        transform: { originX: 0, originY: 0, pixelWidth: celle, pixelHeight: celle },
+      }
+      const nve = /nve\.no\/.*identify/
+      await page.route(nve, (rute) => rute.fulfill({ json: { results: [] } }))
+      try {
+        return await medSeedetKart(page, {
+          id: 'royk-tjern', navn: 'Tjern-arket', felt: { dem },
+          tillegg: () => `<g data-layer="tjern" data-iso="302"><path d="M10,10 L40,10 L40,40 L10,40 Z M${cx - r},${cy - r} `
+            + `L${cx + r},${cy - r} L${cx + r},${cy + r} L${cx - r},${cy + r} Z" fill="#8cf"/></g>`,
+        }, async () => {
+          await apnePunktArk(page)
+          const rad = page.locator('[data-vannhoyde]')
+          await rad.waitFor({ timeout: 8000 })
+          const tekst = (await rad.innerText()).replace(/\s+/g, ' ')
+          if (!/ca\. 187 moh Lest av bakken langs vannkanten/.test(tekst)) throw new Error(`raden sier «${tekst}»`)
+          if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/tjern.png` })
+          return tekst
+        })
+      } finally { await page.unroute(nve) }
     },
   },
   {

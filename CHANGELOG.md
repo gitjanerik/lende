@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.9: Høyde på små tjern og roligere brytere
+
+Holder du fingeren på et vann, står høyden over havet der også når NVE ikke har vannet, eller når du er uten dekning. Innsjødatabasen har ikke tjern under 2,5 dekar, og da sto det «Vannflate-høyde ikke tilgjengelig». Nå leses høyden av samme høydemodell som vanntallene i kartet, eller av bakken langs vannkanten der modellen har et hull. Den står med «ca.» og hvor den er hentet fra. Bryterne i «Valg» og Preferanser står nå på linje med tittelen, så forklaringen får hele bredden. På stor tekst flytter bryteren seg under tittelen.
+
+---
+
 ## 2026-12-30 — v10.2.8: Velg vei i lende, og gå hjem igjen
 
 Trykker du på en sti i 3D, spør Lende nå hvilken vei du vil gå når stien går flere veier derfra: «Gå nord i lende», «Gå sørvest i lende» og så videre, med stitype og lengde under. Før gikk turen alltid bort fra kameraet, og derfor kom man opp på Galdhøpiggen, men ikke ned igjen. Stikryssene bruker de samme himmelretningene. En planlagt rute kan gås fra start eller fra mål. Ved siden av ▶ står «Retur», som snur der du er og går tilbake til start. Knappen heter da «Snu», og fortsetter den opprinnelige turen.
