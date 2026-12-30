@@ -31,8 +31,3 @@ export function fmtMoh(elev) {
   if (!Number.isFinite(elev)) return '–'
   return `${Math.round(elev)} moh`
 }
-
-export function fmtAscent(m) {
-  if (!Number.isFinite(m)) return '–'
-  return `↗ ${Math.round(m)} m`
-}

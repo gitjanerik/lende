@@ -13,8 +13,8 @@ import { useNominatim } from '../composables/useNominatim.js'
 import { useSpeechInput } from '../composables/useSpeechInput.js'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
-import { bboxFromCenter, PRINT_ASPECT } from '../lib/mapBuilder.js'
-import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
+import { bboxFromCenter, PRINT_ASPECT } from '../lib/kartUtsnitt.js'
+import { buildMapFromCenter, forhaandshentKartdata } from '../lib/byggKart.js'
 import { varmKartNett } from '../lib/varmNett.js'
 import { minEquidistanceForWidthKm, EQUIDISTANSE_VALG, EQUIDISTANSE_M, breddeHintFor } from '../lib/equidistanceRules.js'
 import { probeDensityCached } from '../lib/densityProbe.js'
@@ -139,11 +139,8 @@ const shareInvite = ref(null) // { hl } — del-flyt fra delingslenke
 // ekvidistanse skal ikke kunne endres.
 const controlsLocked = computed(() => shareInvite.value !== null)
 
-// v6.5.28: forhåndsvisningen er en gest-flate midt i et skjema man scroller
-// gjennom, og på mobil traff hvert eneste drag forbi den kartet i stedet for
-// siden — utsnittet flyttet seg uten at noen ba om det. Bryteren under
-// overskriften er derfor porten: AV som standard, og da er previewen et bilde
-// (`touch-auto`, siden ruller). PÅ fanger den gesten som før.
+// Forhåndsvisningen er en gest-flate midt i et skjema man ruller gjennom. AV (standard)
+// er den et bilde (`touch-auto`, siden ruller); PÅ fanger den gesten.
 const justerUtsnitt = ref(false)
 // Delte kart låser utsnittet uansett — der skal bryteren ikke engang stå.
 const previewLaast = computed(() => controlsLocked.value || !justerUtsnitt.value)
@@ -678,10 +675,6 @@ onMounted(() => {
   }
   nextTick(() => measurePreview())
   window.addEventListener('resize', measurePreview)
-  // v6.5.45: `startGps`/`?gps=1` er borte. Den grønne knappen på «Mine kart»
-  // BYGGER nå der, så ingen navigerer hit for å få posisjonen hentet — og en
-  // prop ingen setter er en prop som råtner. HER er posisjonen fortsatt bare et
-  // VALG: brukeren skal gjøre flere innstillinger før kartet lages.
 })
 </script>
 
@@ -851,19 +844,9 @@ onMounted(() => {
 
     <div v-if="searchError" class="mt-2 text-[11px] text-slate-300">{{ searchError }}</div>
 
-    <!-- v6.5.45: hjelpeteksten under søkefeltet er fjernet. Den forklarte en
-         pin som står rett ved siden av søkefeltet den snakket om, og ved stor
-         tekst spiste den plassen til trefflista.
-         En nektet eller mislykket posisjon MÅ derimot sies (samme regel som
-         Fritt lende) — uten den sto skjemaet igjen med Oslo som senter uten å
-         si hvorfor. Egen boks i lesbar størrelse: 11 px grå nederst ble ikke
-         lest. Teksten kommer fra `lib/gpsFeil.js` og `lib/mikrofonFeil.js`,
-         ÉN kilde hver, delt med «Mine kart».
-         v7.8.16: GPS-boksen er ETIKETTEN ALENE og har en X, altså nøyaktig den
-         samme komponenten som hovedmenyen og «Mine kart» bruker. Den sto igjen
-         med det lange rådet fordi flata her har plass til det — men plass er
-         ikke en grunn til å si mer, og X-en manglet, så en lest melding ble
-         stående over trefflista helt til man lukket panelet. -->
+    <!-- En nektet eller mislykket posisjon MÅ sies: uten den står skjemaet igjen med Oslo som
+         senter uten å si hvorfor. Teksten kommer fra `lib/gpsFeil.js` og
+         `lib/mikrofonFeil.js`, delt med «Mine kart». -->
     <GpsFeilVarsel v-if="gpsState.error" :tekst="gpsState.error" class="mt-2"
                    @lukk="gpsState = { status: 'idle', error: null }" />
     <div v-if="micError"
@@ -872,17 +855,8 @@ onMounted(() => {
                 text-orange-100 text-[13px] leading-snug">{{ mikrofonFeilForklaring(micError) }}</div>
   </div>
 
-  <!-- Kartets navn. v9.1.x: skjult i delingsmodus — navnet er låst til det
-       delte kartet, ingen grunn til å vise redigerings-feltet.
-       v2.4.4: også skjult når GPS ikke fant et navngitt sted (nameHidden) —
-       kartet får navn + dato fra byggeflyten, tomt navnefelt er bare støy.
-       v6.5.28: overskriften het «Sentrum av kart», men feltet under er og har
-       alltid vært KARTETS NAVN — overskriften beskrev koordinatlinja, ikke
-       inputen. Koordinatene er borte: senteret velges i forhåndsvisningen rett
-       under, og fire desimaler er ikke noe man verifiserer et kart med.
-       v6.5.32: plassholderen gjentok overskriften ordrett — to like tekster
-       over hverandre der den ene skulle forklare den andre. Nå spør den i
-       stedet om det man faktisk skriver inn: hvor i lende kartet er. -->
+  <!-- Kartets navn. Skjult i delingsmodus (navnet er låst til det delte kartet) og når GPS
+       ikke fant et navngitt sted (nameHidden) — da får kartet navn + dato fra byggeflyten. -->
   <div v-if="!shareInvite && !nameHidden" class="px-4 pb-2">
     <div class="rounded-xl bg-ink/[0.04] border border-ink/10 px-4 py-3">
       <div class="text-[11px] text-ink-4 uppercase tracking-wide mb-1">Navn på kart</div>
@@ -900,12 +874,8 @@ onMounted(() => {
        lå den nederst, etter tre seksjoner man måtte scrolle forbi for å se hva
        de gjorde med kartet. -->
   <div class="px-4 pb-3 flex flex-col gap-3">
-    <!-- Forhåndsvisning. v6.5.28: teksten «dra kartet for å plassere, pinch /
-         scroll for størrelse» er flyttet ut av overskriften og ned som label
-         på bryteren under — den beskrev en gest, ikke en seksjon, og gesten er
-         nå et VALG. Seksjonen står rett under navnet fordi den er det man
-         faktisk bestemmer her; bredde, høydekurver og format er finjustering
-         og følger etter. -->
+    <!-- Forhåndsvisningen står rett under navnet fordi den er det man faktisk bestemmer her;
+         bredde, høydekurver og format er finjustering og følger etter. -->
     <div v-if="!shareInvite" class="text-ink-3 text-[11px] uppercase tracking-wide">
       <template v-if="controlsLocked">{{ lockedPreviewHint }}</template>
       <template v-else>Forhåndsvisning</template>
@@ -937,14 +907,10 @@ onMounted(() => {
          ingen lysegrå semitransparent maskering rundt netto-rammen. Netto-
          rammen er bare en stiplet kontur med subtilt fokus (drop-shadow +
          indre kant). -->
-    <!-- v9.1.x: når utsnittet er låst skal touch/scroll OVER kartet rulle siden
-         — ikke pan/pinch/rotere forhåndsvisningen. Derfor `touch-auto` ved lås,
-         `touch-none` (fang gesten) ellers. v6.5.28: låsen er `previewLaast`,
-         altså delt kart ELLER bryteren av — så standard-tilstanden er den som
-         lar siden rulle. Touch-/wheel-handlerne early-returner på det samme.
-         v9.0.47: previewen går ut til seksjonens kanter (rennene på 50 px er
-         borte, på bestilling) — med bryteren på ruller man siden fra
-         seksjonene over og under. -->
+    <!-- Er utsnittet låst (`previewLaast`: delt kart ELLER bryteren av), skal touch/scroll
+         over kartet rulle siden — derfor `touch-auto` ved lås og `touch-none` ellers.
+         Touch-/wheel-handlerne early-returner på det samme. Previewen går ut til seksjonens
+         kanter; med bryteren på ruller man siden fra seksjonene over og under. -->
     <div ref="previewRef"
          class="aspect-square rounded-xl bg-surface-2 border border-ink/10 overflow-hidden
                 relative"

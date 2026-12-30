@@ -13,6 +13,11 @@ Skjøtene mellom fliser · Kjente issues
 - **Kart-pipelinen orkestreres fra `src/lib/createMapFlow.js`.**
   `buildMapFromCenter()` henter kildene parallelt og kaller `buildSvg`
   (`mapBuilder.js`) gjennom en bygge-økt. Endringer i hvordan kartet bygges skal hit.
+- **Visningene starter et bygg gjennom `byggKart.js`, aldri `createMapFlow.js` direkte.**
+  Den laster pipelinen først når noen bygger. En statisk import drar den inn i forsiden.
+  Det visningene trenger uten å bygge, står i små moduler: `kartUtsnitt.js` (bbox og format)
+  og `ferskKart.js` (finalize- og entry-registeret).
+- **Overpass-spørringene står i `overpassSporring.js`**, transporten i `overpassClient.js`.
 - **Symbolisering:** ISOM-katalogen (`isomCatalog.json`) via `symbolizer.js`. All
   SVG-CSS scopes til `.isom-map`.
 - **Terreng:** `demFetcher.js` (Kartverket WCS), `demTileCache.js`, `dem.js`
@@ -136,7 +141,8 @@ Skjøtene mellom fliser · Kjente issues
   fliser, og taket er 1 000 (`MAX_TILES`).
 - **Svarer ingen WCS, er DEM-et syntetisk**, og da er det ikke målt terreng. Sjøen
   kommer da fra kystlinja (se vann-og-arealdekke.md).
-- **`hoydekurveSpor.js` skal gi d3-contours ringer eksakt.** Den sporer alle nivåer i
+- **`hoydekurveSpor.js` skal gi d3-contours ringer eksakt**, og brukes av kurver, sjø og
+  relieff. `d3-contour` er bare fasiten i testen. Den sporer alle nivåer i
   ett gjennomløp (1,4 av 2,9 s i Rondane før); testen krever dyp likhet.
 
 ## Bygge-økten og lagring

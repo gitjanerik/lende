@@ -184,6 +184,8 @@ export function rektangelUnion(bokser, maksCeller = EKSAKT_MAKS_CELLER) {
   return ytre.map(y => [y.ring, ...y.hull])
 }
 
+const utvid = (b, m) => ({ minX: b.minX - m, minY: b.minY - m, maxX: b.maxX + m, maxY: b.maxY + m })
+
 /**
  * Klassifiser bygninger.
  *
@@ -211,24 +213,13 @@ export function classifyBuildings(buildings, opts = {}) {
   if (buildings.length === 0) return { urbanMass: [], scattered: [] }
 
   // 1) Spatial index på bygnings-bbox
-  const tree = new RBush()
-  buildings.forEach((b, i) => {
-    const bb = bboxOf(b.ring)
-    tree.insert({ ...bb, i })
-  })
+  const bokser = buildings.map((b, i) => ({ ...bboxOf(b.ring), i }))
+  const tree = new RBush().load(bokser)
 
   // 2) Union-Find for transitiv gruppering
   const uf = new UnionFind(buildings.length)
   for (let i = 0; i < buildings.length; i++) {
-    const bb = bboxOf(buildings[i].ring)
-    const expanded = {
-      minX: bb.minX - neighborRadiusM,
-      minY: bb.minY - neighborRadiusM,
-      maxX: bb.maxX + neighborRadiusM,
-      maxY: bb.maxY + neighborRadiusM,
-    }
-    const neighbors = tree.search(expanded)
-    for (const n of neighbors) {
+    for (const n of tree.search(utvid(bokser[i], neighborRadiusM))) {
       if (n.i !== i) uf.union(i, n.i)
     }
   }
@@ -248,14 +239,9 @@ export function classifyBuildings(buildings, opts = {}) {
   let eksaktMs = 0, eksaktKlynger = 0, storsteKlynge = 0
   for (const indices of groups.values()) {
     if (indices.length >= minClusterSize) {
-      const bokser = () => indices.map(i => {
-        const b = bboxOf(buildings[i].ring)
-        return { minX: b.minX - bufferM, minY: b.minY - bufferM, maxX: b.maxX + bufferM, maxY: b.maxY + bufferM }
-      })
       const tk = naa()
       if (indices.length > storsteKlynge) storsteKlynge = indices.length
-      const bx = bokser()
-      const merged = rektangelUnion(bx)
+      const merged = rektangelUnion(indices.map(i => utvid(bokser[i], bufferM)))
       eksaktMs += naa() - tk
       eksaktKlynger++
       if (merged.length) for (const poly of merged) urbanMass.push(poly)

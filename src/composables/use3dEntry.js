@@ -72,9 +72,6 @@ export function use3dEntry({
   const stiSelectedRoute = computed(() =>
     sti.routes.value[sti.selectedRouteIdx.value] ?? null)
 
-  // 3D-PINNENE I RUTAS ENDER ER BORTE (v9.0.0). De var tredje og fjerde inngang
-  // til samme handling som «Vis turen i 3D» i rute-panelet, og de lå oppå
-  // nettopp start og mål — de to stedene man ser etter i et tett stinett.
   function place3dPin(el, p, visible) {
     if (!el) return
     const wrap = wrapperRef.value?.getBoundingClientRect()

@@ -259,32 +259,6 @@ export function isNationalPark(tags) {
   return !!(name && String(name).trim())
 }
 
-// Plukk faktaboks-feltene ut av en nasjonalpark-tagg-samling. OSM-parkene i
-// Norge er importert fra Naturbase og bærer `naturbase:url`, `ref:naturvern`,
-// `operator` og `start_date` — nok til en offisiell faktaboks uten et eneste
-// ekstra API-kall. Samisk/kvensk parallellnavn tas med når det finnes (parkene
-// har offisielt tospråklige navn i logoen: «Børgefjell / Byrkije»).
-export function nationalParkFacts(tags) {
-  const t = tags ?? {}
-  if (!isNationalPark(t)) return null
-  const navn = String(t.name ?? t['name:no'] ?? t['name:nb']).trim()
-  const alt = [t['name:se'], t['name:sma'], t['name:smj'], t['name:fkv']]
-    .map(v => (v == null ? '' : String(v).trim()))
-    .find(v => v && v !== navn) ?? null
-  const url = typeof t['naturbase:url'] === 'string' && /^https?:\/\//i.test(t['naturbase:url'])
-    ? t['naturbase:url']
-    : null
-  return {
-    navn,
-    altNavn: alt,
-    ref: t['ref:naturvern'] ?? null,
-    faktaarkUrl: url,
-    forvaltning: t.operator ?? null,
-    vernedato: /^\d{4}-\d{2}-\d{2}$/.test(String(t.start_date ?? '')) ? t.start_date : null,
-    wikidata: t.wikidata ?? null,
-  }
-}
-
 export function classifyToIsom(el) {
   const t = el.tags ?? {}
   if (el.type === 'node' && (t.natural === 'peak' || t.natural === 'saddle')) return { code: 'peak', cat: 'point' }
@@ -526,13 +500,8 @@ export function classifyToIsom(el) {
       t.highway === 'tertiary_link') return { code: '503', cat: 'manmade' }
   if (t.highway === 'service' || t.highway === 'living_street') return { code: '503', cat: 'manmade' }
   if (t.highway === 'track')                        return { code: '504', cat: 'manmade' }
-  // v8.9.24: gang-/sykkelstier og fortau er fjernet fra turkartet — ISOM 508
-  // (sykkel-sti) blir ikke lenger emittet, og OSM highway=footway/cycleway
-  // filtreres bort i Overpass-spørringen. Bredere markerte stier
-  // (highway=path/bridleway) beholdes som ISOM 505/506/507 nedenfor.
-  // Fortau (footway=sidewalk) faller automatisk bort siden vi avviser
-  // footway-ways helt; sidewalks tagget på vei-objekt selv (sidewalk=*)
-  // genererer ikke egen way og rendres dermed ikke.
+  // Gang-/sykkelstier og fortau tegnes ikke: OSM highway=footway/cycleway filtreres bort i
+  // Overpass-spørringen. highway=path/bridleway beholdes som ISOM 505/506/507 nedenfor.
   if (t.footway === 'sidewalk') return null
   // Gang-/sykkelbro (inkl. hengebro): ordinære footway/cycleway er bevisst
   // filtrert bort (v8.9.24), men bro-spennene hentes som eneste unntak (se

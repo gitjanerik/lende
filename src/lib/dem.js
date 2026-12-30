@@ -159,7 +159,7 @@ export function smoothGridGaussian(data, cols, rows, sigmaCells) {
 }
 
 /**
- * Generer konturer fra et DEM. Bruker marching squares (d3-contour).
+ * Generer konturer fra et DEM. Bruker marching squares (hoydekurveSpor.js).
  * Returnerer features med polylines i UTM-koordinater.
  *
  * @param {DEM} dem
@@ -550,41 +550,33 @@ export function detectCliffs(dem, slopeDegThreshold = 45, minLengthM = 10) {
   return features
 }
 
-/** Morphological close (dilate + erode) på binær mask, 3x3-kjerne. */
+/**
+ * Morphological close (dilate + erode) på binær mask, 3x3-kjerne. Bare de satte
+ * cellene besøkes: stup er noen promille av rutenettet.
+ */
 function morphClose(mask, cols, rows) {
-  const dilated = new Uint8Array(mask.length)
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const i = y * cols + x
-      if (mask[i]) { dilated[i] = 1; continue }
-      let any = 0
-      for (let dy = -1; dy <= 1 && !any; dy++) {
-        for (let dx = -1; dx <= 1 && !any; dx++) {
-          const ny = y + dy, nx = x + dx
-          if (ny < 0 || ny >= rows || nx < 0 || nx >= cols) continue
-          if (mask[ny * cols + nx]) any = 1
-        }
+  const utvidet = new Uint8Array(mask.length)
+  const satt = []
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue
+    const x = i % cols, y = (i / cols) | 0
+    const x1 = Math.min(cols - 1, x + 1), y1 = Math.min(rows - 1, y + 1)
+    for (let ny = Math.max(0, y - 1); ny <= y1; ny++) {
+      for (let nx = Math.max(0, x - 1); nx <= x1; nx++) {
+        const j = ny * cols + nx
+        if (!utvidet[j]) { utvidet[j] = 1; satt.push(j) }
       }
-      dilated[i] = any
     }
   }
-  const closed = new Uint8Array(mask.length)
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < cols; x++) {
-      const i = y * cols + x
-      if (!dilated[i]) { closed[i] = 0; continue }
-      let all = 1
-      for (let dy = -1; dy <= 1 && all; dy++) {
-        for (let dx = -1; dx <= 1 && all; dx++) {
-          const ny = y + dy, nx = x + dx
-          if (ny < 0 || ny >= rows || nx < 0 || nx >= cols) { all = 0; break }
-          if (!dilated[ny * cols + nx]) all = 0
-        }
-      }
-      closed[i] = all
-    }
+  const lukket = new Uint8Array(mask.length)
+  for (const i of satt) {
+    const x = i % cols, y = (i / cols) | 0
+    if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) continue
+    if (utvidet[i - cols - 1] && utvidet[i - cols] && utvidet[i - cols + 1]
+      && utvidet[i - 1] && utvidet[i + 1]
+      && utvidet[i + cols - 1] && utvidet[i + cols] && utvidet[i + cols + 1]) lukket[i] = 1
   }
-  return closed
+  return lukket
 }
 
 /**

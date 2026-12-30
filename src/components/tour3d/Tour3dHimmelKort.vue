@@ -212,21 +212,9 @@ const faseNavn = computed(() => {
               flex flex-col overflow-hidden">
     <!-- HEADER — shrink-0, så den aldri klemmes eller rulles bort.
 
-         KNAPPENE OG TEKSTEN ER STABLET, ikke satt opp mot hverandre (v6.5.54).
-         Fram til nå delte navnet rad med de tre knappene: knappene var
-         `shrink-0` og navnekolonnen `flex-1 min-w-0`, altså basis 0 uten
-         min-content-gulv. Det er en kolonne som får DET SOM BLIR TIL OVERS — og
-         ved 200 % app-tekst oppå Androids egen tekstskalering ble det ingenting.
-         Målt i Chromium ved 200 % zoom og 200 % rot-font: navnet 0 px bredt over
-         28 linjer, altså «Bjørnevokteren» én bokstav om gangen.
-
-         Et gulv på navnekolonnen ville bare flyttet spørsmålet: for smalt og
-         feilen står, for bredt og knappene klippes bort av kortets
-         `overflow-hidden` — nøyaktig feilen v6.3.2 rettet. To ting som skal
-         vokse uavhengig av hverandre hører ikke hjemme på samme rad. Nå har hver
-         sin: knappene er én rad som ALDRI trenger å krympe, navnet en rad som
-         alltid har hele kortbredden å bryte over. Da finnes det ingen
-         tekststørrelse der de kan ta plassen fra hverandre. -->
+         KNAPPENE OG TEKSTEN ER STABLET. På samme rad får navnet det som blir til overs, og ved
+         200 % app-tekst oppå Androids egen skalering var det 0 px — én bokstav per linje. Et gulv
+         på navnekolonnen ville i stedet klippet knappene bort av kortets `overflow-hidden`. -->
     <div class="shrink-0 px-3 py-2 border-b border-white/10">
       <!-- RAD 1: knappene. Øverst til høyre, samme sted og samme rekkefølge som
            i den minimerte pilla, så man ikke må lete etter dem på nytt når
@@ -374,17 +362,8 @@ const faseNavn = computed(() => {
         <p class="text-[0.6875rem] leading-relaxed text-white/70">{{ objekt.fakta }}</p>
       </template>
 
-      <!-- Legemer med globe: det ene faktumet som er verdt å ta med seg. Teksten
-           bor i himmellegemer.js, ikke her — den skrives om uten å røre en
-           koordinat.
-
-           BRUKSANVISNINGEN ER FJERNET (v6.3.3), etter felttest. Her sto «dra for
-           å snurre Mars, og trykk én gang for å legge den tilbake på himmelen»,
-           og i lukket tilstand en tilsvarende «trykk på mars for å se planeten
-           som en kule». Ingen av dem trengs: trykk-ringen fra v6.3.2 sier at
-           legemet kan åpnes, og at man drar i en kule for å snurre den er det man
-           prøver først uansett. En instruksjon som forklarer det åpenbare stjeler
-           linjer fra det man faktisk kom for å lese. -->
+      <!-- Legemer med globe: det ene faktumet som er verdt å ta med seg. Teksten bor i
+           himmellegemer.js. -->
       <template v-if="globeTekst">
         <div class="mt-2 text-[0.5625rem] uppercase tracking-wide text-white/70">
           {{ objekt.navn }} som globe

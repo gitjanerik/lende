@@ -1,14 +1,8 @@
-// Teksten brukeren får når diktering ikke lar seg gjøre.
+// Teksten brukeren får når diktering ikke lar seg gjøre. Søsteren til `gpsFeil.js`, delt av
+// de to søkefeltene med mikrofon.
 //
-// Søsteren til `gpsFeil.js`, og den finnes av samme grunn: mikrofon-knappen
-// står i to søkefelt (MapLibrary og MapPickerContent), og fram til v6.5.45 sa
-// INGEN av dem noe når nettleseren nektet oss lyd. `useSpeechInput` fanget
-// koden i en `error`-ref som ingen leste — knappen slo seg av igjen med det
-// samme, og det så ut som om den var i stykker.
-//
-// Kodene er Web Speech APIets egne (`SpeechRecognitionErrorEvent.error`).
-// «no-speech» og «aborted» er normale avslutninger og filtreres bort i
-// composable-en; de har derfor ingen linje her.
+// Kodene er Web Speech APIets egne (`SpeechRecognitionErrorEvent.error`). «no-speech» og
+// «aborted» er normale avslutninger og filtreres bort i composable-en.
 export const MIK_FEIL_TEKST = Object.freeze({
   'not-allowed': 'Mikrofonen er ikke tillatt',
   'service-not-allowed': 'Mikrofonen er ikke tillatt',

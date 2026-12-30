@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildSvg, bboxFromCenter } from './mapBuilder.js'
+import { buildSvg } from './mapBuilder.js'
+import { bboxFromCenter } from './kartUtsnitt.js'
 
 // Integrasjonsvakt for tetthets-detaljnivåene (mapDensityRules → buildSvg).
 // Det VIKTIGSTE kravet: 'full' skal gi identisk resultat med å ikke sende noe

@@ -49,12 +49,23 @@ function wgs84ToUtmZone(lat, lon, lon0) {
   const t = Math.sinh(Math.atanh(sphi) - ECC * Math.atanh(ECC * sphi))
   const cosl = Math.cos(dlam)
   const xip = Math.atan2(t, cosl)
-  const etap = Math.asinh(Math.sin(dlam) / Math.hypot(t, cosl))
+  const etap = Math.asinh(Math.sin(dlam) / Math.sqrt(t * t + cosl * cosl))
+  // Leddene i serien er multipler av samme vinkel, så de regnes med addisjons-
+  // formlene. Et kart projiserer hundretusener av punkter.
+  const s1 = Math.sin(2 * xip), c1 = Math.cos(2 * xip)
+  const sh1 = Math.sinh(2 * etap), ch1 = Math.cosh(2 * etap)
+  let s = s1, c = c1, sh = sh1, ch = ch1
   let xi = xip
   let eta = etap
-  for (let j = 1; j <= 6; j++) {
-    xi += KRUGER_ALPHA[j - 1] * Math.sin(2 * j * xip) * Math.cosh(2 * j * etap)
-    eta += KRUGER_ALPHA[j - 1] * Math.cos(2 * j * xip) * Math.sinh(2 * j * etap)
+  for (let j = 0; j < 6; j++) {
+    xi += KRUGER_ALPHA[j] * s * ch
+    eta += KRUGER_ALPHA[j] * c * sh
+    const s2 = s * c1 + c * s1
+    c = c * c1 - s * s1
+    s = s2
+    const sh2 = sh * ch1 + ch * sh1
+    ch = ch * ch1 + sh * sh1
+    sh = sh2
   }
   return { e: K0 * KRUGER_A * eta + FALSE_EASTING, n: K0 * KRUGER_A * xi }
 }

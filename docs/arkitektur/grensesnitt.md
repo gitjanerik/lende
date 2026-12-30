@@ -487,8 +487,9 @@ den fordi du finner et spor. Det som står igjen med vilje:
 
 ## 404
 
-- **Oppsamlingsruta `/:sti(.*)*` står sist i `router.js` og lastes med appen.** GitHub Pages svarer
-  med `index.html` på ukjente adresser, og en lazy chunk ville gitt tom side uten nett.
+- **Oppsamlingsruta `/:sti(.*)*` står sist i `router.js`.** GitHub Pages svarer med
+  `index.html` på ukjente adresser. Siden er en lazy chunk, og virker uten nett fordi service
+  workeren henter den ved installasjon.
 - **Treffet i logoen regnes på SVG-en, ikke per punkt** (`naermeste`, 26 px, med vekt til hendlene).
   Punktene står så tett at 44 px flater ville overlappet.
 - **Kurvene i `lib/logoKurver.js` er en egen tabell, og en test krever at de er like

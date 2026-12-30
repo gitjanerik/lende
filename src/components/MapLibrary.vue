@@ -7,9 +7,7 @@
 import { ref, computed, watch, onMounted, onActivated, onUnmounted, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
 import { listMaps, loadMap, deleteMap, clearAll, renameMap } from '../lib/mapStorage.js'
-import { importerKartPakke } from '../lib/kartImport.js'
 import { PAKKE_FILENDELSE, lesefeilPaaNorsk } from '../lib/kartPakke.js'
-import { delEllerLastNedFil, pakkKartTilFil } from '../lib/kartFilDeling.js'
 import { lesTaMed } from '../lib/taMed.js'
 import { APP_VERSION } from '../version.js'
 import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
@@ -25,11 +23,10 @@ function stjerneTittel(n) {
   return n === 1 ? '1 stjernemerket kulturminne' : `${n} stjernemerkede kulturminner`
 }
 import RenameMapDialog from './RenameMapDialog.vue'
-import { buildMapFromCenter } from '../lib/createMapFlow.js'
-import { kartStil } from '../lib/kartStiler.js'
 import { useMapSizePreference, effectiveEquidistanceForWidthKm, defaultMapDims, aspectForFormat } from '../composables/useMapSizePreference.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
+import { buildMapFromCenter } from '../lib/byggKart.js'
 import { reverseGeocode } from '../lib/geocode.js'
 
 const props = defineProps({
@@ -166,6 +163,7 @@ async function onImportFil(e) {
     // `alleredeImportert` trenger ingen egen beskjed: importen ender uansett i
     // kartet, og det er nøyaktig samme utfall brukeren ba om. En melding her
     // ville dessuten blitt vist i et panel som lukkes i samme åndedrag.
+    const { importerKartPakke } = await import('../lib/kartImport.js')
     const { id } = await importerKartPakke(fil)
     await refresh()
     gaaTil({ name: 'kart-vis', params: { id } })
@@ -201,6 +199,7 @@ async function onLastNed(m) {
   nedlastFeil.value = ''
   try {
     const kart = await loadMap(m.id)
+    const { delEllerLastNedFil, pakkKartTilFil } = await import('../lib/kartFilDeling.js')
     const { blob, filnavn } = await pakkKartTilFil({ kart, navn: m.navn, appVersion: APP_VERSION, taMed: lesTaMed(m.id) })
     await delEllerLastNedFil(blob, filnavn, m.navn || 'Lende — turkart')
   } catch (err) {
@@ -329,7 +328,7 @@ async function byggKartFra(sted) {
   if (buildingOnTheFly.value) return
   buildingOnTheFly.value = true
   buildingProgress.value = 'Henter kartdata …'
-  byggAvbryter = new AbortController()
+  const avbryter = byggAvbryter = new AbortController()
   try {
     await ryddForeldreloseFliser()
     const stamp = new Date().toLocaleDateString('no-NO', { day: '2-digit', month: 'short' })
@@ -339,13 +338,14 @@ async function byggKartFra(sted) {
       equidistanceM: sted.km ? effectiveEquidistanceForWidthKm(sted.km) : squareEquidistance(), // auto: fineste tillatte for bredden (5/10/20 m)
       navn: `${sted.navn} ${stamp}`,
       terrainFirst: true,   // vis terreng straks, fyll inn OSM i bakgrunnen
-      signal: byggAvbryter.signal,
+      signal: avbryter.signal,
       onProgress: (msg) => { buildingProgress.value = msg },
     })
     byggAvbryter = null
     if (sted.stil) {
       // Kartstilen settes av MapView ved første lasting, via samme engangs-
       // nøkkel som auto-kartene bruker for tema og lag.
+      const { kartStil } = await import('../lib/kartStiler.js')
       const stil = kartStil(sted.stil)
       if (stil) {
         try {
@@ -624,15 +624,9 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
 
   </div>
 
-  <!-- Slett alle (vises kun når brukeren har lagrede kart). Linje 2 er
-       lagringstelleren — antall kart + samlet plass — flyttet hit fra den
-       gamle «Mine kart»-toppraden (v3.0.20).
-       v4.8.3: var solid bg-red-600 med hvit skrift og ble den mest dominante
-       flaten i hele panelet — en sjelden, destruktiv handling som ropte
-       høyere enn «Lag nytt kart». Nå tonet rød med kant og søppelbøtte-ikon,
-       samme mønster som de andre aksentknappene (bg-*-500/15 + border-*-400/40
-       + text-*-100, der 100-skyggen remappes til mørk rød i lyst tema av
-       style.css). Fortsatt utvetydig destruktiv, men den skriker ikke. -->
+  <!-- Slett alle (vises kun når brukeren har lagrede kart). Linje 2 er lagringstelleren:
+       antall kart + samlet plass. Tonet rød, ikke solid: en sjelden, destruktiv handling
+       skal ikke rope høyere enn «Lag nytt kart». -->
   <button v-if="!loading && maps.length > 0"
           @click="onDeleteAll"
           class="w-full mt-3 rounded-lg px-4 py-2.5 text-[13px] font-medium border transition
@@ -650,8 +644,6 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
     </span>
   </button>
 
-  <!-- Tegnforklaring-knappen er fjernet fra forsiden (v9.3.38) — den finnes
-       fortsatt som hurtigvalg inne i kart-visningen (MapView-drawer). -->
   </div>
 
   <!-- «Installer som app»: nederst, diskret — skal ikke konkurrere med

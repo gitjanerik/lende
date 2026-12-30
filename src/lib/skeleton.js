@@ -5,6 +5,17 @@
 // som tynner et binært bilde til 1-pixel-bred skelet. Output er deretter
 // vectorisert til polylines ved å traverser fra endepunkter og krysninger.
 
+// Zhang-Suens fjerne-regel slått opp på de åtte naboene (bit 0 = nord, med klokka).
+// Bit 0 i svaret gjelder første deliterasjon, bit 1 den andre.
+const FJERNES = Uint8Array.from({ length: 256 }, (_, naboer) => {
+  const p = Array.from({ length: 8 }, (_, k) => naboer >> k & 1)
+  const antall = p.reduce((a, b) => a + b, 0)
+  if (antall < 2 || antall > 6) return 0
+  if (p.filter((v, k) => !v && p[(k + 1) % 8]).length !== 1) return 0
+  const [n, , o, , s, , v] = p
+  return (n * o * s === 0 && o * s * v === 0 ? 1 : 0) | (n * o * v === 0 && n * s * v === 0 ? 2 : 0)
+})
+
 /**
  * Zhang-Suen skeletonization av et binært raster.
  * Input: Uint8Array hvor 1 = forgrunnspiksel, 0 = bakgrunn.
@@ -16,7 +27,7 @@
  * @returns {Uint8Array}
  */
 export function zhangSuenSkeletonize(src, cols, rows) {
-  const out = new Uint8Array(src)
+  const out = src.map((v) => (v ? 1 : 0))
   // Bare forgrunnspikslene besøkes (v9.0.49). Stup er noen promille av et
   // rutenett, og hver runde gikk over alle cellene — med en ny nabo-array per
   // piksel. Hver deliterasjon tester fortsatt ALLE gjenværende piksler mot
@@ -28,25 +39,17 @@ export function zhangSuenSkeletonize(src, cols, rows) {
       if (out[i]) aktive.push(i)
     }
   }
-  const fjernes = (i, andre) => {
-    const p2 = out[i - cols], p3 = out[i - cols + 1], p4 = out[i + 1], p5 = out[i + cols + 1]
-    const p6 = out[i + cols], p7 = out[i + cols - 1], p8 = out[i - 1], p9 = out[i - cols - 1]
-    const B = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9
-    if (B < 2 || B > 6) return false
-    const A = (!p2 && p3) + (!p3 && p4) + (!p4 && p5) + (!p5 && p6) +
-              (!p6 && p7) + (!p7 && p8) + (!p8 && p9) + (!p9 && p2)
-    if (A !== 1) return false
-    return andre
-      ? (p2 * p4 * p8 === 0 && p2 * p6 * p8 === 0)
-      : (p2 * p4 * p6 === 0 && p4 * p6 * p8 === 0)
-  }
   const fjern = []
   let endret = true
   while (endret) {
     endret = false
     for (let del = 0; del < 2; del++) {
       fjern.length = 0
-      for (const i of aktive) if (fjernes(i, del === 1)) fjern.push(i)
+      for (const i of aktive) {
+        const naboer = out[i - cols] | out[i - cols + 1] << 1 | out[i + 1] << 2 | out[i + cols + 1] << 3
+          | out[i + cols] << 4 | out[i + cols - 1] << 5 | out[i - 1] << 6 | out[i - cols - 1] << 7
+        if (FJERNES[naboer] >> del & 1) fjern.push(i)
+      }
       if (!fjern.length) continue
       endret = true
       for (const i of fjern) out[i] = 0

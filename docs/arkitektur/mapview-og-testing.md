@@ -16,7 +16,7 @@ Der står også kommandolista og hvilken port som hører til hvilken endring.
 
 ## MapView: hva som skal stå der
 
-- **`MapView.vue` er rundt 4 700 linjer og appens største risiko.** Alt møtes
+- **`MapView.vue` er rundt 4 500 linjer og appens største risiko.** Alt møtes
   der, og man ser bare utsnitt av den. Fila har et kart øverst: les det først,
   men stol ikke på linjenumrene.
 - **Målet er ikke færrest mulig linjer.** Montering, livssyklus, komposisjonen av
@@ -84,7 +84,7 @@ Der står også kommandolista og hvilken port som hører til hvilken endring.
 - **3D har én scene, én viser og to rigger:** `create3dScene` (`scene3d.js`),
   `Viewer3D.vue`, `cameraRigs.js` (følge) og `freeRig.js` (fri). En ny inngang
   til 3D er en opsjon på `create3dScene`.
-- **`mapBuilder.js` er rundt 3 500 linjer** og gjør klassifisering, geometri-sying
+- **`mapBuilder.js` er rundt 3 200 linjer** og gjør klassifisering, geometri-sying
   og SVG i én fil. Ikke del den uten grunn. Legg nye kilder som egne
   `*Fetcher.js` og et lite klassifiseringssteg.
 

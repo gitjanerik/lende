@@ -51,28 +51,14 @@ export function useKartKnotter({
   fontPairId, landFont, waterFont,
   hooks,
 }) {
-  // ---- knott-trinn, localStorage og kartstørrelse-basis ------------
-  // ── Strek- og relieff-knotter (FAB) ──────────────────────────────────
-  // To «volum-knotter» som har overtatt de gamle zoom-inn/ut-knappenes plass
-  // (zoom dekkes av pinch + dobbel-tap). Tap = ett hakk opp (wrapper til min
-  // etter max), lang-trykk = nullstill. «Sentrer»-knappen nullstiller begge.
-  // Verdiene huskes globalt i localStorage (gjelder alle kart).
-  //  • Strek-knotten skalerer all kartlinje-tykkelse via CSS-var --stroke-scale
-  //    (se symbolizer.js). Senter-glyfen tegnes i faktisk valgt tykkelse.
-  //  • Relieff-knotten styrer hillshade-opacity 0 → 0.72 og er nå eneste
-  //    kontroll for relieff (lag-toggle fjernet). Blend-modus velges per tema
-  //    (multiply på lyse, screen på mørke/art-tema) så relieffet «gløder» i
-  //    Curves istedenfor å bli gjørmete.
-  //  • Strek-hakkene er relative multiplikatorer; den effektive --stroke-scale
-  //    ganges i tillegg med en kartstørrelse-basis (strokeSizeBase) fordi store
-  //    kart har langt tettere kontur-tetthet — samme mm-strek blir et svart rot
-  //    ved zoom. Et 10 km-kart får derfor hele skalaen skjøvet tynnere enn et
-  //    1 km-kart, mens hint-boblen viser den faktiske effektive ×-verdien.
-  // Strek-hakkene og kartstørrelse-basisen bor i lib/strekSkala.js (v6.5.0).
-  // Relieff-trinnene bor i lib/relieffStyrke.js, delt med kartflata.
-  // Ferske kart får minst dette relieff-nivået («litt relieff») hvis relieffet er
-  // skrudd HELT av (idx 0) — så et globalt persistert «av» ikke gjør alle nye
-  // kart blast. Et bevisst lavt nivå (idx 1 = 0.18) respekteres.
+  // Strek og relieff: trinnene huskes globalt i localStorage.
+  //  • Strek skalerer all kartlinje-tykkelse via --stroke-scale (se symbolizer.js). Trinnene
+  //    er relative; den effektive skalaen ganges med strokeSizeBase (lib/strekSkala.js)
+  //    fordi store kart har langt tettere konturer.
+  //  • Relieff styrer hillshade-opacity 0 → 0.72 (lib/relieffStyrke.js, delt med kartflata).
+  //    Blend-modus velges per tema (multiply på lyse, screen på mørke).
+  // Ferske kart får minst dette relieff-nivået hvis relieffet er skrudd HELT av (idx 0), så
+  // et globalt «av» ikke gjør alle nye kart blasse. Et bevisst lavt nivå respekteres.
   const FRESH_RELIEF_MIN_IDX = 2
   const STROKE_LS_KEY = 'lende-mapview-stroke-step'
   const RELIEF_LS_KEY = 'lende-mapview-relief-step'
@@ -146,12 +132,6 @@ export function useKartKnotter({
   const labelScalePct = computed(() => Math.round(userLabelScale.value * 100))
   const strokeScale = computed(() => STROKE_STEPS[strokeStepIndex.value] * strokeSizeBase(meta.value?.widthM))
   const reliefOpacity = computed(() => RELIEF_STEPS[reliefStepIndex.value])
-  // ---- hint-boble ---------------------------------------------------
-  // GAUGE-GEOMETRIEN ER SLETTET (v7.4.0). `knobArc` tegnet 270°-buen som viste
-  // nivået i Strek- og Relieff-ikonene, først på Lende-knottene og så på de to
-  // gruppe-pillene i snarvei-raden. Begge bærerne er borte: nivået står nå som
-  // et tall ved siden av sliderne i Innstillinger → Kartstil, der det er lest
-  // og ikke gjettet av en bue.
   // Transient hint-boble ved justering.
   const knobHint = ref('')
   let knobHintTimer = null
@@ -262,21 +242,9 @@ export function useKartKnotter({
   // INGEN HINT-BOBLE (v7.8.6): stilen velges bare i Kartstil-fana, der valget
   // står som to knapper man ser skifte.
 
-  // ---- seksjons-handlinger: standard og nullstill ------------------
-  //
-  // KNOTTENE OG PANELET ER SLETTET (v7.4.0). Strek og relieff hadde tre bærere
-  // etter hverandre — et FAB-anker med tap/lang-trykk (til v7.0.0), to
-  // gruppe-piller med tannhjul i snarvei-raden (v7.0.0–v7.3.3), og et delt
-  // bunn-ark (`FabSettingsPanel`) bak dem begge. Alle tre er borte. De to er
-  // INNSTILLINGER, og de bor nå nederst i Innstillinger → Kartstil, sammen med
-  // tema, lag og sti-farge — der nivået står som et TALL ved en slider i stedet
-  // for som en bue man skal tolke, og der «ett hakk opp med wrap» ikke lenger
-  // trengs fordi hele skalaen er synlig på én gang.
-  //
-  // «Angi som standard» løfter kartets verdier til global standard; «Nullstill»
-  // setter kartet tilbake (strek → 1× + knott-default, relieff → på + vektor +
-  // knott-default). Feedback går til den vanlige hint-bobla over kartet, som
-  // for hvert annet knott-hakk — seksjonen har ingen egen footer å skrive i.
+  // «Angi som standard» løfter kartets verdier til global standard; «Nullstill» setter
+  // kartet tilbake (strek → 1× + knott-default, relieff → på + vektor + knott-default).
+  // Feedback går til hint-bobla over kartet.
   const flashPanelHint = flashKnobHint
   function strokePanelSaveDefault() {
     strokeTuning.saveAsDefault()

@@ -1,25 +1,10 @@
 import { ref, watch } from 'vue'
 
-// DE SMÅ 3D-FLAGGENE I LOCALSTORAGE (v7.8.35).
+// De små 3D-flaggene i localStorage. De går ikke gjennom en prop-kjede fordi 3D-viseren,
+// som leser dem, monteres først etterpå. Den leser nøklene ved MONTERING og ikke reaktivt:
+// et bytte virker først ved neste 3D-økt.
 //
-// Vær-demoen, nordlys-demoen og de tvungne himmellegemene hadde hver sin
-// identiske kopi av samme seks linjer i `DrawerDevTab`: en `ref` som leser
-// `localStorage` ved oppsett, og en `toggle` som skriver tilbake. Da alle tre
-// flyttet til Preferanse-fana ville det blitt en fjerde og femte kopi — og det
-// er nettopp den formen på duplikat CLAUDE.md ber om å se etter før man bygger
-// en ny variant av noe som finnes.
-//
-// FLAGGET GÅR GJENNOM LOCALSTORAGE OG IKKE GJENNOM EN PROP-KJEDE, og det er
-// den opprinnelige begrunnelsen, uendret: 3D-viseren er den som LESER flagget,
-// og den monteres først etterpå. En prop gjennom hele kjeden for en
-// demo-bryter er ikke verdt seks ekstra ledd. Viewer3D leser derfor nøklene
-// direkte ved MONTERING, og det er med vilje — en reaktiv kilde ville lovet et
-// bytte midt i en 3D-økt, som ikke er det som skjer.
-//
-// REFEN CACHES PER NØKKEL, så to kallsteder på samme flagg deler tilstand. Uten
-// det ville en andre bruker av nøkkelen fått sin egen ref, og de to ville
-// sprikt i det den ene ble endret — samme klasse feil som to flater med hver
-// sin mening om relieffet (v7.8.4).
+// Refen caches per nøkkel, så to kallsteder på samme flagg deler tilstand.
 const lager = new Map()
 
 function les(nokkel) {

@@ -54,10 +54,8 @@ export function useGpsSpor({
     if (!compass.isActive) compass.start()
   }
 
-  // AV SLÅR AV BEGGE, fordi PÅ slår på begge (v6.5.68). Fram til da stoppet
-  // GPS-bryteren bare `userPos`, og kompasset ble stående og dreie kartet etter
-  // telefonen — det gikk an så lenge skuffen hadde sin egen kompass-bryter, men
-  // den er borte, og en rotasjon uten en vei ut er en navigasjonsfelle.
+  // AV slår av BEGGE, fordi PÅ slår på begge: ble kompasset stående, ville det dreid kartet
+  // uten en vei ut.
   function stopPositioning() {
     userPos.stop()
     if (compass.isActive) compass.stop()
@@ -114,10 +112,8 @@ export function useGpsSpor({
     return { meters, ms, points: t.points.length }
   })
 
-  // SPORING-SNARVEIEN STARTER OPPTAKET DIREKTE (v7.9.24). Sportypene er borte,
-  // så skuffa har ingenting å velge før opptak — et trykk på snarveien er
-  // bestillingen. Idempotent med vilje: et nytt trykk mens opptaket går skal
-  // åpne skuffa, ikke avslutte sporet (stopp bor i skuffas egen knapp).
+  // Snarveien starter opptaket direkte. Idempotent med vilje: et nytt trykk mens opptaket
+  // går skal åpne skuffa, ikke avslutte sporet (stopp bor i skuffas egen knapp).
   function startSporing() {
     if (!userPos.isWatching) startPositioning()
     if (!tracker.isRecording.value) tracker.startRecording()

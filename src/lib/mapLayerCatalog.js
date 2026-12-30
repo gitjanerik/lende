@@ -98,17 +98,12 @@ export const LAYERS = [
 ]
 
 /**
- * ISOM-kode → lag-nøkkel. FLYTTET HIT FRA `mapBuilder.categoryFor` i v7.8.35,
- * og flyttingen er grunnen til at den er verdt et blikk: kommentaren over
- * `LAYERS` sa «lag-kategorier som matcher mapBuilder.js sin categoryFor()», og
- * «matcher» er nettopp den formen på gjeld denne fila finnes for å unngå — to
- * lister som må holdes i takt for hånd. Lag-tellingen (`lib/lagTelling.js`)
- * trengte dessuten den samme oversettelsen fra klient-siden, og en tredje kopi
- * ville betydd at et nytt lag måtte legges inn tre steder.
+ * ISOM-kode → lag-nøkkel. Eneste kopi, delt av mapBuilder og lag-tellingen
+ * (`lib/lagTelling.js`).
  *
  * Flere koder ender i samme lag med vilje: skog samler 406–409, stein samler
- * 210/213/215/216. `'other'` er svaret for en kode uten lag — den rendres
- * fortsatt, men har ingen bryter.
+ * 210/213/215/216. `'other'` er svaret for en kode uten lag — den rendres fortsatt, men har
+ * ingen bryter.
  *
  * @param {string} code ISOM-kode, som streng («406», ikke 406)
  * @returns {string} lag-nøkkel, eller 'other'
@@ -168,9 +163,3 @@ export const DEFAULT_VISIBLE_LAYER_KEYS = LAYERS
   .map((l) => l.key)
 
 export const ALL_LAYER_KEYS = LAYERS.map((l) => l.key)
-
-// Lag-forhåndsvalgene bodde her fram til v5.23.0. De er erstattet av
-// KARTSTILER (lib/kartStiler.js), som binder lag SAMMEN MED tema, strek og
-// sti-farger. Grunnen står i den fila: et forhåndsvalg som bare skrudde lag
-// av og på endret ikke ett piksel-uttrykk, og «Detaljert» skilte seg fra
-// «Tur» på ni lag-nøkler hvorav seks sjelden har data i innlandsterreng.

@@ -53,19 +53,12 @@ const props = defineProps({
   landFont: { type: String, default: '' },
   waterFont: { type: String, default: '' },
 
-  // Stemningene — den monokrome familien, flyttet hit fra sin egen fane i
-  // v7.8.12. Se seksjonen nederst i malen om hvorfor de står SIST.
+  // Stemningene — den monokrome familien. Se seksjonen nederst i malen.
   themes: { type: Array, default: () => [] },
   currentTheme: { type: String, default: null },
   onThemeTap: { type: Function, default: null },
 
-  // ── Strek og relieff (v7.4.0) ───────────────────────────────────────────
-  // De to bodde i snarvei-raden som gruppe-piller med tannhjul, med et delt
-  // bunn-ark bak seg. Det var en tredje klasse kontroll — verken funksjon
-  // eller innstilling — midt i en rad som ellers bare bærer funksjoner, og
-  // prisen var at kartets uttrykk ble stilt inn to steder: tema, lag og
-  // sti-farge her, strek og relieff der. Nå er alt uttrykk i denne fana, og
-  // nivået står som et TALL ved en slider i stedet for som en bue å tolke.
+  // ── Strek og relieff ──
   strekTrinn: { type: Number, default: 0 },
   strekTrinnAntall: { type: Number, default: 1 },
   strekSkala: { type: Number, default: 1 },
@@ -84,14 +77,8 @@ const emit = defineEmits([
   'set-strek-trinn', 'set-stroke-group', 'strek-standard', 'strek-nullstill',
   'set-relief-trinn', 'relieff-standard', 'relieff-nullstill',
 ])
-// AV/PÅ-BRYTEREN ER BORTE — «0» PÅ SLIDEREN ER AV (v7.8.4). Fana hadde en
-// vippebryter (per kart) ved SIDEN AV styrke-slideren (global), og snarvei-
-// radens knott hadde bare slideren, der null alt betydde av. To flater med
-// hver sin modell for det samme spørsmålet er én flate for mye: eieren ba om
-// at fana gjør det raden gjør. Sammenhengen bor fortsatt på KALLSTEDET
-// (MapView, `settSnarveiRelieff`) og ikke her — det er MapView som vet at
-// av/på lagres per kart mens trinnet er globalt, og komponenten er dum med
-// vilje: den viser trinnet den får og sier fra når brukeren drar.
+// «0» på slideren er av. At av/på lagres per kart mens trinnet er globalt, vet
+// kallstedet (MapView, `settSnarveiRelieff`); komponenten viser trinnet den får.
 const reliefMode = defineModel('reliefMode', { type: String, default: 'vektor' })
 
 // SKRIFTEN PÅ KART-NAVN KOM HIT FRA «STEMNING» (v7.8.12). Nedtrekket sto i en
@@ -215,10 +202,8 @@ const temaSeksjoner = computed(() => {
       har ingen bakgrunnslinje og påvirkes bare av strek-fargen.
     </div>
 
-    <!-- ── Skrift (v7.8.12, flyttet hit fra «Stemning») ─────────────────
-         Land = sans (bebyggelse/topp/område), vann = kursiv serif. Byttes
-         live. Prøven under står i parets EGNE familier: et font-par leses ikke
-         av id-en sin, og et nedtrekk med seks navn uten form er seks gjetninger. -->
+    <!-- ── Skrift ── Land = sans (bebyggelse/topp/område), vann = kursiv serif. Prøven under
+         står i parets EGNE familier: et font-par leses ikke av id-en sin. -->
     <div class="mt-5 pt-4 border-t border-ink/10">
       <div class="text-[11px] font-semibold text-ink-3 uppercase tracking-wide mb-1.5">
         Skrift på kart-navn
@@ -377,13 +362,8 @@ const temaSeksjoner = computed(() => {
       </div>
     </div>
 
-    <!-- ── Stemninger (v7.8.12, flyttet hit fra sin egen fane) ────────────
-         Den monokrome familien hadde en fane ved siden av «Stil», altså to
-         faner for det samme spørsmålet — hvordan skal kartet SE UT. Den er nå
-         en seksjon her, og den står SIST med vilje: kartstilen øverst er
-         valget man tar, stemningen er finpussen på det, og skuffa er ellers
-         sortert grovest først. Mørkt kart nås fortsatt raskest med «Natt»-
-         snarveien over kartet — det er samme tilstand, ikke en kopi. -->
+    <!-- ── Stemninger ── Sist med vilje: kartstilen øverst er valget man tar, stemningen er
+         finpussen på det. «Natt»-snarveien over kartet er samme tilstand, ikke en kopi. -->
     <div v-if="temaSeksjoner.length" data-stil-seksjon="stemning"
          class="mt-5 pt-4 border-t border-ink/10">
       <div class="text-[11px] font-semibold text-ink-3 uppercase tracking-wide mb-1.5">

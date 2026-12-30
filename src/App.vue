@@ -5,8 +5,15 @@ import { updateAvailable, applyUpdate, updateDeferred } from './lib/swUpdate.js'
 import { usePwaInstall } from './composables/usePwaInstall.js'
 import { ryddFrittLendeArk } from './lib/mapStorage.js'
 import AppMenu from './components/AppMenu.vue'
-import LendeChat from './components/LendeChat.vue'
 import LendeChatFab from './components/LendeChatFab.vue'
+import { useChatTilstand } from './composables/useChatTilstand.js'
+import { lastSenere } from './lib/lastSenere.js'
+
+const LendeChat = lastSenere(() => import('./components/LendeChat.vue'))
+const { chatOpen } = useChatTilstand()
+// Blir stående etter første åpning, så samtalen og lukke-animasjonen overlever.
+const chatBrukt = ref(chatOpen.value)
+watch(chatOpen, (apen) => { if (apen) chatBrukt.value = true })
 
 // ── Første-gangs installasjonsvarsel ───────────────────────────────────────
 // Uansett hvilken URL brukeren lander på: første gang appen åpnes uinstallert,
@@ -38,16 +45,10 @@ function maybeShowFirstVisitPrompt() {
 }
 watch([canInstall, isIOS, isStandalone], maybeShowFirstVisitPrompt, { immediate: true })
 
-// ── Engangs-opprydding etter Fritt lende (v7.8.14) ─────────────────────────
-// Modusen er slettet, men de to arkene den eide (id-ene 'fritt' og
-// 'fritt-forrige') ligger fortsatt i IndexedDB hos alle som har brukt den — 1–5
-// MB hver, uten noen vei til dem lenger. `listMaps` skjuler dem allerede, så
-// dette er ren plass, ikke noe brukeren kan se.
-//
-// FLAGGET ER FOR YTELSE, IKKE FOR SIKKERHET: ryddFrittLendeArk er trygg å kjøre
-// om igjen, men en app som aldri har hatt modusen skal ikke åpne en
-// IndexedDB-transaksjon ved hver eneste oppstart. Kjøres uten await og feiler
-// stille — en opprydding er aldri viktigere enn at appen starter.
+// Fritt lende er slettet, men de to arkene den eide ligger fortsatt i IndexedDB hos
+// alle som har brukt den, 1–5 MB hver. `listMaps` skjuler dem, så dette er ren plass.
+// Flagget sparer en IndexedDB-transaksjon ved hver oppstart; selve oppryddingen er
+// trygg å kjøre om igjen.
 const FRITT_RYDDET_KEY = 'lende-fritt-ryddet'
 try {
   if (!localStorage.getItem(FRITT_RYDDET_KEY)) {
@@ -90,7 +91,7 @@ const busyLabel = computed(() =>
          overlever navigasjon, pluss logo-FAB-en nederst til høyre (viker for
          kartvisningen, som har chat-knotten i sin egen knott-kolonne). Uten
          invitasjonstoken finnes ingen knapp, og modalen kan da aldri åpnes. -->
-    <LendeChat />
+    <LendeChat v-if="chatBrukt" />
     <LendeChatFab />
 
     <!-- «Ny versjon tilgjengelig»-banner. Vises når service workeren har en ny,

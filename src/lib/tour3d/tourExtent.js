@@ -73,15 +73,6 @@ export function computeExtent(meta, { mosaic = null, route = [], via = [], padM 
   }
 }
 
-/**
- * Utsnittet en RUTE trenger. Tynn innpakning rundt computeExtent, beholdt fordi
- * det er den formen kallerne (og testene) kjenner.
- */
-export function computeTourExtent(meta, route, via = [], opts = {}) {
-  if (!route?.length) return null
-  return computeExtent(meta, { route, via, ...opts })
-}
-
 /** Rute-koordinater → forskjøvet rom (0..widthM). */
 export function shiftPoints(coordinates, extent) {
   return coordinates.map(([x, y]) => [x - extent.minX, y - extent.minY])
@@ -106,16 +97,7 @@ export function shiftIndex(entries, extent) {
 }
 
 /**
- * Offline-fallback: blit flisas DEM inn i et noData-fylt union-grid med samme
- * oppløsning. Området utenfor flisa flater til havnivå i terrengbyggingen —
- * ikke pent, men ruta svever ikke. Primærveien er fersk DEM via flis-cachen.
- */
-export function demIntoExtent(dem, extent) {
-  return demsIntoExtent([{ dem, x: 0, y: 0 }], extent)
-}
-
-/**
- * Samme, men for FLERE fliser: hver spøkelses-/nabofliss lagrede DEM legges inn
+ * Hver spøkelses-/nabofliss lagrede DEM legges inn
  * på sin plass i union-gridet. Uten dette sto åtte av ni fliser i et 3×3-ark på
  * havnivå når nettet var nede (eller WCS svarte syntetisk) — kartteksturen viste
  * fjell, terrenget var flatt.

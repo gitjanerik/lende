@@ -1,20 +1,9 @@
-// Ekvidistanse-regler — ÉN kilde, delt av pickeren (MapPickerContent),
-// Innstillinger (DrawerAboutTab via useMapSizePreference) og MCP-serverens
-// bygg_kart, så bredde-reglene ikke driver fra hverandre.
+// Ekvidistanse-regler — ÉN kilde, delt av pickeren (MapPickerContent), Innstillinger (via
+// useMapSizePreference) og MCP-serverens bygg_kart.
 //
-// Minste tillatte ekvidistanse skaleres med kartbredde: tett kontur-rendering
-// er meningsløst på store kart (overlappende streker, rotete kart uten
-// lesbarhet). 20 m er turkart-standarden og default der brukeren ikke har
-// bedt om noe annet.
-//
-// v6.5.76: 2,5 m og 5 m er FJERNET som valg. Begge forutsatte 1 m DTM og et
-// lite ark (ISOM-sprint/-orientering), og med minste kartbredde hevet til 2 km
-// fantes 2,5 m-vinduet ikke lenger i det hele tatt. Lagrede preferanser på 2,5
-// eller 5 m faller til «auto» av seg selv — `loadEq` slipper bare verdier som
-// står i lista.
-//
-// v7.9.21: 5 m er TILBAKE, etter ønske fra orienteringsfolket — for ark opp til
-// og med 4 km. 2,5 m forblir ute.
+// Minste tillatte ekvidistanse skaleres med kartbredde: tett kontur-rendering er
+// meningsløst på store kart. 20 m er turkart-standarden. 5 m er for orienteringsfolket, på
+// ark opp til og med 4 km. En lagret preferanse utenfor lista faller til «auto».
 
 export const DEFAULT_EQUIDISTANCE_M = 20
 

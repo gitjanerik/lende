@@ -16,32 +16,7 @@
 // kartflaten og bærer teksten «Nord i lende» ved siden av seg — da ville et
 // roterende ikon motsagt teksten.
 
-/** Kvadrant-nøklene, i DOM-rekkefølge: topp-venstre, topp-høyre, bunn-venstre, bunn-høyre. */
-export const KVADRANTER = ['tv', 'th', 'bv', 'bh']
-
-// Retning → kvadrantene som ligger i den retningen, i et fullt 2×2-ark. En
-// kardinal-retning dekker to ruter (hele siden), en diagonal dekker én (hjørnet).
-const KART = {
-  N:  ['tv', 'th'],
-  NE: ['th'],
-  E:  ['th', 'bh'],
-  SE: ['bh'],
-  S:  ['bv', 'bh'],
-  SW: ['bv'],
-  W:  ['tv', 'bv'],
-  NW: ['tv'],
-}
-
-/**
- * @param {string|null} dir  en av EDGE_DIRS, eller null/ukjent
- * @returns {{tv:boolean, th:boolean, bv:boolean, bh:boolean}}
- *   Ukjent retning → alle fire animerer, så ikonet aldri står helt dødt mens
- *   noe faktisk bygges.
- */
-export function kvadranterForRetning(dir) {
-  const aktive = KART[dir] ?? KVADRANTER
-  return Object.fromEntries(KVADRANTER.map(k => [k, aktive.includes(k)]))
-}
+const RETNINGER = new Set(['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'])
 
 // Rute-plassering i ikonets 32×32-viewBox. To ruter langs en akse står på 4 og
 // 17 (bredde 11); én rute står midtstilt.
@@ -58,7 +33,7 @@ const POS_1 = [(32 - RUTE) / 2]
  */
 export function ikonRutenett(dir, { cols = 1, rows = 1 } = {}) {
   // Ukjent retning: vis et helt ark og la alt animere.
-  if (!KART[dir]) return { kol: 2, rad: 2 }
+  if (!RETNINGER.has(dir)) return { kol: 2, rad: 2 }
   const vokserSidelengs = dir.includes('E') || dir.includes('W')
   const vokserOppNed = dir.includes('N') || dir.includes('S')
   return {
@@ -78,7 +53,7 @@ export function flisIkonRuter(dir, ark = {}) {
   const { kol, rad } = ikonRutenett(dir, ark)
   const xs = kol === 2 ? POS_2 : POS_1
   const ys = rad === 2 ? POS_2 : POS_1
-  const d = KART[dir] ? dir : null
+  const d = RETNINGER.has(dir) ? dir : null
   const ruter = []
   for (let r = 0; r < rad; r++) {
     for (let k = 0; k < kol; k++) {

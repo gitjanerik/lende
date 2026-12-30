@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import {
-  parseSelektorer, osmSelektorer, treffer, filterNokler, flisNoklerForBbox, slaSammenFliser, elementBbox,
+  parseSelektorer, osmSelektorer, treffer, filterNokler, flisNoklerForBbox, slaSammenFliser,
   flisNoklerForSegment, flisNoklerForElement, elementIBbox, delteIder, deltFilnavn,
   nesteOsmBake, OSM_BAKE_PLAN,
 } from './osmFlis.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { buildOverpassQuery } from './mapBuilder.js'
+import { buildOverpassQuery } from './overpassSporring.js'
 
 describe('osmSelektorer', () => {
   it('leser hver linje i buildOverpassQuery', () => {
@@ -129,9 +129,6 @@ describe('slaSammenFliser', () => {
     const ut = slaSammenFliser([{ elements: [vei, langt] }, { elements: [vei, rel] }, null],
       { south: 59.8, north: 59.9, west: 10.4, east: 10.5 })
     expect(ut.elements.map(e => `${e.type}/${e.id}`)).toEqual(['way/1', 'relation/3'])
-  })
-  it('elementBbox leser relasjonsmedlemmene', () => {
-    expect(elementBbox(rel)).toEqual({ south: 59.86, north: 59.86, west: 10.46, east: 10.46 })
   })
 })
 

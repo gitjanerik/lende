@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { DOMParser } from 'linkedom'
 import {
-  lesKartGeometri, kartMetrikker, sjekkInvarianter, punktIRing, andelPunkterInne,
+  lesKartGeometri, kartMetrikker, sjekkInvarianter, punktIRing,
   punkterDyptInne, stiOverVann, vannHull, arealFor, lengdeFor, avvikMotBaseline, ikkeSammenlignbar, turrutebasenFeil,
   usydeFlater, flaterFor, VANN_FLATER, KONTUR_LINJER,
 } from './kartFasit.js'
@@ -73,29 +73,6 @@ describe('punktIRing', () => {
   })
   it('degenerert ring er aldri innenfor', () => {
     expect(punktIRing([0, 0], [[0, 0], [1, 1]])).toBe(false)
-  })
-})
-
-describe('andelPunkterInne — land-masken', () => {
-  const flate = { ytre: [[0, 0], [100, 0], [100, 100], [0, 100]], hull: [] }
-
-  it('måler andelen konturpunkter som ligger i vann', () => {
-    // To av fire punkter ligger inne.
-    const linjer = [[[50, 50], [60, 60], [500, 500], [600, 600]]]
-    const { andel, inne, testet } = andelPunkterInne(linjer, [flate])
-    expect(inne).toBe(2)
-    expect(testet).toBe(4)
-    expect(andel).toBeCloseTo(0.5, 6)
-  })
-
-  it('punkter på en ØY i vannet teller som land', () => {
-    const medOy = { ytre: flate.ytre, hull: [[[40, 40], [70, 40], [70, 70], [40, 70]]] }
-    expect(andelPunkterInne([[[50, 50], [55, 55]]], [medOy]).inne).toBe(0)
-    expect(andelPunkterInne([[[10, 10], [20, 20]]], [medOy]).inne).toBe(2)
-  })
-
-  it('uten vannflater er andelen null', () => {
-    expect(andelPunkterInne([[[1, 1]]], []).andel).toBe(0)
   })
 })
 

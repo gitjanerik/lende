@@ -10,6 +10,7 @@ import { velgPekere } from '../lib/kartInnhold.js'
 import { sendMerkeKommando, useMapHighlight } from './useMapHighlight.js'
 import { sendLagKommando, useMapLayerControl } from './useMapLayerControl.js'
 import { prefTekst } from '../lib/rutePreferanse.js'
+import { useChatTilstand } from './useChatTilstand.js'
 
 // Global chat-tilstand (Fase 2 av KI-planen). Modul-skopet med vilje: modalen
 // monteres én gang i App.vue, knappene bor i toppfeltene på forsiden og i
@@ -19,12 +20,10 @@ import { prefTekst } from '../lib/rutePreferanse.js'
 // system-prompten ved hvert send — modellen svarer altså alltid om det du ser
 // på nå, selv om samtalen startet et annet sted.
 
-const chatOpen = ref(false)
+const { chatOpen, error, context, openChat, closeChat, setChatContext } = useChatTilstand()
 const messages = ref([]) // { role: 'user'|'assistant', content: string }
 const busy = ref(false)
 const busyLabel = ref('') // norsk statuslinje mens modellen tenker/verktøy kjører
-const error = ref('')
-const context = ref(null)
 // Siste tur chatten sendte til kartet ({ name, args }) — så «se ruta i 3D» kan
 // åpne NØYAKTIG den turen på nytt med vis3d, uten at modellen må gjenskape
 // koordinatene fra historikken. Nullstilles av «Ny samtale».
@@ -72,19 +71,6 @@ function systemPrompt() {
     deler.push('Brukeren står på forsiden av appen og har ikke noe kart åpent.')
   }
   return deler.join(' ')
-}
-
-function openChat() {
-  error.value = ''
-  chatOpen.value = true
-}
-
-function closeChat() {
-  chatOpen.value = false
-}
-
-function setChatContext(ctx) {
-  context.value = ctx
 }
 
 function nySamtale() {

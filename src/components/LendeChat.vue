@@ -62,7 +62,7 @@ watch(chatOpen, async (open) => {
   await nextTick()
   if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
   inputRef.value?.focus()
-})
+}, { immediate: true })
 
 // Escape lukker chatten. AppModal overlater med vilje Escape til eieren
 // (jf. AppMenu); chat-modalen åpnes fra toppfeltene, aldri oppå menyen,
@@ -139,14 +139,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <p v-if="error" class="text-[13px] text-red-600/90 px-1">{{ error }}</p>
       </div>
 
-      <!-- SKRIVEFELTET ER FULL BREDDE PÅ ALLE SKJERMER (v7.1.1), og knappene
-           står under det. Fram til nå delte de en `flex-wrap`-rad med et
-           bredde-gulv på feltet, slik at knappene la seg under FØRST når de to
-           ikke lenger fikk plass ved siden av hverandre — en grense som måtte
-           måles for å vites, og som ble målt i en røyk-sjekk. Feltet er den
-           ene tingen man skriver i; det er ingenting å vinne på å gi de to
-           ikonknappene en halv linje av det på en bred skjerm. Uten terskelen
-           er det heller ingenting å måle, og røyk-sjekken er slettet med den. -->
+      <!-- Skrivefeltet er full bredde på alle skjermer, og knappene står under det. -->
       <div class="shrink-0 border-t border-ink/10 px-3 py-2.5 flex flex-col gap-2"
            :style="{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 0.625rem)' }">
         <!-- field-sizing:content: feltet vokser med innholdet (2–4 rader via

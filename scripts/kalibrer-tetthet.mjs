@@ -11,7 +11,7 @@
 // SVG-størrelse ved siden av tetthets-tallet):
 //
 //   node scripts/kalibrer-tetthet.mjs --bygg
-import { bboxFromCenter } from '../src/lib/mapBuilder.js'
+import { bboxFromCenter } from '../src/lib/kartUtsnitt.js'
 import { probeDensity } from '../src/lib/densityProbe.js'
 import {
   tetthetsIndeks, tetthetsBeslutning, kostnad, KOSTNADSBUDSJETT,

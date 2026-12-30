@@ -20,7 +20,3 @@ export function norwegianName(full) {
   const first = s.split(MULTILANG_SEP)[0].trim()
   return first || s
 }
-
-export function hasMultilangName(full) {
-  return MULTILANG_SEP.test(String(full ?? ''))
-}

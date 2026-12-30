@@ -1,31 +1,21 @@
 // Kulturminner fra Kulturminnesøk «brukerminner» (Riksantikvaren).
 //
 // Åpen OGC API Features-tjeneste (ldproxy): brukerregistrerte kulturminner som
-// GeoJSON-punkter. Vi henter alle funn innenfor kartutsnittets bbox og viser dem
-// som klikkbare ikoner, klassifisert på type utledet fra tittelen (tjenesten har
-// ikke noe eget kategori-felt).
+// GeoJSON-punkter, klassifisert på type utledet fra tittelen (tjenesten har ikke noe eget
+// kategori-felt).
 //
-// To kall:
-//   fetchKulturminner(bbox)      → lett liste (id/lat/lon/tittel/kategori) for
-//                                  rendering. Følger `next`-paginering til et tak.
-//   fetchKulturminneById(id)     → fullt detalj-objekt (beskrivelse, sted, bilder)
-//                                  hentet lazy når brukeren klikker et ikon.
+//   fetchKulturminner(bbox)      → lett liste (id/lat/lon/tittel/kategori) for rendering.
+//                                  Følger `next`-paginering til et tak.
+//   fetchKulturminneById(id)     → fullt detalj-objekt (beskrivelse, sted, bilder), hentet
+//                                  lazy når brukeren klikker et ikon.
 //
-// Kallene går via Cloudflare-proxyen (`cloudflare/proxy/`) fra v4.8.7. Direkte
-// mot api.ra.no feilet i praksis — Håøya ga «Kulturminner (!)», altså at ingen
-// side kunne hentes i det hele tatt. Utropstegnet skiller ikke nedetid, endret
-// path, mobilnett eller CORS, og proxyen dekker alle fire: den setter CORS selv,
-// speiler opphavets statuskode (404 forblir 404, så vi ser «flyttet» kontra
-// «nede») og cacher svaret i ett døgn. Cachen er det som faktisk fjerner
-// mobil-timeoutene som bakte 0 kulturminner inn i kartene.
-//
-// MERK: en tidligere kommentar her slo fast at CORS var verifisert
-// (`access-control-allow-origin: *`). Det kan ha vært sant da, men holdt ikke —
-// og et CORS-avvist fetch ser ut som en helt vanlig nettfeil fra JS.
+// Kallene går via Cloudflare-proxyen (`cloudflare/proxy/`): direkte mot api.ra.no feiler i
+// praksis, og et CORS-avvist fetch ser ut som en vanlig nettfeil fra JS. Proxyen speiler
+// opphavets statuskode og cacher svaret i ett døgn.
 //
 // Feiler tjenesten → returner []/null, aldri kast (samme kontrakt som
-// verneFetcher/nveLakeFetcher). Overstyres med VITE_KULTURMINNE_URL; lokal dev
-// direkte mot opphavet:
+// verneFetcher/nveLakeFetcher). Overstyres med VITE_KULTURMINNE_URL; lokal dev direkte mot
+// opphavet:
 // VITE_KULTURMINNE_URL=https://api.ra.no/brukerminner/collections/brukerminner/items
 import { stripHtml, stripHtmlEnLinje } from './htmlTekst.js'
 

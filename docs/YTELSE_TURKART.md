@@ -85,7 +85,7 @@ pickeren kaster den (`MapPickerContent.vue:368–380`), MapView leser IDB
 (`useMapLoadPipeline.js:176` `loadStoredMap`) og parser (L208). Finalize
 returnerer `fullEntry`, men `consumeTerrainFinalize` (L399–411) kaster den og
 kaller `loadMap({ silent: true })`, som leser IDB igjen. Legg et register ved
-siden av `mapFinalizers`/`consumeMapFinalize` (modul-Map i `createMapFlow.js`)
+siden av `mapFinalizers`/`consumeMapFinalize` (modul-Map i `ferskKart.js`)
 som leverer entryen én gang til `loadMap`, og la finalize rendre `fullEntry`
 direkte. IDB-skrivingen skjer fortsatt, men utenfor visningsstien. Merk at
 `loadMap` også brukes ved vanlig gjenåpning — registeret er en snarvei, ikke en
@@ -198,7 +198,7 @@ Bare brukt i egen testfil eller ingen steder:
 - `marineTopology.js`: `clipPolygonToSea`, `multiPolygonToPathD`, `ringCentroid`.
 - `demSampling.js`: `cropDem`, `sampleGradient`.
 - `n50StiFetcher.fetchN50Sti`, `turrutebasenFetcher.fetchTurruter` («for MCP/headless» — headless kaller dem ikke), `n50ArealFetcher.nullstillNavnCache`.
-- `mapBuilder.autoMapAFormat` (`autoMapSquare` lever, via `useMapSizePreference`).
+- `mapBuilder.autoMapAFormat` og `autoMapSquare`.
 - `hillshade.js`: opsjonene `feather`, `vignette`, `decorate` og `'opaque'`-modus.
 - `stedsmerkeAnimation.js`: hele `*_HIT`-varianten (CurveInvaders-rest).
 - `demFetcher.js`: `knownArea`/`KNOWN_AREAS`/`useReal: false` — eneste bruker er `scripts/build-vardasen-stub.js`, som ingen refererer. `fetchDEM` sitt `bbox`-argument brukes ikke.

@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.13: Forsiden åpner raskere, og alle sidene virker i flymodus
+
+Forsiden henter nå bare det den viser. «Nytt turkart», «Om Lende», chatten, import av kart og selve kartbyggeren lastes først når du trenger dem, så appen er klar omtrent dobbelt så fort på et tregt mobilnett. Kartene bygges også litt raskere: punktprojeksjonen, sjøflatene, stupene og bymassen regner mindre for nøyaktig samme kart. I flymodus ble «Nytt turkart», tegnforklaringen og kartet tidligere en tom side hvis du ikke hadde åpnet dem på nett først. Nå legges de klare når appen installeres eller oppdateres. Avbrøt du byggingen av et kart fra «Mine kart» i et uheldig øyeblikk, kunne appen kaste en feil; det er rettet. Ellers er død kode og gamle kommentarer ryddet bort, så koden er lettere å lese.
+
+---
+
 ## 2026-12-30 — v10.2.12: Søket svarer mens du skriver, og «Om Lende» forklarer Sollys og skrått kart
 
 Søker du på et ord i «Om Lende» på en Android-telefon, skjedde det ingenting før du trykket mellomrom eller Enter, fordi søket ventet på at tastaturet skulle bli ferdig med ordet. Nå svarer det for hver bokstav, og viser bare avsnittene med treff i stedet for hele seksjonen. Det samme er rettet i søket etter innsjøer, på himmelen og etter sted i «Nytt kart». Sollys sto gjemt nederst i avsnittet om 3D, og skrått kart bare i «Tips til bruk». Begge har nå hver sin overskrift under Turkart: hva du bruker dem til, hvordan du slår dem på, og hva de ikke viser. Den gule hovedfargen heter nå Soleie, som de andre fargene med navn fra naturen.

@@ -13,14 +13,16 @@ import { mapsSummary } from '../lib/menuSummary.js'
 import { gpsFeilTekst, GPS_IKKE_STOTTET } from '../lib/gpsFeil.js'
 import { useMapSizePreference, DEFAULT_MAP_WIDTH_KM } from '../composables/useMapSizePreference.js'
 import AppModal from './AppModal.vue'
-import AboutContent from './AboutContent.vue'
 import MapLibrary from './MapLibrary.vue'
 import GpsFeilVarsel from './GpsFeilVarsel.vue'
-import MapPickerContent from './MapPickerContent.vue'
+import { lastSenere } from '../lib/lastSenere.js'
 import VersjonSjekk from './VersjonSjekk.vue'
 import { useOsmOppdatering } from '../composables/useOsmOppdatering.js'
 import HovedfargeValg from './HovedfargeValg.vue'
 import { useFokusFelle } from '../composables/useFokusFelle.js'
+
+const AboutContent = lastSenere(() => import('./AboutContent.vue'))
+const MapPickerContent = lastSenere(() => import('./MapPickerContent.vue'))
 
 const { sistOppdatert: osmSistOppdatert } = useOsmOppdatering()
 
@@ -46,15 +48,8 @@ const { theme, setTheme } = useUiTheme()
 // Tilstanden er den samme singletonen (useEksterneLenker), så hver utgående
 // lenke i appen følger valget som før.
 
-// ── Hold skjermen våken ──────────────────────────────────────────────────────
-// Flyttet hit fra Innstillinger → Format (v6.6.4). Den lå fire trykk unna, i en
-// fane om papirformat og høydekurver.
-//
-// Formen byttet samtidig: av/på-bryteren ble en NEDTELLING. En bryter må slås
-// av igjen, og den som glemmer det finner en tom telefon; en time som løper ut
-// av seg selv trenger verken advarsel eller opprydding. Derfor er det heller
-// ingen «på»-tekst og ingen knapp her: sliderens tall og den gule ringen rundt
-// hamburgeren sier alt som skal sies.
+// Hold skjermen våken er en NEDTELLING og ikke en bryter: en bryter må slås av igjen,
+// og den som glemmer det finner en tom telefon.
 const holdVaken = useHoldVaken()
 // Sliderens visningsverdi: nedtellingen, ikke det som ble valgt. Drar man til 30
 // og lar den gå i ti minutter, skal håndtaket stå på 20 — ellers lyver den om
@@ -121,14 +116,6 @@ function nyttTurkart({ apneVedFeil = false } = {}) {
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 })
 }
 
-// ── HJELP-BLOKKA ER BORTE (v7.8.13) ─────────────────────────────────────────
-// Den bar to rader under ledeteksten «Hjelp i lende»: Tegnforklaring og Spør
-// Lende. Begge svarer på noe man har foran seg PÅ KARTET, og hovedmenyen er det
-// ene stedet i appen der kartet ikke er synlig. Tegnforklaringen er nå snarveien
-// «Hjelp» over kartet (se lib/snarveier.js), og chatten nås fra Lende-knappen
-// nede til høyre — der den alt har bodd siden v7.2.0. Med begge radene ute har
-// ledeteksten ingenting å lede, så den er slettet med dem.
-
 // ── Utseende ─────────────────────────────────────────────────────────────────
 const THEMES = [
   { value: 'lyst', label: 'Lys',
@@ -150,17 +137,9 @@ const TEXT_MIN_PST = Math.round(UI_TEXT_MIN * 100)
 const TEXT_MAKS_PST = Math.round(UI_TEXT_MAKS * 100)
 const tekstProsent = computed(() => Math.round(uiTextScale.value * 100))
 
-// SKALAEN SETTES VED SLIPP, IKKE UNDER DRAGET (v7.8.7).
-// `input` fyrer per piksel, og hver verdi skrev rot-fonten på nytt — så hele
-// menyen (og appen bak den) reflowet mens fingeren sto på håndtaket: sporet
-// flyttet seg under tommelen, og man siktet på et mål som beveget seg. `change`
-// fyrer ved SLIPP på berøring og mus, og med én gang på piltastene — altså
-// nøyaktig når valget er tatt, i begge betjeningsformene.
-//
-// TALLET FØLGER LIKEVEL FINGEREN. Det er hele tilbakemeldingen man har mens man
-// drar, og det koster ingen reflow utenfor sin egen boks: plassen over sporet er
-// reservert for den STØRSTE prosenten (se .am-size-verdi-plass), så verken
-// slideren eller menyen under den rikker seg.
+// Skalaen settes ved SLIPP (`change`), ikke under draget: `input` skriver rot-fonten
+// per piksel, og sporet flytter seg da under tommelen. Tallet følger likevel fingeren,
+// i en boks reservert for den største prosenten (.am-size-verdi-plass).
 const draProsent = ref(null)
 const visProsent = computed(() => draProsent.value ?? tekstProsent.value)
 function tekstDra(e) { draProsent.value = e.target.valueAsNumber }
@@ -202,12 +181,8 @@ async function onInstall() {
 // «Mine kart» — ellers ville halvparten oppført seg på den ene måten.
 const sheet = ref(null)   // 'kart' | 'nytt' | 'om' | null
 
-// «Nytt kart»-skjemaet har to innganger — menyens «Nytt turkart» og ruta /nytt.
-// v6.5.45: den tredje er borte. Søkefeltets grønne pin bygger nå kartet der den
-// står, så flagget som ba dette skjemaet hente posisjonen hadde ingen avsender
-// igjen.
-// Et ønske utenfra (kart-visningen uten kart) åpner samme modal som menyen
-// selv gjør — og kvitteres ut, så to trykk på samme lenke virker begge ganger.
+// Et ønske utenfra (kart-visningen uten kart) åpner samme modal som menyen selv gjør,
+// og kvitteres ut så to trykk på samme lenke virker begge ganger.
 watch(onsketSheet, (navn) => {
   if (!navn) return
   openSheet(navn)
@@ -382,11 +357,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </span>
         </button>
 
-        <!-- Appens utseende. LEDETEKSTEN «Visning» ER BORTE (v7.8.13): med
-             hjelp-blokka over slettet er dette den første blokka i menyen, og
-             tre tema-knapper med sol, måne og lyn sier hva de er uten en
-             overskrift som gjentar det. Tekst-slideren har fått sin egen blokk
-             under, med ledetekst — den er ikke selvforklarende på samme måte. -->
+        <!-- Appens utseende. Uten ledetekst: sol, måne og lyn sier hva de er. -->
         <div class="am-block am-block-wide">
           <div class="am-seg" role="group" aria-label="Utseende">
             <button v-for="t in THEMES" :key="t.value" type="button"
@@ -398,13 +369,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
               </svg>{{ t.label }}
             </button>
           </div>
-          <!-- «TURKART I MØRKT TEMA» ER BORTE HERFRA (v7.8.6). Den sto under
-               de tre tema-knappene, som gjelder APPENS chrome, og gjaldt selv
-               KARTFLATA — to nivåer i samme blokk, og det ene av dem var det
-               eneste valget i menyen som ikke handlet om appen. Vekselen bor nå
-               som snarveien «Natt»/«Dag» over kartet, altså på flata den
-               endrer. Stemning-fana er siden borte (v7.8.12) — både kartstilene
-               og stemningene velges i Innstillinger → Stil. -->
           <HovedfargeValg />
         </div>
 
@@ -594,10 +558,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 
 /* ── Segmentbryter (tema) ──
-   Modus-segmentet er borte fra v6.5.35; `.am-seg-modes`, `.am-seg-row` og
-   `.am-seg-label` gikk med det. Igjen står tema-bryteren, som er den ENESTE
-   segmentkontrollen i menyen nå — og det er poenget: et segment skal bety «to
-   tilstander av det samme», ikke «to halvdeler av appen». */
+   Et segment betyr «to tilstander av det samme», ikke «to halvdeler av appen». */
 .am-seg {
   display: flex;
   gap: 6px;
@@ -748,12 +709,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 .am-row-title { font-size: 1.05em; font-weight: 600; }
 .am-row-meta { font-size: 0.78em; color: var(--am-dim); }
 .am-row-pil { flex: 0 0 auto; color: var(--am-dim); }
-/* LIGGENDE: META-LINJENE ER BORTE (v7.8.31). Menyen har alle valgene sine i
-   behold — det var bestillingen — men «11 lagrede · sist Galdhøpiggen, Lom i
-   dag» er tre linjer ved 200 % tekst, og på en 411 px høy skjerm er det tre
-   linjer som dytter en knapp ut av rullefeltet. Tittelen sier hva raden gjør;
-   meta-linja sier hvor mye som ligger der, og det tallet står uansett inne i
-   arket raden åpner. */
+/* Liggende: meta-linjene er tre linjer ved 200 % tekst, og på en 411 px høy skjerm
+   dytter de en knapp ut av rullefeltet. */
 :root[data-liggende] .am-row-meta,
 :root[data-liggende] .am-cta-meta:not(.is-svar) { display: none; }
 

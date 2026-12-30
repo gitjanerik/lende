@@ -48,29 +48,7 @@ export function loadRedList() {
 }
 
 /**
- * Tell rødlistede arter blant et sett GBIF-speciesKeys ved oppslag i bundelen.
- * Ren funksjon — testbar uten nett.
- *
- * @param {number[]} speciesKeys
- * @param {Record<string|number, string>} lookup  { speciesKey: "CR"|… }
- * @returns {{ count: number, byCategory: Record<string, number> }}
- */
-export function countRedListed(speciesKeys, lookup) {
-  const byCategory = { CR: 0, EN: 0, VU: 0, NT: 0 }
-  let count = 0
-  if (!Array.isArray(speciesKeys) || !lookup) return { count, byCategory }
-  for (const key of speciesKeys) {
-    const cat = catOf(lookup[key])
-    if (cat && CATEGORIES.includes(cat)) {
-      byCategory[cat] += 1
-      count += 1
-    }
-  }
-  return { count, byCategory }
-}
-
-/**
- * Som countRedListed, men returnerer i tillegg selve artene med navn og artsgruppe
+ * Rødlistede arter med antall per kategori, navn og artsgruppe
  * (krever den berikede bundelen — gammelt flatt format gir tom `species`-liste).
  * Ren funksjon — testbar uten nett.
  *

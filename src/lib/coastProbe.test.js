@@ -4,7 +4,7 @@
 // pariteten låses her så en fremtidig endring i predikatet ikke stille
 // gjør proben og hovedspørringen uenige.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { buildCoastProbeQuery, probeCoastline } from './mapBuilder.js'
+import { buildCoastProbeQuery, probeCoastline } from './overpassSporring.js'
 import { isOsmWaterSalty } from './symbolizer.js'
 import { coastalTargetResFor, kystSignalFraDem } from './createMapFlow.js'
 

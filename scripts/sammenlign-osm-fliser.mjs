@@ -12,7 +12,8 @@
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { fetchOverpass, bboxFromCenter } from '../src/lib/mapBuilder.js'
+import { fetchOverpass } from '../src/lib/overpassSporring.js'
+import { bboxFromCenter } from '../src/lib/kartUtsnitt.js'
 import { flisNoklerForBbox, slaSammenFliser, delteIder, deltFilnavn } from '../src/lib/osmFlis.js'
 
 const args = process.argv.slice(2)

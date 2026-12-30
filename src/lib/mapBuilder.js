@@ -43,77 +43,23 @@ import {
 } from './buildingMass.js'
 import polygonClipping from 'polygon-clipping'
 import { dybdeFor, dybdeEtikett } from './innsjoDybde.js'
-import {
-  raceOverpassMirrors, fetchOverpassWithRetry,
-  OVERPASS_TIMEOUT_MS, OVERPASS_TIMEOUT_MAX_MS,
-} from './overpassClient.js'
 
-// Overpass-transporten (speil-kappløp + retry/backoff, klient-tak-konstanter)
-// bor i overpassClient.js (v12.1.0). Areal-skaleringen av taket er kart-spesifikk og bor her:
-// Server-spørringen har timeout:90, men uten et klient-tak henger «Fyller inn
-// stier og detaljer …»-spinneren til server-timeouten slår inn. Baseline er
-// 60 s (v7.9.30 — de offentlige speilene bruker nå 40 s på et lite ark), men taket MÅ skalere med arealet: et stort kart (200–400 km²)
-// i tett kyst-/byområde gir en spørring som lovlig bruker 40–80 s på serveren.
-// Se overpassTimeoutForBbox.
+// Gulvet for det normaliserte bygg-symbolet, i bakke-meter: ingen side blir kortere
+// enn dette. 10 m = 1,0 mm i 1:10 000. Går det lavere, forsvinner hyttene under en sti
+// som krysser dem. Uthus og garasjer er støy, ikke navigasjon, og tegnes mindre.
+const BYGG_GULV_M = 10
+const BYGG_GULV_UTHUS_M = 7
 
-// Skaler klient-taket med kart-arealet. ~16 km² (4×4) → 60 s; ~200 km² (≈14 km)
-// → 120 s; klampet til [60, 120] s. Et større utsnitt = flere OSM-elementer =
-// lengre lovlig server-tid, så taket må følge med ellers avbryter vi gyldige svar.
-export function bboxAreaKm2(bbox) {
-  if (!bbox) return 0
-  const midLat = (bbox.north + bbox.south) / 2
-  const heightKm = Math.abs(bbox.north - bbox.south) * 111
-  const widthKm = Math.abs(bbox.east - bbox.west) * 111 * Math.cos(midLat * Math.PI / 180)
-  return heightKm * widthKm
-}
-
-export function overpassTimeoutForBbox(bbox) {
-  if (!bbox) return OVERPASS_TIMEOUT_MS
-  const areaKm2 = bboxAreaKm2(bbox)
-  // 60 s baseline + 0.5 s per km² over 16 km² → 84 s ved 8 × 8 km, tak 120 s.
-  const scaled = OVERPASS_TIMEOUT_MS + Math.max(0, areaKm2 - 16) * 500
-  return Math.round(Math.min(OVERPASS_TIMEOUT_MAX_MS, Math.max(OVERPASS_TIMEOUT_MS, scaled)))
-}
-// timeoutS: server-timeouten skal matche klient-taket (overpassTimeoutForBbox)
-// — en fast [timeout:90] lot en zombie-kjøring fortsette å okkupere server-slots
-// i opptil 90 s etter at klienten ga opp ved 30 s, og blokkere våre egne retries.
-// includeBuildings=false: way["building"] (den suverent tyngste selektoren i
-// tette byområder) flyttes til en egen parallell spørring for store kart —
-// se fetchOverpass.
 /**
  * Hvilken slags lite bygg er dette? ('hytte' | 'uthus' | 'bolig')
  *
- * Fram til v5.23.0 ble ALT under 500 m² tegnet som det samme hvite 13×13-
- * kvadratet. På et hyttefelt ga det et teppe av like ruter der ingenting
- * skilte turisthytta fra naboens garasje — og på et turkart er nettopp den
- * forskjellen verdt noe: en hytte er et landemerke og et mulig ly, en garasje
- * er støy.
- *
- * Tre klasser, fordi tre er så mange som lar seg SKILLE i et kvadrat på
- * 1,3 mm. Rekkefølgen på sjekkene betyr noe: `tourism`-taggene er sikrest
- * (noen har satt dem med vilje), `building` er nest sikrest, og `building=yes`
- * — den desidert vanligste verdien i OSM — sier ingenting og faller til bolig.
- *
- * Kirker og kapell klassifiseres IKKE her; de har egen korsmarkør lenger nede
- * i pipelinen og skal ikke også bli et kvadrat.
+ * En hytte er et landemerke og et mulig ly, en garasje er støy. Rekkefølgen på sjekkene
+ * betyr noe: `tourism`-taggene er sikrest, `building` er nest sikrest, og `building=yes`
+ * sier ingenting og faller til bolig. Kirker og kapell har egen korsmarkør lenger nede.
  *
  * @param {Record<string, string>|undefined} tags
  * @returns {'hytte'|'uthus'|'bolig'}
  */
-// GULVET for det normaliserte bygg-symbolet, i bakke-meter. Ingen side blir
-// kortere enn dette; er bygget større, tegnes det som det står.
-//
-// 10 m = 1,0 mm i 1:10 000. Det gamle faste kvadratet var 13 m (1,3 mm), og
-// gulvet er bevisst litt lavere: et vanlig hus på 100 m² treffer nøyaktig
-// gulvet, og alt større tegnes i sin ekte størrelse — så symbolene får en
-// innbyrdes rangering de ikke hadde. Går det lavere enn dette, begynner
-// hyttene å forsvinne under en sti som krysser dem, som er hele grunnen til
-// at normaliseringen finnes.
-const BYGG_GULV_M = 10
-// Uthus og garasjer er støy, ikke navigasjon (se klassifiserSmaabygg), og
-// tegnes mindre — 7 m mot det gamle faste 9 m.
-const BYGG_GULV_UTHUS_M = 7
-
 export function klassifiserSmaabygg(tags) {
   const t = tags ?? {}
   const turisme = String(t.tourism ?? '').toLowerCase()
@@ -127,218 +73,6 @@ export function klassifiserSmaabygg(tags) {
       || b === 'hangar' || b === 'barn' || b === 'farm_auxiliary'
       || b === 'greenhouse' || b === 'roof' || b === 'service') return 'uthus'
   return 'bolig'
-}
-
-export function buildOverpassQuery(bbox, { timeoutS = 90, includeBuildings = true } = {}) {
-  return `
-[out:json][timeout:${timeoutS}][bbox:${bbox.south},${bbox.west},${bbox.north},${bbox.east}];
-(
-  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|service|living_street)$"];
-  way["highway"~"^(motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"];
-  way["highway"~"^(path|track|bridleway|steps)$"];
-  way["highway"~"^(footway|cycleway)$"]["bridge"]["bridge"!~"^no$"];
-  way["route"="ferry"];
-  way["natural"="water"];
-  way["water"];
-  way["natural"="coastline"];
-  way["waterway"~"^(stream|river|canal|ditch)$"];
-  way["natural"="wetland"];
-  way["natural"~"^(wood|scree|bare_rock)$"];
-  way["landuse"~"^(forest|meadow|grass|farmland)$"];
-  way["natural"="glacier"];
-  relation["natural"="glacier"];
-  node["natural"="glacier"]["name"];
-${includeBuildings ? '  way["building"];' : ''}
-  way["leisure"~"^(park|pitch|playground|stadium|sports_centre|track|horse_racing|ice_rink)$"];
-  way["landuse"="cemetery"];
-  way["amenity"="grave_yard"];
-  relation["landuse"="cemetery"];
-  relation["amenity"="grave_yard"];
-  way["aeroway"~"^(aerodrome|apron|helipad)$"];
-  relation["aeroway"="aerodrome"];
-  way["landuse"="recreation_ground"];
-  way["building"="stadium"];
-  way["sport"="ski_jumping"];
-  node["sport"="ski_jumping"];
-  relation["leisure"~"^(stadium|sports_centre|track|horse_racing|pitch|ice_rink)$"];
-  relation["landuse"="recreation_ground"];
-  way["leisure"="nature_reserve"]["name"];
-  way["boundary"="protected_area"]["protect_class"~"^(1|1a|1b|4)$"]["name"];
-  way["boundary"="national_park"]["name"];
-  way["barrier"~"^(fence|wall)$"];
-  way["power"~"^(line|minor_line)$"];
-  way["place"~"^(island|islet)$"];
-  way["aerialway"];
-  way["railway"~"^(rail|tram|narrow_gauge|light_rail|subway|funicular|monorail)$"];
-  way["piste:type"];
-  way["leisure"="track"]["sport"="skiing"];
-  node["natural"="peak"];
-  node["natural"="saddle"];
-  node["natural"="cave_entrance"];
-  node["man_made"~"^(adit|mineshaft)$"];
-  node["historic"~"^(mine)$"];
-  node["place"~"^(locality|hamlet|village|town|city|suburb|neighbourhood|quarter|isolated_dwelling|farm)$"];
-  node["amenity"="place_of_worship"];
-  node["building"~"^(church|chapel)$"];
-  way["amenity"="place_of_worship"];
-  way["building"~"^(church|chapel)$"];
-  node["amenity"="parking"];
-  way["amenity"="parking"];
-  node["barrier"~"^(gate|lift_gate|swing_gate|bollard|block|cycle_barrier|cattle_grid)$"];
-  node["man_made"="lighthouse"];
-  way["man_made"="lighthouse"];
-  node["seamark:type"];
-  node["leisure"="marina"];
-  way["leisure"="marina"];
-  node["leisure"="slipway"];
-  way["leisure"="slipway"];
-  way["natural"="beach"];
-  node["amenity"="toilets"];
-  node["amenity"="drinking_water"];
-  node["highway"="bus_stop"];
-  node["railway"~"^(station|halt|tram_stop)$"];
-  node["public_transport"="station"];
-  node["natural"~"^(bay|cape|strait|shoal|reef|peninsula|isthmus)$"]["name"];
-  way["natural"~"^(bay|cape|strait|shoal|reef|peninsula|isthmus)$"]["name"];
-  node["place"~"^(island|islet)$"]["name"];
-  relation["natural"="water"];
-  relation["natural"~"^(bay|strait)$"];
-  relation["place"~"^(sea|ocean)$"];
-  relation["place"~"^(island|islet)$"];
-  relation["piste:type"];
-  relation["leisure"="nature_reserve"]["name"];
-  relation["boundary"="protected_area"]["protect_class"~"^(1|1a|1b|4)$"]["name"];
-  relation["boundary"="national_park"]["name"];
-);
-out geom;
-`.trim()
-}
-
-// Bygninger i egen spørring for store kart: way["building"] er den suverent
-// tyngste selektoren i tette byområder (alle bygningsfotavtrykk) og dominerte
-// både server-tid og respons-størrelse. Terskelen 100 km² tilsvarer ~8×12 km.
-const BUILDINGS_SPLIT_KM2 = 100
-
-export function buildBuildingsQuery(bbox, { timeoutS = 90 } = {}) {
-  return `
-[out:json][timeout:${timeoutS}][bbox:${bbox.south},${bbox.west},${bbox.north},${bbox.east}];
-(
-  way["building"];
-);
-out geom;
-`.trim()
-}
-
-export async function fetchOverpass(bbox, { signal, query, onProgress } = {}) {
-  // Areal-skalert klient-tak: store kyst-/by-kart trenger mer tid på serveren
-  // enn et lite kart, ellers avbryter vi et gyldig (men tregt) svar for tidlig.
-  // Server-timeouten i spørringen settes til samme verdi — en fast 90 s lot
-  // zombie-kjøringer blokkere serverens slots lenge etter at klienten ga opp.
-  const timeoutMs = overpassTimeoutForBbox(bbox)
-  const timeoutS = Math.ceil(timeoutMs / 1000)
-  // `query` lar kalleren be om en alternativ spørring (f.eks. den lette
-  // periferi-spørringen for 3×3-fliser); default er den fulle — da splittes
-  // bygninger ut i en parallell spørring nr. 2 for store kart, med
-  // catch → tomt (feilet bygg-spørring gir kart uten bygninger, ikke feilet kart).
-  const splitBuildings = !query && bboxAreaKm2(bbox) > BUILDINGS_SPLIT_KM2
-  const mainBody = 'data=' + encodeURIComponent(
-    query ?? buildOverpassQuery(bbox, { timeoutS, includeBuildings: !splitBuildings }),
-  )
-  const mainP = fetchOverpassWithRetry(mainBody, { signal, timeoutMs, onProgress })
-  if (!splitBuildings) return mainP
-  const bldBody = 'data=' + encodeURIComponent(buildBuildingsQuery(bbox, { timeoutS }))
-  const bldP = fetchOverpassWithRetry(bldBody, { signal, timeoutMs }).catch(e => {
-    console.warn(`[Overpass] bygnings-spørringen feilet (${e?.message ?? e}) — kartet bygges uten bygninger`)
-    return null
-  })
-  const [main, bld] = await Promise.all([mainP, bldP])
-  if (bld?.elements?.length) {
-    const seen = new Set((main.elements ?? []).map(el => `${el.type}/${el.id}`))
-    const extra = bld.elements.filter(el => !seen.has(`${el.type}/${el.id}`))
-    main.elements = [...(main.elements ?? []), ...extra]
-  }
-  return main
-}
-
-// Mini-kystlinje-probe: en bitteliten Overpass-spørring (out ids, maks 1
-// element, ~200 B svar) som avgjør «finnes OSM-saltvann i bbox?» på 1–3 s i
-// stedet for å vente på hele hoved-spørringen. Selektorene MÅ speile
-// bboxHasOsmSaltwater-predikatet (natural=coastline + isOsmWaterSalty i
-// symbolizer.js): salt/tidal=yes, place=sea/ocean, natural=bay/strait
-// (navngitt for node/way — hovedspørringen henter kun navngitte),
-// water=sea/bay/strait/lagoon/cove. Paritet håndheves av enhetstest.
-export function buildCoastProbeQuery(bbox) {
-  return `
-[out:json][timeout:10][bbox:${bbox.south},${bbox.west},${bbox.north},${bbox.east}];
-(
-  way["natural"="coastline"];
-  nwr["salt"="yes"];
-  nwr["tidal"="yes"];
-  nwr["place"~"^(sea|ocean)$"];
-  node["natural"~"^(bay|strait)$"]["name"];
-  way["natural"~"^(bay|strait)$"]["name"];
-  relation["natural"~"^(bay|strait)$"];
-  nwr["water"~"^(sea|bay|strait|lagoon|cove)$"];
-);
-out ids qt 1;
-`.trim()
-}
-
-// Kjør kystlinje-proben: returnerer true/false, kaster ved nettverksfeil
-// (kalleren faller da tilbake til det autoritative Overpass-svaret).
-// Ett kappløp, ingen retries — dette er en optimalisering, ikke en kilde.
-export async function probeCoastline(bbox, { signal } = {}) {
-  const body = 'data=' + encodeURIComponent(buildCoastProbeQuery(bbox))
-  const data = await raceOverpassMirrors(body, { signal, timeoutMs: 12000 })
-  return (data?.elements?.length ?? 0) > 0
-}
-
-// v10.1.10: kartet skal FYLLE portrett-skjermen med ekte terreng i stedet for å
-// vises kvadratisk med cream-letterbox over/under (kvadratisk kart tilpasset
-// bredden på en høy skjerm → tomme bånd nord/sør). Derfor er bbox-en ikke lenger
-// låst kvadratisk: `aspect` (= høyde/bredde) strekker N/S-utstrekningen så meter-
-// rommet matcher skjerm-formatet. E/V (bredden = brukerens valgte størrelse) er
-// uendret; vi legger KUN til terreng nord og sør. aspect=1 ⇒ kvadrat (uendret).
-export function bboxFromCenter(lat, lon, halfKm, aspect = 1) {
-  const dLon = halfKm / (111 * Math.cos(lat * Math.PI / 180))   // halv-bredde E/V (uendret)
-  const dLat = (halfKm * aspect) / 111                          // halv-høyde N/S (strukket)
-  return {
-    south: lat - dLat,
-    north: lat + dLat,
-    west: lon - dLon,
-    east: lon + dLon,
-  }
-}
-
-// Skjerm-formatet (høyde/bredde) som kartets N/S-strekk skal følge, så et nytt
-// kart fyller MapView i fullskjerm uten letterbox. Klampet [1, 2.2]: aldri
-// smalere enn kvadrat (vi utvider bare nord/sør, aldri øst/vest — selv på
-// liggende nettbrett faller vi tilbake til kvadrat), og aldri mer enn 2.2 så
-// data-uttrekket (DEM/Overpass) ikke eksploderer på ekstreme skjermer. Uten
-// `window` (worker/SSR/test) → 1 (kvadrat, byte-identisk med før).
-export function viewportAspect() {
-  if (typeof window === 'undefined') return 1
-  const w = window.innerWidth, h = window.innerHeight
-  if (!w || !h) return 1
-  return Math.max(1, Math.min(2.2, h / w))
-}
-
-// A-format (A4/A3/A2 …) stående høyde/bredde-forhold = √2 ≈ 1,4142. Et kart med
-// denne aspekten passer rett inn på et stående A-ark ved print/PDF/SVG-eksport
-// uten margin-tilpasning. Brukes av auto-kart (v10.1.x) og «tilpass til
-// utskrift»-valget i picker-en.
-export const PRINT_ASPECT = Math.SQRT2
-
-// Auto-kart-dimensjoner i kvadrat (default for forsidens søk/GPS-flyt, v11.0.32).
-// Vi BEHOLDER den skjerm-utledede høyden og utvider
-// bredden til den matcher høyden — så utsnittet blir kvadratisk i stedet for et
-// smalt A-format-portrett. Returnerer { halfKm, aspect } klart til
-// buildMapFromCenter.
-//   høyde = 2·halfKm·viewportAspect()   (uendret fra skjermformatet)
-//   bredde = høyde                      (kvadrat ⇒ aspect = 1)
-export function autoMapSquare(halfKm) {
-  const heightKm = 2 * halfKm * viewportAspect()
-  return { halfKm: heightKm / 2, aspect: 1 }
 }
 
 // Minste avstand (meter) mellom to holdeplass-symboler før vi anser dem som
@@ -674,12 +408,9 @@ function unionByName(elements, project) {
 // 516 (kirkegård/gravplass) rendres i samme bunn-lag: den er en areal-feature
 // som vegetasjon, og stier, veier og konturer skal legge seg lesbart oppå.
 const GROUND_CODES = ['401', '403', '404', '406', '407', '408', '409', '410', '210', '512', '513', '517', '518', '514', '516']
-// Vann-stack: dybdeareal (Sjøkart 307, diskrete blå-bånd pr dybde) først,
-// så myr-pattern, så ISOM 303/301/302 (mer mettete blå overstyrer for navn-
-// gitte vann), så bekker.
-// v8.9.25: ISOM 306 (dybdekontur-linjer) er fjernet — de lå alt for tett
-// og maskerte fargebåndene. Dybde formidles nå via 307-polygonens
-// fargeskala (depthToColor) som har 4 distinkte blå-bånd.
+// Vann-stack: dybdeareal (Sjøkart 307, diskrete blå-bånd pr dybde) først, så myr-pattern,
+// så ISOM 303/301/302 (mer mettete blå overstyrer for navngitte vann), så bekker.
+// Dybdekonturer (306) tegnes ikke: de lå for tett og maskerte fargebåndene.
 const WATER_CODES  = ['307', '308', '309', '303', '301', '302', '304', '305']
 // Land-overlay: OSM `place=island/islet` polygoner i kremgul som dekker
 // over feilplassert OSM-vann. Renders ETTER vann-stacken.
@@ -735,8 +466,7 @@ const MARINE_POINT_CODES = {
   '553': { requireWater: false },  // småbåthavn / marina
   '554': { requireWater: false },  // toalett
   '555': { requireWater: false },  // drikkevann
-  // 556 (strand) er flyttet fra punkt-ikon til AREAL (sand-stippel-flate) i
-  // v9.3.37 — se STRAND_CODES + POLYGON_CODES. Ikonet er fjernet helt.
+  // 556 (strand) er AREAL, ikke punkt-ikon — se STRAND_CODES + POLYGON_CODES.
 }
 
 // Slipp/landingssted (550): Sjøkart-datasettet har én app:Slipp-feature pr
@@ -1531,28 +1261,10 @@ export function buildSvg(elements, bbox, options = {}) {
               Math.abs(g0.lat - gN.lat) < 1e-7 && Math.abs(g0.lon - gN.lon) < 1e-7
             if (!isClosedRing) continue
           }
-          // ISOM 521: små bygg (< 500 m², typisk hytter/uthus inkludert
-          // turisthytter) tegnes som et NORMALISERT rektangel — bygningens
-          // egen retning og egne mål, med et GULV på hver side.
-          //
-          // v7.9.1: dette var et fast, AKSE-JUSTERT 13 × 13 m kvadrat på
-          // centroiden. Terskelen på 500 m² høres liten ut, men et vanlig hus
-          // er 100–200 m² og ei hytte 32–100 — så i praksis fikk hver eneste
-          // frittliggende bygning i marka samme symbol, uansett retning,
-          // proporsjon og størrelse. Et langt naust langs stranda så ut som en
-          // firkantet hytte som så ut som en garasje.
-          //
-          // Normaliseringen er BEHOLDT, og det er med vilje: ei hytte på
-          // 32 m² er 5,7 × 5,7 m = 0,57 mm i 1:10 000, altså under en
-          // millimeter og lett maskert av en sti som går forbi. Kvadratet var
-          // bevisst overdimensjonert for lesbarhet, samme slag valg som
-          // symbolstørrelsene i ISOM-katalogen. Det som er borte er at
-          // normaliseringen også kastet informasjon vi HADDE. Nå er den bare
-          // et gulv: er bygget stort nok, tegnes det som det står.
-          //
-          // Retningen finnes ved minste omsluttende areal, ikke ved lengste
-          // kant — se byggRektangel.js for hvorfor det siste bommer på et
-          // bygg med utbygg.
+          // ISOM 521: små bygg (< 500 m²) tegnes som et rektangel med bygningens egen retning og
+          // egne mål, med et GULV på hver side: ei hytte på 32 m² er 0,57 mm i 1:10 000 og lett
+          // maskert av en sti som går forbi. Retningen finnes ved minste omsluttende areal, ikke ved
+          // lengste kant — se byggRektangel.js.
           if (code === '521' && areaM2 < 500) {
             // v5.23.0: symbolene er ikke alle like. Uthus og garasjer tegnes
             // mindre og dempet, hytter fylt som landemerke, bolig som før —

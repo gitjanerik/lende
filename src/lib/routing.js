@@ -9,7 +9,7 @@
 //   findRoute(graph, fromPos, toPos) → { coordinates, lengthM, costM }
 
 import Graph from 'graphology'
-import { dijkstra } from 'graphology-shortest-path'
+import dijkstra from 'graphology-shortest-path/dijkstra.js'
 import RBush from 'rbush'
 import { polylineLength } from './pathUtils.js'
 import { bakkeMeter } from './utm.js'

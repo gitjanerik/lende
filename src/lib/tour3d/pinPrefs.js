@@ -4,7 +4,7 @@
 // du av brukerminner i utforskeren, er de av i turvisningen også. Det er én
 // innstilling i brukerens hode, og da skal det være én i lageret.
 
-import { PIN_GROUPS, groupOfKind } from './exploreData.js'
+import { PIN_GROUPS } from './exploreData.js'
 
 const NOKKEL = 'lende-3d-pins'
 
@@ -33,10 +33,4 @@ export function skrivPinPrefs(prefs) {
 /** Settet med grupper som er slått på — det motorene og filtrene bruker. */
 export function paaGrupper(prefs) {
   return new Set(Object.entries(prefs ?? {}).filter(([, v]) => v).map(([k]) => k))
-}
-
-/** Behold bare features som tilhører en påslått gruppe. */
-export function filtrerPaaPrefs(features, prefs) {
-  const paa = paaGrupper(prefs)
-  return (features ?? []).filter(f => paa.has(groupOfKind(f.kind)))
 }
