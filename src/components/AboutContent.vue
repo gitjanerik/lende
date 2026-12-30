@@ -504,8 +504,11 @@ function tilPersonvern() {
             <strong class="text-ink">Sti</strong>, lyser stinettet opp så du
             ser hvor det går an å gå, og
             <strong class="text-ink">trykker du på en sti, følger kameraet
-            den</strong> — i kryss fortsetter turen automatisk rett fram, eller du
-            velger en annen gren når krysset meldes. Topper, vann, hytter,
+            den</strong>. Går stien flere veier derfra, velger du selv, for
+            eksempel «Gå nord i lende». I kryss fortsetter turen rett fram, eller
+            du velger en annen himmelretning når krysset meldes.
+            <strong class="text-ink">Retur</strong> snur der du er og går tilbake
+            til start. En planlagt rute kan du gå fra start eller fra mål. Topper, vann, hytter,
             kulturminner og NVEs målestasjoner står som fargekodede knappenåler
             (lilla for automatisk fredede kulturminner, grått for uavklarte —
             samme farger som i kartet); trykk på en nål og kameraet flyr dit, og

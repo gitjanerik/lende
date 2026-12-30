@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.8: Velg vei i lende, og gå hjem igjen
+
+Trykker du på en sti i 3D, spør Lende nå hvilken vei du vil gå når stien går flere veier derfra: «Gå nord i lende», «Gå sørvest i lende» og så videre, med stitype og lengde under. Før gikk turen alltid bort fra kameraet, og derfor kom man opp på Galdhøpiggen, men ikke ned igjen. Stikryssene bruker de samme himmelretningene. En planlagt rute kan gås fra start eller fra mål. Ved siden av ▶ står «Retur», som snur der du er og går tilbake til start. Knappen heter da «Snu», og fortsetter den opprinnelige turen.
+
+---
+
 ## 2026-12-30 — v10.2.7: Roligere 3D og lettere skråkart
 
 3D åpner nå uten værrad og nordlyspanel. Du slår dem på med «Vær» ved siden av «Sollys» om dagen og «Nordlys» nede til venstre om natta, og varselet hentes først da. Knappen «Stjernekikker» som dukket opp når man så opp i himmelen, er borte: klokka avgjør om du kommer inn i dag eller natt, også fra det skrå kartet. «Avslutt turen» finnes nå for alle turer i 3D, også planlagte, og terrenget blir stående etterpå. På skrått kart er det bare flisa du står på som ligger på skrå. De andre flisene vises som gule ruter, og kartet utvider seg ikke av seg selv før det er flatt igjen.

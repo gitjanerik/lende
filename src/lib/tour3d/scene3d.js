@@ -38,6 +38,7 @@ import { buildPathNetwork } from './pathNetwork.js'
 import { createPinLayer } from './pinLayer.js'
 import { attachTapDispatcher } from './tapDispatcher.js'
 import { walkFromNode, walkStartAt, rerouteAtJunction } from './pathWalk.js'
+import { kryssvalg, medRetningsnavn, retningFra, snuTur, startvalg, SNU_MIN_M } from './turretning.js'
 import { buildRoutePath, makePositionLookup, elevationSamples } from './routePath.js'
 import { buildRouteLine, buildRouteMarker } from './routeLine.js'
 import { createPlayback, buildCumulativeAscent, defaultTimeScale } from './playback.js'
@@ -250,6 +251,14 @@ export async function create3dScene(container, {
   let activeJunction = null
   let autoPauseJunctions = false
   let pausedJunction = null
+  // Veiene man kan velge mellom før turen er i gang: { valg, valgt, start }.
+  let retningsvalg = null
+
+  function settRetningsvalg(neste) {
+    if (!neste && !retningsvalg) return
+    retningsvalg = neste
+    emit('retningsvalg', { valg: neste?.valg ?? null, valgt: neste?.valgt ?? null })
+  }
 
   // Kameraets tilstand: 'follow' = festet til turen, 'free' = løsnet.
   let camMode = 'free'
@@ -311,6 +320,7 @@ export async function create3dScene(container, {
     activeJunction = null
     pausedJunction = null
     junctionIdx = 0
+    settRetningsvalg(null)
     director.setEvents([], 0)
   }
 
@@ -333,7 +343,7 @@ export async function create3dScene(container, {
     // Stigning og ETA: den planlagte turen bruker 2D-sidens egen høydeprofil
     // (samme tall som ruteinfoen viste), en generert sti-tur måler terrenget
     // langs kurven vi nettopp bygde.
-    const samples = next.fixed && tour?.profileSamples?.length
+    const samples = next.fixed && !next.snudd && tour?.profileSamples?.length
       ? tour.profileSamples
       : elevationSamples(rp, coords)
     playback = createPlayback({
@@ -376,7 +386,8 @@ export async function create3dScene(container, {
 
     attachCamera({ inherit: false, animate: animateCamera })
     if (autoplay) playback.play()
-    else armFreeRigIfIdle()
+    armFreeRigIfIdle()
+    emit('retur', { retur: !!next.utgang })
   }
 
   // ---- Kamera: festet ↔ løsnet --------------------------------------------
@@ -692,7 +703,54 @@ export async function create3dScene(container, {
     // der HAR brukeren nettopp sagt «gå denne veien».
     buildTripScene({ ...w, fixed: false }, { autoplay: false })
     emit('trip-start', { lengthM: w.lengthM, junctions: w.junctions.length, fixed: false })
+    const valg = startvalg(rg, start.nodeId)
+    settRetningsvalg(valg.length ? { valg, valgt: w.nodeIds[1], start: start.nodeId } : null)
     return true
+  }
+
+  function planlagteRetninger() {
+    const { coordinates, lengthM } = tour.route
+    const slutt = coordinates[coordinates.length - 1]
+    const rundtur = Math.hypot(slutt[0] - coordinates[0][0], slutt[1] - coordinates[0][1]) < 30
+    return medRetningsnavn([
+      { nodeId: 'fram', retning: retningFra(coordinates), lengthM, fra: rundtur ? 'slik turen er lagt' : 'fra start' },
+      { nodeId: 'mot', retning: retningFra([...coordinates].reverse()), lengthM, fra: rundtur ? 'motsatt vei' : 'fra mål' },
+    ])
+  }
+
+  function velgRetning(id) {
+    if (!trip || !retningsvalg) return false
+    let neste
+    if (trip.fixed) {
+      neste = id === 'mot' ? { ...snuTur(tour.route), snudd: true } : tour.route
+    } else {
+      neste = walkFromNode(ensureGraph(), retningsvalg.start, { firstNodeId: id })
+    }
+    const fixed = trip.fixed
+    settRetningsvalg(null)
+    buildTripScene({ ...neste, fixed }, { autoplay: true })
+    return playback.playing
+  }
+
+  // Snur der man står. Første gang går turen tilbake til start; neste gang
+  // fortsetter den opprinnelige turen fra samme sted.
+  function snu() {
+    if (!trip || !playback) return false
+    const { alongM } = playback
+    const { totalM } = tripLookup
+    const { utgang } = trip
+    if (!utgang && alongM < SNU_MIN_M) return playback.playing
+    settRetningsvalg(null)
+    if (activeJunction) emit('junction', { junction: null })
+    if (utgang) {
+      buildTripScene(utgang.trip, { alongM: Math.max(0, utgang.alongM - alongM), autoplay: true })
+    } else {
+      buildTripScene(
+        { ...snuTur(trip, alongM / totalM), fixed: trip.fixed, snudd: true, utgang: { trip, alongM } },
+        { autoplay: true },
+      )
+    }
+    return playback.playing
   }
 
   function endTrip() {
@@ -1195,7 +1253,8 @@ export async function create3dScene(container, {
     // velge. Gjør de ingenting, går turen rett fram som planlagt.
     if (nextJ && alongM >= nextJ.alongM - JUNCTION_LEAD_M && activeJunction !== nextJ) {
       activeJunction = nextJ
-      emit('junction', { junction: nextJ })
+      const rg = ensureGraph()
+      emit('junction', { junction: rg ? { ...nextJ, options: kryssvalg(rg, nextJ) } : nextJ })
     }
     // Krysspause: stopp like før krysset så valget kan tas i ro. Gjelder
     // hvert kryss én gang — play etterpå betyr «fortsett rett fram».
@@ -1222,6 +1281,7 @@ export async function create3dScene(container, {
       { ...tour.route, fixed: true },
       { autoplay: false, animateCamera: false },
     )
+    settRetningsvalg({ valg: planlagteRetninger(), valgt: 'fram', start: null })
   }
 
   // Kartet reiser seg: det åpner flatt, slik man nettopp så det i 2D.
@@ -1499,6 +1559,7 @@ export async function create3dScene(container, {
     get totalM() { return tripLookup?.totalM ?? 0 },
     play() {
       if (!playback) return
+      settRetningsvalg(null)
       // Play NULLSTILLER kameraet til standard følge-pose: skrått bakfra, i
       // fugleperspektiv (v5.18.0). Fram til da arvet play perspektivet man sto
       // i, og det var riktig så lenge en avstikker var noe unntaksvis. Nå er
@@ -1515,6 +1576,7 @@ export async function create3dScene(container, {
     },
     restart() {
       if (!playback) return
+      settRetningsvalg(null)
       // Som play: standard følge-pose ved starten av ruta. Avspillingen spoles
       // FØR kameraet festes, så glidningen sikter mot startpunktet og ikke mot
       // der man tilfeldigvis sto da man trykket.
@@ -1524,6 +1586,10 @@ export async function create3dScene(container, {
       armFreeRigIfIdle()
     },
     stopTrip() { endTrip() },
+    get spiller() { return !!playback?.playing },
+    get retningsvalg() { return retningsvalg },
+    velgRetning,
+    snu,
 
     // Tidsakse-scrubbing: brukeren drar seg fram og tilbake langs turen.
     // Kameraet festes igjen (man navigerer i turen, da skal man se den), og
@@ -1537,6 +1603,7 @@ export async function create3dScene(container, {
     },
     scrub(alongM) {
       if (!playback || !trip) return
+      settRetningsvalg(null)
       playback.seek(alongM)
       director.seek(alongM)
       // Kryss-pekeren må flyttes med, ellers ville turen meldt kryss man alt

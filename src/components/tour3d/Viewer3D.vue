@@ -57,6 +57,8 @@ import {
 } from '../../lib/tour3d/nordlysDemo.js'
 import { cacheGet, cacheSet, vaerPointKey, TTL } from '../../lib/protectedAreaCache.js'
 import { himmelObjekter, naboerFor } from '../../lib/tour3d/himmelObjekter.js'
+import { SNU_MIN_M } from '../../lib/tour3d/turretning.js'
+import { fmtKm } from '../../lib/tour3d/tourFormat.js'
 import { erNatt } from '../../lib/tour3d/astronomi.js'
 // Hovedmenyens 100/125/150/200-valg. 3D-overlegget er ellers rem-basert (v5.27.0,
 // som følger systemets tekstskalering), men nattmodus' tekst er det ENESTE man
@@ -370,6 +372,9 @@ const holdingLook = ref(false)
 const timeScale = ref(128)
 const stats = ref(null)
 const junction = ref(null)
+// Veiene man kan gå før turen er i gang: { valg, valgt }.
+const retningsvalg = ref(null)
+const retur = ref(false)
 // Krysspause: turen stopper like før hvert stikryss så valget kan tas i ro.
 // Default på — uten den rekker man ikke å reagere før krysset er passert —
 // og valget huskes mellom økter.
@@ -485,10 +490,11 @@ const INFO_TIPS = computed(() => (walking.value
     'Hold fingeren stille: kameraet blir stående, og du kan se rundt deg, opp og ned. Slipp, og det glir tilbake bak ruta.',
     'Pause løsner kameraet helt: da kan du fly rundt og se på det du vil.',
     'Play setter kameraet tilbake skrått bakfra.',
+    'Retur snur der du er og går tilbake til start. Trykk Snu for å fortsette turen igjen.',
     'Trykk på en nål for å fly dit; turen venter på deg.',
   ]
   : [
-    'Slå på Sti, og trykk på en sti for å følge den.',
+    'Slå på Sti, og trykk på en sti for å følge den. Går den flere veier derfra, velger du himmelretningen.',
     'Turen fortsetter over små brudd i stinettet, og ender der stien faktisk slutter.',
     'Trykk på en knappenål for å fly dit.',
   ]))
@@ -722,6 +728,8 @@ async function byggMotor() {
     engine.on('camera', ({ detached: d }) => { detached.value = !!d })
     engine.on('camera-hold', ({ holding }) => { holdingLook.value = !!holding })
     engine.on('junction', ({ junction: j }) => { junction.value = j })
+    engine.on('retningsvalg', (r) => { retningsvalg.value = r.valg ? r : null })
+    engine.on('retur', (r) => { retur.value = r.retur })
     engine.on('junction-pause', () => { playing.value = false; wake.stop() })
     engine.on('finished', () => { playing.value = false; finished.value = true; wake.stop() })
     engine.on('no-path', () => showToast('Ingen sti akkurat der'))
@@ -736,6 +744,8 @@ async function byggMotor() {
     hasPaths.value = engine.hasPaths
     walking.value = engine.walking
     fixedTour.value = engine.isFixedTour
+    retningsvalg.value = engine.retningsvalg
+    retur.value = false
     // Uten dette står HUD-en tom til første progress-event (et kvart sekund) —
     // med en tur er det nettopp den brukeren ser etter først.
     if (engine.walking) stats.value = engine.state
@@ -1352,7 +1362,17 @@ function overview() {
 function onScrubStart() { engine?.scrubStart(); playing.value = false; wake.stop() }
 function onScrub(pct) { if (engine) engine.scrub(pct * engine.totalM) }
 function onScrubEnd() { engine?.scrubEnd(); playing.value = false }
-function chooseBranch(nodeId) { engine?.chooseBranch(nodeId) }
+function etterNyVei() {
+  playing.value = !!engine?.spiller
+  finished.value = false
+  pickedFeature.value = null
+  stopFeature.value = null
+  if (playing.value) wake.start()
+}
+function chooseBranch(nodeId) { engine?.chooseBranch(nodeId); etterNyVei() }
+function velgRetning(nodeId) { engine?.velgRetning(nodeId); etterNyVei() }
+function snuTuren() { engine?.snu(); etterNyVei() }
+const kanSnu = computed(() => retur.value || (stats.value?.alongM ?? 0) >= SNU_MIN_M)
 
 // «Videre →» på kortet: et trykket kort lukkes, et turstopp hoppes over.
 //
@@ -1397,6 +1417,27 @@ const ISOM_LABEL = {
 
 // Gren-etikett relativt til gangretningen: rett fram, til høyre/venstre —
 // «skarpt» når svingen er over 100°, så to grener på samme side kan skilles.
+const veivalg = computed(() => {
+  if (!walking.value) return null
+  if (retningsvalg.value) {
+    return {
+      tittel: 'Hvilken vei vil du gå?',
+      valgt: retningsvalg.value.valgt,
+      velg: velgRetning,
+      valg: retningsvalg.value.valg.map((v) => ({
+        ...v, under: `${v.fra ?? ISOM_LABEL[v.isomCode] ?? 'Vei'}, ${fmtKm(v.lengthM)}`,
+      })),
+    }
+  }
+  if (!junction.value) return null
+  return {
+    tittel: playing.value ? 'Kryss — fortsetter rett fram' : 'Kryss — velg vei, eller ▶ for rett fram',
+    valgt: junction.value.chosenNodeId,
+    velg: chooseBranch,
+    valg: junction.value.options.map((o, i) => ({ ...o, under: branchLabel(o, i) })),
+  }
+})
+
 function branchLabel(opt, i) {
   const kind = ISOM_LABEL[opt.isomCode] ?? 'Vei'
   if (i === 0) return `${kind} rett fram`
@@ -1962,22 +2003,22 @@ function branchLabel(opt, i) {
           Til ruta
         </button>
 
-        <!-- Kryss: rett fram vinner om brukeren ikke gjør noe. Med krysspause
+        <!-- Startvalg og kryss. I et kryss vinner rett fram om brukeren ikke gjør noe. Med krysspause
              på står turen stille her til man velger gren eller trykker play.
              `self-start w-fit` holder boksen så smal som innholdet — full bredde
              la et teppe over kartet for to korte knapper. -->
-        <div v-if="walking && junction"
-             class="self-start w-fit max-w-full rounded-md bg-black/75 backdrop-blur text-white/90
-                    text-[0.6875rem] shadow-lg px-3 py-2">
-          <div class="text-[0.5625rem] uppercase tracking-wide text-white/72 mb-1">
-            {{ !playing ? 'Kryss — velg vei, eller ▶ for rett fram' : 'Kryss — fortsetter rett fram' }}
-          </div>
-          <div class="flex flex-wrap gap-1.5">
-            <button v-for="(opt, i) in junction.options" :key="opt.nodeId"
-                    @click="chooseBranch(opt.nodeId)"
-                    class="rounded px-2 py-1 text-[0.6875rem] font-medium active:scale-95"
-                    :class="opt.nodeId === junction.chosenNodeId ? 'bg-aksent-500 text-on-aksent' : 'bg-white/15'">
-              {{ branchLabel(opt, i) }}
+        <div v-if="veivalg" role="group" :aria-label="veivalg.tittel" data-veivalg
+             class="self-start w-fit max-w-full rounded-xl bg-black/75 backdrop-blur text-white/90
+                    shadow-lg p-2.5">
+          <div class="text-[0.6875rem] text-white/80 mb-2">{{ veivalg.tittel }}</div>
+          <div class="flex flex-wrap gap-2">
+            <button v-for="v in veivalg.valg" :key="v.nodeId" type="button"
+                    @click="veivalg.velg(v.nodeId)"
+                    class="min-h-11 rounded-lg px-3 py-1.5 text-left leading-tight active:scale-95"
+                    :class="v.nodeId === veivalg.valgt ? 'bg-aksent-500 text-on-aksent' : 'bg-white/15'">
+              <span class="block text-xs font-semibold">Gå {{ v.navn }} i lende</span>
+              <span class="block text-[0.6875rem] first-letter:uppercase"
+                    :class="v.nodeId === veivalg.valgt ? '' : 'text-white/80'">{{ v.under }}</span>
             </button>
           </div>
         </div>
@@ -2007,6 +2048,17 @@ function branchLabel(opt, i) {
               <rect x="14" y="5" width="4" height="14" rx="1"/></svg>
             <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor">
               <polygon points="8,5 8,19 19,12"/></svg>
+          </button>
+          <button type="button" @click="snuTuren" :disabled="!kanSnu" data-retur
+                  :aria-label="retur ? 'Snu og fortsett turen' : 'Retur til start'"
+                  class="h-12 px-3.5 rounded-full bg-black/72 backdrop-blur text-white/85
+                         text-xs font-medium flex items-center gap-1.5 active:scale-95
+                         disabled:text-white/40">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
+                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>
+            </svg>
+            {{ retur ? 'Snu' : 'Retur' }}
           </button>
           <button @click="stopTrip"
                   class="h-12 px-4 rounded-full bg-black/72 backdrop-blur text-white/85
