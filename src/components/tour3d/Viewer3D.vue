@@ -88,11 +88,11 @@ const props = defineProps({
   userPos: { type: Object, default: null },
   // Innsjø-volumet: { navn, omriss, kurver } i SVG-meter. Null = vanlig 3D.
   innsjo: { type: Object, default: null },
-  // 2D-utsnittet når 3D åpnes ved å vippe kartet: { x, y, pxPerM, r }. Viseren er
+  // 2D-utsnittet når 3D åpnes fra et skrått kart: { x, y, pxPerM, r }. Viseren er
   // da gjennomsiktig til terrenget står, så det vippede kartet synes under.
   startBlikk: { type: Object, default: null },
 })
-const emit = defineEmits(['close', 'klar', 'til-kartet'])
+const emit = defineEmits(['close', 'til-kartet'])
 
 const { uiTextScale } = useUiTextScale()
 
@@ -756,7 +756,6 @@ async function byggMotor() {
     if (stjernemodus.value) startNordlys()
 
     phase.value = 'ready'
-    emit('klar')
     harModell.value = engine.levende
     if (!modellOn.value) engine.setModellVisible(false)
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er

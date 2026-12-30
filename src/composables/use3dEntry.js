@@ -51,7 +51,7 @@ import {
  */
 export function use3dEntry({
   meta, storedDem, searchIndex, svgHostRef, wrapperRef, animating,
-  scale, translateX, translateY, rotation,
+  scale, translateX, translateY, rotation, vipp,
   sti, userPos, ghostRects, svgToClient, ensureDem, mosaicBounds = null,
   // Fester ALLE nabofliser i DOM-en mens callbacken kjører, og laster inn de som
   // ikke er parset ennå. 3D skal dekke HELE arket (v5.18.0), men fra v5.19.0 er
@@ -121,7 +121,7 @@ export function use3dEntry({
       tour3dPinRaf = 0
     }
   }
-  watch([scale, translateX, translateY, rotation], positionTour3dPin)
+  watch([scale, translateX, translateY, rotation, vipp], positionTour3dPin)
   // Krommet flytter seg over et kart som står stille; vent til det har lagt seg.
   if (hindringNokkel) {
     watch(hindringNokkel, () => setTimeout(() => requestAnimationFrame(positionTour3dPin), 240))
@@ -388,13 +388,8 @@ export function use3dEntry({
       view3dLoading.value = false
     }
   }
-  /** Kartet er vippet opp: 3D åpner fra det 2D-kartet viser. */
+  /** Kartet står skrått: 3D åpner fra det 2D-kartet viser. */
   function openFraVipp(blikk) { return open3d({ blikk }) }
-  /** Det tunge som kan hentes mens fingrene ennå vipper. */
-  function forbered3d() {
-    ensureDem().catch(() => {})
-    if (!view3dComp.value) import('../components/tour3d/Viewer3D.vue').catch(() => {})
-  }
   /** Et punkt i 3D-arket → 2D-arkets egne meter. */
   function fra3dBlikk(blikk) {
     const { minX = 0, minY = 0 } = view3dData.value?.extent ?? {}
@@ -435,6 +430,6 @@ export function use3dEntry({
     gpsFor3d, tour3dEstWalk,
     // handlinger
     openTour3d, openExplore3d, openInnsjo3d, close3d,
-    view3dBlikk, view3dVippet, openFraVipp, forbered3d, fra3dBlikk,
+    view3dBlikk, view3dVippet, openFraVipp, fra3dBlikk,
   }
 }

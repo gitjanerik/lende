@@ -43,6 +43,12 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
   const translateY = speil('ty', 0)
   const rotation = speil('grader', 0)
 
+  // Hvor langt arket er vippet (0–1). Skjermpunkter regnes med den i tillegg til
+  // de fire over.
+  const vipp = ref(0)
+  // Der vippen ender: knappene bytter med en gang, også mens arket reiser seg.
+  const skraa = ref(false)
+
   function skrivSpeil(t) {
     scale.fraKamera(t.s)
     translateX.fraKamera(t.tx)
@@ -52,7 +58,10 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
 
   function les() {
     const k = kf.value?.kamera
-    if (k) skrivSpeil(k.transform)
+    if (!k) return
+    skrivSpeil(k.transform)
+    vipp.value = k.vipp
+    skraa.value = k.vippMaal > 0
   }
 
   // En programmatisk flytting setter speilet til MÅLET med en gang, som en
@@ -68,7 +77,7 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
   function koble(flate) {
     const k = flate.kamera
     k.vippLov = () => vippLov()
-    k.paVipp = (hva) => { for (const fn of lyttere.vipp) fn(hva) }
+    k.paVipp = () => { for (const fn of lyttere.vipp) fn() }
     k.paStart = () => { if (!program) isGesturing.value = true }
     flate.pa('endring', () => {
       if (program) {
@@ -164,7 +173,10 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
     if (k) fly({ x, y, r, s: Math.min(k.tak, Math.max(k.gulv, pxPerM / k.fit)), ms: 0 })
   }
 
-  const settVipp = (v, ms) => kf.value?.kamera.vippTil(v, ms)
+  function settVipp(v, ms) {
+    kf.value?.kamera.vippTil(v, ms)
+    les()
+  }
 
   /** Lytter på kartflatas hendelser på tvers av ark som åpnes og lukkes. */
   function pa(type, fn) {
@@ -174,7 +186,7 @@ export function useKartflate({ wrapperRef, lagRef, vippLov = () => false }) {
 
   return {
     kf, lesedok, monter, lukk, pa,
-    scale, translateX, translateY, rotation, animating, isGesturing,
+    scale, translateX, translateY, rotation, vipp, skraa, animating, isGesturing,
     reset, zoomIn, zoomOut, zoomTil, zoomGrenser, panTo, rotateTo, blikk, settBlikk, settVipp,
   }
 }

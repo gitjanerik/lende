@@ -107,6 +107,7 @@ export const SNARVEIER = [
   // fortsatt `stier` (v9.0.43), så lagrede rekkefølger står. Seks tegn er det
   // ene bestilte unntaket fra femtegnsregelen over.
   { id: 'stier',      label: 'Lagret', aria: 'Lagret i kartet', kunEgne: true },
+  { id: 'skraa',      label: 'Skrå',  aria: 'Skrått kart' },
   { id: 'runde',      label: 'Runde', aria: 'Gå en runde' },
   { id: 'annotering', label: 'Merk',  aria: 'Stedsmerker', kunEgne: true },
   { id: 'sporing',    label: 'Spor',  aria: 'Sporing',    kunEgne: true },

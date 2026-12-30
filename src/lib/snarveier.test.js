@@ -25,7 +25,7 @@ describe('katalogen', () => {
     // tilbake som snarvei i v7.6.0, og chatten i v7.8.17 — den siste bak «Valg»,
     // fordi et spørsmål til Lende er noe man skriver når man har stoppet.
     expect(STANDARD_REKKEFOLGE).toEqual(
-      ['posisjon', 'stifinner', 'tre-d', 'maaling', 'stier', 'runde', 'annotering',
+      ['posisjon', 'stifinner', 'tre-d', 'maaling', 'stier', 'skraa', 'runde', 'annotering',
        'sporing', 'natt', 'hjelp', 'innstillinger', 'chat'])
     expect(STANDARD_REKKEFOLGE.slice(0, MAKS_I_RAD)).toHaveLength(5)
     expect(STANDARD_REKKEFOLGE.at(-1)).toBe('chat')

@@ -59,12 +59,29 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Knipet regnes én gang per bilde** (`#knipSteg`). Pekerhendelser kommer én
   finger om gangen. Vridning under 1,5° per bilde kastes. Prøvd og forlatt: en
   samlet terskel på 11,5°, fordi et vanlig knip da vred arket 6°.
-- **To fingre samme vei oppover vipper arket** (`tolkToFingre` i `lib/vippBro.js`).
-  Kartet følger fingrene som et vanlig knip til gesten er kjent igjen, og settes da
-  tilbake til der det sto. Vippen er en egen transform UTENFOR kartets, med
-  3D-kameraets perspektiv, og stopper på 30°: brattere viser mer ark enn det som er
-  montert. Slipp før 40 % legger arket flatt. Speilet i `useKartflate` vet ikke om
-  vippen, så ikke les skjermpunkter av kartet mens `kamera.vipp > 0`.
+- **Kartet kan stå skrått, og det er fortsatt 2D-kartet.** To fingre samme vei oppover
+  (`tolkToFingre` i `lib/vippBro.js`), «Skrå» i dokka eller V. Ned, «Flatt kart» eller
+  Escape legger det flatt. 3D lastes først når brukeren trykker «Vis i 3D»; før v10.2.5
+  åpnet gesten 3D av seg selv, og eieren ville ha den bort.
+- **Skråstillingen er en egen transform UTENFOR kartets**, med 3D-kameraets perspektiv, og
+  dreier om flatas midte. `cx`, `cy`, `s` og `r` er derfor de samme som flatt. Kartet følger
+  fingrene som et vanlig knip til gesten er kjent igjen, og settes da tilbake til der det
+  sto. Slipp før 40 % av veien angrer.
+- **Skjermpunkt ⇄ kartpunkt går gjennom `flatTilVippet`/`vippetTilFlat`**, både i kameraet
+  (`tilSkjerm`, `tilKart`, `#fest`) og i `useMapExtend` (`clientToSvg`, `svgToClient`). Regn
+  aldri et skjermpunkt av `translateX`/`scale` alene, og ta `vipp` med i watchen.
+- **`ramme` er det flata dekker på det flate arket.** På 30° er det 1,6 ganger bredden øverst
+  og 0,9 skjermhøyder oppover, så utsnittet er omtrent dobbelt så stort. `vippMaal` settes
+  FØR arket reiser seg, så alt er montert når det kommer til syne. Brattere enn 30° koster
+  mye mer montering.
+- **Skrått ligger zoomen på arkholderen INNI laget** (`#skrivSkraa`), og laget bærer bare
+  perspektivet og endringen siden arket sist ble tegnet. Chrome rasteriserer et lag med
+  perspektiv i skjermens tetthet uten å regne med zoomen, så med alt på ett element ble
+  kartet uklart. Arket tegnes på nytt i ro, ved 1,5x zoom og når utsnittet forlater
+  klippet. Mål skarphet med `--force-device-scale-factor`, ikke Playwrights
+  `deviceScaleFactor`: den emulerte tettheten gir 1x raster på slike lag.
+- **Linjalen og lende-pilene er borte på skrått kart**: målestokken er ulik oppe og nede, og
+  pilenes ramme er regnet for et flatt ark.
 - **Fingeren som blir igjen etter et knip, flytter ikke kartet.**
 - **Grensene gjelder skjermens midtpunkt, med en halv flis slakk.** Zoom-gulvet
   er `gulv`. En grense på flatas kanter dytter kartet fra fingrene og lar en

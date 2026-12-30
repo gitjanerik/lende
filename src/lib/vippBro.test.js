@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { blikkTilAvstand, avstandTilBlikk, tolkToFingre, KART_VIPP } from './vippBro.js'
+import { blikkTilAvstand, avstandTilBlikk, tolkToFingre, flatTilVippet, vippetTilFlat, oyeAvstandPx, KART_VIPP } from './vippBro.js'
 
 const p = (x, y) => ({ x, y })
 const skjerm = { w: 390, h: 844 }
@@ -18,6 +18,37 @@ describe('vippBro', () => {
     const a = blikkTilAvstand({ pxPerM: 1, r: 0 }, { ...skjerm, vipp: KART_VIPP })
     expect(a.x).toBeCloseTo(0)
     expect(a.z).toBeGreaterThan(0)
+  })
+})
+
+describe('punkter på det vippede arket', () => {
+  const rom = { ...skjerm, vipp: 1 }
+  it('er uendret når arket er flatt', () => {
+    expect(flatTilVippet(120, -300, { ...skjerm, vipp: 0 })).toEqual([120, -300])
+    expect(vippetTilFlat(120, -300, { ...skjerm, vipp: 0 })).toEqual([120, -300])
+  })
+  it('går fram og tilbake til samme punkt i hele flata', () => {
+    for (const vipp of [0.2, 0.7, 1]) {
+      for (const [x, y] of [[0, 0], [195, 422], [-195, -422], [80, -400], [-10, 300]]) {
+        const [fx, fy] = vippetTilFlat(x, y, { ...skjerm, vipp })
+        const [sx, sy] = flatTilVippet(fx, fy, { ...skjerm, vipp })
+        expect(sx).toBeCloseTo(x, 6)
+        expect(sy).toBeCloseTo(y, 6)
+      }
+    }
+  })
+  it('regner som CSS: rotateX rundt midten, sett fra øyeavstanden', () => {
+    const d = oyeAvstandPx(skjerm.w, skjerm.h), x = 90, y = -250
+    const z = y * Math.sin(KART_VIPP)
+    const w = 1 - z / d
+    const [sx, sy] = flatTilVippet(x, y, rom)
+    expect(sx).toBeCloseTo(x / w, 6)
+    expect(sy).toBeCloseTo((y * Math.cos(KART_VIPP)) / w, 6)
+  })
+  it('viser mer ark øverst enn nederst', () => {
+    const topp = vippetTilFlat(195, -422, rom), bunn = vippetTilFlat(195, 422, rom)
+    expect(-topp[1]).toBeGreaterThan(bunn[1])
+    expect(topp[0]).toBeGreaterThan(bunn[0])
   })
 })
 

@@ -212,9 +212,12 @@ function tilPersonvern() {
         <li><strong class="text-ink">Dobbelttrykk</strong> zoomer inn. Med to
           fingre zoomer og roterer du kartet.</li>
         <li><strong class="text-ink">Dra oppover med to fingre</strong>, og
-          kartet reiser seg i 3D der du står. Et raskt sveip ned med to fingre
-          legger det flatt igjen på samme sted. Uten gesten
-          bruker du 3D-knappen og krysset.</li>
+          kartet legger seg på skrå, så du ser lenger framover. Du flytter, zoomer og
+          trykker som før. Dra nedover med to fingre for å få det flatt igjen.
+          Uten gesten bruker du «Skrå» i snarvei-raden, eller V på tastaturet.</li>
+        <li><strong class="text-ink">«Vis i 3D»</strong> på det skrå kartet reiser
+          terrenget der du står. Et raskt sveip ned med to fingre i 3D gir deg det
+          flate kartet tilbake på samme sted.</li>
         <li><strong class="text-ink">Høydeprofilen</strong> åpner du fra
           rute-panelet. Ruta farges etter hvor bratt den er, og drar du fingeren
           langs profilen, viser et merke hvor i kartet du er.</li>
@@ -493,8 +496,7 @@ function tilPersonvern() {
         <div class="space-y-2">
           <h4 class="text-sm font-semibold text-ink">Kartet i 3D</h4>
           <p class="text-[13px] leading-relaxed text-ink-2">
-            Trykk <strong class="text-ink">3D</strong> i snarvei-raden, eller dra
-            oppover med to fingre, og hele
+            Trykk <strong class="text-ink">3D</strong> i snarvei-raden, og hele
             kartet reiser seg som terreng: du ser utsnittet fra sentrum med utsyn
             nordover, i sakte rotasjon til du tar over med fingeren. Slår du på
             <strong class="text-ink">Sti</strong>, lyser stinettet opp så du

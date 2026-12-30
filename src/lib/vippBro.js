@@ -1,7 +1,7 @@
 // Broen mellom 2D-kartets kamera og 3D-kameraet: samme sted, samme målestokk og
 // samme retning på begge sider, så overgangen ikke hopper.
 
-/** Hvor langt fingrene kan vippe 2D-arket. Brattere viser mer enn flata har montert. */
+/** Hvor langt 2D-arket vippes. Brattere viser vesentlig mer ark, og alt av det må monteres. */
 export const KART_VIPP = 30 * Math.PI / 180
 
 /** Kameraets vertikale synsfelt i grader. Høyere i portrett, så ruta foran synes. */
@@ -9,6 +9,25 @@ export const vertikalFov = (w, h) => (h > w ? 65 : 55)
 
 /** Øyets avstand fra skjermen i piksler; brukt som CSS-`perspective` og i 3D. */
 export const oyeAvstandPx = (w, h) => h / 2 / Math.tan((vertikalFov(w, h) * Math.PI) / 360)
+
+/**
+ * Et punkt på det flate arket → der det står på skjermen når arket er vippet.
+ * Begge i piksler fra midten av flata. `vipp` er 0 (flatt) til 1 (KART_VIPP).
+ */
+export function flatTilVippet(x, y, { w, h, vipp }) {
+  if (!(vipp > 0)) return [x, y]
+  const d = oyeAvstandPx(w, h), v = vipp * KART_VIPP
+  const f = d / (d - y * Math.sin(v))
+  return [x * f, y * Math.cos(v) * f]
+}
+
+/** Motsatt vei: et punkt på skjermen → punktet på det flate arket. */
+export function vippetTilFlat(x, y, { w, h, vipp }) {
+  if (!(vipp > 0)) return [x, y]
+  const d = oyeAvstandPx(w, h), v = vipp * KART_VIPP
+  const flatY = (y * d) / (d * Math.cos(v) + y * Math.sin(v))
+  return [x * (d - flatY * Math.sin(v)) / d, flatY]
+}
 
 /**
  * 2D-utsnittet som kameraplassering over et flatt ark.
