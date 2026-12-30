@@ -28,9 +28,11 @@ import { useScreenWakeLock } from '../../composables/useScreenWakeLock.js'
 import { useFokusFelle } from '../../composables/useFokusFelle.js'
 import { sampleProfile } from '../../lib/elevationProfile.js'
 import Tour3dFeatureCard from './Tour3dFeatureCard.vue'
-import Tour3dPinPanel from './Tour3dPinPanel.vue'
+import Tour3dKartlag from './Tour3dKartlag.vue'
 import Tour3dInfoPanel from './Tour3dInfoPanel.vue'
-import Tour3dHud from './Tour3dHud.vue'
+import Tour3dTurkort from './Tour3dTurkort.vue'
+import HjelpeBoble from '../HjelpeBoble.vue'
+import { vHjelp } from '../../composables/useHjelpetekst.js'
 import Tour3dSollys from './Tour3dSollys.vue'
 import { hentFjellRundt } from '../../lib/fjellRundt.js'
 import Tour3dVaerRad from './Tour3dVaerRad.vue'
@@ -96,7 +98,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['close', 'til-kartet'])
 
-const { uiTextScale } = useUiTextScale()
+const { uiTextScale, overleggSkala } = useUiTextScale()
 
 /**
  * Stil for en boks som skal SKALERE MED TEKSTVALGET (100/125/150/200 i hovedmenyen).
@@ -123,15 +125,18 @@ function tekstBoks(vw, vh = null) {
 // der, fordi det er DENNE flaten som setter `zoom` — se `tekstBoks`.
 const himmelKortHoyde = computed(() => `${66 / (uiTextScale.value || 1)}vh`)
 
-// Samme regel for hjelpe-nedtrekket i «Info». Taket er ikke pynt: ved 150 %
-// er den utvidede hjelpeboksen målt til 527 px, og uten det renner den under
-// bunnraden.
-const infoMaksBredde = computed(() => `${78 / (uiTextScale.value || 1)}vw`)
-const infoMaksHoyde = computed(() => `${60 / (uiTextScale.value || 1)}vh`)
-// POI-filterets nedtrekk (v6.5.49). Smalere enn hjelpens fordi det henger i
-// HØYRE kant og hjelpe-pilla står i venstre — 78 vw derfra ville lagt seg oppå
-// den. Høyden er den samme; begge er lister som skal kunne rulles.
-const filterMaksBredde = computed(() => `${74 / (uiTextScale.value || 1)}vw`)
+// Kartlag og Info: ett nedtrekk under topprada, og aldri begge samtidig.
+const panel = ref(null)
+const panelStil = computed(() => {
+  const s = uiTextScale.value || 1
+  const kant = 24 + (finPeker ? NAV_SOYLE_PX : 0)
+  return {
+    zoom: s,
+    width: `min(${isLandscape.value ? 34 : 21}rem, calc((100vw - ${kant}px) / ${s}))`,
+    maxHeight: isLandscape.value ? `calc((100dvh - 76px) / ${s})` : `calc(62dvh / ${s})`,
+  }
+})
+function vekslePanel(navn) { panel.value = panel.value === navn ? null : navn }
 
 const KRYSSPAUSE_KEY = 'lende-3d-krysspause'
 const VAERDEMO_KEY = 'lende-3d-vaerdemo'
@@ -149,8 +154,6 @@ const HIMMEL_TVANG_KEY = 'lende-3d-himmel-tvang'
 const himmelTvang = (() => {
   try { return localStorage.getItem(HIMMEL_TVANG_KEY) === '1' } catch { return false }
 })()
-const TIME_SCALES = [64, 128, 256]
-const HUD_FELTER = ['tur', 'eta', 'hoyde', 'stigning']
 
 const tilKartet = ref(false)
 const byggerOmNaa = ref(false)
@@ -171,7 +174,6 @@ const walking = ref(false)
 const fixedTour = ref(false)
 const playing = ref(false)
 const finished = ref(false)
-const detached = ref(false)
 // Blikket er vippet opp i himmelen (freeRig.himmelVipp > 0). Da er det ikke
 // kartet man ser, og hintet nede sier hvordan man kommer tilbake.
 const serOpp = ref(false)
@@ -388,7 +390,10 @@ const extrasLoading = ref(true)
 // Hva motoren holder på med: vises i laste-overlayet, og som en diskret pille
 // når kartbildet skjerpes etter at visningen alt er åpen.
 const buildMsg = ref(null)
-const toast = ref('')
+const toast = ref(null)
+const toastBunn = ref(112)
+const bunnRef = ref(null)
+const harTurstopp = ref(false)
 const isLandscape = ref(typeof window !== 'undefined' && window.innerWidth > window.innerHeight)
 
 const canvasHost = ref(null)
@@ -463,40 +468,50 @@ const errorText = computed(() => ({
   error: 'Kunne ikke bygge 3D-visningen for dette kartet.',
 })[phase.value] ?? null)
 
-// Hjelpetekstene følger inngangen: en planlagt tur har POI-stopp der en
-// utforsking har kryssvalg.
-const INFO_KNAPPER = computed(() => [
-  { navn: 'Nåler', tekst: 'viser interessepunkter — trykk på en for å fly dit. Filteret ved siden av velger hvilke.' },
-  { navn: 'Sol/måne', tekst: 'veksler mellom dag og natt, og åpner i den himmelen som faktisk er ute. Natt er stjernekikkeren: blikket løftes opp av seg selv, kurver, stier og nåler tas bort, og stjernene, planetene og månen står der de faktisk står over dette kartet i kveld. Dra nedover for å se landskapet igjen.' },
-  { navn: 'Sti', tekst: 'tegner stinettet oppå terrenget — og må være på for å kunne følge en sti.' },
-  fixedTour.value
-    ? { navn: 'Stopp', tekst: 'lar turen stoppe ved severdigheter langs veien.' }
-    : { navn: 'Kryss', tekst: 'stopper turen i hvert stikryss så du kan velge vei.' },
-  { navn: 'Kurver', tekst: 'viser høydekurvene. De tones ut der de står for tett.' },
-  ...(!harModell.value ? [] : [
-    { navn: 'Skog', tekst: 'viser hus som former på kartet. Trærne kommer fram når du zoomer tett inn eller trykker på en nål.' },
-    { navn: 'Sollys', tekst: 'lar deg dra i klokka og se hvor sola når. Fjellene kaster skygge på hverandre, også de rundt kartet når de er hentet. Panelet sier om de er med.' },
-  ]),
-  ...(innsjoModus.value ? [] : [
-    { navn: 'Vær', tekst: 'viser varselet fra MET Norway for dette kartet, og himmelen følger været. Om natta heter knappen Nordlys. X-en tar det bort igjen.' },
-  ]),
-  walking.value
-    ? { navn: 'Til ruta', tekst: 'fester kameraet tilbake til turen etter en avstikker.' }
-    : { navn: 'Oversikt', tekst: 'tar deg tilbake til hele kartet ovenfra.' },
-])
+const lagRader = computed(() => [
+  { id: 'naaler', navn: 'Knappenåler', hint: 'Trykk på en for å fly dit', paa: pinsOn.value },
+  hasPaths.value && {
+    id: 'stier', navn: 'Stier', paa: pathsOn.value,
+    hint: fixedTour.value ? 'Stinettet rundt turen din' : 'Trykk på en sti for å gå den',
+  },
+  { id: 'kurver', navn: 'Høydekurver', paa: contoursOn.value },
+  harModell.value && {
+    id: 'modell', navn: 'Hus og trær', hint: 'Trærne kommer når du er tett på', paa: modellOn.value,
+  },
+  harTurstopp.value && fixedTour.value && {
+    id: 'turstopp', navn: 'Stopp ved severdigheter', hint: 'Turen venter ved steder langs ruta', paa: poiStopsOn.value,
+  },
+  hasPaths.value && pathsOn.value && !fixedTour.value && {
+    id: 'kryss', navn: 'Stopp i kryss', hint: 'Så du rekker å velge vei', paa: kryssPauseOn.value,
+  },
+].filter(Boolean))
+const LAG_BRYTER = {
+  naaler: () => togglePins(),
+  stier: () => {
+    togglePaths()
+    if (pathsOn.value && !walking.value) showToast('Trykk på en sti for å gå den', 4000)
+  },
+  kurver: () => toggleContours(),
+  modell: () => toggleModell(),
+  turstopp: () => togglePoiStops(),
+  kryss: () => toggleKryssPause(),
+}
+
+const KNAPPETIPS = finPeker
+  ? 'Hold musepekeren over en knapp for å se hva den gjør.'
+  : 'Hold fingeren på en knapp for å se hva den gjør.'
 const INFO_TIPS = computed(() => (walking.value
   ? [
     'Dra mens turen går for å se den fra en annen vinkel — kameraet følger ruta hele tiden.',
     'Hold fingeren stille: kameraet blir stående, og du kan se rundt deg, opp og ned. Slipp, og det glir tilbake bak ruta.',
-    'Pause løsner kameraet helt: da kan du fly rundt og se på det du vil.',
-    'Play setter kameraet tilbake skrått bakfra.',
-    'Retur snur der du er og går tilbake til start. Trykk Snu for å fortsette turen igjen.',
+    'Pause løsner kameraet helt: da kan du fly rundt og se på det du vil. Play tar deg tilbake til ruta.',
     'Trykk på en nål for å fly dit; turen venter på deg.',
+    KNAPPETIPS,
   ]
   : [
-    'Slå på Sti, og trykk på en sti for å følge den. Går den flere veier derfra, velger du himmelretningen.',
+    'Slå på Stier i Kartlag, og trykk på en sti for å gå den. Går den flere veier derfra, velger du himmelretningen.',
     'Turen fortsetter over små brudd i stinettet, og ender der stien faktisk slutter.',
-    'Trykk på en knappenål for å fly dit.',
+    KNAPPETIPS,
   ]))
 
 // --- lagrede filtervalg ----------------------------------------------------
@@ -513,11 +528,19 @@ function applyPinGroups() {
   engine?.setPinGroups(paaGrupper(pinPrefs.value))
 }
 
+watch(activeFeature, (f) => { if (f) panel.value = null })
+
 // --- livssyklus ------------------------------------------------------------
 
 function onKeydown(e) {
   if (e.key !== 'Escape') return
   if (dykker.value) { dykkOpp(); return }
+  if (panel.value) {
+    const navn = panel.value
+    panel.value = null
+    void fokusTil(`[data-panelknapp="${navn}"]`)
+    return
+  }
   if (sollysApen.value && !walking.value) { lukkSollys(); return }
   requestClose()
 }
@@ -533,10 +556,34 @@ function requestClose() {
   history.back()
 }
 
-function showToast(text, ms = 2400) {
-  toast.value = text
+// handling: { navn, gjor } gir meldingen en knapp.
+function showToast(text, ms = 2400, handling = null) {
+  toast.value = { tekst: text, handling }
+  void nextTick(() => { toastBunn.value = Math.max(bunnRef.value?.offsetHeight ?? 0, 48) + 8 })
+  ventMedToast(ms)
+}
+function ventMedToast(ms) {
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { toast.value = '' }, ms)
+  toastTimer = setTimeout(() => {
+    const iFokus = document.activeElement?.closest('[data-toast]')
+    if (iFokus && document.activeElement.matches(':focus-visible')) { ventMedToast(2000); return }
+    toast.value = null
+    if (iFokus) void fokusTil('[data-panelknapp="lag"]')
+  }, ms)
+}
+function toastHandling() {
+  const { gjor } = toast.value.handling
+  toast.value = null
+  gjor()
+}
+
+// Forsvinner knappen man trykket på, må tastaturet få et nytt sted å stå.
+async function fokusTil(velger) {
+  await nextTick()
+  const overlegg = overleggRef.value
+  const her = document.activeElement
+  if (!overlegg || (her && her !== document.body && her !== overlegg && overlegg.contains(her))) return
+  overlegg.querySelector(velger)?.focus({ preventScroll: true })
 }
 
 onMounted(() => {
@@ -664,7 +711,6 @@ async function byggMotor() {
         playing.value = !!p.playing
         finished.value = !!p.finished
         fixedTour.value = !!p.fixed
-        detached.value = !!p.detached
         if (Number.isFinite(p.timeScale)) timeScale.value = p.timeScale
       } else {
         stats.value = null
@@ -710,6 +756,10 @@ async function byggMotor() {
       finished.value = false
       fixedTour.value = !!fixed
       pickedFeature.value = null
+      stats.value = engine?.state ?? null
+      harTurstopp.value = !!engine?.harTurstopp
+      panel.value = null
+      toast.value = null
       void lengthM
     })
     engine.on('trip-end', () => {
@@ -725,7 +775,6 @@ async function byggMotor() {
     // Bygg om — brukeren skal ikke måtte lukke og åpne 3D for å få tilbake zoom,
     // panorering og knapper (rapportert fra felt, fikset i v5.22.12).
     engine.on('engine-dead', () => { void byggOm('render-loopen svarte ikke') })
-    engine.on('camera', ({ detached: d }) => { detached.value = !!d })
     engine.on('camera-hold', ({ holding }) => { holdingLook.value = !!holding })
     engine.on('junction', ({ junction: j }) => { junction.value = j })
     engine.on('retningsvalg', (r) => { retningsvalg.value = r.valg ? r : null })
@@ -733,7 +782,7 @@ async function byggMotor() {
     engine.on('junction-pause', () => { playing.value = false; wake.stop() })
     engine.on('finished', () => { playing.value = false; finished.value = true; wake.stop() })
     engine.on('no-path', () => showToast('Ingen sti akkurat der'))
-    engine.on('paths-hidden', () => showToast('Slå på Sti for å følge stien'))
+    engine.on('paths-hidden', () => showToast('Stiene er skjult', 5000, { navn: 'Vis stier', gjor: LAG_BRYTER.stier }))
     engine.on('tour-locked', () => showToast('Følger den planlagte turen — stinettet er bare til orientering'))
 
     engine.setPathsVisible(pathsOn.value)
@@ -744,6 +793,7 @@ async function byggMotor() {
     hasPaths.value = engine.hasPaths
     walking.value = engine.walking
     fixedTour.value = engine.isFixedTour
+    harTurstopp.value = engine.harTurstopp
     retningsvalg.value = engine.retningsvalg
     retur.value = false
     // Uten dette står HUD-en tom til første progress-event (et kvart sekund) —
@@ -834,8 +884,8 @@ function togglePaths() {
   applyKryssPause()
 }
 
-// Krysspausen gjelder bare når stinettet vises — Kryss-knappen er deaktivert
-// med Sti av, og da skal heller ikke motoren stoppe på usynlige kryss.
+// Krysspausen gjelder bare når stinettet vises: motoren skal ikke stoppe på
+// usynlige kryss.
 function applyKryssPause() {
   engine?.setAutoPauseJunctions(kryssPauseOn.value && pathsOn.value)
 }
@@ -868,7 +918,6 @@ const contoursOn = ref(!props.innsjo)
 async function toggleContours() {
   contoursOn.value = !contoursOn.value
   await engine?.setContoursVisible(contoursOn.value)
-  showToast(contoursOn.value ? 'Høydekurver vises' : 'Høydekurver er skjult', 1400)
 }
 
 // Skog og hus er former oppå kartet, og kan dekke det man vil lese.
@@ -877,7 +926,6 @@ const harModell = ref(false)
 function toggleModell() {
   modellOn.value = !modellOn.value
   engine?.setModellVisible(modellOn.value)
-  showToast(modellOn.value ? 'Hus vises, og trær når du er tett på' : 'Skog og hus er skjult', 1800)
 }
 
 const sollysApen = ref(false)
@@ -1333,6 +1381,13 @@ function lukkStjernemodus() {
   engine?.overview()
 }
 
+// Bunnen og Kartlag er skjult om natta og under dykket.
+watch(() => stjernemodus.value || dykker.value, (borte) => {
+  if (!borte) return
+  panel.value = null
+  toast.value = null
+})
+
 // --- turen -----------------------------------------------------------------
 
 function play() {
@@ -1349,8 +1404,20 @@ function restart() {
   pickedFeature.value = null
   wake.start()
 }
-function stopTrip() { engine?.stopTrip() }
-function followRoute() { engine?.followRoute(); pickedFeature.value = null }
+// Etter en fullført retur er det hele turen som skal gås igjen, ikke hjemveien.
+function gaaIgjen() {
+  if (retur.value) { engine?.snu(); etterNyVei() }
+  else restart()
+}
+function stopTrip() {
+  engine?.stopTrip()
+  showToast('Turen er avsluttet', 8000, { navn: 'Angre', gjor: angreAvslutt })
+  void fokusTil('[data-toast] button')
+}
+function angreAvslutt() {
+  if (!engine?.gjenopptaTur()) return
+  void fokusTil('[data-spill], [data-veivalg] button')
+}
 function overview() {
   engine?.overview()
   pickedFeature.value = null
@@ -1368,10 +1435,21 @@ function etterNyVei() {
   pickedFeature.value = null
   stopFeature.value = null
   if (playing.value) wake.start()
+  void fokusTil('[data-spill]')
 }
 function chooseBranch(nodeId) { engine?.chooseBranch(nodeId); etterNyVei() }
 function velgRetning(nodeId) { engine?.velgRetning(nodeId); etterNyVei() }
-function snuTuren() { engine?.snu(); etterNyVei() }
+function snuTuren() {
+  engine?.snu()
+  etterNyVei()
+  showToast(retur.value ? 'På vei tilbake til start' : 'Fortsetter turen')
+}
+const PANELKNAPPER = [
+  { id: 'lag', navn: 'Kartlag', hjelp: 'Kartlag: velg hva som vises', kropp: 'tour3d-kartlag',
+    ikon: 'm12 3 9 4.800-9 4.800-9-4.800zM3 12.300l9 4.800 9-4.800M3 16.700l9 4.800 9-4.800' },
+  { id: 'info', navn: 'Hjelp for 3D-visningen', hjelp: 'Hjelp: slik beveger du deg', kropp: 'tour3d-info-kropp',
+    ikon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.500M12 7.700v.1' },
+]
 const kanSnu = computed(() => retur.value || (stats.value?.alongM ?? 0) >= SNU_MIN_M)
 
 // «Videre →» på kortet: et trykket kort lukkes, et turstopp hoppes over.
@@ -1451,6 +1529,7 @@ function branchLabel(opt, i) {
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
          class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
+         :data-traer="blikk?.traer ?? 0"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>
@@ -1588,9 +1667,9 @@ function branchLabel(opt, i) {
         </button>
       </div>
 
-      <div v-if="!dykker" class="relative z-10 flex items-start justify-between gap-2 px-3"
+      <div v-if="!dykker" class="relative flex items-start justify-between gap-2 px-3" :class="panel ? 'z-20' : 'z-10'"
            style="padding-top: max(env(safe-area-inset-top), 10px);">
-        <div class="flex items-center gap-1 min-w-0 flex-wrap">
+        <div class="flex items-center gap-1.5 shrink-0">
           <!-- SOL/MÅNE STÅR FØRST, helt til venstre (v6.1.0). Den er
                modusvelgeren — den bestemmer hva de andre knappene i det hele tatt
                handler om — og i nattmodus er den den ENESTE som blir igjen på
@@ -1603,9 +1682,10 @@ function branchLabel(opt, i) {
           <button v-if="phase === 'ready'"
                   @click="toggleNight"
                   :aria-label="NATT_STEG_LABEL[nattSteg]"
+                  v-hjelp="nightOn ? 'Bytt til dag' : 'Bytt til natt og stjernekikker'"
                   class="w-11 h-11 rounded-full backdrop-blur flex items-center justify-center
                          active:scale-95 transition-colors relative"
-                  :class="stjernemodus ? 'bg-black/60 text-white/70' : 'bg-white text-gray-900'">
+                  :class="stjernemodus ? 'bg-black/60 text-white/70' : 'bg-black/72 text-white/90'">
             <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <!-- Måne (fylt) i natt, sol (strek) i dag. SKYA ER FJERNET (v6.3.0):
@@ -1621,101 +1701,29 @@ function branchLabel(opt, i) {
             </svg>
           </button>
 
-          <!-- ALT UNDER HER FORSVINNER I NATTMODUS. Kurver, stier og nåler er
-               skjult i motoren også (se aapneStjernemodus) — knappene deres ville
-               ellers stått og lyst for lag som ikke vises. -->
-          <template v-if="!stjernemodus">
-          <button v-if="phase === 'ready'"
-                  @click="togglePins"
-                  aria-label="Knappenåler" :aria-pressed="pinsOn"
-                  class="w-11 h-11 rounded-full backdrop-blur flex items-center justify-center
-                         active:scale-95 transition-colors"
-                  :class="pinsOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z"/>
-              <circle cx="12" cy="11" r="2.4"/>
-            </svg>
-          </button>
-          <!-- Sti-togglen bærer teksten sin, som Kryss og Kurver: ikonet aleine
-               er ikke til å gjette. Under 380 px skjermbredde faller de tre
-               tekstene bort og knappene blir runde igjen — der er det ikke plass
-               til fem merkelapper, og en rad som bryter til tre linjer er verre
-               enn tre ikoner. -->
-          <button v-if="phase === 'ready' && hasPaths"
-                  @click="togglePaths"
-                  aria-label="Sti — vis stinettet" :aria-pressed="pathsOn"
-                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
-                         text-xs font-medium flex items-center justify-center gap-1
-                         active:scale-95 transition-colors"
-                  :class="pathsOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 20c3-1 4-4 3-7s1-6 4-7 6 1 8 3"/>
-            </svg>
-            <span class="max-[379px]:hidden">Sti</span>
-          </button>
-          <!-- Krysspause («gaffel»): på = turen stopper i hvert stikryss så man
-               rekker å velge vei. Valget huskes. Uten stinettet synlig gir den
-               ingen mening — da deaktiveres den. En PLANLAGT tur har ingen
-               kryssvalg; der står POI-stopp på samme plass i stedet. -->
-          <button v-if="phase === 'ready' && hasPaths && pathsOn && !fixedTour"
-                  @click="toggleKryssPause"
-                  :disabled="!pathsOn"
-                  aria-label="Kryss — stopp i stikryss" :aria-pressed="kryssPauseOn && pathsOn"
-                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
-                         text-xs font-medium flex items-center justify-center gap-1
-                         active:scale-95 transition-colors
-                         disabled:opacity-40 disabled:pointer-events-none"
-                  :class="kryssPauseOn && pathsOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 21v-8"/>
-              <path d="M12 13 7 8"/><polyline points="7 11 7 8 10 8"/>
-              <path d="M12 13l5-5"/><polyline points="14 8 17 8 17 11"/>
-            </svg>
-            <span class="max-[379px]:hidden">Kryss</span>
-          </button>
-          <button v-if="phase === 'ready' && fixedTour"
-                  @click="togglePoiStops"
-                  aria-label="Stopp — stopp ved severdigheter" :aria-pressed="poiStopsOn"
-                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
-                         text-xs font-medium flex items-center justify-center gap-1
-                         active:scale-95 transition-colors"
-                  :class="poiStopsOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="8.5"/><path d="M12 8v4l3 2"/>
-            </svg>
-            <span class="max-[379px]:hidden">Stopp</span>
-          </button>
-          <button v-if="phase === 'ready'"
-                  @click="toggleContours"
-                  aria-label="Kurver — vis høydekurver i terrenget" :aria-pressed="contoursOn"
-                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
-                         text-xs font-medium flex items-center justify-center gap-1
-                         active:scale-95 transition-colors"
-                  :class="contoursOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-              <path d="M4 9c3-3.5 13-3.5 16 0M5.5 13c2.5-2.6 10.5-2.6 13 0M7.5 17c2-1.8 7-1.8 9 0"/>
-            </svg>
-            <span class="max-[379px]:hidden">Kurver</span>
-          </button>
-          <button v-if="phase === 'ready' && harModell"
-                  @click="toggleModell"
-                  aria-label="Skog — vis hus, og trær når du er tett på" :data-traer="blikk?.traer ?? 0" :aria-pressed="modellOn"
-                  class="h-11 px-2 max-[379px]:w-11 max-[379px]:px-0 rounded-full backdrop-blur
-                         text-xs font-medium flex items-center justify-center gap-1
-                         active:scale-95 transition-colors"
-                  :class="modellOn ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 3 6.5 11H9l-4 6h14l-4-6h2.500z"/><path d="M12 17v4"/>
-            </svg>
-            <span class="max-[379px]:hidden">Skog</span>
-          </button>
+          <template v-if="phase === 'ready' && !stjernemodus">
+            <button v-for="k in PANELKNAPPER" :key="k.id" type="button" @click="vekslePanel(k.id)"
+                    :data-panelknapp="k.id" :aria-label="k.navn" v-hjelp="k.hjelp"
+                    :aria-expanded="panel === k.id" :aria-controls="k.kropp"
+                    class="w-11 h-11 rounded-full backdrop-blur flex items-center justify-center
+                           active:scale-95 transition-colors"
+                    :class="panel === k.id ? 'bg-white text-gray-900' : 'bg-black/72 text-white/90'">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path :d="k.ikon"/>
+              </svg>
+            </button>
           </template>
+        </div>
+
+        <div v-if="panel" data-panel :style="panelStil"
+             class="absolute left-3 top-full mt-2 overflow-y-auto overscroll-contain touch-pan-y
+                    rounded-2xl bg-black/85 backdrop-blur text-white shadow-lg px-4 py-2.5">
+          <Tour3dKartlag v-if="panel === 'lag'" :lag="lagRader" :vis-naaler="pinsOn"
+                         :groups="pinGroups" :counts="pinCounts" :loading="extrasLoading"
+                         :model-value="pinPrefs" @update:model-value="setPinPrefs"
+                         @veksle="(id) => LAG_BRYTER[id]()"/>
+          <Tour3dInfoPanel v-else :modus="walking ? 'tur' : 'utforsk'" :tips="INFO_TIPS"/>
         </div>
 
         <!-- HIMMELSØKET STÅR MELLOM DE TO KNAPPENE (v6.1.0), på samme linje —
@@ -1735,7 +1743,7 @@ function branchLabel(opt, i) {
              20–30 minuttene et øye bruker på å mørkeadaptere. -->
         <div class="flex items-center gap-1 shrink-0">
           <button @click="requestClose"
-                  aria-label="Lukk 3D-visning"
+                  aria-label="Lukk 3D-visning" v-hjelp="'Lukk 3D-visning'"
                   class="w-11 h-11 shrink-0 rounded-full backdrop-blur
                          flex items-center justify-center active:scale-90 transition-colors"
                   :class="stjernemodus ? 'bg-black/60 text-white/70' : 'bg-black/72 text-white/85'">
@@ -1803,7 +1811,7 @@ function branchLabel(opt, i) {
            skal varselet stå først — det er nettopp DET man slo på natta for å se.
            Nattmodus fjerner ellers hele overlegget (v6.1.0); dette er et bevisst
            unntak på linje med himmelsøket. -->
-      <!-- FØLGER TEKSTVALGET (v6.5.51), som Info-pilla og POI-filteret. Det er
+      <!-- FØLGER TEKSTVALGET (v6.5.51), som Kartlag og Info. Det er
            en TEKSTFLATE — styrke, sjanse, skydekke, Kp — og det siste man leser
            i 3D som ikke fulgte valget fra hovedmenyen.
 
@@ -1888,12 +1896,8 @@ function branchLabel(opt, i) {
         </div>
       </div>
 
-      <!-- Værsymbolraden, rett under topprada. Egen linje fordi topprada alt er
-           full. Den lå UNDER Info/POI-linja fram til v5.27.0, og da måtte man
-           lese seg forbi to piller for å komme til det man åpnet værmodus for;
-           nå står varselet først og hjelpen under. Skjult under en gående tur —
-           der konkurrerer HUD og kryssvalg om plassen, og været er ikke det man
-           ser etter da. -->
+      <!-- Værsymbolraden, rett under topprada. Skjult under en gående tur: der
+           konkurrerer turkortet og kryssvalget om plassen. -->
       <!-- FØLGER TEKSTVALGET (v6.5.51). Innpakningen er den samme som
            nordlysets, og den er ikke valgfri her: `Tour3dVaerRad` måler
            forelderens `clientWidth` for å velge hvor mange timer som får plass,
@@ -1911,44 +1915,6 @@ function branchLabel(opt, i) {
         <div class="flex justify-center" :style="{ zoom: uiTextScale }">
           <Tour3dInnsjoNve :data="innsjoNve" @lukk="nveAvvist = true"/>
         </div>
-      </div>
-
-      <!-- Nederste linje: hjelp til venstre, POI-filter til høyre. Begge er
-           PILLER I FLYTEN og bare det (v6.5.49) — kroppene deres er nedtrekk
-           utenfor flyten, så raden er nøyaktig like bred åpen som lukket og
-           ingen av de to kan dytte den andre noe sted.
-
-           BEGGE FØLGER TEKSTVALGET fra hovedmenyen (v6.3.12). De er de to
-           tekstflatene man faktisk LESER i dagmodus — resten av overlegget er
-           knapper og tall — og de var det siste som ikke fulgte valget. Zoomen
-           ligger på hver sin innpakning og ikke på raden: raden er
-           `justify-between` over hele bredden, og en zoomet rad ville skalert
-           polstringen og dyttet begge boksene utenfor skjermen. -->
-      <!-- Viker for nålekortet, som tar plassen deres. v-show, så et åpent
-           panel står som det sto når kortet lukkes. -->
-      <div v-if="phase === 'ready' && !stjernemodus && !dykker" v-show="!activeFeature"
-           data-info-filter
-           class="relative z-10 flex items-start justify-between gap-2 px-3 mt-2">
-        <!-- INGEN `overflow` HER, og det er ikke en forglemmelse: hjelpekroppen
-             er et nedtrekk under pilla, altså absolutt plassert, og en
-             `overflow`-boks rundt den ville klippet den bort. Taket og
-             rullingen bor derfor i panelet selv — målene regnes her, fordi det
-             er her `zoom` settes og `vw`/`vh` ikke skaleres ned av den. -->
-        <div :style="tekstBoks(78)">
-          <Tour3dInfoPanel :modus="walking ? 'tur' : 'utforsk'"
-                           :knapper="INFO_KNAPPER" :tips="INFO_TIPS"
-                           :maks-bredde="infoMaksBredde" :maks-hoyde="infoMaksHoyde"/>
-        </div>
-        <!-- INGEN `overflow` HER HELLER (v6.5.49): filterets kropp er nå det
-             samme nedtrekket som hjelpens, altså absolutt plassert under pilla,
-             og en `overflow`-boks rundt den ville klippet den bort. -->
-        <div v-if="pinsOn" :style="tekstBoks(74)">
-          <Tour3dPinPanel :groups="pinGroups" :counts="pinCounts"
-                          :loading="extrasLoading"
-                          :maks-bredde="filterMaksBredde" :maks-hoyde="infoMaksHoyde"
-                          :model-value="pinPrefs" @update:model-value="setPinPrefs"/>
-        </div>
-        <div v-else></div>
       </div>
 
       <!-- Laste-/feiltilstander.
@@ -1988,103 +1954,48 @@ function branchLabel(opt, i) {
       </div>
 
       <!-- Bunn: kryssvalg, framdrift og turkontroller -->
-      <div v-if="phase === 'ready' && !stjernemodus && !dykker"
+      <div v-if="phase === 'ready' && !stjernemodus && !dykker" ref="bunnRef"
            class="relative z-10 mt-auto px-3 flex flex-col gap-2"
            style="padding-bottom: max(env(safe-area-inset-bottom), 12px);">
 
-        <!-- Kameraet er løsnet fra turen: veien tilbake, ett trykk unna. -->
-        <button v-if="walking && detached" @click="followRoute"
-                class="self-start w-fit flex items-center gap-1.5 rounded-full bg-black/72 backdrop-blur
-                       px-3 py-1.5 text-[0.6875rem] font-medium text-white/90 active:scale-95">
-          <svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor"
-               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 20c3-1 4-4 3-7s1-6 4-7 6 1 8 3"/>
-          </svg>
-          Til ruta
-        </button>
-
-        <!-- Startvalg og kryss. I et kryss vinner rett fram om brukeren ikke gjør noe. Med krysspause
-             på står turen stille her til man velger gren eller trykker play.
-             `self-start w-fit` holder boksen så smal som innholdet — full bredde
-             la et teppe over kartet for to korte knapper. -->
-        <div v-if="veivalg" role="group" :aria-label="veivalg.tittel" data-veivalg
-             class="self-start w-fit max-w-full rounded-xl bg-black/75 backdrop-blur text-white/90
-                    shadow-lg p-2.5">
-          <div class="text-[0.6875rem] text-white/80 mb-2">{{ veivalg.tittel }}</div>
-          <div class="flex flex-wrap gap-2">
-            <button v-for="v in veivalg.valg" :key="v.nodeId" type="button"
-                    @click="veivalg.velg(v.nodeId)"
-                    class="min-h-11 rounded-lg px-3 py-1.5 text-left leading-tight active:scale-95"
-                    :class="v.nodeId === veivalg.valgt ? 'bg-aksent-500 text-on-aksent' : 'bg-white/15'">
-              <span class="block text-xs font-semibold">Gå {{ v.navn }} i lende</span>
-              <span class="block text-[0.6875rem] first-letter:uppercase"
-                    :class="v.nodeId === veivalg.valgt ? '' : 'text-white/80'">{{ v.under }}</span>
+        <div v-if="walking" class="w-full max-w-3xl mx-auto flex flex-col gap-2">
+          <!-- I et kryss vinner rett fram om brukeren ikke gjør noe. Med krysspause på står
+               turen stille her til man velger gren eller trykker play. -->
+          <div v-if="veivalg" data-turkort
+               class="rounded-2xl bg-black/72 backdrop-blur text-white p-2 flex items-center gap-2"
+               :class="retningsvalg ? 'w-full' : 'self-start w-fit max-w-full'">
+            <div role="group" :aria-label="veivalg.tittel" data-veivalg
+                 class="flex-1 min-w-0 p-1 -m-1 flex flex-wrap gap-2 max-h-[45dvh] overflow-y-auto overscroll-contain" :style="{ zoom: overleggSkala }">
+              <button v-for="v in veivalg.valg" :key="v.nodeId" type="button"
+                      @click="veivalg.velg(v.nodeId)"
+                      class="min-h-11 rounded-xl px-3 py-1.5 text-left leading-tight active:scale-95"
+                      :class="v.nodeId === veivalg.valgt ? 'bg-aksent-500 text-on-aksent' : 'bg-white/15'">
+                <span class="block text-xs font-semibold">Gå {{ v.navn }} i lende</span>
+                <span class="block text-[0.6875rem] first-letter:uppercase"
+                      :class="v.nodeId === veivalg.valgt ? '' : 'text-white/80'">{{ v.under }}</span>
+              </button>
+            </div>
+            <button v-if="retningsvalg" type="button" @click="stopTrip" data-avslutt
+                    v-hjelp="'Avslutt turen'" aria-label="Avslutt turen"
+                    class="shrink-0 w-11 h-11 rounded-full bg-white/15 flex items-center justify-center active:scale-95">
+              <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"/>
+              </svg>
             </button>
           </div>
-        </div>
 
-        <Tour3dHud v-if="walking" :stats="stats" :felter="HUD_FELTER"
-                   @scrub-start="onScrubStart" @scrub="onScrub" @scrub-end="onScrubEnd"/>
-
-        <div v-if="walking" class="flex flex-wrap items-center gap-2">
-          <!-- Start på nytt — bare for en planlagt tur. En generert sti-tur
-               starter man på nytt ved å trykke på en sti. -->
-          <button v-if="fixedTour" @click="restart"
-                  aria-label="Start turen på nytt"
-                  class="w-10 h-10 shrink-0 rounded-full bg-black/72 backdrop-blur text-white/85
-                         flex items-center justify-center active:scale-90">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>
-            </svg>
-          </button>
-          <button @click="playing ? pause() : play()"
-                  :aria-label="playing ? 'Pause' : 'Fortsett'"
-                  class="w-12 h-12 rounded-full bg-white text-gray-900 flex items-center
-                         justify-center shrink-0 active:scale-95"
-                  :class="{ 'pulse-play': !playing && !finished }">
-            <svg v-if="playing" viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor">
-              <rect x="6" y="5" width="4" height="14" rx="1"/>
-              <rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-            <svg v-else viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor">
-              <polygon points="8,5 8,19 19,12"/></svg>
-          </button>
-          <button type="button" @click="snuTuren" :disabled="!kanSnu" data-retur
-                  :aria-label="retur ? 'Snu og fortsett turen' : 'Retur til start'"
-                  class="h-12 px-3.5 rounded-full bg-black/72 backdrop-blur text-white/85
-                         text-xs font-medium flex items-center gap-1.5 active:scale-95
-                         disabled:text-white/40">
-            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
-                 stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>
-            </svg>
-            {{ retur ? 'Snu' : 'Retur' }}
-          </button>
-          <button @click="stopTrip"
-                  class="h-12 px-4 rounded-full bg-black/72 backdrop-blur text-white/85
-                         text-xs font-medium active:scale-95">
-            Avslutt turen
-          </button>
-          <!-- Tempo, nede til høyre. -->
-          <div class="ml-auto flex items-center gap-1 rounded-full bg-black/72 backdrop-blur p-1"
-               role="radiogroup" aria-label="Tempo">
-            <button v-for="x in TIME_SCALES" :key="x"
-                    @click="setTimeScale(x)"
-                    role="radio" :aria-checked="timeScale === x"
-                    :aria-label="`Tempo ${x} ganger`"
-                    class="h-9 px-2.5 rounded-full text-[0.6875rem] font-semibold tabular-nums
-                           active:scale-95 transition-colors"
-                    :class="timeScale === x ? 'bg-white text-gray-900' : 'text-white/80'">
-              {{ x }}×
-            </button>
-          </div>
+          <Tour3dTurkort v-if="!retningsvalg" :stats="stats" :playing="playing" :finished="finished"
+                         :retur="retur" :kan-snu="kanSnu" :tempo="timeScale" :uten-tall="!!veivalg && isLandscape"
+                         @spill="play" @pause="pause" @igjen="gaaIgjen" @snu="snuTuren"
+                         @tempo="setTimeScale" @avslutt="stopTrip"
+                         @scrub-start="onScrubStart" @scrub="onScrub" @scrub-end="onScrubEnd"/>
         </div>
 
         <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" :ui-text-scale="uiTextScale" :lat="arkSenter.lat" :lon="arkSenter.lon" :fjell="fjellRundt"
                       @tid="(d) => engine?.settSoltid(d)" @lukk="lukkSollys"/>
 
         <div v-else class="flex flex-wrap items-center gap-2" :style="{ zoom: uiTextScale }">
-          <button @click="overview"
+          <button @click="overview" v-hjelp="'Se hele kartet ovenfra'"
                   class="h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
                          text-xs font-medium flex items-center gap-1.5 active:scale-95">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
@@ -2094,6 +2005,7 @@ function branchLabel(opt, i) {
             Oversikt
           </button>
           <button v-if="arkSenter && harModell" type="button" data-sollys-knapp @click="aapneSollys"
+                  v-hjelp="'Dra i klokka og se hvor sola når'"
                   class="shrink-0 h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
                          text-xs font-medium flex items-center gap-1.5 active:scale-95">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
@@ -2103,6 +2015,7 @@ function branchLabel(opt, i) {
             Sollys
           </button>
           <button v-if="arkSenter && !innsjoModus" type="button" data-varsel-knapp @click="vaerVist = !vaerVist"
+                  v-hjelp="'Varselet for kartet, og en himmel som følger været'"
                   :aria-pressed="vaerVist"
                   class="shrink-0 h-11 px-3 rounded-full backdrop-blur text-xs font-medium
                          flex items-center gap-1.5 active:scale-95"
@@ -2145,12 +2058,6 @@ function branchLabel(opt, i) {
           <div v-else-if="serOpp"
                class="rounded-full bg-black/70 backdrop-blur px-3 py-1.5 text-[0.6875rem] text-white/70">
             Ser opp i himmelen — dra nedover for å komme tilbake til kartet
-          </div>
-          <!-- Hintet gjelder bare med stinettet synlig — med Sti av er det
-               ingen sti å trykke på, og et trykk starter ingen tur. -->
-          <div v-else-if="hasPaths && pathsOn"
-               class="rounded-full bg-black/70 backdrop-blur px-3 py-1.5 text-[0.6875rem] text-white/70">
-            Trykk på en sti for å følge den
           </div>
         </div>
       </div>
@@ -2239,12 +2146,20 @@ function branchLabel(opt, i) {
         Ser rundt — slipp for å følge ruta
       </div>
 
-      <!-- Kortvarig melding -->
-      <div v-if="toast" role="status" aria-live="polite"
-           class="absolute left-1/2 -translate-x-1/2 bottom-28 z-30 max-w-[86vw] text-center rounded-full
-                  bg-black/70 backdrop-blur px-3 py-1.5 text-xs text-white/90">
-        {{ toast }}
+      <!-- Kortvarig melding, rett over det som står nederst -->
+      <div class="absolute left-0 z-50 flex justify-center px-3 pointer-events-none"
+           :style="{ bottom: `${toastBunn}px`, right: overleggStil.paddingRight }" role="status" aria-live="polite">
+        <div v-if="toast" data-toast
+             class="flex items-center gap-1 max-w-full rounded-full bg-black/85 backdrop-blur text-white shadow-lg"
+             :class="toast.handling ? 'pl-4 pr-1' : 'px-4 py-2'" :style="{ fontSize: `${0.8125 * uiTextScale}rem` }">
+          <span class="leading-snug">{{ toast.tekst }}</span>
+          <button v-if="toast.handling" type="button" @click="toastHandling"
+                  class="pointer-events-auto min-h-11 px-3 rounded-full font-semibold underline underline-offset-4">
+            {{ toast.handling.navn }}
+          </button>
+        </div>
       </div>
+      <HjelpeBoble :dempet="stjernemodus"/>
     </div>
   </Teleport>
 </template>
@@ -2265,15 +2180,12 @@ function branchLabel(opt, i) {
 .kompass-hjorne--tur { --loft: 9.5rem; }
 @media (min-width: 32rem) { .kompass-hjorne--tur { --loft: 4rem; } }
 @media (min-width: 40rem) { .kompass-hjorne--tur { --loft: 0rem; } }
-/* «Trykk meg»: play-knappen pulserer rolig så lenge turen står stille —
-   både rett etter sti-valg (ingen autostart) og i krysspause. */
+
 @keyframes pulse-play {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.14); }
 }
-.pulse-play {
-  animation: pulse-play 1.1s ease-in-out infinite;
-}
+.pulse-play { animation: pulse-play 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .pulse-play { animation: none; }
 }

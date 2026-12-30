@@ -460,7 +460,7 @@ nord.
 
 - **Alle modus-panelene har ett nøytralt materiale** (`.modus-panel` i `MapModeChips.vue`): måling,
   rutevalg, følger rute, nærhetsvarsel, søketreff, stedsmerke. Bestilt; egne farger per modus ble
-  meldt som forstyrrende. Nålefilteret og kryss-boksen i 3D bruker Info-pillas mørke flate.
+  meldt som forstyrrende. Kartlag og turkortet i 3D bruker samme mørke flate som Info.
 - **Fargen bæres av innholdet:** ruteprikken og primærknappen (`bg-aksent-600 text-on-aksent`).
   Sekundær tekst er `text-ink-2`/`-3`, varsler `text-orange-300`. Panelene skal ikke ha `on-aksent`
   eller `on-accent`, som låser blekket til en farget flate.

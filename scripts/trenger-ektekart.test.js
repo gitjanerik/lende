@@ -65,7 +65,7 @@ describe('trengerEktekart — faller til den dyre siden når den er i tvil', () 
   it('tour3d-komponenter er unntaket fra at komponenter er trygge', () => {
     // Rekkefølgen i trengerEktekart er signifikant: må-lista sjekkes FØRST, så
     // `^src/components/` i trygg-lista ikke stjeler tour3d-treffet.
-    expect(ekte(['src/components/tour3d/Tour3dPinPanel.vue'])).toBe(true)
+    expect(ekte(['src/components/tour3d/Tour3dKartlag.vue'])).toBe(true)
     expect(ekte(['src/components/MapModeChips.vue'])).toBe(false)
   })
 })

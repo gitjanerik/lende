@@ -254,6 +254,7 @@ export async function create3dScene(container, {
   // Veiene man kan velge mellom før turen er i gang: { valg, valgt, start }.
   let retningsvalg = null
 
+  let avsluttet = null
   function settRetningsvalg(neste) {
     if (!neste && !retningsvalg) return
     retningsvalg = neste
@@ -331,6 +332,7 @@ export async function create3dScene(container, {
    */
   function buildTripScene(next, { alongM = 0, autoplay = false, animateCamera = true } = {}) {
     dropTripMeshes()
+    avsluttet = null
     trip = next
     const rp = buildRoutePath(next.coordinates, dem, coords)
     tripLookup = makePositionLookup(rp)
@@ -755,15 +757,26 @@ export async function create3dScene(container, {
 
   function endTrip() {
     if (!trip) return
+    const sist = { trip, alongM: playback?.alongM ?? 0, retningsvalg }
     const p = tripLookup?.at(playback?.alongM ?? 0)
     const distM = p
       ? Math.hypot(camera.position.x - p[0], camera.position.y - p[1], camera.position.z - p[2])
       : 400
     teardownTrip()
+    avsluttet = sist
     highlight.hide()
     camMode = 'free'
     freeRig.armFromCamera(distM)
     emit('trip-end', {})
+  }
+
+  function gjenopptaTur() {
+    if (trip || !avsluttet) return false
+    const sist = avsluttet
+    buildTripScene(sist.trip, { alongM: sist.alongM })
+    emit('trip-start', { lengthM: trip.lengthM, junctions: trip.junctions?.length ?? 0, fixed: !!trip.fixed })
+    settRetningsvalg(sist.retningsvalg)
+    return true
   }
 
   // ---- Trykk ---------------------------------------------------------------
@@ -1405,8 +1418,6 @@ export async function create3dScene(container, {
       }
       freeRig.resetToOverview()
     },
-    /** Fest kameraet til turen igjen, med perspektivet man står i. */
-    followRoute() { attachCamera({ inherit: true }) },
     get detached() { return camMode === 'free' },
     get autoRotating() { return freeRig.autoRotating },
     /** Radianer blikket er vippet opp over horisonten. 0 = ser i kartet. */
@@ -1586,6 +1597,8 @@ export async function create3dScene(container, {
       armFreeRigIfIdle()
     },
     stopTrip() { endTrip() },
+    gjenopptaTur,
+    get harTurstopp() { return !!(trip?.fixed && tour?.routeFeatures?.length) },
     get spiller() { return !!playback?.playing },
     get retningsvalg() { return retningsvalg },
     velgRetning,
