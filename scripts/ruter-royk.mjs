@@ -323,6 +323,25 @@ try {
   sjekk('/om: søket viser og åpner bare seksjonene med treff',
     synlige.length === 1 && synlige[0].tittel === 'To slags nord' && synlige[0].open,
     JSON.stringify(synlige))
+
+  // Telefontastaturet holder ordet under skriving til mellomrom eller Enter.
+  await s6.fill('#om-sok', '')
+  await s6.focus('#om-sok')
+  const ime = await s6.context().newCDPSession(s6)
+  for (const text of ['s', 'sol', 'sollys']) {
+    await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  }
+  await sov(300)
+  const sollys = await s6.evaluate(() => ({
+    seksjoner: [...document.querySelectorAll('[data-seksjon]')].filter((d) => !d.hidden).length,
+    avsnitt: [...document.querySelectorAll('[data-seksjon] h4')].filter((h) => h.offsetParent).map((h) => h.textContent.trim()),
+  }))
+  sjekk('/om: søket svarer mens ordet skrives på telefontastatur, og viser bare avsnittene med treff',
+    sollys.seksjoner === 2 && sollys.avsnitt.join() === 'Sollys gjennom dagen', JSON.stringify(sollys))
+  await s6.fill('#om-sok', '')
+  await sov(200)
+  const igjen = await s6.evaluate(() => document.querySelectorAll('[data-seksjon][hidden], [data-seksjon] [hidden]').length)
+  sjekk('/om: alt er tilbake når søket tømmes', igjen === 0, `${igjen} skjult`)
   await s6.close()
 
   // TEGNFORKLARINGEN MÅ TÅLE 200 % TEKST (v6.5.43). Raden var en fast

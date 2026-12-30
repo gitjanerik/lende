@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.12: Søket svarer mens du skriver, og «Om Lende» forklarer Sollys og skrått kart
+
+Søker du på et ord i «Om Lende» på en Android-telefon, skjedde det ingenting før du trykket mellomrom eller Enter, fordi søket ventet på at tastaturet skulle bli ferdig med ordet. Nå svarer det for hver bokstav, og viser bare avsnittene med treff i stedet for hele seksjonen. Det samme er rettet i søket etter innsjøer, på himmelen og etter sted i «Nytt kart». Sollys sto gjemt nederst i avsnittet om 3D, og skrått kart bare i «Tips til bruk». Begge har nå hver sin overskrift under Turkart: hva du bruker dem til, hvordan du slår dem på, og hva de ikke viser.
+
+---
+
 ## 2026-12-30 — v10.2.11: Roligere bilde når du går en tur i 3D
 
 Øverst i 3D er det nå én linje med fire knapper: sol/måne, Kartlag, Info og lukk. Knappenåler, stier, høydekurver, hus og trær er blitt navngitte brytere i Kartlag, sammen med valget av nåletyper. Klokkeikonet er borte: det betydde «stopp ved severdigheter», og ligger nå der med navn. Turen styres fra ett kort nederst, med tall, tidsakse og knapper samlet, på én linje i liggende. Før start viser kortet bare retningene, uten spørsmålet over. Retur er en U-sving og «Avslutt turen» en firkant, og hold på en knapp (eller musa over) forklarer hva den gjør. Avslutter du ved et uhell, kan du angre og stå der du sto. Tempo er én knapp, og ↻ kommer når turen er gått, så «Start på nytt» og «Til ruta» trengs ikke lenger. I liggende havnet Play og Retur tidligere utenfor skjermen før start; det er rettet.

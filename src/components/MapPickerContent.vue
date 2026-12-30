@@ -771,7 +771,7 @@ onMounted(() => {
            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>
       </svg>
-      <input id="mappicker-sok" v-model="query" type="search" autocomplete="off" autocorrect="off"
+      <input id="mappicker-sok" :value="query" @input="query = $event.target.value" type="search" autocomplete="off" autocorrect="off"
              :readonly="controlsLocked" :disabled="controlsLocked"
              @keydown="onSearchKeydown"
              role="combobox" aria-autocomplete="list" :aria-expanded="showResults"

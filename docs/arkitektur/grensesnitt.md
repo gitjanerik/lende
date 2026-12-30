@@ -425,6 +425,11 @@ nord.
 
 ## Søk
 
+- **Et søkefelt bruker `:value` og `@input`, aldri `v-model`.** Androids tastatur holder ordet
+  under skriving til mellomrom eller Enter, og `v-model` venter like lenge. Da sto feltet med
+  «sollys» mens søket fortsatt var tomt. `components/sokefelt.test.js` passer på det.
+- **Søket i «Om Lende» viser bare avsnittene med treff** (`visDeler` i `AboutContent.vue`).
+  Turkart er flere skjermer lang, så et treff langt nede så ut som ingen treff.
 - **Kartnavnet står nederst i søkepanelet, bare med tomt felt** (`data-kartnavn-rad`), med blyant
   for å døpe om. Mens man skriver, ville det hoppet med lista. Feltet har ikke lupe-ikon.
 - **Taket på panelet regnes fra `--ovl-top`**, som vokser med teksten. Med et fast tall klippes
