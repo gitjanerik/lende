@@ -983,7 +983,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     /**
      * Åpningen fra et vippet 2D-kart: kameraet står der 2D-kartet så fra, og
      * synker så til fugleperspektiv mens terrenget reiser seg under det.
-     * @param {{x:number, y:number, pxPerM:number, r:number}} blikk 2D-utsnittet, i arkets meter
+     * @param {{x:number, y:number, pxPerM:number, r:number, vipp?:number}} blikk 2D-utsnittet, i arkets meter
      */
     aapneFraKart(blikk, tid) {
       controls.enabled = true
@@ -998,7 +998,7 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       const til = pose((48 * Math.PI) / 180, terrainYAt(dem, coords, x, z, 0))
       clearSightLine(dem, coords, til.pos, til.target)
       if (!(tid > 0)) { applyPose(til); return }
-      applyPose(pose(KART_VIPP, 0))
+      applyPose(pose((blikk.vipp ?? 1) * KART_VIPP, 0))
       applyPose(til, { animate: true, tid })
     },
 

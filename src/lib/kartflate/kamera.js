@@ -1,4 +1,4 @@
-import { KART_VIPP, oyeAvstandPx, tolkToFingre, flatTilVippet, vippetTilFlat } from '../vippBro.js'
+import { KART_VIPP, oyeAvstandPx, tolkToFingre, flatTilVippet, vippetTilFlat, vippVedZoom } from '../vippBro.js'
 
 const TRYKK_PX = 8
 const TRYKK_MS = 350
@@ -57,8 +57,9 @@ export class Kamera {
     this.paAnker = () => {}
     this.vippLov = () => false
     this.paVipp = () => {}
-    this.vipp = 0
-    // Vippen utsnittet skal dekke: settes før arket reiser seg, så det som
+    // Hvor langt arket er reist, 0 til 1. Selve vinkelen følger zoomen (`vipp`).
+    this.reist = 0
+    // Reisningen utsnittet skal dekke: settes før arket reiser seg, så det som
     // kommer til syne øverst alt er montert.
     this.vippMaal = 0
     this.vippAnim = 0
@@ -107,6 +108,12 @@ export class Kamera {
 
   get pxPerM() { return this.fit * this.s }
 
+  /** Vippen nå, som andel av KART_VIPP. */
+  get vipp() { return this.vippVed(this.s) }
+
+  /** Vippen arket har ved zoom `s`. */
+  vippVed(s) { return this.reist ? this.reist * vippVedZoom(s) : 0 }
+
   tilSkjerm(mx, my) {
     const k = this.pxPerM, c = Math.cos(this.r), n = Math.sin(this.r)
     const dx = (mx - this.cx) * k, dy = (my - this.cy) * k
@@ -133,7 +140,7 @@ export class Kamera {
    * fordi man ser lengst øverst.
    */
   get ramme() {
-    const rom = this.#vippRom(Math.max(this.vipp, this.vippMaal))
+    const rom = this.#vippRom(Math.max(this.reist, this.vippMaal) * vippVedZoom(this.s))
     const [hw, topp] = vippetTilFlat(this.W / 2, -this.H / 2, rom)
     const bunn = vippetTilFlat(0, this.H / 2, rom)[1]
     return { hw, y: (topp + bunn) / 2, hh: (bunn - topp) / 2 }
@@ -440,16 +447,16 @@ export class Kamera {
       + `rotateX(${(this.vipp * KART_VIPP).toFixed(5)}rad) translate(${-x}px, ${-y}px) `
   }
 
-  /** Vipper arket til k (0 = flatt, 1 = helt vippet). */
+  /** Reiser arket til k (0 = flatt, 1 = så skrått som zoomen tilsier). */
   vippTil(k, ms = 220) {
     cancelAnimationFrame(this.vippAnim)
     this.vippAnim = 0
-    const fra = this.vipp
+    const fra = this.reist
     this.vippMaal = k
     if (fra === k) return
     this.#start()
     if (this.rolig || !(ms > 0)) {
-      this.vipp = k
+      this.reist = k
       this.skriv()
       this.#rort()
       return
@@ -457,7 +464,7 @@ export class Kamera {
     const t0 = performance.now()
     const tikk = (na) => {
       const t = klem((na - t0) / ms, 0, 1)
-      this.vipp = fra + (k - fra) * utMykt(t)
+      this.reist = fra + (k - fra) * utMykt(t)
       this.#be()
       if (t < 1) this.vippAnim = requestAnimationFrame(tikk)
       else { this.vippAnim = 0; this.#rort() }
@@ -471,7 +478,7 @@ export class Kamera {
     if (!a || !b) return
     v.k = klem(v.fra + (v.y0 - (a.y + b.y) / 2) / (this.H * VIPP_VEI), 0, 1)
     // Ved redusert bevegelse står arket stille, og slippet avgjør.
-    if (!this.rolig) this.vipp = v.k
+    if (!this.rolig) this.reist = v.k
   }
 
   #avgjorVipp() {

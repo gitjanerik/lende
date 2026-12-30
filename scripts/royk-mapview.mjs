@@ -5225,7 +5225,7 @@ const SJEKKER = [
           ? p.screenshot({ path: `${process.env.ROYK_BILDER}/skraa-${navn}.png` }) : null)
         const blikk = () => p.evaluate(() => {
           const k = document.querySelector('[data-kartflate]').kartflate.kamera
-          return { x: k.cx, y: k.cy, m: k.pxPerM, r: k.r, vipp: k.vipp }
+          return { x: k.cx, y: k.cy, m: k.pxPerM, r: k.r, vipp: k.vipp, reist: k.reist }
         })
         // Tidsstemplene settes selv: treg tegning i CI skal ikke gjøre et raskt sveip rolig.
         const spill = async (steg, { msPerSteg = 40 } = {}) => {
@@ -5268,7 +5268,7 @@ const SJEKKER = [
         await p.waitForSelector('[data-skraa-valg]', { timeout: 5_000 })
         await p.waitForTimeout(700)
         const skraa = await blikk()
-        if (skraa.vipp !== 1) throw new Error(`kartet ble ikke stående skrått (${skraa.vipp})`)
+        if (skraa.reist !== 1) throw new Error(`kartet ble ikke stående skrått (${skraa.reist})`)
         sammeSted(skraa, 'skråstillingen flyttet kartet')
         if (await p.locator('canvas').count()) throw new Error('skrått kart åpnet 3D')
         await bilde('kart')
@@ -5331,8 +5331,22 @@ const SJEKKER = [
         const knipAvvik = await skjermAvvik(midt, 195, 300)
         await p.waitForTimeout(500)
         const etterKnip = await blikk()
-        if (etterKnip.m < forKnip.m * 1.5 || etterKnip.vipp !== 1 || knipAvvik > 12) {
+        if (etterKnip.m < forKnip.m * 1.5 || etterKnip.reist !== 1 || etterKnip.vipp <= forKnip.vipp || knipAvvik > 12) {
           throw new Error(`knip på skrått kart virker ikke: ${JSON.stringify({ forKnip, etterKnip, knipAvvik })}`)
+        }
+
+        // Vinkelen følger zoomen: et knip ut reiser kartet mot flatt under fingrene.
+        const midtUt = await under(195, 420)
+        await spill([
+          ['touchStart', [[60, 420]]], ['touchStart', [[60, 420], [330, 420]]],
+          ...Array.from({ length: 10 }, (_, i) => ['touchMove', [[60 + (i + 1) * 11, 420], [330 - (i + 1) * 11, 420]]]),
+          ['touchEnd', []],
+        ])
+        const utAvvik = await skjermAvvik(midtUt, 195, 420)
+        await p.waitForTimeout(500)
+        const etterUt = await blikk()
+        if (etterUt.reist !== 1 || etterUt.vipp >= etterKnip.vipp * 0.8 || utAvvik > 12) {
+          throw new Error(`knip ut skal reise kartet: ${JSON.stringify({ etterKnip, etterUt, utAvvik })}`)
         }
 
         await dra(340, 520)
@@ -5345,7 +5359,7 @@ const SJEKKER = [
         await p.locator('[role="application"]').focus()
         await p.keyboard.press('v')
         await p.waitForTimeout(500)
-        if ((await blikk()).vipp !== 1) throw new Error('V skråstilte ikke kartet')
+        if ((await blikk()).reist !== 1) throw new Error('V skråstilte ikke kartet')
         const boks = await p.locator('[data-skraa-valg] button').evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height))
         if (boks.length !== 2 || boks.some((h) => h < 44)) throw new Error(`knappene er for små: ${boks}`)
         await p.getByRole('button', { name: 'Flatt kart' }).click()
@@ -5378,7 +5392,7 @@ const SJEKKER = [
           if (slutt.vipp !== 0) throw new Error('sveipet ned skal gi flatt kart')
           flytt.push(sammeSted(slutt, 'kartet kom ikke tilbake til samme sted'))
         }
-        return `skrått uten 3D (punkt ${avvik.toFixed(2)} px, drag ${dragAvvik.toFixed(1)} px, knip ${knipAvvik.toFixed(1)} px), `
+        return `skrått uten 3D (punkt ${avvik.toFixed(2)} px, drag ${dragAvvik.toFixed(1)} px, knip ${knipAvvik.toFixed(1)} og ${utAvvik.toFixed(1)} px), `
           + `3D på knappen og tilbake (${flytt.map((v) => v.toFixed(1)).join(' og ')} px fra)`
       } finally {
         await ctx.close()
