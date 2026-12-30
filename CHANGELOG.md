@@ -1,3 +1,9 @@
+## 2026-12-30 — v10.2.5: Skrått kart uten 3D
+
+Drar du oppover med to fingre, legger kartet seg på skrå og blir der. Før åpnet gesten 3D av seg selv, og man måtte vente på lastingen selv om man bare ville se litt lenger framover. Nå er det det samme turkartet, og du flytter, zoomer, vrir og trykker som før. «Vis i 3D» og «Flatt kart» står nede til venstre, og 3D lastes først når du ber om det. Uten gesten bruker du «Skrå» i snarvei-raden eller V på tastaturet, og Escape legger kartet flatt.
+
+---
+
 ## 2026-12-30 — v10.2.4: Fasit sier fra når Turrutebasen ikke svarer
 
 Fasit-suiten meldte et avvik på Rondvassbu som ikke fantes: Turrutebasen hadde ikke svart på noen av stedene, og feilen ble lest som «ingen ruter her». Nå regnes HTTP-feil og feilmeldinger med status 200 som feil. Fasit sier hva som ikke svarte, bygger stedet én gang til, og sammenligner ikke et kart som mangler kilden. `--oppdater` rører heller ikke fasiten for et slikt sted. Appen er uendret bortsett fra at Utvikler-fanen viser årsaken når oppslaget feiler.

@@ -109,6 +109,7 @@ import MapSearchOverlay from '../components/MapSearchOverlay.vue'
 import MapEdgeHandles from '../components/MapEdgeHandles.vue'
 import MapStatusOverlays from '../components/MapStatusOverlays.vue'
 import MapScaleAttribution from '../components/MapScaleAttribution.vue'
+import SkraaValg from '../components/SkraaValg.vue'
 import KompassKnapp from '../components/KompassKnapp.vue'
 import KulturminneSheet from '../components/KulturminneSheet.vue'
 import TekstStorrelseKnapp from '../components/TekstStorrelseKnapp.vue'
@@ -941,7 +942,7 @@ function navnesprakI(root) {
 
 // Kameraet (gester, zoom, vridning) eies av kartflata; refene her speiler det.
 const {
-  scale, translateX, translateY, rotation, reset, panTo, rotateTo, animating, isGesturing,
+  scale, translateX, translateY, rotation, vipp, skraa, reset, panTo, rotateTo, animating, isGesturing,
   zoomTil, zoomGrenser,
 } = flate
 
@@ -1030,7 +1031,9 @@ function onKartKeydown(e) {
     case 'h': case 'H':
       if (!(dokkSynlig.value || renFlate.value)) return
       settRenFlate(!renFlate.value); break
+    case 'v': case 'V': settSkraa(!skraa.value); break
     case 'Escape':
+      if (skraa.value) { settSkraa(false); break }
       if (!renFlate.value) return
       settRenFlate(false); break
     default: return
@@ -1994,7 +1997,7 @@ const {
   firkantAntall, firkantNokkel, gjorArketFirkantet,
 } = useMapExtend({
   wrapperRef, wrapperSize, meta, mapId, router,
-  scale, rotation, translateX, translateY, isGesturing, panTo,
+  scale, rotation, translateX, translateY, vipp, isGesturing, panTo,
   loading, loadError, fillingInDetails,
   annot, measureMode, sti, searchOpen, showControls, drawer,
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, renderGhostTiles,
@@ -2583,7 +2586,8 @@ function onShortcutAnnotering() {
   annoteringOpen.value = true
 }
 function onShortcut3d() {
-  openExplore3d()
+  if (skraa.value) openFraVipp(flate.blikk())
+  else openExplore3d()
 }
 // ── Snarvei-rekkefølgen ───────────────────────────────────────────────────
 // Brukerens egen sortering, persistert. Den betyr noe: raden viser så mange
@@ -2612,6 +2616,10 @@ const synligeSnarveier = computed(() =>
                  ariaTekst: userPos.isWatching
                    ? 'Posisjon på. Trykk for å sentrere, eller slå av når den står midt i kartet.'
                    : 'Posisjon av. Slå på.' }
+      }
+      if (s.id === 'skraa') {
+        return { ...s, aktiv: skraa.value,
+                 ariaTekst: skraa.value ? 'Skrått kart på. Legg kartet flatt.' : 'Skrått kart av. Slå på.' }
       }
       // NATT VISER HANDLINGEN, IKKE TILSTANDEN (v7.8.6). Cella heter «Natt»
       // med en måne på et lyst kart og «Dag» med en sol på et mørkt — altså
@@ -2644,6 +2652,7 @@ const SNARVEI_HANDLING = {
   runde: () => onShortcutRoundTrip(),
   maaling: () => onShortcutMeasure(),
   'tre-d': () => onShortcut3d(),
+  skraa: () => settSkraa(!skraa.value),
   annotering: () => onShortcutAnnotering(),
   sporing: () => onShortcutSporing(),
   stier: () => apneLagret(),
@@ -2998,16 +3007,11 @@ watch([() => userPos.svgX, () => userPos.svgY, () => sti.mode.value,
 })
 
 // Web-zoom som matcher gjeldende visnings bakkeoppløsning (SVG-viewBox-meter
-// pr rendret px, inkl. pinch-zoom via getBoundingClientRect) — så eksterne
+// pr px midt i bildet) — så eksterne
 // kart (UT.no, Google Maps fra infopanelet) åpner på omtrent samme utsnitt.
 function currentViewWebZoom(lat) {
-  try {
-    const svg = svgHostRef.value?.querySelector('svg')
-    const vb = svg?.viewBox?.baseVal
-    const rect = svg?.getBoundingClientRect()
-    if (vb?.width && rect?.width) return utNoZoomForMPerPx(vb.width / rect.width, lat)
-  } catch { /* fall tilbake til default-zoom */ }
-  return UTNO_DEFAULT_ZOOM
+  const pxPerM = flate.blikk()?.pxPerM
+  return pxPerM ? utNoZoomForMPerPx(1 / pxPerM, lat) : UTNO_DEFAULT_ZOOM
 }
 function onPlaceAnnotationFromContext(symbolKey) {
   const p = contextMenuPoint.value
@@ -3079,7 +3083,7 @@ function contextPinRafLoop() {
     contextPinRaf = 0
   }
 }
-watch([contextMenuOpen, contextMenuPoint, scale, translateX, translateY, rotation], positionContextPin)
+watch([contextMenuOpen, contextMenuPoint, scale, translateX, translateY, rotation, vipp], positionContextPin)
 watch(animating, (v) => {
   if (v && contextMenuOpen.value && !contextPinRaf) contextPinRaf = requestAnimationFrame(contextPinRafLoop)
 })
@@ -3091,11 +3095,11 @@ const {
   view3dOpen, view3dLoading, view3dComp, view3dData, tour3dError,
   gpsFor3d, tour3dEstWalk,
   openTour3d, openExplore3d, openInnsjo3d, close3d,
-  view3dBlikk, view3dVippet, openFraVipp, forbered3d, fra3dBlikk,
+  view3dBlikk, view3dVippet, openFraVipp, fra3dBlikk,
   innsjoPinner, settInnsjoPinEl,
 } = use3dEntry({
   meta, storedDem, searchIndex, svgHostRef, wrapperRef, animating,
-  scale, translateX, translateY, rotation,
+  scale, translateX, translateY, rotation, vipp,
   sti, userPos, ghostRects, svgToClient, ensureDem,
   medAlleFliserAsync: (fn) => medAlleSpokelserFestetAsync(fn),
   // Arkets yttergrense — 3D bygger hele mosaikken, ikke bare aktiv flis. Samme
@@ -3107,29 +3111,30 @@ const {
   hindringSelektorer: [
     '[data-dokk]:not([inert]) .snarvei-pille', '[data-dokk]:not([inert]) .snarvei-handle',
     '[data-topprad] button:not([inert])', '[data-hovedmeny-knapp]:not([inert])',
-    '[data-linjal]', '[data-kompass-knapp]', '[data-ruteprofil]',
+    '[data-linjal]', '[data-skraa-valg]', '[data-kompass-knapp]', '[data-ruteprofil]',
   ],
   hindringNokkel: () => [snarveiApen.value, dokkSynlig.value, renFlate.value,
-    dokkHoyde.value, bunnSkjult.value],
+    dokkHoyde.value, bunnSkjult.value, skraa.value],
 })
 
 
-const vipper = ref(false)
+// ── Skrått kart ─────────────────────────────────────────────────────────
+// En visning av 2D-kartet, ikke en vei inn i 3D: 3D lastes først når brukeren
+// ber om det.
+const vippet = computed(() => vipp.value > 0 || skraa.value)
 function kanVippes() {
   return !!meta.value && !view3dOpen.value && !annot.isAnnotateMode.value
     && !['pickingStart', 'pickingVia', 'pickingDest', 'pickingOrigin'].includes(sti.mode.value)
 }
-flate.pa('vipp', ({ fase }) => {
-  vipper.value = fase !== 'avbrutt'
-  if (fase === 'start') { closeContextMenu(); forbered3d() }
-  if (fase === 'aapne') openFraVipp(flate.blikk())
-})
-// Når 3D er lukket eller aldri kom opp, skal arket ligge flatt.
-watch(view3dOpen, (apen) => {
-  if (apen) return
-  flate.settVipp(0)
-  vipper.value = false
-})
+flate.pa('vipp', () => closeContextMenu())
+function settSkraa(paa) {
+  flate.settVipp(paa ? 1 : 0)
+}
+function flattKart() {
+  settSkraa(false)
+  // Knappen forsvinner under fokuset.
+  wrapperRef.value?.focus({ preventScroll: true })
+}
 function tilKartetFra3d(blikk) {
   flate.settVipp(0, 0)
   flate.settBlikk(fra3dBlikk(blikk))
@@ -3389,6 +3394,7 @@ watch(currentTheme, (t) => flate.kf.value?.settTema(t), { flush: 'post' })
 const { loadMap, retryMapDetails } = useMapLoadPipeline({
   route, router, svgHostRef, wrapperRef, meta, storedDem, mapId, mapTitle, mapDataSize,
   loading, loadError, isAlive: () => componentAlive, scale, rotation, panTo,
+  settVipp: flate.settVipp,
   nordRotasjon: () => nordRotasjon.value,
   BUILTIN, kulturminneCount, mapHasTrails, currentMapIsAuto,
   fillingInDetails, detailsFailed, mapIsPartial, buildingOnTheFly, buildingProgress,
@@ -3810,10 +3816,10 @@ onUnmounted(() => {
          (v8.9.2). -->
     <div ref="wrapperRef" class="absolute inset-0 touch-none select-none transition-[right] duration-200"
          @pointerdown.capture="nullstillSideZoom()"
-         :class="[annot.isAnnotateMode.value ? 'cursor-crosshair' : '', vipper ? 'bg-[#cfe0ee] dark:bg-[#111a30]' : '']"
+         :class="annot.isAnnotateMode.value ? 'cursor-crosshair' : ''"
          :style="{ right: panelOffsetPx + 'px' }"
          tabindex="0" role="application"
-         aria-label="Kartflate. Piltaster panorerer, pluss og minus zoomer, H skjuler og viser knappene."
+         aria-label="Kartflate. Piltaster panorerer, pluss og minus zoomer, V skråstiller kartet, H skjuler og viser knappene."
          @keydown="onKartKeydown"
          @pointerdown="onMapPointerDownLongPress"
          @pointermove="onPointerMoveLongPress"
@@ -3844,7 +3850,7 @@ onUnmounted(() => {
 
       <!-- Innsjø-volumet: én knapp i hver innsjø med bakte dybdekurver,
            rett under navnet. Samme overlay-mønster som 3D-pinene under. -->
-      <button v-for="(p, i) in vipper ? [] : innsjoPinner" :key="p.nr"
+      <button v-for="(p, i) in innsjoPinner" :key="p.nr"
               :ref="(el) => settInnsjoPinEl(el, i)"
               @click="openInnsjo3d({ vatnlnr: p.nr, navn: p.navn, maks: p.maks })"
               :aria-label="`Vis ${p.navn ?? 'innsjøen'} med dybde i 3D`"
@@ -3878,7 +3884,7 @@ onUnmounted(() => {
            `is-dark` er KARTETS tema og ikke app-chromets: streken skal være
            sort på et papirkart og hvit på et nattkart, og turkart-temaet er
            lyst også når appen ellers står mørk (v5.25.6). -->
-      <MapEdgeHandles v-if="extendZonesVisible && !vipper && !snarveiApen && !renFlate && !hoydelinjeAktiv && !profilApen"
+      <MapEdgeHandles v-if="extendZonesVisible && !vippet && !snarveiApen && !renFlate && !hoydelinjeAktiv && !profilApen"
                       :handles="edgeHandles"
                       :is-dark="isDark"
                       :hovered="hoveredDir"
@@ -4044,11 +4050,19 @@ onUnmounted(() => {
          `bunnSkjult`. Boksen hadde en fast bunn og ble liggende halvt bak et
          minimert ark mens FAB-en lå over det. -->
     <MapScaleAttribution
-      :visible="!loading && !bunnSkjult"
+      :visible="!loading && !bunnSkjult && !vippet"
       :bottom="bunnFloat.bottomStyle.value"
       :scale-bar="scaleBar"
       :mork="isDark"
       :ui-text-scale="overleggSkala" />
+    <!-- Tar linjalens plass: på et skrått kart er målestokken ulik oppe og nede. -->
+    <SkraaValg
+      :visible="skraa && !loading && !bunnSkjult"
+      :bottom="bunnFloat.bottomStyle.value"
+      :mork="uiMork"
+      :ui-text-scale="overleggSkala"
+      @flatt="flattKart"
+      @aapne-3d="openFraVipp(flate.blikk())" />
 
     <!-- KOMPASSNÅLA DELER BUNNLINJE MED LINJALEN (v9.0.10), nede til høyre:
          samme `bunnFloat`, samme `bunnSkjult` — den hviler over dokka og er
@@ -4551,7 +4565,6 @@ onUnmounted(() => {
                :is-dark="isDark"
                :user-pos="gpsFor3d"
                :start-blikk="view3dBlikk"
-               @klar="flate.settVipp(0, 0)"
                @til-kartet="tilKartetFra3d"
                @close="close3d" />
 
@@ -4617,7 +4630,7 @@ onUnmounted(() => {
 /* Kartflata (lib/kartflate): laget bærer kameraets transform, og rota fyller
    det — flisene ligger i arkets meter under den. */
 .kartflate-lag { transform-origin: 0 0; }
-.kartflate-lag > svg.ark { display: block; width: 100%; height: 100%; overflow: visible; }
+.kartflate-lag svg.ark { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* Høydelinja er merking oppå kartet: fast skjermbredde, og en farge ISOM ikke bruker. */
 .hoydelinje-prikk { fill: #d3127c; stroke: #fff; stroke-width: calc(2.5 * var(--px)); }

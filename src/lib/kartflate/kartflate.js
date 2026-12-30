@@ -130,7 +130,10 @@ export function apneKartflate({
   }
 
   taInn(prim)
-  lag.replaceChildren(svg)
+  const arkholder = dok.createElement('div')
+  arkholder.style.cssText = 'position:absolute;inset:0;transform-origin:0 0'
+  arkholder.append(svg)
+  lag.replaceChildren(arkholder)
   // Rutenettet peker mot kartnord. Arket hviler i sann nord, som i appen.
   const kamera = new Kamera(flate, lag, {
     breddeM: prim.breddeM, hoydeM: prim.hoydeM, taster,
@@ -260,14 +263,15 @@ export function apneKartflate({
   // Bladets boks legges i skjermrommet og prøves mot skjermen pluss marg.
   function iVriddUtsnitt(marg) {
     const c = Math.cos(kamera.r), s = Math.sin(kamera.r), k = kamera.pxPerM
-    const hw = kamera.W * (0.5 + marg), hh = kamera.H * (0.5 + marg)
+    const { y, hw: rw, hh: rh } = kamera.ramme
+    const hw = rw * (1 + 2 * marg), hh = rh * (1 + 2 * marg)
     const { cx, cy } = kamera
     return (b) => {
       const mx = (b.minX + b.maxX) / 2 - cx, my = (b.minY + b.maxY) / 2 - cy
       const bw = (b.maxX - b.minX) / 2, bh = (b.maxY - b.minY) / 2
       const ac = Math.abs(c), as = Math.abs(s)
       return Math.abs(mx * c - my * s) * k <= hw + (bw * ac + bh * as) * k &&
-        Math.abs(mx * s + my * c) * k <= hh + (bw * as + bh * ac) * k
+        Math.abs((mx * s + my * c) * k - y) <= hh + (bw * as + bh * ac) * k
     }
   }
 

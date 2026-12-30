@@ -6,6 +6,7 @@
 // Watchene som driver re-render/aktiverings-sjekk ligger fortsatt i MapView.
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
+import { flatTilVippet, vippetTilFlat } from '../lib/vippBro.js'
 import { buildMapFromCenter, forhaandshentKartdata } from '../lib/createMapFlow.js'
 import { tellForeslatt, tellBygd } from '../lib/autoflisMaaling.js'
 import { velgAutoBygg, AUTO_VENT_MS } from '../lib/autoBygg.js'
@@ -253,10 +254,13 @@ export function edgeAnkerNaer(dir, p, frame, slakk = EDGE_NAERHET_PX) {
 // aritmetikk i STEDET for svg.getScreenCTM() fordi getScreenCTM på iOS/Safari
 // ikke regner med CSS-transformen på kartets forelder-wrapper — long-press-punkt
 // (og dermed Stifinner-mål) havnet kilometer på avveie når kartet var panorert.
-// v = { w, h, widthM, heightM, scale, rotationDeg, tx, ty }.
+// v = { w, h, widthM, heightM, scale, rotationDeg, tx, ty, vipp }. `vipp` er
+// skråstillingen utenpå den flate transformen (lib/vippBro.js).
 
 // Wrapper-lokal skjerm-px (sx,sy fra wrapperens topp-venstre) → viewBox-meter.
-export function screenToViewBox(sx, sy, v) {
+export function screenToViewBox(px0, py0, v) {
+  const [fx, fy] = vippetTilFlat(px0 - v.w / 2, py0 - v.h / 2, v)
+  const sx = fx + v.w / 2, sy = fy + v.h / 2
   const fit = Math.min(v.w / v.widthM, v.h / v.heightM)
   const offX = (v.w - v.widthM * fit) / 2
   const offY = (v.h - v.heightM * fit) / 2
@@ -282,12 +286,13 @@ export function viewBoxToScreen(vx, vy, v) {
   const py = vy * fit + offY
   const rx = px * cos - py * sin
   const ry = px * sin + py * cos
-  return { x: v.tx + s * rx, y: v.ty + s * ry }
+  const [x, y] = flatTilVippet(v.tx + s * rx - v.w / 2, v.ty + s * ry - v.h / 2, v)
+  return { x: x + v.w / 2, y: y + v.h / 2 }
 }
 
 export function useMapExtend({
   wrapperRef, wrapperSize, meta, mapId, router,
-  scale, rotation, translateX, translateY, isGesturing, panTo,
+  scale, rotation, translateX, translateY, vipp, isGesturing, panTo,
   loading, loadError, fillingInDetails,
   annot, measureMode, sti, searchOpen, showControls, drawer,
   ghostRects, GHOST_TRIGGER_SUPPRESS_FRAC, renderGhostTiles,
@@ -696,7 +701,7 @@ export function useMapExtend({
     return {
       wrap, w: wrap.width, h: wrap.height, widthM: m.widthM, heightM: m.heightM,
       scale: scale.value || 1, rotationDeg: rotation.value || 0,
-      tx: translateX.value, ty: translateY.value,
+      tx: translateX.value, ty: translateY.value, vipp: vipp?.value ?? 0,
     }
   }
   function visibleCenterSvg() {
@@ -910,7 +915,7 @@ export function useMapExtend({
         layers: Array.from(visibleLayers.value),
         autoStartGps: userPos.isWatching,
         isAutoMap: !!g.isAuto,
-        promoteView: { x: centerG.x, y: centerG.y, scale: scale.value, rotation: rotation.value },
+        promoteView: { x: centerG.x, y: centerG.y, scale: scale.value, rotation: rotation.value, skraa: (vipp?.value ?? 0) > 0 },
       }))
     } catch { /* noop */ }
     activatableTile.value = null

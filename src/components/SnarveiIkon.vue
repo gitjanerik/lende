@@ -27,6 +27,9 @@ defineProps({
       <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/>
       <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>
     </template>
+    <template v-else-if="id === 'skraa'">
+      <path d="M7.5 6h9L21 19H3L7.5 6z"/><path d="M5.6 11.5h12.8M12 6v13"/>
+    </template>
     <template v-else-if="id === 'annotering'">
       <!-- Stempel (v9.0.52): buet håndtak over en stempelplate, og avtrykket under. -->
       <path d="M10 12V9.6a3.5 3.5 0 1 1 4 0V12"/>

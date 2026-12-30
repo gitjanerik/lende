@@ -342,6 +342,7 @@ describe('screenToViewBox / viewBoxToScreen — skjerm ⇄ viewBox (long-press-f
     { ...base, label: 'nøytral' },
     { ...base, scale: 2.5, tx: 320, ty: -140, label: 'pan+zoom' },
     { ...base, scale: 1.4, rotationDeg: 37, tx: 80, ty: 210, label: 'pan+zoom+rot' },
+    { ...base, scale: 1.4, rotationDeg: 37, tx: 80, ty: 210, vipp: 1, label: 'skrått kart' },
     { w: 800, h: 1600, widthM: 500, heightM: 500, scale: 1.2, rotationDeg: -22, tx: 50, ty: 90, label: 'letterbox portrait' },
   ]
   for (const v of views) {

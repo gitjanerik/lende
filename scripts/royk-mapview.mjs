@@ -5211,8 +5211,8 @@ const SJEKKER = [
     },
   },
   {
-    navn: 'to fingre opp reiser kartet i 3D, og et raskt sveip ned gir samme sted',
-    domene: 'kamera + vippBro + freeRig',
+    navn: 'to fingre opp skråstiller 2D-kartet, gestene virker der, og 3D åpner bare på knappen',
+    domene: 'kamera + vippBro + SkraaValg + freeRig',
     krever: 'ektekart',
     async kjør(page) {
       const ctx = await egenKontekst(page, { viewport: { width: 390, height: 780 }, hasTouch: true })
@@ -5221,25 +5221,30 @@ const SJEKKER = [
         await p.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await ventPåFerdigKart(p)
         const cdp = await ctx.newCDPSession(p)
+        const bilde = (navn) => (process.env.ROYK_BILDER
+          ? p.screenshot({ path: `${process.env.ROYK_BILDER}/skraa-${navn}.png` }) : null)
         const blikk = () => p.evaluate(() => {
           const k = document.querySelector('[data-kartflate]').kartflate.kamera
           return { x: k.cx, y: k.cy, m: k.pxPerM, r: k.r, vipp: k.vipp }
         })
         // Tidsstemplene settes selv: treg tegning i CI skal ikke gjøre et raskt sveip rolig.
-        const dra = async (fra, til, { msPerSteg = 40, slipp = true } = {}) => {
+        const spill = async (steg, { msPerSteg = 40 } = {}) => {
           let t = Date.now() / 1000
-          const send = (type, ys) => cdp.send('Input.dispatchTouchEvent', {
-            type, timestamp: (t += msPerSteg / 1000),
-            touchPoints: ys.map((y, id) => ({ x: 130 + id * 130, y, id })),
-          })
-          await send('touchStart', [fra])
-          await send('touchStart', [fra, fra + 8])
-          for (let i = 1; i <= 6; i++) {
-            const y = fra + ((til - fra) * i) / 6
-            await send('touchMove', [y, y + 8])
-            await p.waitForTimeout(20)
+          for (const [type, punkter] of steg) {
+            await cdp.send('Input.dispatchTouchEvent', {
+              type, timestamp: (t += msPerSteg / 1000),
+              touchPoints: punkter.map(([x, y], id) => ({ x, y, id })),
+            })
+            if (type === 'touchMove') await p.waitForTimeout(20)
           }
-          if (slipp) await send('touchEnd', [])
+        }
+        const dra = (fra, til, valg) => {
+          const par = (y) => [[130, y], [260, y + 8]]
+          return spill([
+            ['touchStart', par(fra).slice(0, 1)], ['touchStart', par(fra)],
+            ...Array.from({ length: 6 }, (_, i) => ['touchMove', par(fra + ((til - fra) * (i + 1)) / 6)]),
+            ['touchEnd', []],
+          ], valg)
         }
         await p.evaluate(() => {
           const k = document.querySelector('[data-kartflate]').kartflate.kamera
@@ -5247,16 +5252,121 @@ const SJEKKER = [
         })
         await p.waitForTimeout(400)
         const start = await blikk()
+        const sammeSted = (b, hva) => {
+          const flyttPx = Math.hypot(b.x - start.x, b.y - start.y) * start.m
+          if (flyttPx > 8 || Math.abs(b.m / start.m - 1) > 0.03 || Math.abs(b.r - start.r) > 0.03) {
+            throw new Error(`${hva}: ${JSON.stringify({ start, b })}`)
+          }
+          return flyttPx
+        }
 
         await dra(520, 465)
         await p.waitForTimeout(500)
-        const kort = await blikk()
-        if (kort.vipp !== 0 || await p.locator('canvas').count()) throw new Error('et kort drag skal legge kartet flatt igjen')
+        if ((await blikk()).vipp !== 0) throw new Error('et kort drag skal legge kartet flatt igjen')
+
+        await dra(520, 340)
+        await p.waitForSelector('[data-skraa-valg]', { timeout: 5_000 })
+        await p.waitForTimeout(700)
+        const skraa = await blikk()
+        if (skraa.vipp !== 1) throw new Error(`kartet ble ikke stående skrått (${skraa.vipp})`)
+        sammeSted(skraa, 'skråstillingen flyttet kartet')
+        if (await p.locator('canvas').count()) throw new Error('skrått kart åpnet 3D')
+        await bilde('kart')
+
+        // Kameraets regning og nettleserens tegning skal være enige i hele bildet,
+        // og det skal stå kart helt øverst.
+        const avvik = await p.evaluate(() => {
+          const { kartflate } = document.querySelector('[data-kartflate]')
+          const { kamera, svg } = kartflate
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+          c.setAttribute('r', '0.5')
+          svg.append(c)
+          const flate = kamera.flate.getBoundingClientRect()
+          let verst = 0
+          for (const [px, py] of [[20, 90], [370, 90], [195, 390], [20, 760], [370, 760]]) {
+            const [x, y] = kamera.tilKart(px, py)
+            c.setAttribute('cx', x)
+            c.setAttribute('cy', y)
+            const r = c.getBoundingClientRect()
+            verst = Math.max(verst, Math.hypot(r.x + r.width / 2 - flate.x - px, r.y + r.height / 2 - flate.y - py))
+          }
+          c.remove()
+          return verst
+        })
+        if (avvik > 1.5) throw new Error(`punkt på skrått kart bommer med ${avvik.toFixed(1)} px`)
+
+        // Fingeren skal holde på samme kartpunkt, også øverst der bakken er lengst unna.
+        const under = (x, y) => p.evaluate(([px, py]) => {
+          const k = document.querySelector('[data-kartflate]').kartflate.kamera
+          const f = k.flate.getBoundingClientRect()
+          return k.tilKart(px - f.x, py - f.y)
+        }, [x, y])
+        const skjermAvvik = async (a, x, y) => {
+          const b = await p.evaluate(([mx, my]) => {
+            const k = document.querySelector('[data-kartflate]').kartflate.kamera
+            const f = k.flate.getBoundingClientRect(), [sx, sy] = k.tilSkjerm(mx, my)
+            return [sx + f.x, sy + f.y]
+          }, a)
+          return Math.hypot(b[0] - x, b[1] - y)
+        }
+        const grep = await under(120, 200)
+        await spill([
+          ['touchStart', [[120, 200]]],
+          ...Array.from({ length: 8 }, (_, i) => ['touchMove', [[120 + (i + 1) * 15, 200 + (i + 1) * 20]]]),
+          ['touchMove', [[240, 360]]],
+        ])
+        const dragAvvik = await skjermAvvik(grep, 240, 360)
+        await p.waitForTimeout(120)
+        await spill([['touchEnd', []]])
+        await p.waitForTimeout(500)
+        if (dragAvvik > 12) throw new Error(`kartet slapp fingeren under drag (${dragAvvik.toFixed(1)} px)`)
+
+        const forKnip = await blikk()
+        const midt = await under(195, 300)
+        await spill([
+          ['touchStart', [[165, 300]]], ['touchStart', [[165, 300], [225, 300]]],
+          ...Array.from({ length: 6 }, (_, i) => ['touchMove', [[165 - (i + 1) * 10, 300], [225 + (i + 1) * 10, 300]]]),
+          ['touchEnd', []],
+        ])
+        const knipAvvik = await skjermAvvik(midt, 195, 300)
+        await p.waitForTimeout(500)
+        const etterKnip = await blikk()
+        if (etterKnip.m < forKnip.m * 1.5 || etterKnip.vipp !== 1 || knipAvvik > 12) {
+          throw new Error(`knip på skrått kart virker ikke: ${JSON.stringify({ forKnip, etterKnip, knipAvvik })}`)
+        }
+
+        await dra(340, 520)
+        await p.waitForTimeout(600)
+        if ((await blikk()).vipp !== 0 || await p.locator('[data-skraa-valg]').count()) {
+          throw new Error('to fingre ned la ikke kartet flatt')
+        }
+
+        // Samme vei uten gesten: tast, knapp og Escape.
+        await p.locator('[role="application"]').focus()
+        await p.keyboard.press('v')
+        await p.waitForTimeout(500)
+        if ((await blikk()).vipp !== 1) throw new Error('V skråstilte ikke kartet')
+        const boks = await p.locator('[data-skraa-valg] button').evaluateAll((b) => b.map((x) => x.getBoundingClientRect().height))
+        if (boks.length !== 2 || boks.some((h) => h < 44)) throw new Error(`knappene er for små: ${boks}`)
+        await p.getByRole('button', { name: 'Flatt kart' }).click()
+        await p.waitForTimeout(500)
+        if ((await blikk()).vipp !== 0) throw new Error('«Flatt kart» virket ikke')
+        await p.keyboard.press('v')
+        await p.keyboard.press('Escape')
+        await p.waitForTimeout(500)
+        if ((await blikk()).vipp !== 0) throw new Error('Escape la ikke kartet flatt')
+
+        await p.evaluate(({ x, y, m, r }) => {
+          const k = document.querySelector('[data-kartflate]').kartflate.kamera
+          k.gaTil({ x, y, s: m / k.fit, r, ms: 0 })
+        }, start)
+        await p.waitForTimeout(400)
 
         // Sveipet skal gi samme sted både midt i reisningen og når kartet står.
         const flytt = []
         for (const ventMs of [900, 6000]) {
           await dra(520, 340)
+          await p.getByRole('button', { name: 'Vis i 3D' }).click()
           await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
           await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
           await p.waitForTimeout(ventMs)
@@ -5265,13 +5375,11 @@ const SJEKKER = [
             .catch(() => { throw new Error(`sveipet ned lukket ikke 3D (${ventMs} ms etter åpning)`) })
           await p.waitForTimeout(700)
           const slutt = await blikk()
-          const flyttPx = Math.hypot(slutt.x - start.x, slutt.y - start.y) * start.m
-          if (flyttPx > 8 || Math.abs(slutt.m / start.m - 1) > 0.03 || Math.abs(slutt.r - start.r) > 0.03 || slutt.vipp !== 0) {
-            throw new Error(`kartet kom ikke tilbake til samme sted: ${JSON.stringify({ ventMs, start, slutt })}`)
-          }
-          flytt.push(flyttPx)
+          if (slutt.vipp !== 0) throw new Error('sveipet ned skal gi flatt kart')
+          flytt.push(sammeSted(slutt, 'kartet kom ikke tilbake til samme sted'))
         }
-        return `kort drag ga flatt kart, langt drag 3D, sveip ned samme sted (${flytt.map((v) => v.toFixed(1)).join(' og ')} px fra)`
+        return `skrått uten 3D (punkt ${avvik.toFixed(2)} px, drag ${dragAvvik.toFixed(1)} px, knip ${knipAvvik.toFixed(1)} px), `
+          + `3D på knappen og tilbake (${flytt.map((v) => v.toFixed(1)).join(' og ')} px fra)`
       } finally {
         await ctx.close()
       }

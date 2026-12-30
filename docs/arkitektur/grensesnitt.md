@@ -15,7 +15,7 @@ forlatt» er løsninger som er lette å finne opp på nytt.
 ## Funksjon eller innstilling
 
 - **Alt man gjør med kartet er en snarvei; Valg-skuffa er bare innstillinger.** Katalogen er
-  `lib/snarveier.js`: GPS, Rute, Runde, Mål, 3D, Merk, Spor, Lagret, Natt, Info, Valg, Chat. For noe
+  `lib/snarveier.js`: GPS, Rute, Runde, Mål, 3D, Skrå, Merk, Spor, Lagret, Natt, Info, Valg, Chat. For noe
   nytt er spørsmålet hvilken av de to det er, ikke hvilken fane som har plass.
 - **En innstilling gjelder enten arket eller brukeren.** Gjelder den brukeren («meg»), hører den
   hjemme i fana Preferanser.

@@ -85,7 +85,7 @@ export function metaFromSvgMeta(m) {
 export function useMapLoadPipeline(deps) {
   const {
     route, router, svgHostRef, wrapperRef, meta, storedDem, mapId, mapTitle, mapDataSize,
-    loading, loadError, isAlive, scale, rotation, panTo, nordRotasjon,
+    loading, loadError, isAlive, scale, rotation, panTo, settVipp, nordRotasjon,
     BUILTIN, kulturminneCount, mapHasTrails, currentMapIsAuto,
     fillingInDetails, detailsFailed, mapIsPartial, buildingOnTheFly, buildingProgress,
     visibleLayers, currentTheme, applyTheme,
@@ -363,6 +363,7 @@ export function useMapLoadPipeline(deps) {
           vbWidth: meta.value.widthM, vbHeight: meta.value.heightM,
           targetScale: pendingPromoteView.scale ?? 1, keepRotation: true,
         })
+        if (pendingPromoteView.skraa) settVipp?.(1, 0)
         // Auto-promoteringen er med vilje usynlig (ingen spinner/hopp) — men da
         // ser et bytte til et ARK BYGD MED ELDRE APP ut som at innhold plutselig
         // «forsvinner» (f.eks. innsjøer bygd før NVE-kilden fantes). Si fra.

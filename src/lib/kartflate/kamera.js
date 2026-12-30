@@ -1,4 +1,4 @@
-import { KART_VIPP, oyeAvstandPx, tolkToFingre } from '../vippBro.js'
+import { KART_VIPP, oyeAvstandPx, tolkToFingre, flatTilVippet, vippetTilFlat } from '../vippBro.js'
 
 const TRYKK_PX = 8
 const TRYKK_MS = 350
@@ -17,9 +17,15 @@ const ANKER_FAKTOR = 1.5
 // Hvor stor del av flata fingrene må gå for å vippe arket helt.
 const VIPP_VEI = 0.26
 const VIPP_NOK = 0.4
+// Det skrå kartet tegnes litt utenfor flata, og på nytt når zoomen er så mye
+// endret at tegningen ellers blir uklar eller unødig stor.
+const TEGN_MARG = 0.25
+const TEGN_ZOOM = 1.5
 
 const klem = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const utMykt = (t) => 1 - Math.pow(1 - t, 3)
+const tilCss = ({ tx, ty, s, grader }) =>
+  `translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) rotate(${grader.toFixed(4)}deg) scale(${s.toFixed(5)})`
 const kortesteVinkel = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 /**
@@ -34,6 +40,8 @@ export class Kamera {
   constructor(flate, lag, { breddeM, hoydeM, nord = 0, taster = true }) {
     this.flate = flate
     this.lag = lag
+    this.arkholder = lag.firstElementChild
+    this.tegnet = null
     this.breddeM = breddeM
     this.hoydeM = hoydeM
     this.grenser = [0, 0, breddeM, hoydeM]
@@ -50,6 +58,9 @@ export class Kamera {
     this.vippLov = () => false
     this.paVipp = () => {}
     this.vipp = 0
+    // Vippen utsnittet skal dekke: settes før arket reiser seg, så det som
+    // kommer til syne øverst alt er montert.
+    this.vippMaal = 0
     this.vippAnim = 0
 
     this.pekere = new Map()
@@ -99,30 +110,53 @@ export class Kamera {
   tilSkjerm(mx, my) {
     const k = this.pxPerM, c = Math.cos(this.r), n = Math.sin(this.r)
     const dx = (mx - this.cx) * k, dy = (my - this.cy) * k
-    return [this.W / 2 + dx * c - dy * n, this.H / 2 + dx * n + dy * c]
+    const [x, y] = flatTilVippet(dx * c - dy * n, dx * n + dy * c, this.#vippRom())
+    return [this.W / 2 + x, this.H / 2 + y]
   }
 
   tilKart(px, py) {
     const k = this.pxPerM, c = Math.cos(this.r), n = Math.sin(this.r)
-    const dx = px - this.W / 2, dy = py - this.H / 2
+    const [dx, dy] = this.#flat(px, py)
     return [this.cx + (dx * c + dy * n) / k, this.cy + (dy * c - dx * n) / k]
   }
 
-  /** Halve utstrekningen flata dekker i arkets meter, langs arkets akser. */
-  #halv(s = this.s) {
-    const c = Math.abs(Math.cos(this.r)), n = Math.abs(Math.sin(this.r)), k = this.fit * s
+  #vippRom(vipp = this.vipp) { return { w: this.W, h: this.H, vipp } }
+
+  /** Skjermpunktet på det flate arket, i piksler fra midten av flata. */
+  #flat(px, py) {
+    return vippetTilFlat(px - this.W / 2, py - this.H / 2, this.#vippRom())
+  }
+
+  /**
+   * Boksen flata dekker på det flate arket, i piksler: halv bredde, midtpunktets
+   * loddrette avstand fra flatas midte og halv høyde. Vippet er den skjev,
+   * fordi man ser lengst øverst.
+   */
+  get ramme() {
+    const rom = this.#vippRom(Math.max(this.vipp, this.vippMaal))
+    const [hw, topp] = vippetTilFlat(this.W / 2, -this.H / 2, rom)
+    const bunn = vippetTilFlat(0, this.H / 2, rom)[1]
+    return { hw, y: (topp + bunn) / 2, hh: (bunn - topp) / 2 }
+  }
+
+  /** Halve utstrekningen den flate flata dekker i arkets meter ved zoom 1. */
+  #halv() {
+    const c = Math.abs(Math.cos(this.r)), n = Math.abs(Math.sin(this.r)), k = this.fit
     return [(c * this.W + n * this.H) / (2 * k), (n * this.W + c * this.H) / (2 * k)]
   }
 
   utsnitt() {
-    const [hw, hh] = this.#halv()
-    return [this.cx - hw, this.cy - hh, this.cx + hw, this.cy + hh]
+    const { hw, hh, y } = this.ramme
+    const c = Math.cos(this.r), n = Math.sin(this.r), k = this.pxPerM
+    const bx = (Math.abs(c) * hw + Math.abs(n) * hh) / k, by = (Math.abs(n) * hw + Math.abs(c) * hh) / k
+    const mx = this.cx + (y * n) / k, my = this.cy + (y * c) / k
+    return [mx - bx, my - by, mx + bx, my + by]
   }
 
   /** Zoomen der arket akkurat dekker flata — der kartet åpner. */
   get dekning() {
     const [x0, y0, x1, y1] = this.grenser
-    const [hw, hh] = this.#halv(1)
+    const [hw, hh] = this.#halv()
     return Math.max((2 * hw) / (x1 - x0), (2 * hh) / (y1 - y0))
   }
 
@@ -159,15 +193,15 @@ export class Kamera {
   /** Flytter senteret så kartpunktet (mx, my) står i skjermpunktet (px, py). */
   #fest(mx, my, px, py) {
     const k = this.pxPerM, c = Math.cos(this.r), n = Math.sin(this.r)
-    const dx = px - this.W / 2, dy = py - this.H / 2
+    const [dx, dy] = this.#flat(px, py)
     this.cx = mx - (dx * c + dy * n) / k
     this.cy = my - (dy * c - dx * n) / k
   }
 
-  #skyv(dx, dy) {
-    const k = this.pxPerM, c = Math.cos(this.r), n = Math.sin(this.r)
-    this.cx -= (dx * c + dy * n) / k
-    this.cy -= (dy * c - dx * n) / k
+  /** Skyver kartet (dx, dy) piksler der skjermpunktet `ved` står. */
+  #skyv(dx, dy, ved = { x: this.W / 2, y: this.H / 2 }) {
+    const [mx, my] = this.tilKart(ved.x, ved.y)
+    this.#fest(mx, my, ved.x + dx, ved.y + dy)
   }
 
   #sett(mx, my, s) {
@@ -319,7 +353,7 @@ export class Kamera {
   // i den gamle, høye oppløsningen — (start/nå)² skjermflater — og hovedtråden
   // står i Commit og venter. Å slippe hintet i ett bilde gir laget en ny oppløsning.
   #ankre() {
-    if (this.s >= this.ankerS / ANKER_FAKTOR) return
+    if (this.tegnet || this.s >= this.ankerS / ANKER_FAKTOR) return
     this.ankerS = this.s
     this.paAnker()
     this.lag.style.willChange = ''
@@ -330,9 +364,10 @@ export class Kamera {
     this.#be()
     clearTimeout(this.roTimer)
     this.roTimer = setTimeout(() => {
-      if (this.pekere.size || this.anim) return
+      if (this.pekere.size || this.anim || this.vippAnim) return
       this.iGest = false
       this.lag.style.willChange = ''
+      if (this.tegnet) { this.tegnet = null; this.skriv() }
       this.paRo()
     }, RO_MS)
   }
@@ -352,14 +387,54 @@ export class Kamera {
   // Samme form som hovedappen alltid har skrevet: én translate utenfor
   // rotasjonen, så «venstre» er venstre på skjermen.
   skriv() {
-    const { tx, ty, s, grader } = this.transform
-    this.lag.style.transform = `${this.#vippForan()}translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) rotate(${grader.toFixed(4)}deg) scale(${s.toFixed(5)})`
+    if (this.vipp > 0) return this.#skrivSkraa()
+    if (this.tegnet) {
+      this.tegnet = null
+      this.lag.style.clipPath = ''
+      this.arkholder.style.transform = ''
+    }
+    this.lag.style.transform = tilCss(this.transform)
+  }
+
+  // Et lag med perspektiv rasteriseres uten hensyn til kartets zoom, og et kart
+  // på 10x blir da en grøt. Zoomen ligger derfor på arkholderen INNI laget, som
+  // males skarpt, og laget bærer bare perspektivet og det som er endret siden
+  // sist arket ble tegnet. Klippet holder laget lite; uten det setter Chrome
+  // oppløsningen ned igjen.
+  #skrivSkraa() {
+    let d = this.tegnet && this.#sidenTegnet()
+    if (!d) {
+      const { hw, hh, y } = this.ramme
+      const px = hw * (1 + 2 * TEGN_MARG), py = hh * (1 + 2 * TEGN_MARG)
+      const boks = [this.W / 2 - px, this.H / 2 + y - py, this.W / 2 + px, this.H / 2 + y + py]
+      this.tegnet = { t: this.transform, boks }
+      this.arkholder.style.transform = tilCss(this.tegnet.t)
+      this.lag.style.clipPath = `inset(${[boks[1], this.W - boks[2], this.H - boks[3], boks[0]].map((v) => `${v.toFixed(1)}px`).join(' ')})`
+      d = { tx: 0, ty: 0, grader: 0, s: 1 }
+    }
+    this.lag.style.transform = this.#vippForan() + tilCss(d)
+  }
+
+  /** Endringen siden arket ble tegnet, eller null når det må tegnes på nytt. */
+  #sidenTegnet() {
+    const { t: fra, boks } = this.tegnet, til = this.transform
+    const s = til.s / fra.s
+    if (s > TEGN_ZOOM || s < 1 / TEGN_ZOOM) return null
+    const grader = til.grader - fra.grader, v = (grader * Math.PI) / 180
+    const c = Math.cos(v), n = Math.sin(v)
+    const tx = til.tx - s * (fra.tx * c - fra.ty * n), ty = til.ty - s * (fra.tx * n + fra.ty * c)
+    const { hw, hh, y } = this.ramme
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = this.W / 2 + sx * hw - tx, yy = this.H / 2 + y + sy * hh - ty
+      const px = (x * c + yy * n) / s, py = (yy * c - x * n) / s
+      if (px < boks[0] || py < boks[1] || px > boks[2] || py > boks[3]) return null
+    }
+    return { tx, ty, grader, s }
   }
 
   // Vippen ligger utenfor kartets egen transform og dreier om midten av flata.
   // Perspektivet er 3D-kameraets, så 3D kan ta over i samme bilde.
   #vippForan() {
-    if (!(this.vipp > 0)) return ''
     const x = this.W / 2, y = this.H / 2
     return `translate(${x}px, ${y}px) perspective(${oyeAvstandPx(this.W, this.H).toFixed(1)}px) `
       + `rotateX(${(this.vipp * KART_VIPP).toFixed(5)}rad) translate(${-x}px, ${-y}px) `
@@ -368,18 +443,24 @@ export class Kamera {
   /** Vipper arket til k (0 = flatt, 1 = helt vippet). */
   vippTil(k, ms = 220) {
     cancelAnimationFrame(this.vippAnim)
+    this.vippAnim = 0
     const fra = this.vipp
-    if (this.rolig || !(ms > 0) || fra === k) {
+    this.vippMaal = k
+    if (fra === k) return
+    this.#start()
+    if (this.rolig || !(ms > 0)) {
       this.vipp = k
       this.skriv()
+      this.#rort()
       return
     }
     const t0 = performance.now()
     const tikk = (na) => {
       const t = klem((na - t0) / ms, 0, 1)
       this.vipp = fra + (k - fra) * utMykt(t)
-      this.skriv()
+      this.#be()
       if (t < 1) this.vippAnim = requestAnimationFrame(tikk)
+      else { this.vippAnim = 0; this.#rort() }
     }
     this.vippAnim = requestAnimationFrame(tikk)
   }
@@ -388,7 +469,7 @@ export class Kamera {
     const v = this.knip.vipp
     const a = this.pekere.get(this.knip.a), b = this.pekere.get(this.knip.b)
     if (!a || !b) return
-    v.k = klem((v.y0 - (a.y + b.y) / 2) / (this.H * VIPP_VEI), 0, 1)
+    v.k = klem(v.fra + (v.y0 - (a.y + b.y) / 2) / (this.H * VIPP_VEI), 0, 1)
     // Ved redusert bevegelse står arket stille, og slippet avgjør.
     if (!this.rolig) this.vipp = v.k
   }
@@ -401,11 +482,15 @@ export class Kamera {
     const hva = tolkToFingre(k.start.pa, k.start.pb, a, b)
     if (!hva) return
     k.avgjort = true
-    if (hva !== 'opp' || !this.vippLov()) return
+    const fra = this.vippMaal
+    if (hva !== (fra ? 'ned' : 'opp') || (!fra && !this.vippLov())) return
+    cancelAnimationFrame(this.vippAnim)
+    this.vippAnim = 0
     // Kartet fulgte fingrene til gesten var kjent igjen; det skal stå der det sto.
     Object.assign(this, k.start.kamera)
-    k.vipp = { y0: (a.y + b.y) / 2, k: 0 }
-    this.paVipp({ fase: 'start' })
+    k.vipp = { y0: (a.y + b.y) / 2, fra, k: fra }
+    this.vippMaal = 1
+    this.paVipp()
   }
 
   #punkt(e) {
@@ -415,7 +500,6 @@ export class Kamera {
 
   #ned(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
-    if (this.vipp > 0) return
     // Knapper som ligger på flata (piler, merker) eier sine egne trykk.
     if (e.target !== this.flate && !this.lag.contains(e.target)) return
     cancelAnimationFrame(this.anim)
@@ -456,9 +540,15 @@ export class Kamera {
     k.pb = b1
     this.#avgjorVipp()
     if (k.vipp) return this.#vippSteg()
-    const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y) || 1
-    const d1 = Math.hypot(a1.x - b1.x, a1.y - b1.y) || 1
-    const dv = kortesteVinkel(Math.atan2(b1.y - a1.y, b1.x - a1.x) - Math.atan2(b0.y - a0.y, b0.x - a0.x))
+    // Målt på det flate arket: på et vippet kart forvrenger perspektivet både
+    // avstanden og vinkelen mellom fingrene.
+    const [fra, til] = [[a0, b0], [a1, b1]].map(([a, b]) => {
+      const [ax, ay] = this.#flat(a.x, a.y), [bx, by] = this.#flat(b.x, b.y)
+      return { x: bx - ax, y: by - ay }
+    })
+    const d0 = Math.hypot(fra.x, fra.y) || 1
+    const d1 = Math.hypot(til.x, til.y) || 1
+    const dv = kortesteVinkel(Math.atan2(til.y, til.x) - Math.atan2(fra.y, fra.x))
     const [mx, my] = this.tilKart((a0.x + b0.x) / 2, (a0.y + b0.y) / 2)
     this.s *= d1 / d0
     if (Math.abs(dv) > VRI_DODSONE) this.r = kortesteVinkel(this.r + dv)
@@ -482,7 +572,7 @@ export class Kamera {
       this.#start()
     }
     const dx = p.x - forrige.x, dy = p.y - forrige.y
-    this.#skyv(dx, dy)
+    this.#skyv(dx, dy, forrige)
     const na = performance.now()
     const dt = Math.max(1, na - this.fart.t)
     this.fart = { x: 0.7 * (dx / dt) + 0.3 * this.fart.x, y: 0.7 * (dy / dt) + 0.3 * this.fart.y, t: na }
@@ -504,9 +594,8 @@ export class Kamera {
       const vipp = this.knip.vipp
       this.knip = null
       if (vipp) {
-        const aapne = !avbrutt && vipp.k >= VIPP_NOK
-        this.vippTil(aapne ? 1 : 0)
-        this.paVipp({ fase: aapne ? 'aapne' : 'avbrutt' })
+        const nok = !avbrutt && Math.abs(vipp.k - vipp.fra) >= VIPP_NOK
+        this.vippTil(nok ? 1 - vipp.fra : vipp.fra)
         this.etterKnip = true
       } else if (this.pekere.size >= 2) this.#parKnip()
       else this.etterKnip = true
@@ -515,7 +604,7 @@ export class Kamera {
     const na = performance.now()
     if (ned && !ned.flyttet && !avbrutt && na - ned.t < TRYKK_MS) return this.#trykk(p, na)
     const v = Math.hypot(this.fart.x, this.fart.y)
-    if (!avbrutt && !this.rolig && ned?.flyttet && na - this.fart.t < 60 && v > TREGHET_START) return this.#gli()
+    if (!avbrutt && !this.rolig && ned?.flyttet && na - this.fart.t < 60 && v > TREGHET_START) return this.#gli(p)
     this.#rort()
   }
 
@@ -537,14 +626,14 @@ export class Kamera {
     this.paTrykk(p)
   }
 
-  #gli() {
+  #gli(ved) {
     let { x: vx, y: vy } = this.fart
     let forrige = performance.now()
     const tikk = (na) => {
       const dt = Math.min(48, na - forrige)
       forrige = na
       const fx = this.cx, fy = this.cy
-      this.#skyv(vx * dt, vy * dt)
+      this.#skyv(vx * dt, vy * dt, ved)
       this.#klem()
       // Stanset mot arkkanten: ikke la farten stå og dytte.
       if (Math.hypot(this.cx - fx, this.cy - fy) * this.pxPerM < 0.2) vx = vy = 0
