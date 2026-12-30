@@ -108,7 +108,7 @@ watch(() => props.objekter, () => {
              stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/>
         </svg>
-        <input ref="feltRef" v-model="sok" type="search" inputmode="search"
+        <input ref="feltRef" :value="sok" @input="sok = $event.target.value" type="search" inputmode="search"
                placeholder="Stjernebilde, planet, stjerne …"
                aria-label="Søk på himmelen"
                class="flex-1 min-w-0 bg-transparent text-[0.8125rem] text-white/90

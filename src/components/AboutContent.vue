@@ -25,17 +25,32 @@ const sok = ref('')
 const antallTreff = ref(null)
 const sokAktiv = computed(() => sok.value.trim().length > 0)
 const smaa = (t) => t.toLocaleLowerCase('nb')
+const DELER = 'div:has(> h4), li'
+
+const harAlle = (el, ord) => {
+  const tekst = smaa(el.textContent)
+  return ord.every((o) => tekst.includes(o))
+}
+
+// Turkart er flere skjermer lang, så en åpnet seksjon viser bare avsnittene med
+// treff. Treffer overskriften, eller er ordene spredt på flere avsnitt, vises alt.
+function visDeler(seksjon, ord) {
+  const alt = !ord.length || harAlle(seksjon.querySelector('summary'), ord)
+  const deler = [...seksjon.querySelectorAll(DELER)]
+  const treff = new Set(alt ? [] : deler.filter((d) => harAlle(d, ord)))
+  const foreldre = new Set([...treff].map((d) => d.parentElement))
+  for (const d of deler) d.hidden = foreldre.has(d.parentElement) && !treff.has(d)
+}
 
 function filtrer() {
   const ord = smaa(sok.value).split(/\s+/).filter(Boolean)
   let n = 0
   for (const el of rot.value?.querySelectorAll('[data-seksjon]') ?? []) {
-    if (!ord.length) { el.hidden = false; el.open = false; continue }
-    const tekst = smaa(el.textContent)
-    const ok = ord.every((o) => tekst.includes(o))
+    if (!ord.length) { el.hidden = false; el.open = false; visDeler(el, ord); continue }
+    const ok = harAlle(el, ord)
     el.hidden = !ok
     el.open = ok
-    if (ok) n++
+    if (ok) { n++; visDeler(el, ord) }
   }
   antallTreff.value = ord.length ? n : null
   marker(ord)
@@ -131,9 +146,9 @@ function tilPersonvern() {
       <svg viewBox="0 0 24 24" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-4 pointer-events-none"
            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
            aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="om-sok" v-model="sok" type="search" enterkeyhint="search" autocomplete="off"
+      <input id="om-sok" :value="sok" type="search" enterkeyhint="search" autocomplete="off"
              placeholder="Søk etter stikkord …" aria-describedby="om-sok-status"
-             @input="filtrer" @keydown.esc="tomSok"
+             @input="sok = $event.target.value; filtrer()" @keydown.esc="tomSok"
              class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-ink/5 border border-ink/15 text-[14px] text-ink
                     placeholder:text-ink-4 focus:outline-none focus:border-ink/40" />
     </div>
@@ -212,11 +227,9 @@ function tilPersonvern() {
         <li><strong class="text-ink">Dobbelttrykk</strong> zoomer inn. Med to
           fingre zoomer og roterer du kartet.</li>
         <li><strong class="text-ink">Dra oppover med to fingre</strong>, og
-          kartet legger seg på skrå, så du ser lenger framover. Jo tettere på du
-          zoomer, desto brattere ligger det. Du flytter, zoomer og trykker som før. Dra nedover med to fingre for å få det flatt igjen.
-          Uten gesten bruker du «Skrå» i snarvei-raden, eller V på tastaturet. Har
-          kartet flere fliser, legges bare den du står på, på skrå. De andre vises
-          som gule ruter til du flytter deg inn på dem.</li>
+          kartet legger seg på skrå, så du ser lenger framover. Dra nedover med
+          to fingre for å få det flatt igjen. Uten gesten bruker du «Skrå» i
+          snarvei-raden, eller V på tastaturet. Les mer i «Skrått kart» under Turkart.</li>
         <li><strong class="text-ink">«Vis i 3D»</strong> på det skrå kartet reiser
           terrenget der du står. Et raskt sveip ned med to fingre i 3D gir deg det
           flate kartet tilbake på samme sted.</li>
@@ -225,7 +238,9 @@ function tilPersonvern() {
           langs profilen, viser et merke hvor i kartet du er.</li>
         <li><strong class="text-ink">«Sol i dag»</strong> står i panelet du får
           når du holder på et punkt: når sola når dit, og når den forsvinner bak
-          terrenget. Fjellene rundt er med, skog og hus er det ikke.</li>
+          terrenget. Fjellene rundt er med, skog og hus er det ikke.
+          <strong class="text-ink">«Sollys»</strong> i 3D viser det samme for
+          hele kartet, time for time.</li>
         <li><strong class="text-ink">«Høydelinje»</strong> i samme panel tegner
           en strek gjennom alt som ligger omtrent like høyt som punktet.</li>
         <li><strong class="text-ink">Kompassnåla</strong> viser hvor nord er.
@@ -501,6 +516,29 @@ function tilPersonvern() {
           </ul>
         </div>
         <div class="space-y-2">
+          <h4 class="text-sm font-semibold text-ink">Skrått kart</h4>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Dra oppover med to fingre, så legger kartet seg bakover, som når du
+            holder et papirkart foran deg og ser framover. Det nærmeste blir
+            størst, og du får med mer av det som ligger foran deg. Det er fortsatt
+            <strong class="text-ink">det samme turkartet, tegnet med linjer og
+            flater</strong>: like skarpt, og du flytter, zoomer og trykker som før.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Vinkelen følger zoomen. Med hele kartet i bildet heller det 15
+            grader, og tett på opptil 45. Linjalen og pilene for
+            å utvide kartet er borte så lenge, for målestokken er ulik oppe og
+            nede i bildet. Har kartet flere fliser, legges bare den du står på,
+            på skrå. De andre vises som fargede ruter til du flytter deg inn på dem.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Skrått kart viser ikke høydene som former. Vil du se dem, trykker du
+            <strong class="text-ink">«Vis i 3D»</strong> nede i bildet, og
+            terrenget reiser seg der du står. «Flatt kart» ved siden av legger
+            kartet ned igjen.
+          </p>
+        </div>
+        <div class="space-y-2">
           <h4 class="text-sm font-semibold text-ink">Kartet i 3D</h4>
           <p class="text-[13px] leading-relaxed text-ink-2">
             Trykk <strong class="text-ink">3D</strong> i snarvei-raden, og hele
@@ -525,15 +563,27 @@ function tilPersonvern() {
             klynger tynnes automatisk så kartet aldri oversvømmes.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
-            <strong class="text-ink">Sollys</strong> nede i bildet viser hvor
-            sola skinner og hvor skyggene faller gjennom dagen, i dag, 21. juni
-            eller 21. desember. Fjellene inntil 20 km utenfor kartet regnes med
-            når de er hentet. Skog og hus kaster ikke skygge.
-            <strong class="text-ink">Skog</strong> skrur trær og hus av og på.
             Trærne vokser fram når du zoomer tett inn eller trykker på en nål,
-            så de ikke dekker stiene ellers.
-            Holder ikke telefonen tritt, tegnes 3D litt grovere, så den fortsatt
-            svarer raskt.
+            så de ikke dekker stiene ellers. Holder ikke telefonen tritt, tegnes
+            3D litt grovere, så den fortsatt svarer raskt.
+          </p>
+        </div>
+        <div class="space-y-2">
+          <h4 class="text-sm font-semibold text-ink">Sollys gjennom dagen</h4>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Når får leirplassen sol, og når forsvinner den bak fjellet? Trykk
+            <strong class="text-ink">Sollys</strong> nede i 3D-bildet og dra i
+            klokka, så flytter lys og skygge seg over terrenget. Play-knappen
+            spiller av hele dagen. Panelet sier når sola står opp og går ned,
+            hvor høyt den står og i hvilken retning.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Velg <strong class="text-ink">i dag, 21. juni eller 21.
+            desember</strong>, så ser du hvor mye årstiden har å si, og hvilke
+            daler som ligger i skygge hele vinterdagen. Fjellene inntil 20 km
+            utenfor kartet kaster også skygge når de er hentet, og panelet sier
+            om de er med. Skog og hus gjør det ikke. Gjelder det ett bestemt
+            sted, holder du fingeren på punktet i turkartet og ser «Sol i dag».
           </p>
         </div>
         <div class="space-y-2">

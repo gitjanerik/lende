@@ -62,7 +62,7 @@ function velg(i) {
           <circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/>
         </svg>
         <span class="sr-only">Søk etter innsjø med dybdekart</span>
-        <input v-model="sok" type="search" inputmode="search" autocomplete="off"
+        <input :value="sok" @input="sok = $event.target.value" type="search" inputmode="search" autocomplete="off"
                placeholder="Søk etter innsjø …"
                class="flex-1 min-w-0 bg-transparent text-[14px] text-ink placeholder:text-ink-4 outline-none py-1"/>
         <span v-if="status === 'ok'" class="text-[11px] text-ink-4 tabular-nums shrink-0" aria-live="polite">
