@@ -472,7 +472,8 @@ nord.
   tidssone. Den venter høyst 6 s på fjellene rundt, viser ellers svaret uten dem og retter det når
   de kommer. Uten nett eller med datasparing brukes bare det som er lagret. Opphold under 10
   minutter slås sammen, og glimt under 5 minutter vises ikke. Uten høydedata er det ingen linje.
-  Regnestykket står i [3d.md](3d.md).
+  Regnestykket står i [3d.md](3d.md). Lenken under åpner Sollys i 3D med nål på punktet, og
+  vises først når svaret er klart.
 - **`detachedDetailLayers` må stå**: Dybde-laget i `useLagStyring` kloner derfra.
 
 ## Modus-paneler

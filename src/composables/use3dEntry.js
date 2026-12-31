@@ -251,7 +251,7 @@ export function use3dEntry({
     }
   }
 
-  async function prepare3dData({ medTur = false, innsjo = null } = {}) {
+  async function prepare3dData({ medTur = false, innsjo = null, sted = null } = {}) {
     const svgEl = svgHostRef.value?.querySelector('svg')
     const m = meta.value
     if (!svgEl || !m) return null
@@ -322,6 +322,7 @@ export function use3dEntry({
     return markRaw({
       ...lagene,
       innsjo: innsjoData,
+      sted: sted && { ...sted, x: sted.x - (extent?.minX ?? 0), y: sted.y - (extent?.minY ?? 0) },
       dem: dem3d,
       meta: extent ? extent.meta3d : baseMeta,
       searchIndex: extent ? shiftIndex(indeks, extent) : indeks,
@@ -352,7 +353,7 @@ export function use3dEntry({
     }
   })
 
-  async function open3d({ medTur = false, innsjo = null, blikk = null } = {}) {
+  async function open3d({ medTur = false, innsjo = null, blikk = null, sted = null } = {}) {
     if (view3dOpen.value) return
     view3dBlikk.value = null
     const vippet = !!blikk
@@ -362,7 +363,7 @@ export function use3dEntry({
     view3dLoading.value = true
     try {
       await ensureDem()
-      view3dData.value = await prepare3dData({ medTur, innsjo })
+      view3dData.value = await prepare3dData({ medTur, innsjo, sted })
       if (!view3dData.value) throw new Error(medTur ? 'ingen rute' : 'kartet er ikke lastet')
       if (innsjo && !view3dData.value.innsjo) {
         tour3dError.value = 'Fant ikke dybdekurvene — viser vanlig 3D'
@@ -396,6 +397,8 @@ export function use3dEntry({
   function openExplore3d() { return open3d({ medTur: false }) }
   /** Innsjø-volumet: { vatnlnr, navn, maks } for en innsjø med dybdekurver. */
   function openInnsjo3d(innsjo) { return open3d({ medTur: false, innsjo }) }
+  /** Sollyset på ett sted: { x, y, navn } i aktiv flis' meter. */
+  function openSollys3d(sted) { return open3d({ sted }) }
   function close3d() {
     view3dOpen.value = false
     view3dData.value = null
@@ -426,7 +429,7 @@ export function use3dEntry({
     // det vieweren får inn
     gpsFor3d, tour3dEstWalk,
     // handlinger
-    openTour3d, openExplore3d, openInnsjo3d, close3d,
+    openTour3d, openExplore3d, openInnsjo3d, openSollys3d, close3d,
     view3dBlikk, view3dVippet, openFraVipp, fra3dBlikk,
   }
 }

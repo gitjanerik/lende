@@ -88,13 +88,14 @@ function uTurnTexture() {
 }
 
 /**
- * @param {{coordinates: Array<[number,number]>}} route
+ * @param {{coordinates: Array<[number,number]>}|null} route  null = bare `sted`
+ * @param {{x:number, y:number, navn:?string}|null} sted  punktet 3D ble åpnet for
  * @param {Array<{svgX:number, svgY:number}>} via  delmål/vendepunkter
  * @param {boolean} isLoop
  * @param {Array<{x:number,y:number,name:string}>} parkingSpots  0–2 (start/mål ≤ 50 m fra utfartsparkering)
  * @param {Array<{x:number,y:number,name:string}>} pauseSpots  vendepunkt ved vann (rast/bad)
  */
-export function buildWaypointMarkers({ route, via = [], isLoop = false, parkingSpots = [], pauseSpots = [] }, dem, coords) {
+export function buildWaypointMarkers({ route = null, sted = null, via = [], isLoop = false, parkingSpots = [], pauseSpots = [] }, dem, coords) {
   const group = new Group()
   // Togglebar undergruppe: kun skilt-billboards (hjem-skiltet). Nålene
   // ligger rett i group og er alltid synlige.
@@ -136,12 +137,15 @@ export function buildWaypointMarkers({ route, via = [], isLoop = false, parkingS
     }
   }
 
-  const coordsArr = route.coordinates
-  const [ax, ay] = coordsArr[0]
-  pin(ax, ay, COLOR_START, { kind: 'start', name: isLoop ? 'Start og mål' : 'Start' })
-  if (!isLoop) {
-    const [bx, by] = coordsArr[coordsArr.length - 1]
-    pin(bx, by, COLOR_DEST, { kind: 'mål', name: 'Mål' })
+  if (sted) pin(sted.x, sted.y, COLOR_DEST, { kind: 'sted', name: sted.navn || 'Stedet du valgte' })
+  if (route) {
+    const coordsArr = route.coordinates
+    const [ax, ay] = coordsArr[0]
+    pin(ax, ay, COLOR_START, { kind: 'start', name: isLoop ? 'Start og mål' : 'Start' })
+    if (!isLoop) {
+      const [bx, by] = coordsArr[coordsArr.length - 1]
+      pin(bx, by, COLOR_DEST, { kind: 'mål', name: 'Mål' })
+    }
   }
   for (const v of via) pin(v.svgX, v.svgY, COLOR_VIA, { kind: 'via', name: 'Vendepunkt' })
 

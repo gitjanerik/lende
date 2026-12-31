@@ -593,6 +593,10 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     return { pos, target }
   }
 
+  function stedPose({ x, y, z, radiusM }) {
+    return framePose({ camera, dem, coords, target: new Vector3(x, y, z), radiusM })
+  }
+
   function applyPose({ pos, target }, { animate = false, tid = TRANSITION_S } = {}) {
     // Enhver programmatisk pose er et blikk NED i kartet, så himmelvippen skal
     // ikke overleve den. «Oversikt» skal alltid gi oversikt.
@@ -973,12 +977,15 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     },
 
     /** Åpningen: kartet sett rett ovenfra, og så ned i fugleperspektivet. */
-    aapneOvenfra(tid) {
+    aapneOvenfra(tid, til = null) {
       const tanV = Math.tan((camera.fov * Math.PI) / 360)
       const y = Math.max(coords.heightM / 2 / tanV, coords.widthM / 2 / (tanV * camera.aspect)) * 1.04
       applyPose({ pos: new Vector3(0, y, y * 0.001), target: new Vector3(0, 0, 0) })
-      applyPose(overviewPose(), { animate: true, tid })
+      applyPose(til ? stedPose(til) : overviewPose(), { animate: true, tid })
     },
+
+    /** Rett til et sted, uten bevegelse. */
+    visSted(til) { applyPose(stedPose(til)) },
 
     /**
      * Åpningen fra et vippet 2D-kart: kameraet står der 2D-kartet så fra, og

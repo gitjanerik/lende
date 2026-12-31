@@ -45,6 +45,7 @@ import { createPlayback, buildCumulativeAscent, defaultTimeScale } from './playb
 import { buildFeatureTimeline } from './featureTimeline.js'
 import { createFeatureDirector } from './featureDirector.js'
 import { buildWaypointMarkers } from './waypointMarkers.js'
+import { drapedWorld } from './pinField.js'
 import { buildHighlightMarker } from './highlightMarkers.js'
 import { buildGpsMarker } from './gpsMarker.js'
 import { createGpsMovement } from './gpsMovement.js'
@@ -63,6 +64,8 @@ export { TourSceneError }
 // Hvor lenge kartet bruker på å reise seg fra flatt ark til terreng.
 const REIS_S = 2.6
 const NED_S = 0.55
+// Så mye terreng rundt stedet at man ser hva som kaster skygge på det.
+const STED_RADIUS_M = 320
 const PROGRESS_EMIT_MS = 250
 const TREKK_EMIT_MS = 120
 // Stjernemodus' åpningsbilde: hvor høyt blikket løftes, og hvor lang tid det
@@ -84,6 +87,7 @@ export async function create3dScene(container, {
   pathFeatures = [], barrierFeatures = [], features = [],
   tour = null,
   innsjo = null,
+  sted = null,
   options = {},
 }) {
   if (!dem) throw new TourSceneError('no-dem', 'Kartet mangler høydedata')
@@ -149,7 +153,7 @@ export async function create3dScene(container, {
   const settReis = (k) => {
     core.settReis(k)
     const y = Math.max(0.002, k)
-    for (const g of [pins.group, paths.group, gps?.group, highlight.group]) if (g) g.scale.y = y
+    for (const g of [pins.group, paths.group, gps?.group, highlight.group, waypoints?.group]) if (g) g.scale.y = y
   }
 
   const listeners = new Map()
@@ -224,13 +228,14 @@ export async function create3dScene(container, {
   // Start-/mål-/via-nåler + P-skilt og hjem-skilt hører til en PLANLAGT tur.
   // En generert sti-tur har ingen avtalte punkter — der er markøren nok.
   let waypoints = null
-  if (tour) {
+  if (tour || sted) {
     waypoints = buildWaypointMarkers({
-      route: tour.route,
-      via: tour.via ?? [],
-      isLoop: !!tour.isLoop,
-      parkingSpots: tour.parkingSpots ?? [],
-      pauseSpots: tour.pauseSpots ?? [],
+      sted,
+      route: tour?.route ?? null,
+      via: tour?.via ?? [],
+      isLoop: !!tour?.isLoop,
+      parkingSpots: tour?.parkingSpots ?? [],
+      pauseSpots: tour?.pauseSpots ?? [],
     }, dem, coords)
     scene.add(waypoints.group)
     loop.track(waypoints)
@@ -1061,7 +1066,7 @@ export async function create3dScene(container, {
       emit('feature', {
         feature: {
           name: wp.name,
-          type: wp.kind === 'parkering' || wp.kind === 'rast' ? wp.kind : 'veipunkt',
+          type: ['parkering', 'rast', 'sted'].includes(wp.kind) ? wp.kind : 'veipunkt',
           waypoint: wp.kind,
           ele: naalHoyde(coords.toSvg(wp.world[0], wp.world[2]), hoydeVed),
         },
@@ -1297,6 +1302,11 @@ export async function create3dScene(container, {
     settRetningsvalg({ valg: planlagteRetninger(), valgt: 'fram', start: null })
   }
 
+  const stedMaal = () => {
+    const [x, y, z] = drapedWorld(dem, coords, sted.x, sted.y)
+    return { x, y, z, radiusM: STED_RADIUS_M }
+  }
+
   // Kartet reiser seg: det åpner flatt, slik man nettopp så det i 2D.
   const fraKart = !tour && core.levende ? options.startBlikk : null
   if (fraKart) {
@@ -1309,7 +1319,9 @@ export async function create3dScene(container, {
   } else if (!tour && core.levende && options.reis && !reduserBevegelse()) {
     reis = { t: 0 }
     settReis(0)
-    freeRig.aapneOvenfra(REIS_S)
+    freeRig.aapneOvenfra(REIS_S, sted && stedMaal())
+  } else if (!tour && sted) {
+    freeRig.visSted(stedMaal())
   }
 
   if (!tour && core.levende) {

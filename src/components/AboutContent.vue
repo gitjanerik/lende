@@ -240,7 +240,8 @@ function tilPersonvern() {
           når du holder på et punkt: når sola når dit, og når den forsvinner bak
           terrenget. Fjellene rundt er med, skog og hus er det ikke.
           <strong class="text-ink">«Sollys»</strong> i 3D viser det samme for
-          hele kartet, time for time.</li>
+          hele kartet, time for time. Lenken under «Sol i dag» åpner det med en
+          knappenål på stedet.</li>
         <li><strong class="text-ink">«Høydelinje»</strong> i samme panel tegner
           en strek gjennom alt som ligger omtrent like høyt som punktet.</li>
         <li><strong class="text-ink">Kompassnåla</strong> viser hvor nord er.

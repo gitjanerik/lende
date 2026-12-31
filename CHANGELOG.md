@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.17: Se sollyset på stedet i 3D
+
+Under «Sol i dag» i panelet du får når du holder på et punkt, står nå lenken «Se sollyset her i 3D». Den åpner 3D-visningen med Sollys-panelet framme og en rød knappenål på stedet, så du kan dra i klokka og se når skyggene når dit. Kameraet lander ved stedet i stedet for over hele kartet. Nåla står selv om du har skrudd av knappenålene i Kartlag, og visningen åpner i dagslys også når det er mørkt ute.
+
+---
+
 ## 2026-12-31 — v10.2.16: «Nytt turkart» starter der du er, og en ryddigere hovedmeny
 
 Har du gitt Lende lov til å bruke posisjonen, åpner «Nytt turkart» nå med utsnittet der du står, uten at du må trykke på GPS-knappen. Skjemaet spør aldri om lov av seg selv. Er posisjonen ikke tilgjengelig, starter det på Vardåsen i Asker, samme sted som det innebygde kartet, i stedet for Oslo sentrum. Nederst i hovedmenyen står nå tre knapper: Om, Utseende og Preferanser. «Utseende» samler lyst og mørkt tema, hovedfarge, tekststørrelse og skriften på kartet, som før lå i menyen og i Stil-fana. «Preferanser» åpner de samme innstillingene som i Valg, også når du ikke har et kart åpent. Knappen «Bygg om dette området med valgte innstillinger» er fjernet.
