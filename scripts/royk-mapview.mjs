@@ -5331,6 +5331,50 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: skyggene fra hus og trær kommer ved innzooming og følger sola, grovt i draget og skarpt når den står',
+    domene: 'modellSkygge',
+    krever: 'ektekart',
+    maksMs: 120_000,
+    async kjør(page) {
+      const glFeil = []
+      page.on('console', (m) => { if (/THREE\.WebGL(Program|Renderer|State)/.test(m.text())) glFeil.push(m.text()) })
+      await lukkDrawer(page)
+      await klikkSnarvei(page, 'tre-d')
+      const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
+      await knapp.first().waitFor({ timeout: 60_000 })
+      if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click({ timeout: KLIKK_3D_MS })
+      const vent = (v) => page.waitForFunction(
+        (x) => document.querySelector('[data-modell-skygge]')?.dataset.modellSkygge === x, v, { timeout: 60_000 },
+      ).catch(async () => { throw new Error(`skyggene er «${await page.locator('[data-antall-hus]').getAttribute('data-modell-skygge')}», ventet «${v}»`) })
+      await page.waitForFunction(() => Number(document.querySelector('[data-antall-hus]')?.dataset.antallHus) > 0, null, { timeout: 60_000 })
+      await page.waitForTimeout(1500)
+      const iOversikt = await page.locator('[data-antall-hus]').getAttribute('data-modell-skygge')
+      if (iOversikt) throw new Error(`skyggene er tegnet i oversikten («${iOversikt}»), før hus og trær vises`)
+      await page.mouse.move(195, 420)
+      for (let i = 0; i < 60; i++) { await page.mouse.wheel(0, -240); await page.waitForTimeout(40) }
+      await vent('skarp')
+      await page.locator('[data-sollys-knapp]').click({ timeout: KLIKK_3D_MS })
+      await page.locator('[data-sollys] label', { hasText: '21. juni' }).click({ timeout: KLIKK_3D_MS })
+      // Et drag i klokka: sola flyttes oftere enn skyggene rekker å bli skarpe.
+      await page.evaluate(() => {
+        const el = document.querySelector('[data-sollys] input[type="range"]')
+        let i = 0
+        window.__dra = setInterval(() => {
+          el.value = String(Math.round(+el.min + (el.max - el.min) * (0.3 + 0.004 * (i++ % 100))))
+          el.dispatchEvent(new Event('input', { bubbles: true }))
+        }, 60)
+      })
+      await vent('grov')
+      await page.evaluate(() => clearInterval(window.__dra))
+      await vent('skarp')
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/modellskygge.png` })
+      await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+      await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      if (glFeil.length) throw new Error(`WebGL-feil: ${glFeil[0].slice(0, 300)}`)
+      return 'ingen i oversikten → skarp tett på → grov i draget → skarp'
+    },
+  },
+  {
     navn: 'to fingre opp skråstiller 2D-kartet, gestene virker der, og 3D åpner bare på knappen',
     domene: 'kamera + vippBro + SkraaValg + freeRig',
     krever: 'ektekart',

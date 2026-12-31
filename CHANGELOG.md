@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.19: Hus og trær kaster skygge i 3D
+
+Husene og trærne kaster nå skygge på bakken. Husene kommer dessuten først når du zoomer inn, slik trærne alt gjør: de vokser opp av bakken sammen med skyggene, så oversikten er ren og rask. Skyggene følger sola: dra i klokka under Sollys og se dem svinge rundt og bli lange mot kvelden. Uten valgt klokkeslett kommer lyset fra nordvest, som på kartet ellers. Skyggene er litt grovere mens du drar, og skarpe når du slipper. De forsvinner om natta og når «Hus og trær» er av. De faller på bakken og vannet, ikke på veggen til nabohuset, og i bratte bakker er lengden omtrentlig. Kart du har fra før trenger ikke bygges på nytt for dette.
+
+---
+
 ## 2026-12-31 — v10.2.18: Alle husene i 3D, med saltak
 
 I tettbygde strøk viste 3D bare de få husene som står for seg selv, fordi kartet slår tette nabolag sammen til én grå flate. Nå husker kartet hvert enkelt hus, og 3D reiser dem alle med vegger og saltak, i litt ulike farger, så sola treffer takflatene ulikt gjennom dagen. Store bygg har fortsatt flatt tak. Høyden er anslått etter grunnflaten. 2D-kartet ser ut som før. Kart du har fra før må bygges på nytt for å få husene; Vardåsen, som følger med appen, har dem alt. På svært store ark vises de 20 000 største.

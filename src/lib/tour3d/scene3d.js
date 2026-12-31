@@ -816,6 +816,7 @@ export async function create3dScene(container, {
       avstand: freeRig.avstand,
       traer: Math.round(vekst * 100),
       hus: antallHus,
+      modellSkygge: core.modellSkygge,
     }
   }
 

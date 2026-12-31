@@ -27,6 +27,7 @@ import { lagTerrengLys } from './terrengLys.js'
 import { KARTLYS, solVektor } from './solskygge.js'
 import { byggTerrengMaske } from './terrengMaske.js'
 import { byggHus, byggSkog, lagKartmodell } from './kartmodell.js'
+import { lagModellSkygge } from './modellSkygge.js'
 import { buildPuffClouds } from './puffSkyer.js'
 import { buildNordlysGardiner } from './nordlysGardiner.js'
 import { lagSkyskygge } from './skyskygge.js'
@@ -218,6 +219,7 @@ export async function createSceneCore(container, {
   lys?.festTil(terrain.material)
   if (lys && bareRelieff) lys.uniforms.uLysPaa.value = 0
   const modell = levende ? lagKartmodell(scene) : null
+  const modellSkygge = lys ? lagModellSkygge({ renderer, coords, uniforms: lys.uniforms }) : null
   // Under vann regnes disen bare av den delen av sikt-linja som går gjennom
   // VANNET: land over flata står klart, så strandlinja og fjellet rundt leses.
   // Hektes på etter skyskyggen, som eier `vVerden`.
@@ -454,6 +456,7 @@ export async function createSceneCore(container, {
     if (!lys) return
     const { azimut, hoyde } = solNaa ?? KARTLYS
     lys.settSol(azimut, hoyde)
+    modellSkygge.solFlyttet()
     lys.uniforms.uSkydekke.value = solNaa ? 0 : skydekke
     const [x, y, z] = solVektor(azimut, Math.max(hoyde, 4))
     clouds.solRetning.set(x, y, z)
@@ -594,6 +597,7 @@ export async function createSceneCore(container, {
   if (lys) {
     loop.track(lys)
     loop.track(modell)
+    loop.track(modellSkygge)
     malDagslys()
   }
 
@@ -608,9 +612,12 @@ export async function createSceneCore(container, {
     await new Promise((ferdig) => { setTimeout(ferdig, 0) })
     if (disposed) return
     const felles = { dem: terrain.dem, coords, uniforms: lys.uniforms }
-    modell.leggTil(byggSkog({ maske, ...felles }))
+    const skogen = byggSkog({ maske, ...felles })
+    modell.leggTil(skogen)
     const husene = byggHus({ flater: hus, ...felles })
     modell.leggTil(husene)
+    modellSkygge.leggTil(skogen)
+    modellSkygge.leggTil(husene)
     return { hus: husene?.antall ?? 0 }
   }
 
@@ -640,9 +647,14 @@ export async function createSceneCore(container, {
 
     /** Vann, skog og hus fra vektorkartet. Kalles når første bilde er tegnet. */
     byggModell,
-    /** Trærne vokser fram, 0–1. */
+    /** Trær og hus vokser fram, 0–1. */
     settVekst(k) { if (lys) lys.uniforms.uVekst.value = k },
-    setModellVisible(v) { if (modell) modell.group.visible = !!v },
+    setModellVisible(v) {
+      if (!modell) return
+      modell.group.visible = !!v
+      lys.uniforms.uModellPaa.value = v ? 1 : 0
+    },
+    get modellSkygge() { return modellSkygge?.tegnet ?? '' },
     /** Alt av `levende` er av i innsjø-volumet. */
     get levende() { return levende },
 
@@ -681,6 +693,7 @@ export async function createSceneCore(container, {
       // Hovedscenen: alt UNNTATT globe-laget.
       camera.layers.set(0)
       modell?.oppdater(camera)
+      if (modell?.group.visible && !nightOn && lys.uniforms.uVekst.value > 0.001) modellSkygge.oppdater()
       renderer.render(scene, camera)
       // Globen oppå, med tømt dybdebuffer. Se GLOBE_LAG for hvorfor.
       // `autoClear` MÅ av rundt den andre passen — med den på ville

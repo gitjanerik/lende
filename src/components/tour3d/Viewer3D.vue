@@ -1538,7 +1538,7 @@ function branchLabel(opt, i) {
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
          class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
-         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0"
+         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0" :data-modell-skygge="blikk?.modellSkygge"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>

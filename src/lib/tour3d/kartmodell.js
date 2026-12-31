@@ -7,6 +7,7 @@ import {
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, ShapeUtils, Vector2,
 } from 'three'
 import { sampleElevation } from '../demSampling.js'
+import { HUSHOYDE_SKALA } from './modellSkygge.js'
 
 export const MAKS_TRAER = 16000
 const MAKS_TRE_STR = 1.3
@@ -24,7 +25,7 @@ const TRAER_FULLT_M = 450
 const TRAER_BORTE_M = 900
 const TRAER_REKKEVIDDE_M = 2200
 
-/** Hvor mye av skogen som vises, 0–1: tett på, eller når en nål er valgt. Ren. */
+/** Hvor mye av trær og hus som vises, 0–1: tett på, eller når en nål er valgt. Ren. */
 export function treAndel({ avstandM, valgtNaal = false, fri = true }) {
   if (valgtNaal) return 1
   if (!fri || !Number.isFinite(avstandM)) return 0
@@ -101,6 +102,7 @@ function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) 
                 * (1.0 - smoothstep(${(TRAER_REKKEVIDDE_M * 0.6).toFixed(1)}, ${TRAER_REKKEVIDDE_M.toFixed(1)}, langt));
             }
           #else
+            transformed.y -= color.a * ${(HUSHOYDE_SKALA * coords.exaggeration).toFixed(2)} * (1.0 - uVekst);
             fot = vec4(position, 1.0);
           #endif
           vec2 rute = (fot.xz / uArk + 0.5) * uRuteSkala + uRuteForskyv;
@@ -158,6 +160,7 @@ export function byggSkog({ maske, dem, coords, uniforms }) {
       if (!mesh.visible) return
       const grense = Math.min(TRAER_REKKEVIDDE_M,
         synligTilM(hoyde * MAKS_TRE_STR * 1.05, camera.projectionMatrix.elements[5]))
+      uniforms.uTreRekk.value = grense
       for (const rute of mesh.children) {
         const { center, radius } = rute.boundingSphere
         rute.visible = camera.position.distanceTo(center) - radius < grense
@@ -208,16 +211,18 @@ function byggFlater(hus, dem, coords) {
   const pos = []
   const nor = []
   const col = []
+  let fot = 0
   const punkt = (x, y, h, nx, ny, nz, c) => {
     const [wx, wy, wz] = coords.toWorld(x, y, h)
     pos.push(wx, wy, wz)
     // Fire byte per punkt: skjermkort vil ha hvert attributt på en 4-byte-grense.
+    // Alfa er ikke gjennomsikt, men høyden over foten: den styrer veksten og skyggen.
     nor.push(nx, ny, nz, 0)
-    col.push(c.r, c.g, c.b, 1)
+    col.push(c.r, c.g, c.b, Math.max(0, h - fot) / HUSHOYDE_SKALA)
   }
   let antall = 0
   for (const { p, a } of hus) {
-    let fot = Infinity
+    fot = Infinity
     for (const q of p) {
       const e = sampleElevation(dem, q.x, q.y)
       if (Number.isFinite(e)) fot = Math.min(fot, e)
@@ -299,6 +304,7 @@ export function byggHus({ flater, dem, coords, uniforms }) {
   return {
     mesh,
     antall,
+    oppdater() { mesh.visible = uniforms.uVekst.value > 0.001 },
     dispose() {
       for (const m of mesh.children) m.geometry.dispose()
       material.dispose()
