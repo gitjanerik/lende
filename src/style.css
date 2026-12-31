@@ -166,7 +166,9 @@
   }
 }
 
-html { background: var(--color-app); }
+/* Nettleserens egen skriftstørrelse leses av lib/systemSkrift.js og blir til
+   Lendes tekstskala. Fulgte rem den også, ble rem-teksten forstørret to ganger. */
+html { background: var(--color-app); font-size: 16px; }
 
 /* Paneler med SOLID aksentbakgrunn (grønne toast/banner, pinke/slate chips):
    bakgrunnen er farget i BEGGE tema, så innholdet skal alltid være lyst

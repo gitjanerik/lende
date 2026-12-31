@@ -6,7 +6,7 @@ import { useLabelFonts } from '../composables/useLabelFonts.js'
 import HovedfargeValg from './HovedfargeValg.vue'
 
 const { theme, setTheme } = useUiTheme()
-const { uiTextScale, setTextScale } = useUiTextScale()
+const { uiTextScale, valgtSkala, systemSkala, setTextScale, folgSystemet } = useUiTextScale()
 const { fontPairId, FONT_PAIRS } = useLabelFonts()
 
 const THEMES = [
@@ -62,6 +62,14 @@ function tekstSlipp(e) {
              aria-label="Tekststørrelse i grensesnittet, prosent"
              :aria-valuetext="`${visProsent} prosent`"
              @input="draProsent = $event.target.valueAsNumber" @change="tekstSlipp" />
+      <button v-if="valgtSkala !== null && valgtSkala !== systemSkala" type="button" data-folg-system
+              class="min-h-11 text-left text-[13px] text-ink-2 underline underline-offset-2"
+              @click="folgSystemet">
+        Følg enhetens skriftstørrelse ({{ Math.round(systemSkala * 100) }} %)
+      </button>
+      <p v-else-if="valgtSkala === null && systemSkala > 1" class="text-[13px] text-ink-3">
+        Følger skriftstørrelsen på enheten din.
+      </p>
     </section>
 
     <fieldset class="min-w-0" data-skriftvalg>
