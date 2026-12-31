@@ -454,7 +454,8 @@ const SJEKKER = [
       if (!await flis.isVisible() && await mer.isVisible()) await mer.click()
       await page.waitForTimeout(400)
       if (!await flis.isVisible()) {
-        await lukkDrawer(page)
+        await page.locator('button[aria-label="Lukk"]').first().click()
+        await page.locator('[data-dokk]').waitFor({ timeout: 5000 })
         return 'punktet har ingen høyde på dette kartet, så valget tilbys ikke'
       }
       await flis.click()
