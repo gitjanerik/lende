@@ -70,5 +70,5 @@ const K = computed(() => preset.value.K)
 function setCurrentMap(id) { currentMapId.value = id || null }
 
 export function useLabelDensity() {
-  return { densityId, applyToAll, cellPx, K, DENSITY_PRESETS, setCurrentMap }
+  return { harKart: computed(() => !!currentMapId.value), densityId, applyToAll, cellPx, K, DENSITY_PRESETS, setCurrentMap }
 }

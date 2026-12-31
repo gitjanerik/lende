@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.16: «Nytt turkart» starter der du er, og en ryddigere hovedmeny
+
+Har du gitt Lende lov til å bruke posisjonen, åpner «Nytt turkart» nå med utsnittet der du står, uten at du må trykke på GPS-knappen. Skjemaet spør aldri om lov av seg selv. Er posisjonen ikke tilgjengelig, starter det på Vardåsen i Asker, samme sted som det innebygde kartet, i stedet for Oslo sentrum. Nederst i hovedmenyen står nå tre knapper: Om, Utseende og Preferanser. «Utseende» samler lyst og mørkt tema, hovedfarge, tekststørrelse og skriften på kartet, som før lå i menyen og i Stil-fana. «Preferanser» åpner de samme innstillingene som i Valg, også når du ikke har et kart åpent. Knappen «Bygg om dette området med valgte innstillinger» er fjernet.
+
+---
+
 ## 2026-12-30 — v10.2.15: Lende-chatten blir billigere i drift
 
 Chatten sendte innstillingen for lav innsats i et felt Claude Haiku ikke bruker, så den hadde trolig ingen virkning. Nå går den i riktig felt (`output_config`), og svarene kan bli litt kortere og raskere. Instruksjonene og verktøyene, som er like i hvert kall, merkes for leverandørens prompt-cache, der gjenbrukt tekst koster en tidel. Meldingene, kartkonteksten og posisjonen din merkes ikke. Avviser modellen et av feltene, kjøres kallet om igjen uten, og Workeren sier fra i loggen og i headeren `X-Lende-Utelatt`. Røyktesten i deploy-jobben sender samme forespørsel to ganger og advarer hvis cachen ikke treffer.

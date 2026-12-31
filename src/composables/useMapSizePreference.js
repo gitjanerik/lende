@@ -4,7 +4,7 @@ import { BREDDE_MIN_KM, BREDDE_MAKS_KM } from '../lib/mapDensityRules.js'
 import { EQUIDISTANSE_M, minEquidistanceForWidthKm as minEqFraBredde } from '../lib/equidistanceRules.js'
 
 // Brukerstyrte standarder for NYE kart laget via forsidens søk/GPS-flyt
-// (MapHomeView) og «Bygg om»-knappen: kart-BREDDE (fri km-slider), FORMAT
+// (MapHomeView): kart-BREDDE (fri km-slider), FORMAT
 // (kvadrat/stående/liggende) og HØYDEKURVE-intervall (ekvidistanse). Settes i
 // «Innstillinger»-fanen (MapView). Persisteres i localStorage.
 //

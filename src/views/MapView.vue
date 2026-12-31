@@ -56,6 +56,7 @@ import { findByName } from '../composables/useMapSearch.js'
 import { useNominatim } from '../composables/useNominatim.js'
 import { useMapSizePreference, effectiveEquidistanceForWidthKm, aspectForFormat, DEFAULT_MAP_WIDTH_KM } from '../composables/useMapSizePreference.js'
 import { useLodTuning } from '../composables/useLodTuning.js'
+import { useFulleNavn } from '../composables/useFulleNavn.js'
 import { useLabelFonts } from '../composables/useLabelFonts.js'
 import { useLabelDensity } from '../composables/useLabelDensity.js'
 import { useHeritageLayers } from '../composables/useHeritageLayers.js'
@@ -1085,7 +1086,7 @@ const {
   FRESH_RELIEF_MIN_IDX,
   knobHint,
   reliefEnabled, reliefMode, reliefActive, reliefAutoOff,
-  globalReliefEnabled, clearReliefAutoOff,
+  clearReliefAutoOff,
   strokeTuning, strokeEffective, trailColors,
   trailColorSwatches,
   strokePanelSaveDefault, strokePanelReset,
@@ -1117,54 +1118,8 @@ watch([scale, meta, isGesturing, animating], () => {
 })
 onUnmounted(() => { if (ringZoomTimer) clearTimeout(ringZoomTimer) })
 
-// Standarder for NYE kart (forsidens søk/GPS-flyt): bredde-slider + format- og
-// ekvidistanse-knapper i «Innstillinger»-fanen. null-bredde = DEFAULT_MAP_WIDTH_KM.
-// Endrer ikke kartet som vises nå — kun neste nye kart.
+// Standarder for NYE kart. Settes i Preferanser.
 const { mapSizeKm, mapFormat } = useMapSizePreference()
-// Slider-binding: viser 10 km når intet er valgt; lagrer null når brukeren
-// står på default (så en framtidig default-endring slår gjennom), ellers tallet.
-const mapSizeSlider = computed({
-  get: () => mapSizeKm.value ?? DEFAULT_MAP_WIDTH_KM,
-  set: (v) => { mapSizeKm.value = (v === DEFAULT_MAP_WIDTH_KM ? null : v) },
-})
-
-// «Bygg om dette området i valgt størrelse» (Innstillinger-fanen): rebygger
-// samme senter på nytt med valgt størrelse/format/ekvidistanse, så man kan
-// teste samme sted uten å gå tilbake til forsiden. Lager et NYTT kart (ny id)
-// og navigerer dit. «Nullstill» = DEFAULT_MAP_WIDTH_KM-kvadrat med auto-ekvidistanse.
-async function rebuildAtChosenSize(km = mapSizeKm.value) {
-  const m = meta.value
-  if (!m?.bbox || buildingOnTheFly.value) return
-  const lat = (m.bbox.south + m.bbox.north) / 2
-  const lon = (m.bbox.west + m.bbox.east) / 2
-  const dims = {
-    halfKm: (km ?? DEFAULT_MAP_WIDTH_KM) / 2,
-    aspect: aspectForFormat(mapFormat.value),
-  }
-  closeDrawer()
-  buildingOnTheFly.value = true
-  buildingProgress.value = 'Bygger om i valgt størrelse …'
-  try {
-    // Behold kartets navn (stedsnavn + dato, f.eks. «Mjøsa 19. juli») ved
-    // ombygging. Navnet ligger i mapTitle (fra lagringen), IKKE i meta —
-    // meta.navn er undefined, så det gamle `m.navn ?? 'Kart'` ga alltid «Kart».
-    const keepName = mapTitle.value?.trim() || 'Kart'
-    const { id } = await buildMapFromCenter({
-      center: { lat, lon, name: keepName },
-      ...dims,
-      equidistanceM: effectiveEquidistanceForWidthKm(km),
-      navn: keepName,
-      terrainFirst: true,
-      onProgress: (msg) => { buildingProgress.value = msg },
-    })
-    router.push({ name: 'kart-vis', params: { id } })
-  } catch (e) {
-    console.error('Bygg-om feilet:', e)
-    buildingOnTheFly.value = false
-    buildingProgress.value = ''
-    showAutoMapToast('Kunne ikke bygge om kartet')
-  }
-}
 
 // Arkets tak er et AREAL, 32 × 32 km, omregnet til fliser av aktiv flis' størrelse
 // (flisTakForAreal i tileCache.js). `useArkFliser`' flis-tak er max(12, maxTiles), så
@@ -1175,21 +1130,19 @@ const maxTiles = computed(() => flisTakForAreal(meta.value?.widthM, meta.value?.
 // kun det norske leddet for et renere kart; PÅ = vis hele det flerspråklige
 // navnet slik OSM lagrer det. Søk treffer alltid alle språk (useMapSearch
 // leser data-name-full uavhengig av hva som vises).
-const SHOW_FULL_NAMES_LS_KEY = 'lende-show-full-names'
-const showFullNames = ref((() => {
-  try { return localStorage.getItem(SHOW_FULL_NAMES_LS_KEY) === '1' } catch { return false }
-})())
+const { fulleNavn: showFullNames } = useFulleNavn()
 // MERK: watch-en MÅ stå etter showFullNames-deklarasjonen — watch() kjøres ved
 // setup, og en watch plassert før ref-en traff TDZ («Cannot access … before
 // initialization») som krasjet hele MapView til sort skjerm.
 watch(showFullNames, () => {
-  try { localStorage.setItem(SHOW_FULL_NAMES_LS_KEY, showFullNames.value ? '1' : '0') } catch { /* noop */ }
   applyNameLanguage()
   // Navnene endret bredde → la navn-LOD revurdere hvilke som får plass.
   scheduleNameLOD()
 })
 
 watch([densityId, densityApplyToAll], () => scheduleNameLOD())
+// Uten kart på skjermen skal tettheten i Preferanser gjelde alle kart, ikke det forrige.
+onUnmounted(() => setDensityMap(null))
 
 const lendeChatEnabled = hasAiToken()
 
@@ -1297,7 +1250,7 @@ watch(searchQuery, (q) => {
 })
 
 // Gjenbruker buildMapFromCenter (samme flyt som on-the-fly-bygging og
-// rebuildAtChosenSize) med brukerens standarder (størrelse/format/ekvidistanse).
+// «Mine kart») med brukerens standarder (størrelse/format/ekvidistanse).
 async function onSelectGlobalPlace(hit) {
   if (buildingOnTheFly.value) return
   searchOpen.value = false
@@ -4058,8 +4011,6 @@ onUnmounted(() => {
             :aktiv-sti-palett="aktivStiPalett" :velg-sti-palett="velgStiPalett"
             :trail-swatches="trailColorSwatches"
             :set-trail-color="(role, v) => trailColors.setColor(role, v)"
-            :land-font="landFont" :water-font="waterFont"
-            v-model:font-pair-id="fontPairId"
             :themes="THEMES" :current-theme="currentTheme" :on-theme-tap="onThemeTap"
             :strek-trinn="strokeStepIndex" :strek-trinn-antall="STROKE_STEPS.length"
             :strek-skala="strokeScale" :stroke-effective="strokeEffective"
@@ -4106,18 +4057,11 @@ onUnmounted(() => {
             <ValgSeksjonHode :seksjon="appSeksjoner[0]" :apen="activeTab === 'pref'"
               :etter="appSeksjoner.length - 1" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
             <DrawerPrefsTab v-show="activeTab === 'pref'"
-              id="drawer-panel-pref" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-pref"
-              v-model:show-full-names="showFullNames"
-              v-model:density-id="densityId"
-              v-model:density-apply-to-all="densityApplyToAll" />
+              id="drawer-panel-pref" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-pref" />
             <ValgSeksjonHode :seksjon="appSeksjoner[1]" :apen="activeTab === 'om'"
               :etter="appSeksjoner.length - 2" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
             <DrawerAboutTab v-show="activeTab === 'om'"
-              id="drawer-panel-om" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-om"
-              v-model:map-size-slider="mapSizeSlider"
-              v-model:global-relief-enabled="globalReliefEnabled"
-              :rebuild-at-chosen-size="rebuildAtChosenSize"
-              :building="buildingOnTheFly" :can-rebuild="!!meta?.bbox" />
+              id="drawer-panel-om" role="region" class="pt-2 pb-3" aria-labelledby="drawer-fane-om" />
             <ValgSeksjonHode v-if="appSeksjoner[2]" :seksjon="appSeksjoner[2]" :apen="activeTab === 'utvikler'"
               :etter="appSeksjoner.length - 3" :fest="uiTextScale < 1.5" @velg="activeTab = $event" />
             <DrawerDevTab v-show="activeTab === 'utvikler'"

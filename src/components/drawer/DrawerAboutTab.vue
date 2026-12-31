@@ -1,15 +1,7 @@
 <script setup>
-// Drawer-fane «Format» (innstillinger), skilt ut fra MapView v1.0.8.
-// Kartstørrelse/format/høydekurver for NYE kart, pluss den globale
-// relieff-standarden. Størrelsen bindes toveis via v-model (MapView eier
-// slider-computeden); format- og ekvidistanse-refene er modul-singletons og
-// hentes rett fra composablen.
-//
-// «Vis fulle navn» og «Navnetetthet» sto her til v7.8.34 og bor nå i
-// Preferanser. De handlet aldri om formatet på neste kart — de handler om hvor
-// mye tekst DU vil lese på et ark — og navnetettheten har i tillegg sin egen
-// «bruk på alle kart», altså nettopp det skillet Preferanse-fana er tegnet
-// rundt. Se DrawerPrefsTab.vue.
+// Seksjonen «Nye kart»: størrelse, format og høydekurver for kart som lages
+// etterpå, pluss den globale relieff-standarden. Står både i Valg-skuffa og bak
+// «Preferanser» i hovedmenyen, så all tilstand er modulnivå-singletons.
 import { computed } from 'vue'
 import {
   useMapSizePreference, resetMapPreferences,
@@ -17,19 +9,19 @@ import {
   MAP_SIZE_MIN_KM, MAP_SIZE_MAX_KM, DEFAULT_MAP_WIDTH_KM,
   MAP_FORMAT_OPTIONS, MAP_EQ_OPTIONS,
 } from '../../composables/useMapSizePreference.js'
+import { useReliefSettings } from '../../composables/useReliefSettings.js'
 import { breddeHintFor } from '../../lib/equidistanceRules.js'
 import { APP_VERSION } from '../../version.js'
 import PrefBryterRad from './PrefBryterRad.vue'
 
-defineProps({
-  rebuildAtChosenSize: { type: Function, required: true },
-  building: { type: Boolean, default: false },
-  canRebuild: { type: Boolean, default: false },
-})
-const mapSizeSlider = defineModel('mapSizeSlider', { type: Number, default: 10 })
 
 // Format- og høydekurve-standard for nye kart (delte singleton-refs).
-const { mapFormat, mapEquidistance } = useMapSizePreference()
+const { mapSizeKm, mapFormat, mapEquidistance } = useMapSizePreference()
+// null = standarden, så en senere endring av den slår gjennom.
+const mapSizeSlider = computed({
+  get: () => mapSizeKm.value ?? DEFAULT_MAP_WIDTH_KM,
+  set: (v) => { mapSizeKm.value = (v === DEFAULT_MAP_WIDTH_KM ? null : v) },
+})
 // Gating: samme bredde→ekvidistanse-regel som «Flere valg» i pickeren.
 const minEq = computed(() => minEquidistanceForWidthKm(mapSizeSlider.value))
 // Effektiv (markert) verdi: brukerens valg klampet til tillatt, auto ellers.
@@ -42,19 +34,13 @@ const tetteSperret = computed(() => {
   const v = MAP_EQ_OPTIONS.filter(eq => eq < minEq.value).map(eq => `${eq}`)
   return v.length > 1 ? `${v.slice(0, -1).join(', ')} og ${v.at(-1)} m` : `${v[0]} m`
 })
-// Felles «Nullstill»: default-bredde + auto-ekvidistanse + kvadratisk. Slider-
-// modellen settes via MapView-computeden (som lagrer null når verdien er default).
 const defaultEq = computed(() => minEquidistanceForWidthKm(DEFAULT_MAP_WIDTH_KM))
-function onReset() {
-  resetMapPreferences()
-  mapSizeSlider.value = DEFAULT_MAP_WIDTH_KM
-}
 const isAtDefaults = computed(() =>
   mapSizeSlider.value === DEFAULT_MAP_WIDTH_KM &&
   mapFormat.value === 'square' &&
   mapEquidistance.value == null
 )
-const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, default: true })
+const { globalReliefEnabled } = useReliefSettings()
 </script>
 
 <template>
@@ -140,19 +126,11 @@ const globalReliefEnabled = defineModel('globalReliefEnabled', { type: Boolean, 
         — dra slideren ned for å låse opp.
       </div>
       <!-- Felles standard: default-bredde + auto-ekvidistanse + kvadratisk. -->
-      <button @click="onReset()" :disabled="isAtDefaults"
+      <button @click="resetMapPreferences()" :disabled="isAtDefaults"
               class="w-full mt-3 px-3 py-2 rounded-lg text-[12px] font-medium border transition
                      active:scale-[0.98] disabled:opacity-40
                      bg-ink/5 border-ink/15 text-ink">
         Nullstill til standard ({{ DEFAULT_MAP_WIDTH_KM }} km · {{ defaultEq }} m · kvadratisk)
-      </button>
-      <!-- Bygg om gjeldende område i valgt størrelse — slipper å gå til
-           forsiden for å teste samme sted ved en annen bredde. -->
-      <button @click="rebuildAtChosenSize()" :disabled="building || !canRebuild"
-              class="w-full mt-2 px-3 py-2 rounded-lg text-[12px] font-medium border transition
-                     active:scale-[0.98] disabled:opacity-50
-                     bg-sky-500/15 border-sky-400/40 text-sky-100">
-        Bygg om dette området med valgte innstillinger
       </button>
     </div>
     <!-- Relieff av/på (GLOBAL standard — per-kart-overstyring gjøres bak

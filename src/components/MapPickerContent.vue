@@ -24,6 +24,8 @@ import { reverseGeocode } from '../lib/geocode.js'
 import { tileMosaic, zoomForKm, metersPerPixel } from '../lib/tileBackground.js'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
 import { t } from '../lib/i18n.js'
+import { DEMOKART_SENTER } from '../lib/demokart.js'
+import { kjentPosisjon } from '../lib/kjentPosisjon.js'
 import { gpsFeilTekst, GPS_IKKE_STOTTET } from '../lib/gpsFeil.js'
 import { mikrofonFeilForklaring } from '../lib/mikrofonFeil.js'
 import GpsFeilVarsel from './GpsFeilVarsel.vue'
@@ -39,8 +41,8 @@ const { canInstall, isStandalone, promptInstall } = usePwaInstall()
 const installRequested = ref(false)   // checkbox i del-kart-banneret
 const showInstallInfo = ref(false)    // info-tooltip toggle
 
-// Standard utgangspunkt: Oslo
-const DEFAULT_CENTER = { lat: 59.9139, lon: 10.7522, name: 'Oslo' }
+// Brukes når posisjonen ikke er kjent (se `startDerDuEr`).
+const DEFAULT_CENTER = DEMOKART_SENTER
 
 const center = ref({ ...DEFAULT_CENTER })
 // Halv-bredde av bbox i km (E/V). Kart blir 2*halfKm bredt. Spennet er
@@ -129,6 +131,24 @@ async function onCenterOnMe() {
     nameHidden.value = true
   }
   gpsState.value = { status: 'ok', error: null }
+}
+
+// Er GPS alt tillatt, åpner skjemaet der brukeren er. Kalles bare når det ikke
+// utløser et tillatelsesspørsmål, og en feil er stille: ingen har trykket.
+async function startDerDuEr() {
+  const urort = () => center.value.lat === DEFAULT_CENTER.lat && center.value.lon === DEFAULT_CENTER.lon
+    && !customName.value && !bygger.value
+  const pos = await kjentPosisjon(() => { gpsState.value = { status: 'locating', error: null } })
+  if (gpsState.value.status === 'locating') gpsState.value = { status: 'idle', error: null }
+  if (!pos || !urort()) return
+  center.value = { ...pos, name: 'Min posisjon' }
+  nameHidden.value = true
+  const her = center.value
+  const sted = await reverseGeocode(pos.lat, pos.lon).catch(() => null)
+  if (!sted?.placeLabel || center.value !== her || bygger.value) return
+  her.name = sted.placeLabel
+  customName.value = sted.placeLabel
+  nameHidden.value = false
 }
 
 const shareInvite = ref(null) // { hl } — del-flyt fra delingslenke
@@ -339,21 +359,21 @@ const tetthetTekst = computed(() => {
 
 // Sonder når SENTERET flyttes — ikke når slideren dras. Tettheten er per km²
 // og endrer seg lite med utsnittet, så én måling per sted er nok.
-watch(center, async (c) => {
-  if (!c || !Number.isFinite(c.lat) || !Number.isFinite(c.lon)) return
+watch([() => center.value.lat, () => center.value.lon], async ([lat, lon]) => {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return
   const token = ++tetthetToken
   tetthetProbe.value = null
   tetthetLaster.value = true
   try {
     // Sonder på STANDARD-bredden, ikke gjeldende slider-verdi, så indeksen
     // (per km²) er sammenlignbar uansett hvor slideren står.
-    const bbox = bboxFromCenter(c.lat, c.lon, DEFAULT_MAP_WIDTH_KM / 2, 1)
+    const bbox = bboxFromCenter(lat, lon, DEFAULT_MAP_WIDTH_KM / 2, 1)
     const p = await probeDensityCached(bbox)
     if (token === tetthetToken) tetthetProbe.value = p
   } finally {
     if (token === tetthetToken) tetthetLaster.value = false
   }
-}, { immediate: true, deep: true })
+}, { immediate: true })
 
 const { query, results, isSearching, error: searchError } = useNominatim()
 
@@ -673,6 +693,7 @@ onMounted(() => {
     autoBuild.value = true
     nextTick(() => generateMap())
   }
+  if (!shareInvite.value) void startDerDuEr()
   nextTick(() => measurePreview())
   window.addEventListener('resize', measurePreview)
 })
@@ -844,7 +865,7 @@ onMounted(() => {
 
     <div v-if="searchError" class="mt-2 text-[11px] text-slate-300">{{ searchError }}</div>
 
-    <!-- En nektet eller mislykket posisjon MÅ sies: uten den står skjemaet igjen med Oslo som
+    <!-- En nektet eller mislykket posisjon MÅ sies: uten den står skjemaet igjen med Vardåsen som
          senter uten å si hvorfor. Teksten kommer fra `lib/gpsFeil.js` og
          `lib/mikrofonFeil.js`, delt med «Mine kart». -->
     <GpsFeilVarsel v-if="gpsState.error" :tekst="gpsState.error" class="mt-2"

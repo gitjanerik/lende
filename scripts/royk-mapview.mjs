@@ -1051,7 +1051,7 @@ const SJEKKER = [
     //     bredden er knapp.
     //   • «Stemning» er ikke lenger en FANE. Den var en andre fane for det
     //     samme spørsmålet Stil-fana eier — hvordan kartet skal se ut — og
-    //     både stemningene og font-nedtrekket er flyttet inn i Stil.
+    //     stemningene er flyttet inn i Stil. Skriften bor i «Utseende» i menyen.
     //     Stemningene står NEDERST der, under relieff; sjekken måler at de
     //     faktisk rendres og at et trykk slår gjennom på kart-temaet, for en
     //     seksjon bak `v-if` kan dø stille når en prop ikke kobles.
@@ -1090,11 +1090,10 @@ const SJEKKER = [
             .map((e) => e.getAttribute('aria-label') || '')
             .filter((n) => n.startsWith('Strekbredde '))
           : []
-        const font = document.querySelector('select[aria-label="Font-par for kart-navn"]')
         const stemning = document.querySelector('[data-stil-seksjon="stemning"]')
         return {
           skyv,
-          font: font && font.offsetParent !== null ? font.options.length : 0,
+          skrift: /Skrift på kart/i.test(seksjon?.closest('[role="tabpanel"]')?.textContent ?? ''),
           // textContent OG IKKE innerText: seksjons-overskriftene er
           // `uppercase` i CSS, og innerText gir teksten slik den RENDRES —
           // «Tilpass sti» kommer tilbake som «TILPASS STI».
@@ -1111,10 +1110,7 @@ const SJEKKER = [
         throw new Error(`strek-seksjonen viser «${stil.skyv.join(', ')}», venter `
           + `«${ventet.join(', ')}»`)
       }
-      // FONT-NEDTREKKET MÅ VÆRE SYNLIG HER, ikke bare finnes i DOM-en: fana det
-      // kom fra er slettet, så et nedtrekk som havnet i en skjult gren ville
-      // vært en innstilling ingen lenger kan nå.
-      if (stil.font < 2) throw new Error('font-nedtrekket står ikke synlig i Stil-fana')
+      if (stil.skrift) throw new Error('skriftvalget står i Stil-fana igjen — det bor i «Utseende»')
       if (!stil.tilpass) throw new Error('sti-seksjonen heter ikke «Tilpass sti»')
       if (stil.gammelTilpass) throw new Error('«Tilpass — sti-farge» står igjen')
       // STEMNINGENE MÅ VÆRE DER OG VIRKE. Seksjonen står bak en `v-if` på en
@@ -1144,7 +1140,7 @@ const SJEKKER = [
       await page.waitForTimeout(700)
       await lukkDrawer(page)
       return `faner: ${faner.join(', ')}; ${stil.skyv.length} strek-skyv, `
-        + `font-nedtrekk med ${stil.font} par, ${stil.stemninger.length} stemninger `
+        + `${stil.stemninger.length} stemninger `
         + `(${temaFør} → ${temaEtter})`
     },
   },
@@ -3558,11 +3554,13 @@ const SJEKKER = [
           .find((i) => Number(i.max) > 2 && Number(i.max) <= 40)
         return {
           nevnerFliser: /kartfliser/i.test(panel.innerText),
+          byggOm: /Bygg om dette/i.test(panel.innerText),
           maks: slider ? Number(slider.max) : null,
           min: slider ? Number(slider.min) : null,
         }
       })
       if (!f) throw new Error('fant ikke Format-panelet')
+      if (f.byggOm) throw new Error('«Bygg om dette området» står igjen')
       if (f.nevnerFliser) throw new Error('Format-fana nevner fortsatt kartfliser')
       if (f.maks == null) throw new Error('fant ingen bredde-slider i Format-fana')
       if (f.maks !== 16) throw new Error(`bredde-slideren topper på ${f.maks} km, ikke 16`)
@@ -4414,7 +4412,7 @@ const SJEKKER = [
         const første = kort[0]?.querySelector('.font-medium')?.textContent.trim() ?? ''
         const knapper = [...p.querySelectorAll('[aria-label="Foretrukket underlag"] button')]
           .map((b) => ({ tekst: b.textContent.trim(), valgt: b.getAttribute('aria-pressed') === 'true' }))
-        return { første, knapper, harSlider: !!p.querySelector('#rute-slakk') }
+        return { første, knapper, harSlider: !!p.querySelector('[data-rute-slakk]') }
       })
       if (!plass) throw new Error('fant ikke Preferanse-panelet')
       if (!/^Underlag for Stifinner og Runde/.test(plass.første)) {
@@ -4426,7 +4424,7 @@ const SJEKKER = [
       if (plass.knapper[0].tekst !== 'Sti' || !plass.knapper[0].valgt) {
         throw new Error('standarden er ikke «Sti» — den nøytrale skal være valgt fra start')
       }
-      if (!plass.harSlider) throw new Error('slakk-slideren (#rute-slakk) mangler')
+      if (!plass.harSlider) throw new Error('slakk-slideren ([data-rute-slakk]) mangler')
 
       // Trykk «Skogsveg»: aria-pressed skal flytte seg, teksten under skal
       // nevne skogsveg, og nøkkelen skal ligge i localStorage.
@@ -7117,18 +7115,16 @@ const SJEKKER = [
     // spilles av for hånd. Uten den halvdelen ville en tilbakeføring til `input`
     // gått rett gjennom en «virker fortsatt»-test.
     navn: 'tekststørrelse-slideren viser tallet under draget og setter skalaen ved slipp',
-    domene: 'AppMenu (am-size-range) + useUiTextScale',
+    domene: 'UtseendeInnhold + useUiTextScale',
     async kjør(page) {
       await lukkDrawer(page)
-      await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
-      const meny = page.locator('aside[aria-label="Hovedmeny"]')
-      await meny.waitFor({ state: 'visible', timeout: 10_000 })
-      const slider = meny.locator('.am-size-range')
-      if (!await slider.count()) throw new Error('fant ingen tekststørrelse-slider i hovedmenyen')
+      const ark = await åpneUtseende(page)
+      const slider = ark.locator('[data-tekst-slider]')
+      if (!await slider.count()) throw new Error('fant ingen tekststørrelse-slider under «Utseende»')
 
       const skala = () => page.evaluate(() =>
         getComputedStyle(document.documentElement).getPropertyValue('--ui-skala').trim())
-      const tall = async () => (await meny.locator('.am-size-verdi').innerText()).trim()
+      const tall = async () => (await ark.locator('[data-tekst-verdi]').innerText()).trim()
 
       const før = await skala()
       // DRAG: bare `input`, som en finger på vei over sporet.
@@ -7161,17 +7157,17 @@ const SJEKKER = [
       const slutt = await skala()
       if (Number(slutt) !== 1) throw new Error(`kom ikke tilbake til 100 % (står på «${slutt}»)`)
       await page.keyboard.press('Escape')
-      await meny.waitFor({ state: 'hidden', timeout: 8000 })
+      await ark.waitFor({ state: 'hidden', timeout: 8000 })
       return `draget viste «${visning}» uten å røre skalaen, slippet satte ${etter}`
     },
   },
   {
-    navn: 'hovedfargen velges i menyen, justeres i lyst tema og overlever omlasting',
+    navn: 'hovedfargen velges under «Utseende», justeres i lyst tema og overlever omlasting',
     domene: 'HovedfargeValg + useHovedfarge + lib/hovedfarge',
     async kjør(page) {
       const token = (n) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), n)
       const apne = async () => {
-        await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
+        await åpneUtseende(page)
         await page.locator('[data-hovedfarge]').waitFor({ state: 'visible', timeout: 10_000 })
       }
       await apne()
@@ -7184,7 +7180,7 @@ const SJEKKER = [
       if (await token('--color-aksent-600') !== '#2f6fe0') throw new Error('Fjord ble ikke tatt i bruk')
       if (await token('--color-on-aksent') !== '#ffffff') throw new Error('Fjord skal ha hvit tekst')
 
-      const meny = page.locator('aside[aria-label="Hovedmeny"]')
+      const meny = page.getByRole('dialog', { name: 'Utseende' })
       await meny.getByRole('button', { name: 'Lys', exact: true }).click()
       await page.locator('[data-hovedfarge] input[type="color"]').fill('#ffb3c7')
       await page.waitForFunction(() => /Egen farge.*justert.*lyst/s.test(document.querySelector('.hf-status')?.textContent))
@@ -7200,6 +7196,68 @@ const SJEKKER = [
       await page.keyboard.press('Escape')
       await meny.waitFor({ state: 'hidden', timeout: 8000 })
       return `Fjord med hvit tekst, #ffb3c7 ble ${justert} i lyst`
+    },
+  },
+  {
+    navn: 'skriften på kartet velges under «Utseende» og slår inn på kartet som står åpent',
+    domene: 'UtseendeInnhold + useLabelFonts + useKartKnotter',
+    async kjør(page) {
+      const landFont = () => page.evaluate(() => {
+        const el = [...document.querySelectorAll('*')].find((e) => e.style?.getPropertyValue('--land-font'))
+        return el?.style.getPropertyValue('--land-font') ?? ''
+      })
+      const ark = await åpneUtseende(page)
+      const valg = ark.locator('[data-skriftvalg] input[type="radio"]')
+      const antall = await valg.count()
+      if (antall < 2) throw new Error(`fant ${antall} skriftvalg`)
+      await valg.nth(1).check()
+      await page.waitForTimeout(300)
+      const etter = await landFont()
+      if (!/Figtree/.test(etter)) throw new Error(`kartet fikk «${etter}», ikke Figtree`)
+      await valg.nth(0).check()
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Escape')
+      await ark.waitFor({ state: 'hidden', timeout: 8000 })
+      return `${antall} skriftpar, kartet fikk ${etter.split(',')[0]}`
+    },
+  },
+  {
+    navn: 'menyen har Om, Utseende og Preferanser på én rad, og Preferanser virker på kartet',
+    domene: 'AppMenu (am-bunnrad) + PreferanserInnhold + useLabelDensity',
+    async kjør(page) {
+      await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
+      const meny = page.locator('aside[aria-label="Hovedmeny"]')
+      await meny.waitFor({ state: 'visible', timeout: 10_000 })
+      const rad = await meny.locator('.am-bunn').evaluateAll((l) => l.map((e) => {
+        const r = e.getBoundingClientRect()
+        return { t: e.textContent.trim(), y: Math.round(r.top), h: r.height, klipp: e.scrollWidth - e.clientWidth }
+      }))
+      if (rad.map((r) => r.t).join() !== 'Om,Utseende,Preferanser') throw new Error(`raden er ${JSON.stringify(rad)}`)
+      if (new Set(rad.map((r) => r.y)).size !== 1 || rad.some((r) => r.h < 44 || r.klipp > 0)) {
+        throw new Error(`knappene står ikke på én rad med 44 px: ${JSON.stringify(rad)}`)
+      }
+      if (await meny.locator('input[type="color"], [data-tekst-slider]').count()) throw new Error('fargene eller tekststørrelsen står i menyen igjen')
+
+      await meny.getByRole('button', { name: 'Preferanser' }).click()
+      const ark = page.getByRole('dialog', { name: 'Preferanser' })
+      const tetthet = ark.getByRole('group', { name: 'Navnetetthet' })
+      await tetthet.waitFor({ state: 'visible', timeout: 10_000 })
+      if (await ark.getByText('Tilbake til kartvalg').count()) throw new Error('modalen har en tilbake-knapp')
+      const foer = await tetthet.locator('[aria-pressed="true"]').innerText()
+      await tetthet.locator('[aria-pressed="false"]').first().click()
+      const etter = await tetthet.locator('[aria-pressed="true"]').innerText()
+      const iSkuffa = await page.evaluate(() => {
+        const p = document.querySelector('#drawer-panel-pref')
+        return p ? p.querySelector('[aria-label="Navnetetthet"] [aria-pressed="true"]')?.textContent.trim() : null
+      })
+      if (etter === foer || (iSkuffa && iSkuffa !== etter)) throw new Error(`valget deles ikke: ${foer} → ${etter}, skuffa ${iSkuffa}`)
+      await tetthet.getByRole('button', { name: foer, exact: true }).click()
+      await ark.locator('#meny-fane-om').click()
+      await ark.locator('#meny-panel-om input[type="range"]').waitFor({ state: 'visible', timeout: 5000 })
+      if (await ark.getByText('Bygg om dette').count()) throw new Error('«Bygg om dette området» står igjen')
+      await page.keyboard.press('Escape')
+      await ark.waitFor({ state: 'hidden', timeout: 8000 })
+      return `én rad, tetthet ${foer} → ${etter} og tilbake`
     },
   },
   {
@@ -7290,16 +7348,14 @@ const SJEKKER = [
     // tilbake til 100. Det var den gamle regelen for en «ukjent» verdi, og med
     // en fri slider ville den lest som at knappen nullstilte innstillingen.
     navn: 'tekststørrelsen er en fri slider, og A-knappen viser den nøyaktig',
-    domene: 'AppMenu + useUiTextScale',
+    domene: 'UtseendeInnhold + useUiTextScale',
     async kjør(page) {
       await lukkDrawer(page)
-      await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
-      const meny = page.locator('aside[aria-label="Hovedmeny"]')
-      await meny.waitFor({ state: 'visible', timeout: 10_000 })
+      const ark = await åpneUtseende(page)
 
-      const slider = meny.locator('.am-size-range')
+      const slider = ark.locator('[data-tekst-slider]')
       if (!(await slider.count())) {
-        throw new Error('fant ingen tekststørrelse-slider i hovedmenyen — '
+        throw new Error('fant ingen tekststørrelse-slider under «Utseende» — '
           + 'står de fire knappene der igjen?')
       }
       const spenn = await slider.evaluate((e) => [e.min, e.max, e.step].join('/'))
@@ -7312,11 +7368,11 @@ const SJEKKER = [
       if (Number(lagret) !== 1.37) {
         throw new Error(`menyen lagret «${lagret}», ikke 1.37 — klemmes verdien til et hakk?`)
       }
-      const verdi = (await meny.locator('.am-size-verdi').innerText()).trim()
+      const verdi = (await ark.locator('[data-tekst-verdi]').innerText()).trim()
       if (!/137\s*%/.test(verdi)) throw new Error(`menyen viser «${verdi}», ikke 137 %`)
 
       await page.keyboard.press('Escape')
-      await meny.waitFor({ state: 'hidden', timeout: 8000 })
+      await ark.waitFor({ state: 'hidden', timeout: 8000 })
 
       // A-KNAPPEN I ET ARK: viser 137, men trykker seg til 150.
       await åpneDrawer(page)
@@ -10366,6 +10422,14 @@ async function lukkNatt3d(page, startSteg) {
   if (na !== startSteg) throw new Error(`etterlot sol/måne på «${na}», ikke «${startSteg}»`)
   await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
   await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+}
+
+async function åpneUtseende(page) {
+  await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
+  await page.locator('aside[aria-label="Hovedmeny"]').getByRole('button', { name: 'Utseende' }).click()
+  const ark = page.getByRole('dialog', { name: 'Utseende' })
+  await ark.locator('[data-tekst-slider]').waitFor({ state: 'visible', timeout: 10_000 })
+  return ark
 }
 
 async function velgValg(page, seksjon) {

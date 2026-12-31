@@ -246,7 +246,7 @@ function tilPersonvern() {
         <li><strong class="text-ink">Kompassnåla</strong> viser hvor nord er.
           Et trykk vender kartet mot nord uten å endre zoomen.</li>
         <li><strong class="text-ink">Hold på kompassnåla</strong> for å vende mot
-          nord og samtidig zoome ut til hele kartet. Under Valg → Preferanser kan
+          nord og samtidig zoome ut til hele kartet. Under Preferanser kan
           du bytte om, så trykket zoomer ut og holdet bare roterer.</li>
         <li><strong class="text-ink">Snarveiene i bunnen</strong> er flere
           enn de du ser. Trykk på streken over dem, eller dra oppover, for å vise
@@ -254,9 +254,10 @@ function tilPersonvern() {
           Rekkefølgen bestemmer du selv med «Sorter snarveier».</li>
         <li><strong class="text-ink">Valg</strong> har tre faner: Vis (hva
           kartet viser), Stil (hvordan det ser ut) og Del. Dine egne
-          innstillinger ligger under «Preferanser» øverst.</li>
-        <li><strong class="text-ink">Tekststørrelsen</strong> stiller du i
-          hovedmenyen, eller med A-knappen øverst i et panel.</li>
+          innstillinger ligger under «Preferanser», øverst i Valg og nederst i
+          hovedmenyen.</li>
+        <li><strong class="text-ink">Tekststørrelsen</strong> stiller du under
+          «Utseende» i hovedmenyen, eller med A-knappen øverst i et panel.</li>
         <li><strong class="text-ink">Zoomer du inn i et panel</strong> med to
           fingre, går forstørringen tilbake av seg selv når panelet lukkes.</li>
       </ul>
@@ -357,15 +358,16 @@ function tilPersonvern() {
         Lende kan brukes både <strong class="text-ink">stående og liggende</strong>,
         også som installert app. Kartarket er kvadratisk som standard — 8 × 8 km,
         og du kan velge alt fra 2 til 16 km i
-        Valg → Preferanser → Nye kart.
+        hovedmenyen under Preferanser → Nye kart.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Hovedfarge</strong> velger du under lyst og mørkt
-        tema i hovedmenyen: sju ferdige farger, eller din egen med pluss. Lende
+        <strong class="text-ink">Hovedfarge</strong> velger du under
+        «Utseende» i hovedmenyen, sammen med lyst og mørkt tema og skriften på
+        kartet: sju ferdige farger, eller din egen med pluss. Lende
         justerer den selv når den ellers ville blitt vanskelig å lese.
       </p>
       <p class="text-[13px] leading-relaxed text-ink-2">
-        <strong class="text-ink">Tekststørrelse</strong> settes i hovedmenyen
+        <strong class="text-ink">Tekststørrelse</strong> settes samme sted
         (100–200 %), og fra <strong class="text-ink">A-knappen</strong> i
         toppen av hvert infopanel — den viser hvilken størrelse du står på og går
         ett hakk opp for hvert trykk, med runding tilbake til 100 %.

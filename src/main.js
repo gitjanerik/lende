@@ -4,6 +4,8 @@ import App from './App.vue'
 import router from './router'
 import { setWaitingWorker, checkForUpdateNow } from './lib/swUpdate.js'
 import { pickupInviteTokenFromLocation } from './lib/lendeAi.js'
+// Maler tema og hovedfarge ved oppstart. Velgeren selv lastes først når den åpnes.
+import './composables/useHovedfarge.js'
 
 // KI-invitasjon: en delt lenke med `?ai-token=<guid>` gir tilgang til
 // Lende-chatten. Plukkes opp FØR mount/router så parameteren aldri når

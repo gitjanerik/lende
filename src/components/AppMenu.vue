@@ -3,8 +3,7 @@ import { varmKartNett } from '../lib/varmNett.js'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppMenu } from '../composables/useAppMenu.js'
-import { useUiTextScale, UI_TEXT_MIN, UI_TEXT_MAKS } from '../composables/useUiTextScale.js'
-import { useUiTheme } from '../composables/useUiTheme.js'
+import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useHoldVaken } from '../composables/useHoldVaken.js'
 import { MAKS_MINUTTER } from '../lib/holdVaken.js'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
@@ -18,11 +17,12 @@ import GpsFeilVarsel from './GpsFeilVarsel.vue'
 import { lastSenere } from '../lib/lastSenere.js'
 import VersjonSjekk from './VersjonSjekk.vue'
 import { useOsmOppdatering } from '../composables/useOsmOppdatering.js'
-import HovedfargeValg from './HovedfargeValg.vue'
 import { useFokusFelle } from '../composables/useFokusFelle.js'
 
 const AboutContent = lastSenere(() => import('./AboutContent.vue'))
 const MapPickerContent = lastSenere(() => import('./MapPickerContent.vue'))
+const UtseendeInnhold = lastSenere(() => import('./UtseendeInnhold.vue'))
+const PreferanserInnhold = lastSenere(() => import('./PreferanserInnhold.vue'))
 
 const { sistOppdatert: osmSistOppdatert } = useOsmOppdatering()
 
@@ -31,22 +31,11 @@ const { sistOppdatert: osmSistOppdatert } = useOsmOppdatering()
 // Lukkes på valg, backdrop-klikk, Escape og rute-endring.
 //
 // Øverst står «Nytt turkart» som menyens ene handlingsknapp, så «Mine kart»,
-// så innstillingene; Om appen + versjon er dempet under en skillelinje.
-// Tekststørrelsen er én slider (100–200 %) som skalerer menyen live: rot-fonten
-// er 16 px × faktor, og alt innhold er i em.
+// så «Hold skjermen våken». Nederst står «Om», «Utseende» og «Preferanser» på
+// én rad: alt som stilles inn, åpnes derfra og ligger ikke i menyen selv.
 
 const { menuOpen, close, onsketSheet, onsketNyttTurkart, onsketKartBygg } = useAppMenu()
-const { uiTextScale, setTextScale } = useUiTextScale()
-const { theme, setTheme } = useUiTheme()
-
-// «ÅPNE I NY NETTLESER» BOR I PREFERANSE-FANA FRA v7.8.34, ikke her.
-// Bryteren sto i hovedmenyen fordi den gjelder hele appen, og det argumentet
-// holder — men prisen var at menyen bar ÉN innstilling som ikke handler om
-// menyen selv (tema, tekststørrelse, skjermen våken), og som lå i en egen
-// blokk nederst uten naboer. Den har nå naboer: Innstillinger →
-// Preferanser, som er fana for det som gjelder DEG og ikke arket.
-// Tilstanden er den samme singletonen (useEksterneLenker), så hver utgående
-// lenke i appen følger valget som før.
+const { uiTextScale } = useUiTextScale()
 
 // Hold skjermen våken er en NEDTELLING og ikke en bryter: en bryter må slås av igjen,
 // og den som glemmer det finner en tom telefon.
@@ -116,37 +105,13 @@ function nyttTurkart({ apneVedFeil = false } = {}) {
   }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 })
 }
 
-// ── Utseende ─────────────────────────────────────────────────────────────────
-const THEMES = [
-  { value: 'lyst', label: 'Lys',
-    d: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10ZM12 2.5v2m0 15v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2.5 12h2m15 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4' },
-  { value: 'mørkt', label: 'Mørk', d: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z' },
-  { value: 'auto', label: 'Auto', d: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z' },
+const BUNNRAD = [
+  { ark: 'om', label: 'Om', d: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11.5v5m0-8h.01' },
+  { ark: 'utseende', label: 'Utseende',
+    d: 'M12 3a9 9 0 1 0 0 18c1.4 0 2-.9 2-1.9 0-1.4-1-1.6-1-2.8 0-.9.8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.3 17 3 12 3ZM7.5 12h.01M9.5 7.8h.01M14.5 7.8h.01' },
+  { ark: 'preferanser', label: 'Preferanser',
+    d: 'M4 7h9m5 0h2M4 17h2m5 0h9M15.5 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM8.5 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z' },
 ]
-// TEKSTSTØRRELSEN ER ET SPENN, IKKE FIRE KNAPPER (v7.8.4). Fire samtidige valg
-// var riktig så lenge skalaen HADDE fire lovlige verdier; nå er den fri mellom
-// 100 og 200 %, og en knapperad kan ikke uttrykke 137. Prosenten står over
-// sporet og ikke ved siden av, samme grep som «Hold skjermen våken» (v6.6.5):
-// menyens egen rot-font vokser MED valget, så en etikett ved siden av ville
-// spist mer av slideren jo større man dro den.
-//
-// A-KNAPPEN I ARKENE BEHOLDER SINE FIRE HAKK, og det er ikke en inkonsekvens:
-// der er plassen ett trykk, og hakkene er stasjonene «litt større, takk»
-// stopper på. Den viser den satte prosenten nøyaktig — se TekstStorrelseKnapp.
-const TEXT_MIN_PST = Math.round(UI_TEXT_MIN * 100)
-const TEXT_MAKS_PST = Math.round(UI_TEXT_MAKS * 100)
-const tekstProsent = computed(() => Math.round(uiTextScale.value * 100))
-
-// Skalaen settes ved SLIPP (`change`), ikke under draget: `input` skriver rot-fonten
-// per piksel, og sporet flytter seg da under tommelen. Tallet følger likevel fingeren,
-// i en boks reservert for den største prosenten (.am-size-verdi-plass).
-const draProsent = ref(null)
-const visProsent = computed(() => draProsent.value ?? tekstProsent.value)
-function tekstDra(e) { draProsent.value = e.target.valueAsNumber }
-function tekstSlipp(e) {
-  draProsent.value = null
-  setTextScale(e.target.valueAsNumber / 100)
-}
 
 // Menyens egen rot-font: alt innhold er i em, så et valg skalerer hele skuffen
 // umiddelbart — brukeren ser resultatet der og da.
@@ -179,7 +144,7 @@ async function onInstall() {
 // øverst til høyre) — uklart hvilket som gjorde hva. Nå lukker menyen seg når
 // en modal åpnes: ett lag, ett kryss. Gjelder alle menyens modaler, ikke bare
 // «Mine kart» — ellers ville halvparten oppført seg på den ene måten.
-const sheet = ref(null)   // 'kart' | 'nytt' | 'om' | null
+const sheet = ref(null)   // 'kart' | 'nytt' | 'om' | 'utseende' | 'preferanser' | null
 
 // Et ønske utenfra (kart-visningen uten kart) åpner samme modal som menyen selv gjør,
 // og kvitteres ut så to trykk på samme lenke virker begge ganger.
@@ -357,52 +322,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </span>
         </button>
 
-        <!-- Appens utseende. Uten ledetekst: sol, måne og lyn sier hva de er. -->
-        <div class="am-block am-block-wide">
-          <div class="am-seg" role="group" aria-label="Utseende">
-            <button v-for="t in THEMES" :key="t.value" type="button"
-                    class="am-seg-btn am-seg-col" :class="{ 'is-on': theme === t.value }"
-                    :aria-pressed="theme === t.value" @click="setTheme(t.value)">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path :d="t.d" />
-              </svg>{{ t.label }}
-            </button>
-          </div>
-          <HovedfargeValg />
-        </div>
-
-        <!-- TEKST I LENDE (v7.8.13). Etiketten var en `am-size-label` INNE i
-             Visning-blokka — altså en tredje slags overskrift ved siden av
-             ledetekstene, på en innstilling som er like selvstendig som «Hold
-             skjermen våken». Den er nå en ledetekst i sin egen blokk, med samme
-             form som den: versaler, samme farge, samme avstand. Navnet sier
-             dessuten HVOR den gjelder — appens egen tekst, ikke kartets. -->
-        <div class="am-block am-block-wide">
-          <div class="am-eyebrow">Tekst i Lende</div>
-          <!-- Tallet står OVER sporet (se kommentaren ved TEXT_MIN_PST), og
-               rendres i sin EGEN størrelse: valget er lesbart som seg selv,
-               slik de fire knappene var. -->
-          <div class="am-size-row">
-            <div class="am-size-slider">
-              <div class="am-size-verdi-plass">
-                <div class="am-size-verdi" role="status" aria-live="polite"
-                     :style="{ fontSize: `${0.7 + (visProsent - TEXT_MIN_PST) / 125}em` }">
-                  {{ visProsent }} %
-                </div>
-              </div>
-              <input type="range" class="am-size-range"
-                     :min="TEXT_MIN_PST" :max="TEXT_MAKS_PST" step="1"
-                     :value="visProsent"
-                     aria-label="Tekststørrelse i grensesnittet, prosent"
-                     :aria-valuetext="`${visProsent} prosent`"
-                     @input="tekstDra" @change="tekstSlipp" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Hold skjermen våken: én slider, ingen knapp. Egen blokk og ikke en
-             rad i «Visning» — det er en FUNKSJON som gjør noe med telefonen, ikke
+        <!-- Hold skjermen våken: én slider, ingen knapp. Den står
+             i menyen og ikke under «Utseende» — det er en FUNKSJON som gjør noe med telefonen, ikke
              en innstilling for hvordan appen ser ut. -->
         <div v-if="holdVaken.stottes.value" class="am-block am-block-wide">
           <div class="am-eyebrow">Hold skjermen våken</div>
@@ -422,16 +343,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
           </div>
         </div>
 
-        <!-- Dempet bunn under skillelinja. -->
         <div class="am-foot">
-          <button type="button" class="am-line am-line-dim" @click="openSheet('om')">
-            <span class="am-line-icon">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11.5v5m0-8h.01" />
-              </svg>
-            </span>Om appen
-          </button>
+          <div class="am-bunnrad">
+            <button v-for="b in BUNNRAD" :key="b.ark" type="button" class="am-bunn"
+                    aria-haspopup="dialog" @click="openSheet(b.ark)">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
+                   stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path :d="b.d" />
+              </svg>{{ b.label }}
+            </button>
+          </div>
           <VersjonSjekk class="am-version" />
           <p v-if="osmSistOppdatert" class="am-version am-osm">Kartdata (OSM) fra {{ osmSistOppdatert }}</p>
         </div>
@@ -452,6 +373,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   </AppModal>
   <AppModal :open="sheet === 'om'" title="Om Lende" @close="sheet = null">
     <div class="px-4 py-5"><AboutContent /></div>
+  </AppModal>
+  <AppModal :open="sheet === 'utseende'" title="Utseende" @close="sheet = null">
+    <UtseendeInnhold />
+  </AppModal>
+  <AppModal :open="sheet === 'preferanser'" title="Preferanser" body-class="px-4 pb-6" @close="sheet = null">
+    <PreferanserInnhold />
   </AppModal>
 </template>
 
@@ -555,38 +482,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* ── Segmentbryter (tema) ──
-   Et segment betyr «to tilstander av det samme», ikke «to halvdeler av appen». */
-.am-seg {
-  display: flex;
-  gap: 6px;
-  padding: 4px;
-  background: var(--am-surface);
-  border-radius: 14px;
-  flex: 0 0 auto;
-}
-.am-seg-btn {
-  /* Like brede segmenter (flex-basis 0), men min-width 0 så teksten faktisk kan
-     krympe: ved 150 % tekststørrelse kan en etikett bli bredere enn sin del av
-     skuffen, og uten dette brøt den ut av kontrolleren. */
-  flex: 1 1 0;
-  min-width: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--am-dim);
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  transition: background 0.18s, color 0.18s;
-}
-.am-seg-btn.is-on { background: var(--am-accent); color: var(--am-on-accent); }
-.am-seg-col {
-  flex-direction: column;
-  padding: 11px 4px;
-  font-size: 0.85em;
-  gap: 4px;
 }
 
 /* ── Rullefelt ── */
@@ -748,66 +643,35 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   padding: 0 4px 6px;
 }
 .am-block-wide .am-eyebrow { padding-bottom: 0; }
-.am-line {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 13px 4px;
-  background: transparent;
-  color: var(--am-text);
-  font-size: 1em;
-  text-align: left;
-}
-.am-line:active { opacity: 0.7; }
-.am-line-icon { width: 26px; display: grid; place-items: center; color: var(--am-dim); flex: 0 0 auto; }
-.am-line-dim { color: var(--am-dim); font-size: 0.92em; padding: 12px 4px; }
 
-/* ── Tekststørrelse ── */
-
-/* Etiketten står på sin egen linje og knappene fyller bredden under (v6.5.32).
-   Med tre valg på 52 px lå raden allerede på grensen i en 360 px skuff — med et
-   fjerde ville den rent over, og skuffens egen rot-font vokser dessuten MED
-   valget, så etiketten blir bredere jo større valget er. `flex: 1` på knappene
-   deler bredden likt uansett hvor mange hakk lista får. */
-.am-size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 2px 4px; }
-.am-size-slider { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; }
-.am-size-range {
-  width: 100%;
-  height: 28px;
-  background: transparent;
-  accent-color: var(--am-accent-tekst);
-  cursor: pointer;
-}
-.am-size-range:focus-visible { outline: 2px solid var(--am-accent-tekst); outline-offset: 2px; }
-/* Tallet vokser med valget, så prosenten er et eksempel på seg selv.
-   `tabular-nums` holder sporet i ro mens man drar — uten den hopper linja
-   hver gang sifferbredden endrer seg.
-
-   PLASSEN ER RESERVERT FOR DEN STØRSTE PROSENTEN, og det er det som gjør at
-   tallet kan følge fingeren uten at noe flytter seg: høyden står på PLASSEN,
-   som har menyens egen rot-font, mens tallet inni bærer den valgte størrelsen.
-   En min-height på tallet selv ville vært em av dets EGEN font — altså vokst
-   med det, og dyttet slideren nedover under draget. */
-.am-size-verdi-plass {
-  min-height: 2.2em;
-  display: flex;
-  align-items: flex-end;
-}
-.am-size-verdi {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--am-accent-tekst);
-  line-height: 1.2;
-}
-
-/* ── Dempet bunn ── */
+/* ── Bunnrad og versjon ── */
 .am-foot {
   display: flex;
   flex-direction: column;
   gap: 2px;
   border-top: 1px solid var(--am-line);
-  padding-top: 12px;
+  padding-top: 18px;
 }
+/* Knappene brekker til ny linje og fyller den når teksten er stor. */
+.am-bunnrad { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.am-bunn {
+  flex: 1 1 5.6em;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 2px 10px;
+  border-radius: 14px;
+  background: var(--am-card);
+  box-shadow: inset 0 0 0 1px var(--am-ring);
+  color: var(--am-text);
+}
+.app-menu .am-bunn { font-size: 0.82em; font-weight: 600; }
+.am-bunn svg { color: var(--am-accent-tekst); }
+.am-bunn:active { opacity: 0.7; }
+.am-bunn:focus-visible { outline: 3px solid var(--am-text); outline-offset: 2px; }
 .am-version { font-size: 0.75em; color: var(--am-dim); padding: 4px 4px 0; }
 .am-osm { margin: 0; padding-top: 0; }
 
