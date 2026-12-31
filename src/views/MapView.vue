@@ -4368,6 +4368,7 @@ onUnmounted(() => {
                :search-index="view3dData.searchIndex"
                :path-features="view3dData.pathFeatures"
                :barrier-features="view3dData.barrierFeatures"
+               :bymasse-hus="view3dData.bymasseHus"
                :brukerminner="view3dData.brukerminner"
                :tour="view3dData.tour"
                :innsjo="view3dData.innsjo ?? null"

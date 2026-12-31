@@ -15,7 +15,10 @@ const SKOGRUTER = 10
 // ingenting. Skogruter som er lenger unna enn det, tegnes ikke.
 const TRE_MIN_PX = 4.5
 const HALV_SKJERM_PX = 400
-const MAKS_HUS = 9000
+// Rundt 0,8 kB per hus på skjermkortet. Over taket vinner de største.
+export const MAKS_HUS = 20000
+const HUSRUTER = 4
+const SALTAK_MAKS_M2 = 600
 // Trærne dekker stier og koter, så de kommer først når man er helt tett på.
 const TRAER_FULLT_M = 450
 const TRAER_BORTE_M = 900
@@ -70,7 +73,7 @@ export function delISkogruter(traer, widthM, heightM, delt = SKOGRUTER) {
 /** Hvor langt unna et tre på `hoyde` meter fortsatt er synlig. Ren. */
 export const synligTilM = (hoyde, proj11) => (hoyde * proj11 * HALV_SKJERM_PX) / TRE_MIN_PX
 
-function festLys(material, uniforms, coords, { krymp = 0 } = {}) {
+function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
       uArk: { value: new Vector2(coords.widthM, coords.heightM) },
@@ -103,7 +106,7 @@ function festLys(material, uniforms, coords, { krymp = 0 } = {}) {
           vec2 rute = (fot.xz / uArk + 0.5) * uRuteSkala + uRuteForskyv;
           float s = mix(texture2D(uSlagskygge, rute).r, 0.75, uSkydekke);
           vec3 n = normalize(nv);
-          vLys = uOmgivelse * (0.62 + 0.38 * n.y) + uSolFarge * max(dot(n, uSol) * 0.85 + 0.15, 0.0) * s;
+          vLys = uOmgivelse * (${skygge.toFixed(2)} + ${(1 - skygge).toFixed(2)} * n.y) + uSolFarge * max(dot(n, uSol) * 0.85 + 0.15, 0.0) * s;
           vLys = mix(vLys, vec3(0.10, 0.13, 0.20), uNatt);
         }`)
     shader.fragmentShader = shader.fragmentShader
@@ -174,29 +177,46 @@ const areal = (p) => {
   return a / 2
 }
 
-/** Vegger og tak av bygningsflatene. @param {Array<Array<[number,number]>>} flater */
-export function husGeometri(flater, dem, coords) {
-  const pos = []
-  const nor = []
-  const col = []
-  const VEGG = new Color('#efe6d8')
-  const TAK = new Color('#b0644a')
-  const TAK_STOR = new Color('#8c8a86')
-  const punkt = (x, y, h, nx, ny, nz, c) => {
-    const [wx, wy, wz] = coords.toWorld(x, y, h)
-    pos.push(wx, wy, wz)
-    nor.push(nx, ny, nz)
-    col.push(c.r, c.g, c.b)
-  }
-  let antall = 0
+const VEGGER = ['#f1ece2', '#efe6d8', '#ead9b0', '#d8b06a', '#a65a45', '#c9ccca'].map((c) => new Color(c))
+const TAK = ['#b0644a', '#9c4f3c', '#5a5450', '#6e5a4c'].map((c) => new Color(c))
+const VEGG_STOR = new Color('#efe6d8')
+const TAK_STOR = new Color('#8c8a86')
+
+/** Flatene klare til bygging: uten lukkepunkt, med areal, de største først over taket. Ren. */
+export function velgHus(flater, maks = MAKS_HUS) {
+  const ut = []
   for (const flate of flater) {
-    if (antall >= MAKS_HUS) break
     let p = flate.map(([x, y]) => new Vector2(x, y))
     if (p.length > 3 && p[0].distanceTo(p[p.length - 1]) < 0.05) p = p.slice(0, -1)
     if (p.length < 3) continue
     if (areal(p) < 0) p.reverse()
     const a = areal(p)
-    if (a < 12) continue
+    if (a >= 12) ut.push({ p, a })
+  }
+  return ut.length > maks ? ut.sort((x, y) => y.a - x.a).slice(0, maks) : ut
+}
+
+/**
+ * Vegger og tak. Småhus får saltak med mønet langs den lange siden, resten flatt.
+ * @param {Array<Array<[number,number]>>} flater
+ */
+export function husGeometri(flater, dem, coords) {
+  return byggFlater(velgHus(flater), dem, coords)
+}
+
+function byggFlater(hus, dem, coords) {
+  const pos = []
+  const nor = []
+  const col = []
+  const punkt = (x, y, h, nx, ny, nz, c) => {
+    const [wx, wy, wz] = coords.toWorld(x, y, h)
+    pos.push(wx, wy, wz)
+    // Fire byte per punkt: skjermkort vil ha hvert attributt på en 4-byte-grense.
+    nor.push(nx, ny, nz, 0)
+    col.push(c.r, c.g, c.b, 1)
+  }
+  let antall = 0
+  for (const { p, a } of hus) {
     let fot = Infinity
     for (const q of p) {
       const e = sampleElevation(dem, q.x, q.y)
@@ -204,41 +224,86 @@ export function husGeometri(flater, dem, coords) {
     }
     if (!Number.isFinite(fot)) continue
     const topp = fot + (a < 45 ? 4 : a < 400 ? 7.5 : a < 2500 ? 11 : 14)
-    const tak = a < 600 ? TAK : TAK_STOR
-    for (let i = 0; i < p.length; i++) {
-      const q = p[i]
-      const r = p[(i + 1) % p.length]
-      const l = Math.hypot(r.x - q.x, r.y - q.y) || 1
-      const nx = (r.y - q.y) / l
-      const nz = -(r.x - q.x) / l
-      for (const [t, h] of [[q, fot - 3], [q, topp], [r, fot - 3], [r, fot - 3], [q, topp], [r, topp]]) {
-        punkt(t.x, t.y, h, nx, 0, nz, VEGG)
+    const saltak = p.length === 4 && a < SALTAK_MAKS_M2
+    const lott = tilfeldig(Math.round(p[0].x), Math.round(p[0].y))
+    const vegg = saltak ? VEGGER[Math.floor(lott * VEGGER.length)] : VEGG_STOR
+    const tak = saltak ? TAK[Math.floor(((lott * 97) % 1) * TAK.length)] : a < SALTAK_MAKS_M2 ? TAK[0] : TAK_STOR
+
+    // q[0]–q[1] og q[2]–q[3] er langsidene, mønet går mellom kortsidene.
+    const q = saltak && p[0].distanceTo(p[1]) < p[1].distanceTo(p[2]) ? [p[1], p[2], p[3], p[0]] : p
+    const halv = saltak ? q[1].distanceTo(q[2]) / 2 : 0
+    const reising = saltak ? Math.min(5, halv * 0.7, (topp - fot) * 0.5) : 0
+    const gesims = topp - reising
+    for (let i = 0; i < q.length; i++) {
+      const s = q[i]
+      const r = q[(i + 1) % q.length]
+      const l = Math.hypot(r.x - s.x, r.y - s.y) || 1
+      const nx = (r.y - s.y) / l
+      const nz = -(r.x - s.x) / l
+      for (const [t, h] of [[s, fot - 3], [s, gesims], [r, fot - 3], [r, fot - 3], [s, gesims], [r, gesims]]) {
+        punkt(t.x, t.y, h, nx, 0, nz, vegg)
+      }
+      if (!saltak) continue
+      const midt = (u, v) => ({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 })
+      if (i % 2) {
+        const m = midt(s, r)
+        for (const [t, h] of [[s, gesims], [m, topp], [r, gesims]]) punkt(t.x, t.y, h, nx, 0, nz, vegg)
+      } else {
+        const m1 = midt(r, q[(i + 2) % 4])
+        const m0 = midt(s, q[(i + 3) % 4])
+        const n = Math.hypot(reising, halv) || 1
+        for (const [t, h] of [[s, gesims], [m0, topp], [r, gesims], [r, gesims], [m0, topp], [m1, topp]]) {
+          punkt(t.x, t.y, h, (nx * reising) / n, halv / n, (nz * reising) / n, tak)
+        }
       }
     }
-    for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) {
-      for (const t of [p[i], p[k], p[j]]) punkt(t.x, t.y, topp, 0, 1, 0, tak)
+    if (!saltak) {
+      for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) {
+        for (const t of [p[i], p[k], p[j]]) punkt(t.x, t.y, topp, 0, 1, 0, tak)
+      }
     }
     antall++
   }
   return {
     antall,
     position: new Float32Array(pos),
-    normal: new Float32Array(nor),
-    color: new Float32Array(col),
+    normal: Int8Array.from(nor, (v) => Math.round(v * 127)),
+    color: Uint8Array.from(col, (v) => Math.round(v * 255)),
   }
 }
 
 export function byggHus({ flater, dem, coords, uniforms }) {
-  const g = husGeometri(flater, dem, coords)
-  if (!g.antall) return null
-  const geometry = new BufferGeometry()
-  for (const navn of ['position', 'normal', 'color']) {
-    geometry.setAttribute(navn, new BufferAttribute(g[navn], 3))
+  const ruter = new Map()
+  const rute = (v, maks) => Math.min(HUSRUTER - 1, Math.max(0, Math.floor((v / maks) * HUSRUTER)))
+  for (const h of velgHus(flater)) {
+    const k = rute(h.p[0].y, coords.heightM) * HUSRUTER + rute(h.p[0].x, coords.widthM)
+    if (!ruter.has(k)) ruter.set(k, [])
+    ruter.get(k).push(h)
   }
   const material = new MeshBasicMaterial({ vertexColors: true, side: 2 })
-  festLys(material, uniforms, coords)
-  const mesh = new Mesh(geometry, material)
-  return { mesh, antall: g.antall, dispose() { geometry.dispose(); material.dispose() } }
+  // Kartlyset står i nordvest og blikket mot nord, så veggene man ser, er skyggesiden.
+  festLys(material, uniforms, coords, { skygge: 0.95 })
+  const mesh = new Group()
+  let antall = 0
+  for (const hus of ruter.values()) {
+    const g = byggFlater(hus, dem, coords)
+    if (!g.antall) continue
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new BufferAttribute(g.position, 3))
+    geometry.setAttribute('normal', new BufferAttribute(g.normal, 4, true))
+    geometry.setAttribute('color', new BufferAttribute(g.color, 4, true))
+    mesh.add(new Mesh(geometry, material))
+    antall += g.antall
+  }
+  if (!antall) { material.dispose(); return null }
+  return {
+    mesh,
+    antall,
+    dispose() {
+      for (const m of mesh.children) m.geometry.dispose()
+      material.dispose()
+    },
+  }
 }
 
 /** Gruppa som bærer begge, så «Skog og hus» er én bryter. */

@@ -5310,6 +5310,27 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: hvert hus i tettbygde strøk reiser seg, ikke bare de spredte',
+    domene: 'husData + kartmodell (hus)',
+    krever: 'ektekart',
+    maksMs: 120_000,
+    async kjør(page) {
+      await lukkDrawer(page)
+      const lagret = await page.evaluate(() => [...document.querySelectorAll('[data-hus]')]
+        .reduce((n, g) => n + g.getAttribute('data-hus').split(';').length, 0))
+      if (lagret < 1000) throw new Error(`kartet bærer bare ${lagret} hus i bymassen`)
+      await klikkSnarvei(page, 'tre-d')
+      await page.waitForFunction((n) => Number(document.querySelector('[data-antall-hus]')?.dataset.antallHus) >= n,
+        lagret, { timeout: 90_000 }).catch(async () => {
+        throw new Error(`3D tegnet ${await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')} hus, kartet bærer ${lagret}`)
+      })
+      const tegnet = await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')
+      await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+      await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      return `${tegnet} hus i 3D, ${lagret} av dem fra bymassen`
+    },
+  },
+  {
     navn: 'to fingre opp skråstiller 2D-kartet, gestene virker der, og 3D åpner bare på knappen',
     domene: 'kamera + vippBro + SkraaValg + freeRig',
     krever: 'ektekart',

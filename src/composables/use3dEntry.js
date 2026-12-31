@@ -143,10 +143,12 @@ export function use3dEntry({
       { stinettFeaturesFromSvgEl, fjernIsolerteStumper },
       { collectBrukerminnePins, collectGhostFeatures, collectKirkePunkter, merkKirker, collectVannhoyder, merkVannhoyder },
       { BARRIER_CODES },
+      { husFraSvgEl },
     ] = await Promise.all([
       import('../lib/stinettAnalyse.js'),
       import('../lib/tour3d/exploreData.js'),
       import('../lib/routing.js'),
+      import('../lib/husData.js'),
     ])
     // Utvidet utsnitt: alt må inn i det forskjøvede rommet, ellers ligger
     // stinettet en flisebredde feil under turen.
@@ -172,6 +174,9 @@ export function use3dEntry({
       // ekte hinder og ikke bare et hull i kartdataene. Samme kodesett som
       // Stifinneren og chatten bruker.
       barrierFeatures: flytt(stinettFeaturesFromSvgEl(svgEl, new Set(Object.keys(BARRIER_CODES)))),
+      bymasseHus: extent
+        ? husFraSvgEl(svgEl).map(h => shiftPoints(h, extent))
+        : husFraSvgEl(svgEl),
       brukerminner: flyttPunkter(collectBrukerminnePins(svgEl)),
       // Navngitte POI-er i naboflisene. Leveres UFORSKJØVET — de slås sammen med
       // søkeindeksen i prepare3dData og forskyves der, med shiftIndex, sammen

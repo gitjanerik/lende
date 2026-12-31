@@ -76,6 +76,8 @@ const props = defineProps({
   // Hindre-geometri (vann, hovedvei, jernbane, bygning, stup) — sti-vandringen
   // hopper ikke over et brudd i stinettet når et av disse ligger imellom.
   barrierFeatures: { type: Array, default: () => [] },
+  // Husene kartet viser som én bymasse-flate — se husData.js.
+  bymasseHus: { type: Array, default: () => [] },
   // Brukerminner bakt inn i SVG-en — offline-tilgjengelige.
   brukerminner: { type: Array, default: () => [] },
   // Planlagt tur fra Stifinneren: { route: {coordinates, lengthM}, via, isLoop }.
@@ -686,6 +688,7 @@ async function byggMotor() {
       onTextureNote: (m) => { if (m) showToast(m, 6000) },
       pathFeatures: toRaw(props.pathFeatures) ?? [],
       barrierFeatures: toRaw(props.barrierFeatures) ?? [],
+      bymasseHus: toRaw(props.bymasseHus) ?? [],
       features: allFeatures,
       tour: tourOpts,
       innsjo: toRaw(props.innsjo) ?? null,
@@ -1535,7 +1538,7 @@ function branchLabel(opt, i) {
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
          class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
-         :data-traer="blikk?.traer ?? 0"
+         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>
