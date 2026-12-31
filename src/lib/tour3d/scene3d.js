@@ -31,7 +31,8 @@ import { horisontTilWorld } from './astronomi.js'
 import { naermesteTreff } from './himmelObjekter.js'
 import { skalRippe } from './valgRipple.js'
 import { createSceneCore, TourSceneError } from './sceneCore.js'
-import { treAndel } from './kartmodell.js'
+import { treAndel, velgHus } from './kartmodell.js'
+import { hentTak } from '../husHoyder.js'
 import { createFreeRig } from './freeRig.js'
 import { createFollowRig, terrainFloorY } from './cameraRigs.js'
 import { buildPathNetwork } from './pathNetwork.js'
@@ -150,7 +151,7 @@ export async function create3dScene(container, {
   let reis = null
   let leggNed = null
   let vekst = 0
-  let antallHus = 0
+  let husTall = null
   const settReis = (k) => {
     core.settReis(k)
     const y = Math.max(0.002, k)
@@ -815,7 +816,8 @@ export async function create3dScene(container, {
       // resten av blikket — 8 avlesninger i sekundet henger med i et drag.
       avstand: freeRig.avstand,
       traer: Math.round(vekst * 100),
-      hus: antallHus,
+      hus: husTall?.hus ?? 0,
+      maalteHus: husTall?.maalte ?? 0,
       modellSkygge: core.modellSkygge,
     }
   }
@@ -1343,12 +1345,16 @@ export async function create3dScene(container, {
   const hus = barrierFeatures
     .filter((f) => String(f.isomCode) === '521').map((f) => f.coordinates)
     .concat(bymasseHus)
+  const avbrytTak = new AbortController()
+  const tak = core.levende
+    ? hentTak(velgHus(hus).map((h) => h.flate), meta, { signal: avbrytTak.signal })
+      .catch((e) => { console.warn('[3D] Hushøydene uteble:', e); return null })
+    : null
   // Bygges etter reisningen: dekodingen er det tyngste som skjer i 3D, og ville
   // hakket midt i kamerabevegelsen.
   function settOppModell() {
     setTimeout(() => {
-      core.byggModell({ hus })
-        .then((m) => { antallHus = m?.hus ?? 0 })
+      core.byggModell({ hus, tak, onHus: (m) => { husTall = m }, voks: !reduserBevegelse() })
         .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
     }, 60)
   }
@@ -1739,6 +1745,7 @@ export async function create3dScene(container, {
       freeRig.dispose()
       pins.dispose()
       listeners.clear()
+      avbrytTak.abort()
       core.dispose()
     },
   }

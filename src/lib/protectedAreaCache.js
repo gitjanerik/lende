@@ -16,6 +16,8 @@ export const TTL = {
   species: 24 * 60 * 60 * 1000,
   wiki: 7 * 24 * 60 * 60 * 1000,
   kulturminne: 30 * 24 * 60 * 60 * 1000,
+  // Overflatemodellen skannes om med års mellomrom.
+  husHoyder: 365 * 24 * 60 * 60 * 1000,
   // NVE-stasjoner: selve stasjonslista endrer seg sjelden (7 d), men en
   // vannføringsmåling er ferskvare (24 t). Lista lå fram til v5.20.0 bare i et
   // modul-lokalt minne — den overlevde ikke en reload, og kunne derfor ikke

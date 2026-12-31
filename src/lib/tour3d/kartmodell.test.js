@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { delISkogruter, husGeometri, synligTilM, treAndel, velgHus } from './kartmodell.js'
+import { delISkogruter, husGeometri, husHoyde, synligTilM, treAndel, velgHus } from './kartmodell.js'
 
 describe('skogrutene', () => {
   const tre = (x, y) => [x, y, 1, 0]
@@ -61,5 +61,21 @@ describe('husene', () => {
   it('over taket på antall er det de største som står igjen', () => {
     const valgt = velgHus([firkant(0, 0, 5, 5), firkant(20, 0, 20, 20), firkant(60, 0, 10, 10)], 2)
     expect(valgt.map((h) => Math.round(h.a))).toEqual([400, 100])
+  })
+  it('målt tak vinner over anslaget, og et tårn reiser seg fra taket', () => {
+    const flate = firkant(20, 20, 80, 60)
+    const ring = firkant(30, 30, 20, 20)
+    const topp = (tak) => Math.max(...husGeometri([flate], dem, coords, tak).position.filter((_, i) => i % 3 === 1))
+    expect(topp(null)).toBe(114)
+    expect(topp(new Map([[flate, { topp: 120, tarn: [] }]]))).toBe(120)
+    const med = husGeometri([flate], dem, coords, new Map([[flate, { topp: 120, tarn: [{ ring, topp: 210 }] }]]))
+    expect(med.maalte).toBe(1)
+    expect(new Set(topper(med).map((p) => p[0]))).toEqual(new Set([30, 50]))
+  })
+  it('et lite hus under store trær blir ikke et tårn, og et revet hus beholder anslaget', () => {
+    expect(husHoyde({ a: 100, fot: 50, topp: 75 })).toBeCloseTo(11)
+    expect(husHoyde({ a: 100, fot: 50, topp: 56 })).toBe(6)
+    expect(husHoyde({ a: 100, fot: 50, topp: 50.5 })).toBe(7.5)
+    expect(husHoyde({ a: 1000, fot: 0, topp: 110 })).toBe(110)
   })
 })
