@@ -46,6 +46,8 @@ Der står også kommandolista og hvilken port som hører til hvilken endring.
   `Navnediff-ok: navn1, navn2` i PR-beskrivelsen.
 - **Kjør `npm run frie -- <fil>` på den nye fila.** `navnediff` ser navn som
   forsvant fra MapView, ikke at composable-en refererer noe som ble stående.
+- **3D-sjekkene er tregere når sola er oppe.** Viseren følger klokka, og i dagmodus tar et
+  klikk uten GPU 3,1–3,6 s mot 0,65 s om natta (målt på én kjerne). Bruk `KLIKK_3D_MS`.
 - **Legg til én røyk-sjekk per nytt uttrekk** (`SJEKKER` i
   `scripts/royk-mapview.mjs`).
 - **Følg sømmen, ikke linjetallet.** Les blokka før du tror den er ett domene.

@@ -63,6 +63,9 @@ const LAGKART = !!flagg('lagkart')
 // Ett hjul-hakk: kartflata zoomer med utslaget (exp(Δ · 0,0015)), og 64 gir
 // 1,1× per hakk.
 const HJUL = 64
+// Om dagen tegner 3D terreng, skygger og skog, og uten GPU tar et klikk fem
+// ganger så lang tid som om natta. 5 s ble sprengt i CI når sola var oppe.
+const KLIKK_3D_MS = 20_000
 // --ikkebyggkart: bruk et cachet kart hvis det finnes, men rør ALDRI nettet.
 // Delene kjører med den, så et tapt artefakt gir sju hoppede sjekker og ikke tre
 // samtidige bygg mot Overpass — og delene svarer i det minste likt.
@@ -5506,6 +5509,7 @@ const SJEKKER = [
   {
     navn: '3D-visningen åpner',
     domene: 'use3dEntry',
+    maksMs: 120_000,
     async kjør(page) {
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
@@ -5541,7 +5545,7 @@ const SJEKKER = [
       const x = page.locator('button[aria-label="Lukk 3D-visning"]')
       let lukk = false
       try {
-        await x.click({ timeout: 5000 })
+        await x.click({ timeout: KLIKK_3D_MS })
         // Viseren lukkes ved history.back() → popstate; gi den en frame.
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
         lukk = true
@@ -5893,6 +5897,7 @@ const SJEKKER = [
     // «Ingen høydedata»-melding og ingen av pillene finnes. Samme port som de
     // andre 3D-sjekkene.
     krever: 'ektekart',
+    maksMs: 150_000,
     async kjør(page) {
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
@@ -5909,7 +5914,7 @@ const SJEKKER = [
       await page.waitForTimeout(800)
 
       const lukk = async () => {
-        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
       }
       if (klar === 'ingen-dem') {
@@ -5934,9 +5939,9 @@ const SJEKKER = [
         const forrige = page.viewportSize()
         await page.setViewportSize({ width: b, height: h })
         for (const id of ['info', 'lag']) {
-          await knapp(id).click({ timeout: 5000 })
+          await knapp(id).click({ timeout: KLIKK_3D_MS })
           const panel = page.locator('[data-panel]')
-          await panel.waitFor({ timeout: 5000 })
+          await panel.waitFor({ timeout: KLIKK_3D_MS })
           if (await panel.count() !== 1) throw new Error('to paneler er åpne samtidig')
           const r = await panel.boundingBox()
           if (r.x < 0 || r.y < 0 || r.x + r.width > b + 1 || r.y + r.height > h + 1) {
