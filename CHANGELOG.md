@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.26: Skoghøyde for Buskerud, klar til å tegnes
+
+Skogen i Buskerud er målt og lagt i små datafiler: hvor høy og tett den er, i ruter på 40 meter. Det er grunnlaget for ulike grønntoner i turkartet, der høy og tett skog blir mørkere enn lav og åpen. Kartet ser ut som før inntil tonene er på plass.
+
+---
+
 ## 2026-12-31 — v10.2.25: Husene står i riktig høyde i 3D
 
 Høyden på husene i 3D er nå målt og ikke gjettet. Lende henter Kartverkets overflatemodell når du åpner 3D og finner taket på hvert hus, så Plaza og Postgirobygget rager over resten av Oslo S. Et høyhus på en lavere sokkel blir tegnet som nettopp det. Høydene huskes, så de virker uten nett neste gang, og gamle kart får dem også. Uten måling brukes anslaget fra før. Kilden står i «Om».
