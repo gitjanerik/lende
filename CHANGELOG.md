@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.22: Lettere bykart, og ingen vei inn i et kart som henger
+
+Tette kart som Oslo viser nå bare hovedtrekkene når man ser hele kartet. Småveier, bygninger, broer og parkering kommer når man zoomer inn. Slike områder forenkles også når tetthetsmålingen ikke svarer, og appen låser seg i kortere perioder mens kartet bygges. Svarer et kart ikke, åpner Lende forsiden neste gang i stedet for det samme kartet, og forsiden har en feillogg som kan kopieres.
+
+---
+
 ## 2026-12-31 — v10.2.21: Lende følger skriftstørrelsen din
 
 Har du valgt større skrift på telefonen eller i nettleseren, starter Lende med den samme størrelsen, opptil 200 %. Velger du en størrelse i Lende, går den foran, og under «Utseende» kan du gå tilbake til enhetens. På Android krever det en ny utgave av Chrome.

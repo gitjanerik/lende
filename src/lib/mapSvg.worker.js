@@ -17,9 +17,18 @@ import { pakkLagretDem } from './demSampling.js'
 
 let dem = null
 let avledet = null
+const deler = new Map()   // id → elementene som alt har kommet
 
 self.onmessage = (e) => {
-  const { id, elements, bbox, options, dem: nyttDem, gjenbrukDem, pakkDem } = e.data ?? {}
+  const { id, del, elements: siste, bbox, options, dem: nyttDem, gjenbrukDem, pakkDem } = e.data ?? {}
+  if (del) {
+    const liste = deler.get(id)
+    if (liste) liste.push(del)
+    else deler.set(id, [del])
+    return
+  }
+  const elements = deler.has(id) ? [...deler.get(id), siste].flat() : siste
+  deler.delete(id)
   try {
     if (!gjenbrukDem) { dem = nyttDem ?? null; avledet = null }
     const res = buildSvg(elements, bbox, {

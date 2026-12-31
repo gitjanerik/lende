@@ -2,6 +2,7 @@
 import { useRouter } from 'vue-router'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import AppMenuButton from '../components/AppMenuButton.vue'
+import FrysVarsel from '../components/FrysVarsel.vue'
 import MapLibrary from '../components/MapLibrary.vue'
 
 // Forsiden. Selve biblioteket (Mine kart, lag-nytt-flyten) ligger i MapLibrary,
@@ -40,6 +41,7 @@ const router = useRouter()
          Siden scroller selv (ingen indre overflow-container), så mobil-nettleserens
          adressefelt oppfører seg normalt. Global tekststørrelse skalerer flaten. -->
     <main class="mx-auto w-full max-w-[700px] px-4 pt-4 pb-32" :style="{ zoom: uiTextScale }">
+      <FrysVarsel />
       <button type="button" data-hjem-nytt @click="router.push('/nytt')"
               class="w-full mb-3 px-4 py-3 rounded-lg bg-aksent-500 text-on-aksent
                      text-[15px] font-semibold flex items-center justify-center gap-2

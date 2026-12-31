@@ -109,6 +109,11 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Under en gest monteres alt i ett kall, i ro porsjoneres det** (`maksInn`).
   Hvert bilde med en DOM-endring koster en maling over alt som står montert, så
   mange små porsjoner under en panorering er dyrere enn få store.
+- **Et tett ark viser bare hovedtrekkene i oversikten** (`minst.oversikt`, `DETALJ_LAG` i
+  `virtuellArk.js`): over 5 000 elementer i en flis og under 0,2 px per meter. Det gjelder også
+  lagrede kart, for regelen bor i kartflata og ikke i arket. Vardåsen på 8 km (4 400) er urørt.
+  Detaljene settes inn i ro, så `maksInn` porsjonerer dem. Oslo: 8 800 → 1 900 noder på 8 km og
+  18 000 → 4 700 på 16 km, detaljnivået medregnet.
 - **Et vridd utsnitt prøves som et vridd rektangel** (`innenfor`). Den akse-rette
   boksen rundt det er opptil 2,3 ganger skjermen.
 - **Oversikten monterer ikke det som er for smått til å ses** (`minst` i

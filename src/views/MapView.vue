@@ -94,6 +94,7 @@ import { norwegianName } from '../lib/placeName.js'
 import { useEksterneLenker } from '../composables/useEksterneLenker.js'
 import { useKompassNord } from '../composables/useKompassNord.js'
 import TrackElevationSheet from '../components/TrackElevationSheet.vue'
+import { slippKart } from '../lib/frysvakt.js'
 import PerfLogModal from '../components/PerfLogModal.vue'
 import AppModal from '../components/AppModal.vue'
 import LegendContent from '../components/LegendContent.vue'
@@ -1998,8 +1999,10 @@ window.addEventListener('pageshow', glemUtsnittVedBfcache)
 onUnmounted(() => {
   window.removeEventListener('pagehide', huskUtsnittForRetur)
   window.removeEventListener('pageshow', glemUtsnittVedBfcache)
+  slippKart(mapId.value)
 })
-watch(mapId, (id) => {
+watch(mapId, (id, forrigeId) => {
+  if (forrigeId) slippKart(forrigeId)
   try {
     localStorage.setItem('lende-last-mode', 'kart')
     localStorage.setItem('lende-last-map', id)
@@ -3408,10 +3411,6 @@ function unlockBodyScroll() {
 }
 
 onMounted(() => {
-  // MapView rakk å montere → gjenopptaket til dette kartet lyktes (ikke blank).
-  // Fjern boot-loop-vernets flagg (satt i router.js) så et neste normalt
-  // gjenopptak ikke feilaktig hoppes over.
-  try { localStorage.removeItem('lende-boot-pending') } catch { /* noop */ }
   hasTouch.value = typeof window !== 'undefined' &&
     ('ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0)
   if (typeof window !== 'undefined' && window.matchMedia) {
