@@ -7,6 +7,7 @@ import {
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, ShapeUtils, Vector2,
 } from 'three'
 import { sampleElevation } from '../demSampling.js'
+import { HUSHOYDE_SKALA } from './modellSkygge.js'
 
 export const MAKS_TRAER = 16000
 const MAKS_TRE_STR = 1.3
@@ -158,6 +159,7 @@ export function byggSkog({ maske, dem, coords, uniforms }) {
       if (!mesh.visible) return
       const grense = Math.min(TRAER_REKKEVIDDE_M,
         synligTilM(hoyde * MAKS_TRE_STR * 1.05, camera.projectionMatrix.elements[5]))
+      uniforms.uTreRekk.value = grense
       for (const rute of mesh.children) {
         const { center, radius } = rute.boundingSphere
         rute.visible = camera.position.distanceTo(center) - radius < grense
@@ -208,16 +210,18 @@ function byggFlater(hus, dem, coords) {
   const pos = []
   const nor = []
   const col = []
+  let fot = 0
   const punkt = (x, y, h, nx, ny, nz, c) => {
     const [wx, wy, wz] = coords.toWorld(x, y, h)
     pos.push(wx, wy, wz)
     // Fire byte per punkt: skjermkort vil ha hvert attributt på en 4-byte-grense.
-    nor.push(nx, ny, nz, 0)
+    // Den fjerde er høyden over foten, som skyggen regnes av.
+    nor.push(nx, ny, nz, Math.max(0, h - fot) / HUSHOYDE_SKALA)
     col.push(c.r, c.g, c.b, 1)
   }
   let antall = 0
   for (const { p, a } of hus) {
-    let fot = Infinity
+    fot = Infinity
     for (const q of p) {
       const e = sampleElevation(dem, q.x, q.y)
       if (Number.isFinite(e)) fot = Math.min(fot, e)
