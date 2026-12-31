@@ -1,0 +1,53 @@
+name: Bygg skoghøyde
+
+# Baker skoghøyde fra Kartverkets overflatemodell til public/data/skoghoyde/ og
+# committer flisene til grenen jobben kjøres på. Ett fylke om gangen: en kjøring
+# fyller bare rutene den har målt. Kjøres for hånd, for laserdataene fornyes med års
+# mellomrom, og hver bake gir en ny deploy.
+
+on:
+  workflow_dispatch:
+    inputs:
+      fylke:
+        description: 'Fylkesnummer (33 = Buskerud)'
+        required: true
+      bare_mal:
+        description: 'Bare mål: skriv ingenting, ikke commit'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency: bygg-skoghoyde
+
+jobs:
+  bygg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Bak fylket
+        env:
+          FYLKE: ${{ inputs.fylke }}
+          MAL: ${{ inputs.bare_mal && '--mal' || '' }}
+        run: node scripts/bygg-skoghoyde.mjs --fylke "$FYLKE" $MAL
+      - name: Commit hvis endret
+        if: ${{ !inputs.bare_mal }}
+        env:
+          FYLKE: ${{ inputs.fylke }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/data/skoghoyde
+          if git diff --staged --quiet; then
+            echo 'Ingen endring i skoghøyden'
+          else
+            git commit -m "Skoghøyde for fylke $FYLKE (auto-generert fra Kartverket NHM)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

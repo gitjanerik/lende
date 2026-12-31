@@ -78,6 +78,21 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **`ÅpentOmråde` bakes ikke.** Åpent er standardtilstanden, og 112 020 flater ville bare
   malt bakgrunnen på nytt.
 
+## Skoghøyde (bakt, ikke tegnet ennå)
+
+- **Kilden er Kartverkets overflatemodell minus terrenget** (`scripts/bygg-skoghoyde.mjs`,
+  workflow «Bygg skoghøyde» → `public/data/skoghoyde/`), bare der N50 har skog. Tallet er
+  snitthøyden i 40 m ruter med lysninger regnet med, så høy og tett skog skiller seg fra
+  både lav og åpen.
+- **Høyder og ikke ferdige toner**, så grensene mellom tonene kan endres uten ny bake.
+- **Prøvetatt hver tiende meter.** Mot 2,5 m bytter 8 % av rutene tone, uten skjevhet; ved
+  20 m er det 20 %. Tonene fra flisene er knapt til å skille fra prøven i full oppløsning.
+- **Bare Buskerud er bakt**: 7 903 km² skog, 54 fliser, 2,7 MB, 5,5 minutter. Største flis
+  er 115 kB, og et kart trenger én til fire. Hele landet er anslått til rundt 40 MB.
+- **En kjøring fyller bare rutene den har målt**, så fylkene kan bakes ett om gangen. 0
+  betyr «ikke målt», og der skal dagens grønnfarge stå.
+- **NIBIOs SR16** (16 m, fylkesvis, NLOD) er et alternativ som ikke er prøvd.
+
 ## Turkart-bakgrunnen: skog til vi vet bedre
 
 - **Temaet Turkart hevder skog i bakgrunnen, og viker per ark.** Har N50-flisene dekning,
