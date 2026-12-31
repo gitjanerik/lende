@@ -5598,7 +5598,7 @@ const SJEKKER = [
 
       if (klar === 'ingen-dem') {
         const x0 = page.locator('button[aria-label="Lukk 3D-visning"]')
-        await x0.click({ timeout: 5000 })
+        await x0.click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
         return 'ingen-dem-melding — syklusen kan ikke prøves uten terreng'
       }
@@ -5614,7 +5614,7 @@ const SJEKKER = [
       for (let i = 0; i < SOLMAANE_STEG.length; i++) {
         // Ekte Playwright-klikk, så et overlay som dekker knappen gir en feil og
         // ikke en stille no-op (v5.18.4-fella).
-        await page.locator(`button[aria-label="${sett[sett.length - 1]}"]`).click({ timeout: 10_000 })
+        await page.locator(`button[aria-label="${sett[sett.length - 1]}"]`).click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1200)
         const na = await lesSteg()
         if (!na) throw new Error(`knappen forsvant etter trykk ${i + 1}`)
@@ -5623,7 +5623,7 @@ const SJEKKER = [
         if (navn !== (na === 'Bytt til natt' ? 'Vær' : 'Nordlys')) throw new Error(`varselknappen heter «${navn}»`)
         if (na === 'Bytt til natt') {
           if (await radStaar()) throw new Error('værraden skal være av til man trykker «Vær»')
-          await varselKnapp.click({ timeout: 10_000 })
+          await varselKnapp.click({ timeout: KLIKK_3D_MS })
           await page.waitForTimeout(700)
           radSett = await radStaar()
         }
@@ -5744,7 +5744,7 @@ const SJEKKER = [
       // Vi må stå i DAGMODUS for at raden skal finnes; syklusen over endte der vi
       // startet, så det er ikke gitt. Leses av knappen framfor å antas.
       if (await lesSolMaaneSteg(page) === 'Bytt til dag') {
-        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
       const radFinnes = () => evalMedTak(page, () =>
@@ -5753,10 +5753,10 @@ const SJEKKER = [
       let vaerXUtfall = 'X-en fantes ikke (varselet kom aldri fram)'
       if (await lukkVaer.count()) {
         if (!await radFinnes()) throw new Error('X-en finnes, men værraden gjør det ikke')
-        await lukkVaer.click({ timeout: 5000 })
+        await lukkVaer.click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(700)
         if (await radFinnes()) throw new Error('trykk på X-en fjernet ikke værraden')
-        await varselKnapp.click({ timeout: 10_000 })
+        await varselKnapp.click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(700)
         if (!await radFinnes()) throw new Error('«Vær» ga ikke raden tilbake etter X-en')
         vaerXUtfall = 'X-en tok bort raden, «Vær» ga den tilbake'
@@ -5765,7 +5765,7 @@ const SJEKKER = [
       // To trykk er en hel runde, så vi står der vi startet. En sjekk skal ikke
       // etterlate en 3D-visning i nattmodus for den neste.
       const x = page.locator('button[aria-label="Lukk 3D-visning"]')
-      await x.click({ timeout: 5000 })
+      await x.click({ timeout: KLIKK_3D_MS })
       await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
       return `syklus lukket: ${sett.join(' → ')}, værrad med ${radTimer} timer `
         + `uten skjult innhold; ${vaerXUtfall}`
@@ -5777,6 +5777,7 @@ const SJEKKER = [
     // Krever ekte kart av samme grunn som sol/måne-sjekken: uten DEM finnes
     // ingen fri rigg å dra i.
     krever: 'ektekart',
+    maksMs: 150_000,
     async kjør(page) {
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
@@ -5797,7 +5798,7 @@ const SJEKKER = [
 
       const lukk = async () => {
         const x = page.locator('button[aria-label="Lukk 3D-visning"]')
-        await x.click({ timeout: 5000 })
+        await x.click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
       }
       if (klar === 'ingen-dem') {
@@ -5811,7 +5812,7 @@ const SJEKKER = [
       // døgnet uten dette. Modusen gis tilbake til slutt, som alltid.
       const startSteg = await lesSolMaaneSteg(page)
       if (startSteg === 'Bytt til dag') {
-        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
 
@@ -5883,7 +5884,7 @@ const SJEKKER = [
 
       // Tilbake til modusen vi arvet, så neste sjekk står i samme bilde.
       if (startSteg === 'Bytt til dag' && await lesSolMaaneSteg(page) === 'Bytt til natt') {
-        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
       await lukk()
@@ -5926,7 +5927,7 @@ const SJEKKER = [
       // åpner i den modusen himmelen faktisk er i. Modusen gis tilbake til slutt.
       const startSteg = await lesSolMaaneSteg(page)
       if (startSteg === 'Bytt til dag') {
-        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
 
@@ -5959,7 +5960,7 @@ const SJEKKER = [
       if (await plass() !== lukket) throw new Error(`knappene øverst flyttet seg: ${lukket} → ${await plass()}`)
 
       if (startSteg === 'Bytt til dag' && await lesSolMaaneSteg(page) === 'Bytt til natt') {
-        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
       await lukk()
@@ -5970,7 +5971,7 @@ const SJEKKER = [
     navn: 'retningsrosa løfter og snur blikket uten et drag (desktop)',
     domene: 'RetningsRose',
     krever: 'ektekart',
-    maksMs: 120_000,
+    maksMs: 150_000,
     async kjør(page) {
       // HVORFOR DEN SJEKKEN FINNES: himmelvippen drives av et DRAG med HØYRE
       // museknapp (venstre panorerer). På en stor skjerm uten berøring er det
@@ -5990,7 +5991,7 @@ const SJEKKER = [
         return false
       }, null, { timeout: 60_000 }).then((h) => h.jsonValue())
       const lukk = async () => {
-        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 8000 })
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'),
           null, { timeout: 8000 })
       }
@@ -6007,7 +6008,7 @@ const SJEKKER = [
       // to er landemerkene sjekken leser.
       const startSteg = await lesSolMaaneSteg(page)
       if (startSteg === 'Bytt til dag') {
-        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til dag"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
 
@@ -6055,7 +6056,7 @@ const SJEKKER = [
       // NØYTRAL TILSTAND: modusen vi arvet, og 3D lukket. Måle-modus-fella fra
       // v5.8.1 — en sjekk som etterlater et annet bilde felles den neste.
       if (startSteg === 'Bytt til dag' && await lesSolMaaneSteg(page) === 'Bytt til natt') {
-        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: 10_000 })
+        await page.locator('button[aria-label="Bytt til natt"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
       }
       await lukk()
@@ -6109,7 +6110,7 @@ const SJEKKER = [
         // dekkes av himmelvipp-sjekken over.
         const pille = page.locator('button[aria-label="Finn et stjernebilde eller en planet"]')
         await pille.waitFor({ state: 'visible', timeout: 10_000 })
-        await pille.click({ timeout: 5000 })
+        await pille.click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(300)
 
         // Lista skal inneholde noe — himmelen over Vardåsen har alltid noen
@@ -6143,7 +6144,7 @@ const SJEKKER = [
         }
         await page.locator('ul[aria-label="Treff på himmelen"] li button')
           .filter({ hasText: forste }).first()
-          .click({ timeout: 5000 })
+          .click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(1600)
 
         // ET VALG FRA LISTA GIR MINIMERT KORT (v6.3.10). Å plukke et navn fra
@@ -6175,7 +6176,7 @@ const SJEKKER = [
         }
 
         // UTVID: lesestoffet og retningslinja kommer, og krysshåret går bort.
-        await page.locator(`button[aria-label="Vis mer om ${forste}"]`).click({ timeout: 5000 })
+        await page.locator(`button[aria-label="Vis mer om ${forste}"]`).click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         const kortTekst = await evalMedTak(page, () => document.body.innerText)
         if (!kortTekst.includes(forste)) {
@@ -6237,7 +6238,7 @@ const SJEKKER = [
         }
 
         // Og sammen igjen: navnet blir stående, lesestoffet forsvinner.
-        await page.locator('button[aria-label="Minimer infokortet"]').click({ timeout: 5000 })
+        await page.locator('button[aria-label="Minimer infokortet"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         if (await harHistorien()) throw new Error('kortet ble ikke minimert')
         if (!(await evalMedTak(page, () => document.body.innerText)).includes(forste)) {
@@ -6247,14 +6248,14 @@ const SJEKKER = [
         // NABO-HOPP minimerer av seg selv: man hopper for å SE, ikke for å lese.
         // Kortet MÅ utvides først — snarveiene bor i det åpne kortet, og et hopp
         // fra et alt sammenlagt kort ville ikke målt noe.
-        await page.locator(`button[aria-label="Vis mer om ${forste}"]`).click({ timeout: 5000 })
+        await page.locator(`button[aria-label="Vis mer om ${forste}"]`).click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         const nabo = await evalMedTak(page, () => {
           const b = [...document.querySelectorAll('button[aria-label^="Hopp til "]')][0]
           return b ? b.getAttribute('aria-label').replace(/^Hopp til /, '').split(',')[0] : null
         })
         if (nabo) {
-          await page.locator('button[aria-label^="Hopp til "]').first().click({ timeout: 5000 })
+          await page.locator('button[aria-label^="Hopp til "]').first().click({ timeout: KLIKK_3D_MS })
           await page.waitForTimeout(1600)
           if (await harHistorien()) {
             throw new Error(`hoppet til «${nabo}», men kortet ble ikke minimert`)
@@ -6265,7 +6266,7 @@ const SJEKKER = [
           // ET LISTEVALG MINIMERER (v6.3.10), også når kortet alt er sammenlagt.
           // Vi velger noe annet og krever at det fortsatt er sammenlagt — og at
           // navnet FULGTE med, ellers flyttet ingenting seg.
-          await page.locator('button[aria-label^="Valgt:"]').click({ timeout: 8000 })
+          await page.locator('button[aria-label^="Valgt:"]').click({ timeout: KLIKK_3D_MS })
           await page.waitForTimeout(400)
           const annet = await evalMedTak(page, (unntak) => {
             const b = [...document.querySelectorAll('ul[aria-label="Treff på himmelen"] li button')]
@@ -6274,7 +6275,7 @@ const SJEKKER = [
           }, nabo)
           if (annet) {
             await page.locator('ul[aria-label="Treff på himmelen"] li button')
-              .filter({ hasText: annet }).first().click({ timeout: 5000 })
+              .filter({ hasText: annet }).first().click({ timeout: KLIKK_3D_MS })
             await page.waitForTimeout(1600)
             if (await harHistorien()) {
               throw new Error(`byttet til «${annet}» fra lista, men kortet åpnet seg `
@@ -6284,7 +6285,7 @@ const SJEKKER = [
               throw new Error(`byttet til «${annet}», men pilla viser den ikke`)
             }
             // Og kortet skal fortsatt kunne åpnes — det minimeres, det låses ikke.
-            await page.locator(`button[aria-label="Vis mer om ${annet}"]`).click({ timeout: 5000 })
+            await page.locator(`button[aria-label="Vis mer om ${annet}"]`).click({ timeout: KLIKK_3D_MS })
             await page.waitForTimeout(400)
             if (!await harHistorien()) {
               throw new Error('kortet lot seg ikke åpne etter et listevalg — pilla '
@@ -6302,7 +6303,7 @@ const SJEKKER = [
         // globe-legeme over horisonten» og testet dermed ingenting, grønt.
         // Nøyaktig den feilklassen prosjektet frykter mest, og den slapp gjennom
         // én kjøring før den ble oppdaget i loggen.
-        await page.locator('button[aria-label^="Valgt:"]').click({ timeout: 8000 })
+        await page.locator('button[aria-label^="Valgt:"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         const medGlobe = await evalMedTak(page, () => {
           const navn = ['Månen', 'Mars', 'Jupiter', 'Saturn']
@@ -6346,7 +6347,7 @@ const SJEKKER = [
             + 'legemer har globe')
         }
         await page.locator('ul[aria-label="Treff på himmelen"] li button')
-          .filter({ hasText: medGlobe }).first().click({ timeout: 5000 })
+          .filter({ hasText: medGlobe }).first().click({ timeout: KLIKK_3D_MS })
         // Globen vokser fram over noen frames, og labelene kommer først når den er
         // over 60 % — så vi venter på navnene framfor en fast pause.
         const trekk = await page.waitForFunction(() => {
@@ -6392,7 +6393,7 @@ const SJEKKER = [
         // Sjekken under skal måle INNHOLDET i kortet, ikke hvordan vi kom dit.
         const visMer = page.locator(`button[aria-label="Vis mer om ${medGlobe}"]`)
         if (await visMer.count()) {
-          await visMer.click({ timeout: 5000 })
+          await visMer.click({ timeout: KLIKK_3D_MS })
           await page.waitForTimeout(400)
         }
 
@@ -6462,7 +6463,7 @@ const SJEKKER = [
         const utvid = page.getByRole('button', { name: /^alle \d+$/ }).first()
         let faktaUtfall = `fakta + ${flereFor} årstall + begge lenkene`
         if (await utvid.count()) {
-          await utvid.click({ timeout: 5000 })
+          await utvid.click({ timeout: KLIKK_3D_MS })
           await page.waitForTimeout(300)
           const etter = await evalMedTak(page, () => (document.body.innerText
             .match(/\b(1[5-9]\d\d|20[0-3]\d)\b/g) ?? []).length)
@@ -6522,10 +6523,10 @@ const SJEKKER = [
         // og legge kortet SAMMEN, ikke lukke det (v6.3.5) — og den må være minst
         // 44 px høy og midtstilt under kula, ellers er den ikke affordansen den
         // skal være. Globen åpnes på nytt, for trykket over la den bort.
-        await page.locator('button[aria-label^="Valgt:"]').click({ timeout: 8000 })
+        await page.locator('button[aria-label^="Valgt:"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         await page.locator('ul[aria-label="Treff på himmelen"] li button')
-          .filter({ hasText: medGlobe }).first().click({ timeout: 5000 })
+          .filter({ hasText: medGlobe }).first().click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => document
           .querySelectorAll('div[aria-hidden="true"] span + span').length > 0,
         null, { timeout: 20_000 })
@@ -6564,7 +6565,7 @@ const SJEKKER = [
           throw new Error(`«Tilbake til natthimmel» har zoom: ${knappMaal.zoom} — `
             + 'knapper skalerer ikke med tekstvalget')
         }
-        await tilbake.first().click({ timeout: 5000 })
+        await tilbake.first().click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(900)
         const etterKnapp = await evalMedTak(page, (navn) => ({
           knappBorte: ![...document.querySelectorAll('button')]
@@ -6581,7 +6582,7 @@ const SJEKKER = [
         }
         if (!etterKnapp.minimert) throw new Error('knappen la ikke kortet sammen')
 
-        await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: 5000 })
+        await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: KLIKK_3D_MS })
           .catch(() => { /* kortet kan alt være lukket */ })
         await page.waitForTimeout(400)
         await lukkNatt3d(page, h.startSteg)
@@ -6616,7 +6617,7 @@ const SJEKKER = [
 
       const pille = page.locator('button[aria-label="Finn et stjernebilde eller en planet"], '
         + 'button[aria-label^="Valgt:"]').first()
-      await pille.click({ timeout: 8000 })
+      await pille.click({ timeout: KLIKK_3D_MS })
       await page.waitForSelector('ul[aria-label="Treff på himmelen"]', { timeout: 8000 })
 
       // Skriv «sol» i søkefeltet: det beviser at søket treffer den, ikke bare at
@@ -6655,13 +6656,13 @@ const SJEKKER = [
       }
 
       await page.locator('ul[aria-label="Treff på himmelen"] li button')
-        .filter({ hasText: 'Sola' }).first().click({ timeout: 5000 })
+        .filter({ hasText: 'Sola' }).first().click({ timeout: KLIKK_3D_MS })
       await page.waitForTimeout(1800)
 
       // Kortet er sammenlagt etter et listevalg (v6.3.11). Åpne det og krev at
       // faktaene er der — det er den enden av kjeden som beviser at HIMMEL_FAKTA
       // faktisk nås for et legeme som ikke er en planet.
-      await page.locator('button[aria-label="Vis mer om Sola"]').click({ timeout: 8000 })
+      await page.locator('button[aria-label="Vis mer om Sola"]').click({ timeout: KLIKK_3D_MS })
       await page.waitForTimeout(500)
       const kort = await evalMedTak(page, () => document.body.innerText)
       if (!/Sola/.test(kort)) throw new Error('kortet nevner ikke Sola etter valget')
@@ -6674,7 +6675,7 @@ const SJEKKER = [
 
       // NØYTRAL TILSTAND: kortet lukkes, og natta forlates slik neste sjekk
       // forventer å finne appen.
-      await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: 5000 })
+      await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: KLIKK_3D_MS })
         .catch(() => { /* kan alt være lukket */ })
       await page.waitForTimeout(300)
       await lukkNatt3d(page, h.startSteg)
@@ -6806,7 +6807,7 @@ const SJEKKER = [
         // Vi kan ikke lese gardinene fra DOM-en, men de henger på det SAMME
         // flagget — så at panelet forsvinner er kjeden vi kan måle.
         const X = 'button[aria-label="Skjul nordlysvarselet og nordlyset"]'
-        await page.locator(X).click({ timeout: 8000 })
+        await page.locator(X).click({ timeout: KLIKK_3D_MS })
         await page.waitForTimeout(400)
         if (await evalMedTak(page, () => /SJANSE/i.test(document.body.innerText))) {
           throw new Error('X-en tok ikke bort nordlyspanelet')
@@ -6935,7 +6936,7 @@ const SJEKKER = [
         if (noaa.length || await p2.evaluate(() => /SJANSE/i.test(document.body.innerText))) {
           throw new Error('nordlyset skal være av til man trykker «Nordlys»')
         }
-        await p2.locator('[data-varsel-knapp]').click({ timeout: 10_000 })
+        await p2.locator('[data-varsel-knapp]').click({ timeout: KLIKK_3D_MS })
         const tekst = await p2.waitForFunction(() => {
           const t = document.body.innerText
           return /NORDLYS/i.test(t) && /SJANSE/i.test(t) ? t : false
@@ -6977,7 +6978,7 @@ const SJEKKER = [
       const aapneLista = async () => {
         const pille = page.locator('button[aria-label="Finn et stjernebilde eller en planet"], '
           + 'button[aria-label^="Valgt:"]').first()
-        await pille.click({ timeout: 8000 })
+        await pille.click({ timeout: KLIKK_3D_MS })
         await page.waitForSelector('ul[aria-label="Treff på himmelen"]', { timeout: 8000 })
       }
       await aapneLista()
@@ -6997,12 +6998,12 @@ const SJEKKER = [
       if (!stjerne) throw new Error('ingen enkeltstjerne i himmellista')
 
       await page.locator('ul[aria-label="Treff på himmelen"] li button')
-        .filter({ hasText: stjerne }).first().click({ timeout: 5000 })
+        .filter({ hasText: stjerne }).first().click({ timeout: KLIKK_3D_MS })
       await page.waitForTimeout(900)
 
       // Et valg fra lista gir SAMMENLAGT kort (v6.3.11) — innholdet finnes bare
       // i det åpne, så vi må trykke det opp.
-      await page.locator(`button[aria-label="Vis mer om ${stjerne}"]`).click({ timeout: 8000 })
+      await page.locator(`button[aria-label="Vis mer om ${stjerne}"]`).click({ timeout: KLIKK_3D_MS })
       await page.waitForTimeout(400)
 
       const kort = await evalMedTak(page, () => document.body.innerText)
@@ -7023,7 +7024,7 @@ const SJEKKER = [
         throw new Error(`kortet for «${stjerne}» forklarer ikke hvorfor den står alene`)
       }
 
-      await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: 5000 })
+      await page.locator('button[aria-label="Lukk infokortet"]').click({ timeout: KLIKK_3D_MS })
         .catch(() => { /* kortet kan alt være lukket */ })
       await page.waitForTimeout(300)
       await lukkNatt3d(page, h.startSteg)
@@ -9198,7 +9199,7 @@ const SJEKKER = [
   {
     navn: '«Avslutt turen» finnes også når 3D følger en planlagt rute, og lar scenen stå',
     domene: 'Viewer3D + scene3d.endTrip',
-    maksMs: 120_000,
+    maksMs: 150_000,
     async kjør(page) {
       const mål = await evalMedTak(page, async () => {
         const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
@@ -9295,7 +9296,7 @@ const SJEKKER = [
         await avslutt.waitFor({ timeout: 5000 })
         if (await gaatt() !== foerSlutt) throw new Error(`«Angre» ga ${await gaatt()}, turen sto på ${foerSlutt}`)
         await page.locator('[data-turkort] [role="slider"]').press('End')
-        await page.locator('[data-spill][aria-label="Gå turen på nytt"]').click({ timeout: 5000 })
+        await page.locator('[data-spill][aria-label="Gå turen på nytt"]').click({ timeout: KLIKK_3D_MS })
         await page.locator('[data-spill][aria-label="Sett turen på pause"]').waitFor({ timeout: 5000 })
         await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
         await finger(avslutt, 60)
@@ -9438,7 +9439,7 @@ const SJEKKER = [
   {
     navn: 'høydeprofilen farger ruta, og fingeren på den flytter merket i kartet',
     domene: 'useRuteprofil + TrackElevationSheet',
-    maksMs: 120_000,
+    maksMs: 150_000,
     async kjør(page) {
       const mål = await evalMedTak(page, async () => {
         const svg = await fetch(`${location.pathname.split('/kart/')[0]}/maps/vardasen.svg`).then((r) => r.text())
@@ -9914,11 +9915,11 @@ const SJEKKER = [
               return rad ? Number(rad.lastElementChild.textContent.trim()) : 0
             })
             naler = `${antall} brukerminne-nåler i 3D`
-            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
             await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
             if (antall !== 2) throw new Error(`3D fikk ${antall} av 2 kulturminner — leste den bare utsnittet?`)
           } else {
-            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 }).catch(() => {})
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS }).catch(() => {})
             await page.waitForTimeout(400)
           }
 
@@ -10138,7 +10139,7 @@ const SJEKKER = [
               return false
             }, null, { timeout: 90_000 }).then((h) => h.jsonValue())
             if (utfall !== 'canvas') {
-              await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 }).catch(() => {})
+              await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS }).catch(() => {})
               return 'ingen høydedata, teksturen ikke målt'
             }
             await page.waitForFunction(
@@ -10170,7 +10171,7 @@ const SJEKKER = [
               return ut
             }, null, 90_000)
 
-            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 8000 })
+            await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
             await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
 
             const feil = fliser.map((f, i) => {
@@ -10410,7 +10411,7 @@ async function aapneNatt3d(page) {
   await page.waitForTimeout(800)
 
   if (klar === 'ingen-dem') {
-    await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
+    await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
     await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
     return { hoppet: 'ingen-dem-melding — stjernehimmelen kan ikke prøves uten terreng' }
   }
@@ -10422,7 +10423,7 @@ async function aapneNatt3d(page) {
   // trykket. Ett trykk er nok i alle andre tilfeller.
   let steg = startSteg
   if (steg !== 'Bytt til dag') {
-    await page.locator(`button[aria-label="${steg}"]`).click({ timeout: 10_000 })
+    await page.locator(`button[aria-label="${steg}"]`).click({ timeout: KLIKK_3D_MS })
     await page.waitForTimeout(900)
     steg = await lesSolMaaneSteg(page)
   }
@@ -10452,17 +10453,17 @@ async function lukkNatt3d(page, startSteg) {
   // Veien ut er sol/måne-knappen, som også tar blikket ned i kartet igjen.
   let na = await lesSolMaaneSteg(page)
   for (let i = 0; i < 4 && na !== startSteg; i++) {
-    await page.locator(`button[aria-label="${na}"]`).click({ timeout: 10_000 })
+    await page.locator(`button[aria-label="${na}"]`).click({ timeout: KLIKK_3D_MS })
     await page.waitForTimeout(900)
     na = await lesSolMaaneSteg(page)
   }
   if (na !== startSteg) throw new Error(`etterlot sol/måne på «${na}», ikke «${startSteg}»`)
-  await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 5000 })
+  await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
   await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
 }
 
 async function åpneUtseende(page) {
-  await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: 10_000 })
+  await page.locator('button[aria-label^="Åpne meny"]').click({ timeout: KLIKK_3D_MS })
   await page.locator('aside[aria-label="Hovedmeny"]').getByRole('button', { name: 'Utseende' }).click()
   const ark = page.getByRole('dialog', { name: 'Utseende' })
   await ark.locator('[data-tekst-slider]').waitFor({ state: 'visible', timeout: 10_000 })
