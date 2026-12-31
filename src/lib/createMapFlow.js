@@ -42,7 +42,7 @@ import { saveMap, loadMap, generateMapId } from './mapStorage.js'
 import { snapUtmBboxToGrid, fetchDEMMedKant } from './demTileCache.js'
 import { logPerf } from './perfLog.js'
 import { cacheGet, cacheSet, TTL, kulturminneBboxKey } from './protectedAreaCache.js'
-import { probeDensityCached } from './densityProbe.js'
+import { probeDensityCached, tellTetthet } from './densityProbe.js'
 import { havmaskeSvar } from './havmaske.js'
 import { tetthetsBeslutning } from './mapDensityRules.js'
 import { osmInnenFrist } from './n50Ark.js'
@@ -307,6 +307,17 @@ export async function buildMapFromCenter({
       v => { marks[label] = Math.round(_now() - s); return v },
       e => { marks[label] = Math.round(_now() - s); throw e },
     )
+  }
+  // Sammenslåingen av kildene går på hovedtråden, og var 8 s i ett strekk for
+  // Oslo på 16 km. Hvert steg slipper skjermen til før det begynner.
+  const sammenTider = {}
+  const steg = async (navn, fn) => {
+    await new Promise(r => setTimeout(r))
+    throwIfAborted()
+    const s = _now()
+    const ut = fn()
+    sammenTider[navn] = Math.round(_now() - s)
+    return ut
   }
   // Aspekt (høyde/bredde): følger skjerm-formatet så kartet fyller MapView i
   // fullskjerm uten cream-letterbox over/under. Kalleren kan overstyre (f.eks.
@@ -836,6 +847,11 @@ export async function buildMapFromCenter({
       coastal = await withHardTimeout(coastalPromise, SEKUNDAER_BUDSJETT_MS, false, 'Kyst (N50-ark)')
     } else {
       ;[osmData, n50Water, nveLakes, dem] = await Promise.all([overpassP, n50P, nveLakesP, demPromise])
+      if (!tetthet && !ignorerTetthet && tetthetVerdt) {
+        // Bredden er tegnet alt, så her kan bare detaljnivået følge tellingen.
+        const b = brukTetthet(tellTetthet(osmData?.elements, bbox))
+        if (b) console.log(`[tetthet] talt i kartdataene: ${b.klasse} (indeks ${Math.round(b.indeks)}) — detalj «${detaljNivaa}»`)
+      }
     }
     // Sekundærkildene får et RESTBUDSJETT målt fra at kritisk sti er inne
     // (v7.7.14). De fyres alle ved t = 0, altså parallelt med Overpass — som er
@@ -888,14 +904,14 @@ export async function buildMapFromCenter({
     // blitt tegnet dobbelt med et par meters forskyvning.
     // En grov OSM-sti som en detaljert rute følger, viker for ruta (v7.9.10) —
     // ellers tynnes den buktede ruta bort mot en rett strek. Se linjeDedup.js.
-    const { elementer: osmStier, fjernet: grovOsm } = fjernGrovOsm(osmData.elements, [...turruteRoutes, ...n50StiLinjer])
+    const { elementer: osmStier, fjernet: grovOsm } = await steg('grov', () => fjernGrovOsm(osmData.elements, [...turruteRoutes, ...n50StiLinjer]))
     if (grovOsm.length) console.log(`[Stier] ${grovOsm.length} grove OSM-stier erstattet av detaljerte ruter: ${grovOsm.join(', ')}`)
-    const turruteElements = turruteElementsFrom(turruteRoutes, osmStier, turruteStatus)
+    const turruteElements = await steg('turrute', () => turruteElementsFrom(turruteRoutes, osmStier, turruteStatus))
     // N50 tynnes mot OSM **og** Turrutebasen: rekkefølgen betyr at en sti
     // Turrutebasen alt har tegnet ikke tegnes en gang til av N50.
-    const n50StiElements = n50StiElementerFra(
-      n50StiLinjer, [...osmStier, ...turruteElements], n50StiStatus)
-    const skiElements = skiloypeElementsFrom(skiloyper, osmData.elements)
+    const n50StiElements = await steg('n50sti', () => n50StiElementerFra(
+      n50StiLinjer, [...osmStier, ...turruteElements], n50StiStatus))
+    const skiElements = await steg('ski', () => skiloypeElementsFrom(skiloyper, osmData.elements))
 
     // Vann-stacken: OSM + N50/NVE-innsjø + NVE-fallback, slått sammen etter
     // reglene i vannMerge.js. Kilden er autoritativ for DET DEN LEVERER —
@@ -906,8 +922,8 @@ export async function buildMapFromCenter({
     // Arealdekke slås sammen FØR vann: vann-stacken leser OSM-elementene for å
     // avgjøre dekning, og myr er ikke vann — men rekkefølgen holder listene
     // forutsigbare, og arealMerge rører kun `natural=wetland`.
-    const osmElements = slaaSammenAreal({ osm: osmStier, n50Areal })
-    const elements = slaaSammenVann({ osm: osmElements, n50Water, nveLakes, n50Rivers })
+    const osmElements = await steg('areal', () => slaaSammenAreal({ osm: osmStier, n50Areal }))
+    const elements = await steg('vann', () => slaaSammenVann({ osm: osmElements, n50Water, nveLakes, n50Rivers }))
     if (sjokartElements.length > 0) elements.push(...sjokartElements)
     if (turruteElements.length > 0) elements.push(...turruteElements)
     if (n50StiElements.length > 0) elements.push(...n50StiElements)
@@ -949,7 +965,9 @@ export async function buildMapFromCenter({
     onProgress(`Bygger SVG fra ${elements.length} elementer …`)
     // buildSvg i Web Worker så det tunge passet ikke fryser UI-en. signal
     // avbryter (terminerer workeren) ved prefetch-bom.
-    const { svg, counts, timings, pakketDem, hoyestePunkt } = await timeAsync('buildSvg', byggOkt.bygg(elements, bbox, {
+    // N50-arket venter ikke på OSM, og skal heller ikke vente på statusen.
+    const osmStatus = utenOsm ? null : await osmStatusP
+    const { svg, counts, timings, pakketDem, hoyestePunkt } = await timeAsync('buildSvg', steg('sendt', () => byggOkt.bygg(elements, bbox, {
       utmBbox,                       // authoritativ extent (samme som DEM-fetch) → kvadratisk + bit-eksakt
       contourIntervalM: equidistanceM,
       scaleDenom: 10000,
@@ -971,8 +989,7 @@ export async function buildMapFromCenter({
       sjokartStatus: summarizeSjokartStatus(sjokart, sjokartElements.length),
       nveInnsjoStatus,               // NVE-innsjø-utfall → meta (Utvikler-fanen)
       turruteStatus,                 // Turrutebasen-utfall → meta (Utvikler-fanen)
-      // N50-arket venter ikke på OSM, og skal heller ikke vente på statusen.
-      osmStatus: utenOsm ? null : await osmStatusP,
+      osmStatus,
       n50StiStatus,                  // N50-sti-utfall → meta (Utvikler-fanen)
       n50VannStatus,                 // N50-elveflate-utfall → meta (Utvikler-fanen)
       kulturminner,
@@ -986,7 +1003,7 @@ export async function buildMapFromCenter({
       // toppene allerede regnet ut inne i workeren.
       gjenbrukDem: previewDem != null && dem === previewDem,
       pakkDem: isRealDem(dem),
-    }))
+    })))
     // Fullbygget etter et N50-ark får gjenbruke konturene når DEM-et er det samme.
     if (utenOsm) previewDem = dem
 
@@ -996,9 +1013,9 @@ export async function buildMapFromCenter({
       `[perf] v${APP_VERSION} kart ${(effHalfKm * 2).toFixed(1)}km total ${Math.round(_now() - _t0)}ms | ` +
       // tetthet er den ENE ventetiden vi la til (sonderingen blokkerer, fordi
       // bredden må være avgjort før DEM-extenten snappes) — den skal være målbar.
-      `tetthet ${marks.tetthet ?? '-'} | ` +
+      `tetthet ${marks.tetthet ?? '-'} (${tetthet?.klasse ?? 'ukjent'}, detalj ${detaljNivaa}) | ` +
       `overpass ${marks.overpass ?? '-'} | n50 ${marks.n50 ?? '-'} | nve ${marks.nve ?? '-'} | dem ${marks.dem ?? '-'} | ` +
-      `sjøkart ${marks['sjøkart'] ?? '-'} | turrute ${marks.turrute ?? '-'} | n50sti ${marks.n50sti ?? '-'} | n50areal ${marks.n50areal ?? '-'} | førBygg ${marks['førBygg'] ?? '-'} (kystvent ${marks.kystvent ?? '-'}) | buildSvg ${marks.buildSvg ?? '-'}${inner ? ` (${inner})` : ''}` +
+      `sjøkart ${marks['sjøkart'] ?? '-'} | turrute ${marks.turrute ?? '-'} | n50sti ${marks.n50sti ?? '-'} | n50areal ${marks.n50areal ?? '-'} | førBygg ${marks['førBygg'] ?? '-'} (kystvent ${marks.kystvent ?? '-'}, sammen ${Object.entries(sammenTider).map(([k, v]) => `${k} ${v}`).join(' ')}) | buildSvg ${marks.buildSvg ?? '-'}${inner ? ` (${inner})` : ''}` +
       `${ikkeBrukt.length ? ` | ikke brukt: ${ikkeBrukt.join(', ')}` : ''}` +
       `${terrainFirst ? ' [terreng-først]' : ''} [ms]`
     )

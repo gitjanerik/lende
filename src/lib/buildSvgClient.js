@@ -20,6 +20,10 @@
 import { buildSvg } from './mapBuilder.js'
 import { pakkLagretDem } from './demSampling.js'
 
+// Å klone et helt Oslo-ark til workeren i én melding låste skjermen i 4 s på en
+// telefon-treg prosessor, så elementene går i porsjoner med en pust imellom.
+export const PORSJON = 4000
+
 const avbrutt = () => new DOMException('Avbrutt', 'AbortError')
 
 /**
@@ -96,13 +100,19 @@ export function apneByggeOkt({ signal } = {}) {
     if (avsluttet || dodByFeil) return synkronBygg(elements, bbox, options, sisteDem, gjenbrukDem, pakkDem)
     const id = ++nesteId
     try {
+      let i = 0
+      for (; elements.length - i > PORSJON; i += PORSJON) {
+        worker.postMessage({ id, del: elements.slice(i, i + PORSJON) })
+        await new Promise(r => setTimeout(r))
+        if (signal?.aborted) throw avbrutt()
+        if (dodByFeil) throw dodByFeil
+      }
       const svar = await new Promise((resolve, reject) => {
         venter.set(id, { resolve, reject })
-        // elements (kan være noen MB) struktur-klones til workeren. DEM-et
-        // sendes KUN når det er nytt, og transfereres ikke: hovedtråden
+        // DEM-et sendes KUN når det er nytt, og transfereres ikke: hovedtråden
         // beholder det som fallback og til buildEntry-metadataene.
         worker.postMessage({
-          id, elements, bbox, options,
+          id, elements: i ? elements.slice(i) : elements, bbox, options,
           dem: gjenbrukDem ? null : sisteDem,
           gjenbrukDem, pakkDem,
         })

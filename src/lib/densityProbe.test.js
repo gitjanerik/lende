@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildDensityProbeQuery, parseDensityCounts, totalCount, densityCacheKey,
-  DENSITY_CATEGORIES,
+  DENSITY_CATEGORIES, tellTetthet,
 } from './densityProbe.js'
 
 const BBOX = { south: 59.88, west: 10.68, north: 59.97, east: 10.81 }
@@ -107,5 +107,22 @@ describe('densityCacheKey', () => {
 
   it('er null uten bbox', () => {
     expect(densityCacheKey(null)).toBeNull()
+  })
+})
+
+describe('tellTetthet', () => {
+  it('teller de samme kategoriene som sonderingen', () => {
+    const w = (tags) => ({ type: 'way', tags }), n = (tags) => ({ type: 'node', tags })
+    const t = tellTetthet([
+      w({ building: 'yes' }), w({ building: 'house', historic: 'yes' }), w({ highway: 'service' }),
+      n({ amenity: 'parking' }), n({ place: 'suburb' }), n({ highway: 'bus_stop' }), n({ railway: 'halt' }),
+      n({ highway: 'crossing' }), { type: 'relation', tags: { building: 'yes' } }, { type: 'way' },
+    ], BBOX)
+    expect(t.counts).toEqual({ bygning: 2, kulturminne: 1, vei: 1, parkering: 1, sted: 1, holdeplass: 2 })
+    expect(t.arealKm2).toBeGreaterThan(50)
+  })
+  it('uten elementer er svaret «vet ikke»', () => {
+    expect(tellTetthet([], BBOX)).toBe(null)
+    expect(tellTetthet(undefined, BBOX)).toBe(null)
   })
 })

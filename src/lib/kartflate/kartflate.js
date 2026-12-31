@@ -39,6 +39,10 @@ const MM = 96 / 25.4
 const OVERSIKT_S = 0.5
 const OVERSIKT_SYMBOL_PX = 8
 const OVERSIKT_STREK_PX = 0.75
+// Et tett ark viser bare hovedtrekkene til en skjermbredde på telefonen dekker
+// rundt 2 km. Avstanden mellom tallene hindrer blinking på grensa.
+const DETALJ_INN_PX_PER_M = 0.2
+const DETALJ_UT_PX_PER_M = 0.16
 // Luft rundt og hjørner på en rute, som andel av flisas bredde.
 const RUTE_LUFT = 0.02
 const RUTE_RUNDING = 0.03
@@ -254,6 +258,7 @@ export function apneKartflate({
   let indre = null
   let sist = { montert: 0, totalt: 0 }
   let sisteValg = null
+  let oversikt = null
   let restBedt = 0
 
   function margBoks(marg) {
@@ -278,6 +283,24 @@ export function apneKartflate({
     }
   }
 
+  // Detaljene settes inn i ro, der `maksInn` porsjonerer dem.
+  function erOversikt(ro) {
+    if (!ark.tett) { oversikt = null; return false }
+    const k = kamera.pxPerM
+    if (oversikt == null) oversikt = k < DETALJ_INN_PX_PER_M
+    else if (k < DETALJ_UT_PX_PER_M) oversikt = true
+    else if (ro && k >= DETALJ_INN_PX_PER_M) oversikt = false
+    return oversikt
+  }
+
+  function minstNaa(ro) {
+    if (alt) return undefined
+    const smaatt = kamera.s < OVERSIKT_S
+      ? { symbolMm: OVERSIKT_SYMBOL_PX / (MM * kamera.s), storM: OVERSIKT_STREK_PX / kamera.pxPerM }
+      : undefined
+    return erOversikt(ro) ? { ...smaatt, oversikt: true } : smaatt
+  }
+
   function oppdater({ ro, marg = INN_MARG }) {
     if (holdtHel) return
     ark.bareFlis = bareAktiv ? prim.id : null
@@ -293,9 +316,7 @@ export function apneKartflate({
       trinn: ro ? trinn : Math.min(trinn, trinnAv(kamera.s)),
       maksInn: alt || !ro ? Infinity : MAKS_INN,
       innenfor: alt || Math.abs(kamera.r) < 0.02 ? null : iVriddUtsnitt(marg),
-      minst: !alt && kamera.s < OVERSIKT_S
-        ? { symbolMm: OVERSIKT_SYMBOL_PX / (MM * kamera.s), storM: OVERSIKT_STREK_PX / kamera.pxPerM }
-        : undefined,
+      minst: minstNaa(ro),
       dekket: dekketAv(hindringer?.() ?? []),
     }
     kjor(zoomer ? () => vist : velgNavn)

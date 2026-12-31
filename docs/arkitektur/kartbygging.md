@@ -46,6 +46,13 @@ Skjøtene mellom fliser · Kjente issues
   turrute-flisene. De fyres ved t = 0, så budsjettet biter bare når en tjeneste henger.
 - **Turrutebasens WFS har 1 s** (`TURRUTE_BUDSJETT_MS`), og spørres bare når de bakte
   turrute-flisene ikke kan svare. Målt til 8–25 s; den rekker sjelden fram uansett.
+- **Svarer ikke sonderingen, telles OSM-dataene når de er hentet** (`tellTetthet`). Da kan bare
+  detaljnivået følge med; bredden er tegnet alt. Uten dette fikk Oslo full detalj hver gang
+  Overpass var nede.
+- **Sammenslåingen av kildene slipper skjermen til mellom hvert steg** (`steg` i `createMapFlow`),
+  og elementene går til workeren i porsjoner (`PORSJON` i `buildSvgClient`). I ett strekk låste det
+  hovedtråden i 8,4 s for Oslo på 16 km, med fire ganger bremset prosessor; nå 1,7 s. Tidene står
+  som «sammen» i perf-linja. Et nytt tungt steg skal inn i `steg`.
 - **Tetthets-sonderingen er spekulativ i terreng-først.** Den fyres sammen med
   hentingene, bare for kart bredere enn 4 km. Må bredden kappes innen
   `TETTHET_FRIST_MS` (1,5 s fra start), avbrytes hentingene (`indreStopp`, ikke

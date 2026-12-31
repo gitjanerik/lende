@@ -70,6 +70,28 @@ export function parseDensityCounts(json) {
   return counts
 }
 
+/**
+ * Samme telling fra OSM-data som alt er hentet. Reserven når sonderingen ikke
+ * svarte: uten den bygges Oslo med full detalj hver gang Overpass er nede.
+ */
+export function tellTetthet(elementer, bbox) {
+  const arealKm2 = bboxAreaKm2(bbox)
+  if (!elementer?.length || !(arealKm2 > 0)) return null
+  const counts = Object.fromEntries(DENSITY_CATEGORIES.map((c) => [c.key, 0]))
+  for (const { type, tags: t } of elementer) {
+    if (!t) continue
+    const vei = type === 'way', node = type === 'node'
+    if (vei && t.building) counts.bygning++
+    if (t.historic && (vei || node)) counts.kulturminne++
+    if (vei && t.highway) counts.vei++
+    if (t.amenity === 'parking' && (vei || node)) counts.parkering++
+    if (node && t.place) counts.sted++
+    if (node && (t.highway === 'bus_stop' || t.public_transport === 'station' ||
+      /^(station|halt|tram_stop)$/.test(t.railway ?? ''))) counts.holdeplass++
+  }
+  return { counts, arealKm2, perKm2: totalCount(counts) / arealKm2 }
+}
+
 /** Sum av alle sonderte kategorier — grunnlaget for tetthet per km². */
 export function totalCount(counts) {
   return Object.values(counts ?? {}).reduce(

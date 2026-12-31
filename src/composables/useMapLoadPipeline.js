@@ -14,6 +14,7 @@ import { buildMapFromCenter } from '../lib/byggKart.js'
 import { consumeMapFinalize, consumeMapEntry } from '../lib/ferskKart.js'
 import { loadMap as loadStoredMap, deleteMap as deleteStoredMap } from '../lib/mapStorage.js'
 import { logPerf } from '../lib/perfLog.js'
+import { settKart, settSteg } from '../lib/frysvakt.js'
 import { APP_VERSION } from '../version.js'
 
 // Meta-felter fra buildSvg som med VILJE ikke løftes inn i MapViews meta:
@@ -177,6 +178,7 @@ export function useMapLoadPipeline(deps) {
     loadError.value = null
     try {
       const id = route.params.id ?? 'vardasen'
+      settKart(id)
       let text
       let demBytes = 0
       let stored = null
@@ -222,6 +224,8 @@ export function useMapLoadPipeline(deps) {
       // slipper å allokere en Blob-kopi av hele strengen på åpne-stien.
       mapDataSize.value = { svgBytes: text.length, demBytes }
       void refreshAutoTileCount()
+      settKart(id, mapTitle.value)
+      settSteg('leser kartfila', `${(text.length / 1e6).toFixed(1)} MB`)
       const tHent = _now()                 // IDB-les / builtin-fetch ferdig
       const parser = new DOMParser()
       const doc = parser.parseFromString(text, 'image/svg+xml')
@@ -277,10 +281,12 @@ export function useMapLoadPipeline(deps) {
           }
         } catch { /* noop */ }
       }
+      settSteg('setter inn kartet')
       const tDomStart = _now()
       setupHostSvg(root, { silent })
       const tDom = _now()                  // indeksering + første utsnitt
       loading.value = false
+      settSteg('gjør kartet klart')
       const steg = {}
       let tSteg = tDom
       const merk = (navn) => { const n = _now(); steg[navn] = (steg[navn] ?? 0) + n - tSteg; tSteg = n }
@@ -416,7 +422,9 @@ export function useMapLoadPipeline(deps) {
       // Terreng-først: hvis dette kartet ble vist som terreng-skjelett, konsumér
       // finalize-promisen og re-render (stille) når full SVG med OSM er klar.
       if (!silent) consumeTerrainFinalize()
+      settSteg('i bruk')
     } catch (e) {
+      settSteg('i bruk')
       loading.value = false
       loadError.value = e.message ?? 'Kunne ikke laste kart'
     }

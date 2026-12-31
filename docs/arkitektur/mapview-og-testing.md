@@ -4,6 +4,7 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 Der står også kommandolista og hvilken port som hører til hvilken endring.
 
 - [MapView: hva som skal stå der](#mapview-hva-som-skal-stå-der)
+- [Frysvakten](#frysvakten)
 - [Uttrekk fra MapView](#uttrekk-fra-mapview)
 - [Feller når du flytter kode](#feller-når-du-flytter-kode)
 - [Dubletter og store filer](#dubletter-og-store-filer)
@@ -34,6 +35,22 @@ Der står også kommandolista og hvilken port som hører til hvilken endring.
 - **Forkastet: å samle skuffens props.** Målt til rundt 60 sparte mal-linjer mot
   en ny prop-kontrakt i alle `Drawer*Tab`-komponentene. En feilstavet prop-sti
   gir en stille død funksjon, for Vue kaster ikke på udefinerte props.
+
+## Frysvakten
+
+Lende åpner sist brukte kart ved oppstart. Et kart som henger, låser derfor
+brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.20).
+
+- **`lib/frysvakt.js` holder et merke i `localStorage` mens et kart er åpent**, fornyet
+  hvert andre sekund. Et merke eldre enn 5 s ved oppstart betyr at økta døde, og
+  routeren går til forsiden, der `FrysVarsel` sier fra og gir loggen. Et ferskere
+  merke er en annen fane.
+- **`lende-boot-pending` fjernes først når kartet har vært i bruk i 6 s**, ikke når
+  MapView monteres. Det tunge arbeidet kommer etter monteringen.
+- **Merket rykkes ikke fram når skjermen har sluttet å tegne**, selv om koden går.
+- **`[frys]`-linjene i perf-loggen** sier hvor lenge, i hvilket steg, siste trykk, og i
+  Chrome hvilke funksjoner som tok tida (`long-animation-frame`). Et nytt tungt steg i
+  lastingen skal ha sin egen `settSteg`.
 
 ## Uttrekk fra MapView
 

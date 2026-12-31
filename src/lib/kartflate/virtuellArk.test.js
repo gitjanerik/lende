@@ -275,6 +275,20 @@ describe('VirtuellArk', () => {
     expect(inne()).toBe(false)
   })
 
+  it('holder detaljlagene ute i oversikten, og resten inne', () => {
+    const p = (id) => `<path id="${id}" d="M100,100L900,900"/>`
+    const { a, rot } = ark(`<g data-layer="vei-stor">${p('riksvei')}</g><g data-layer="vei-liten">${p('gate')}</g>
+      <g data-layer="sti" data-iso="505">${p('sti')}</g><g data-layer="sti" data-iso="507">${p('tråkk')}</g>`)
+    const inne = () => [...rot.querySelectorAll('path')].map((e) => e.getAttribute('id'))
+    a.oppdater({ indre: HELE, minst: { oversikt: true } })
+    expect(inne()).toEqual(['riksvei', 'sti'])
+    a.oppdater({ indre: HELE })
+    expect(inne()).toEqual(['riksvei', 'gate', 'sti', 'tråkk'])
+    a.oppdater({ indre: HELE, minst: { oversikt: true } })
+    expect(inne()).toEqual(['riksvei', 'sti'])
+    expect(a.tett).toBe(false)
+  })
+
   // Det som viker for et overlegg uten å være et navn. Tallet på en navnløs
   // topp skjules alene: symbolet er det man navigerer etter.
   it('lar `dekket` holde skilt og småbygg ute, og skjuler bare tallet på en topp', () => {

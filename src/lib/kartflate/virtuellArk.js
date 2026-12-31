@@ -17,6 +17,12 @@ const MM_TIL_ENHET = 96 / 25.4
 // Det som står montert, står til det er godt under grensa, så det ikke blinker
 // når zoomen står og vipper på den.
 const SMAATT_HYSTERESE = 0.85
+// Et ark med flere elementer enn dette er tett. Vardåsen på 8 km har 4 400,
+// Oslo på 8 km 5 700 med laveste detaljnivå og 8 800 med fullt.
+const TETT_BLADER = 5000
+// Det et tett ark venter med til man har zoomet inn (`minst.oversikt`).
+const DETALJ_LAG = new Set(['bro', 'bom', 'parkering', 'holdeplass', 'bygning', 'vei-liten', 'stupkant', 'sjo-poi', 'linje'])
+const DETALJ_ISO = new Set(['506', '507'])
 const STREKER = new Set(['path', 'line'])
 
 // Størrelsen i print-mm på et punktsymbol: en gruppe som bare plasserer `<use>`.
@@ -227,6 +233,7 @@ export function indekserFlis(rot, { id = '', dx = 0, dy = 0, breddeM, hoydeM, sk
       fast: true, el, forelder, barn: [],
       egetLag,
       lag: egetLag ?? forelder?.lag ?? null,
+      detalj: !!forelder?.detalj || DETALJ_LAG.has(egetLag) || DETALJ_ISO.has(el.getAttribute('data-iso')),
       skjultSelv: forelder ? erSkjultInline(el) : false,
       skjult: false,
     }
@@ -294,6 +301,12 @@ export class VirtuellArk {
     this.totalt += flis.blader.length
   }
 
+  /** Står det et tett ark i indeksen? Gjelder alle flisene, så naboer ser like ut. */
+  get tett() {
+    for (const f of this.fliser.values()) if (f.blader.length > TETT_BLADER) return true
+    return false
+  }
+
   /** Tar en flis ut av indeksen. Kalleren fjerner flisas rot fra dokumentet. */
   fjern(id) {
     const flis = this.fliser.get(id)
@@ -335,7 +348,8 @@ export class VirtuellArk {
     this.skjultHelt.clear()
   }
 
-  #synlig(b, trinn, { symbolMm = 0, storM = 0 } = {}) {
+  #synlig(b, trinn, { symbolMm = 0, storM = 0, oversikt = false } = {}) {
+    if (oversikt && b.beholder.detalj) return false
     if (this.bareFlis != null && b.flis !== this.bareFlis) return false
     const slakk = b.montert ? SMAATT_HYSTERESE : 1
     if (b.symbolMm && b.symbolMm < symbolMm * slakk) return false
@@ -352,7 +366,7 @@ export class VirtuellArk {
    *   indre: number[], ytre?: number[], navnBoks?: number[], trinn?: number,
    *   velgNavn?: (kandidater: object[]) => Set<object>,
    *   kjerne?: number[], maksInn?: number, innenfor?: (blad: object) => boolean,
-   *   minst?: { symbolMm?: number, storM?: number },
+   *   minst?: { symbolMm?: number, storM?: number, oversikt?: boolean },
    *   dekket?: (blad: object) => boolean,
    * }} o  bokser som [minX, minY, maxX, maxY] i arkets meter. Med `maksInn`
    *   monteres høyst så mange blader utenfor `kjerne` per kall; `rest` sier hvor
@@ -360,6 +374,7 @@ export class VirtuellArk {
    *   snevrer inn `indre` til noe annet enn en akse-rett boks (et vridd utsnitt).
    *   `minst` holder smått ute av DOM-en i oversikten: punktsymboler under
    *   `symbolMm` print-mm, og streker og flater kortere enn `storM` meter.
+   *   `oversikt` holder detaljlagene ute.
    *   `dekket` spørres for blader med `viker` og holder dem ute mens den svarer ja.
    *   `helt` monterer også det som er skjult — lag som er av og navn uten
    *   navne-laget — med `display:none`, så en leser finner hele arket slik det

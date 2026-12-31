@@ -5375,6 +5375,40 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'et kart som låste forrige økt, åpnes ikke av seg selv — forsiden sier fra og gir loggen',
+    domene: 'frysvakt + router + FrysVarsel',
+    async kjør(page) {
+      const kart = page.url()
+      const id = await page.evaluate(() => localStorage.getItem('lende-last-map'))
+      const merke = () => page.evaluate(() => JSON.parse(localStorage.getItem('lende-frys-merke') ?? 'null'))
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('lende-frys-merke') ?? 'null')?.steg === 'i bruk',
+        null, { timeout: 20_000 })
+      if ((await merke()).id !== id) throw new Error('merket gjelder ikke kartet som står åpent')
+      // En vanlig lukking skal ikke se ut som en frys. 404-siden skriver ikke noe merke.
+      await page.goto(`${BASE}/finnes-ikke`, { waitUntil: 'domcontentloaded' })
+      if (await merke()) throw new Error('merket sto igjen etter en vanlig lukking')
+      await page.evaluate((id) => {
+        localStorage.setItem('lende-last-mode', 'kart')
+        localStorage.setItem('lende-last-map', id)
+        localStorage.setItem('lende-frys-merke', JSON.stringify({ id, navn: 'Oslo', steg: 'leser kartfila', t: Date.now() - 60_000 }))
+      }, id)
+      try {
+        await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+        const varsel = page.locator('[data-frysvarsel]')
+        await varsel.waitFor({ state: 'visible', timeout: 15_000 })
+        if (!(await varsel.innerText()).includes('«Oslo» svarte ikke sist')) throw new Error('varselet navngir ikke kartet')
+        if (await page.locator('svg.isom-map').count()) throw new Error('kartet ble åpnet likevel')
+        const logg = await page.evaluate(() => localStorage.getItem('lende-perflog') ?? '')
+        if (!logg.includes('[frys] forrige økt svarte ikke')) throw new Error('loggen sier ikke hva som skjedde')
+      } finally {
+        await page.goto(kart, { waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
+        await lukkDrawer(page)
+      }
+      return 'forsiden i stedet for kartet, med varsel og logglinje; en vanlig lukking gir intet merke'
+    },
+  },
+  {
     navn: 'uten eget valg følger teksten nettleserens skriftstørrelse, og et eget valg går foran',
     domene: 'systemSkrift + useUiTextScale + UtseendeInnhold',
     async kjør(page) {

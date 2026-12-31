@@ -58,7 +58,9 @@ vi.mock('./protectedAreaCache.js', () => ({
   kulturminneBboxKey: vi.fn(() => 'k'),
 }))
 vi.mock('./perfLog.js', () => ({ logPerf: vi.fn() }))
-vi.mock('./densityProbe.js', () => ({ probeDensityCached: vi.fn(async () => null) }))
+vi.mock('./densityProbe.js', async (importOriginal) => ({
+  ...await importOriginal(), probeDensityCached: vi.fn(async () => null),
+}))
 vi.mock('./overpassSporring.js', async (importOriginal) => {
   const real = await importOriginal()
   return {
@@ -248,6 +250,17 @@ describe('tetthets-sonderingen holder ikke det første bildet', () => {
     expect(res.entry.partial).toBe(true)
     expect(res.entry.halfKm).toBe(3)
     const full = await res.finalize
+    expect(full.halfKm).toBe(3)
+  }, 30_000)
+
+  it('uten sondering telles kartdataene, så et tett ark likevel forenkles', async () => {
+    const { fetchOverpass } = await import('./overpassSporring.js')
+    const hus = Array.from({ length: 60_000 }, (_, id) => ({ type: 'node', id: 1e7 + id, lat: 0, lon: 0, tags: { place: 'x' } }))
+    fetchOverpass.mockImplementationOnce(async () => ({ elements: [...makeOsmElements(), ...hus] }))
+    const res = await buildMapFromCenter(baseOpts)
+    const full = await res.finalize
+    const meta = JSON.parse(full.svg.match(/data-meta='([^']*)'/)[1].replace(/&apos;|&#39;/g, "'"))
+    expect(meta.detaljNivaa).toBe('sparsom')
     expect(full.halfKm).toBe(3)
   }, 30_000)
 
