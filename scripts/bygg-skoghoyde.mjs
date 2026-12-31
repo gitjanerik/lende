@@ -85,7 +85,7 @@ export function snittHoyde(dom, dtm, side = BLOKK, prover = PROVER) {
 }
 
 const arealMinne = new Map()
-function skogI(minE, minN) {
+export function skogI(minE, minN) {
   const hjorner = []
   for (let i = 0; i <= 4; i++) {
     for (let j = 0; j <= 4; j++) hjorner.push(utm32ToWgs84(minE + (i * FLIS_M) / 4, minN + (j * FLIS_M) / 4))

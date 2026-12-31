@@ -24,6 +24,7 @@ import {
   isomCatalog,
 } from './symbolizer.js'
 import { buildContours, detectCliffs, detectSummits } from './dem.js'
+import { TONER, lagSkogtoner } from './skogtoner.js'
 import { downsampleDem } from './demSampling.js'
 import { buildSeaFromDem, buildSeaShallowBands } from './seaFromDem.js'
 import { sjoFraKystlinje } from './kystlinjeSjo.js'
@@ -561,6 +562,7 @@ export function buildSvg(elements, bbox, options = {}) {
     osmStatus = null,              // hvor OSM kom fra: fliser eller Overpass (lib/osmKilde.js)
     n50StiStatus = null,           // utfall av N50-sti-hentingen (n50StiFetcher onStatus)
     n50VannStatus = null,          // utfall av N50-elveflate-hentingen (n50ArealFetcher onStatus)
+    skoghoyde = null,              // fra skoghoydeFetcher: gir skogen lys og mørk tone
     kulturminner = [],             // Kulturminnesøk brukerminner (hentet i createMapFlow)
     // Detaljnivå fra tetthets-sonderingen (mapDensityRules): 'full' | 'lett' |
     // 'sparsom'. 'full' = dagens oppførsel, byte for byte — et åpent område
@@ -1166,6 +1168,7 @@ export function buildSvg(elements, bbox, options = {}) {
   // kun emitterer det som faktisk brukes (se nær return). widthM → label-skala.
   const { patternIds, symbolIds, patternDefs, symbolDefs } = buildIsomDefs(isomCatalog)
 
+  const skogflater = []
   const layerSvg = (code, phase = 'both') => {
     const els = buckets[code]
     if (!els.length) return `  <g data-layer="${categoryFor(code)}" data-iso="${code}"></g>\n`
@@ -1370,6 +1373,7 @@ export function buildSvg(elements, bbox, options = {}) {
         // (som ligger over havnivå) ble da kappet bort og etterlot dybde-tall
         // flytende på beige land. Med ekte hull er Sjøkart-omrisset (= kysten)
         // autoritativt og klippingen overflødig.
+        if (d && code === '406') skogflater.push(d)
         if (d) {
           // ISOM 307 (Sjøkart dybdeareal): per-polygon fill basert på
           // gjennomsnitts-dybde via depthToColor — kystnær 5-bånds dempet
@@ -2546,7 +2550,27 @@ export function buildSvg(elements, bbox, options = {}) {
     : ''
 
   const renderCodes = (codes) => codes.map(layerSvg).join('')
-  const groundLayers = renderCodes(GROUND_CODES)
+  let harSkogtoner = false
+  const skogtoneSvg = () => {
+    if (!skoghoyde || !skogflater.length) return ''
+    const grupper = new Map()
+    const flater = _time('skogtoner', () => lagSkogtoner(skoghoyde, skogflater, {
+      minE, maxN, widthM, heightM, hoydeVed: sampleDem,
+    }))
+    for (const { tone, d, bbox } of flater) {
+      const nokkel = `${tone}|${cellKeyFor(bbox)}`
+      const g = grupper.get(nokkel) ?? { tone, d: [], bbox: null }
+      g.d.push(d)
+      g.bbox = unionBbox(g.bbox, bbox)
+      grupper.set(nokkel, g)
+    }
+    if (!grupper.size) return ''
+    harSkogtoner = true
+    const paths = TONER.flatMap((tone) => [...grupper.values()].filter((g) => g.tone === tone))
+      .map((g) => `    <path class="skog-${g.tone}" d="${g.d.join('')}"${bboxAttr(g.bbox, fmt)}/>`)
+    return `  <g data-layer="skog" data-tone="skoghoyde">\n${paths.join('\n')}\n  </g>\n`
+  }
+  const groundLayers = GROUND_CODES.map((c) => layerSvg(c) + (c === '406' ? skogtoneSvg() : '')).join('')
   // DEM-derivert sjø: blå polygoner under N50/OSM-vannlag, så autoritative
   // vann-polygoner overstyrer der de finnes. Basis-laget får ISOM 303-blå
   // (mørk dyp); grunne-bånd legges på toppen med gradient-toner.
@@ -3124,7 +3148,7 @@ export function buildSvg(elements, bbox, options = {}) {
     ...stedsnavnTelling,
   })
 
-  const isomCss = buildIsomCss(isomCatalog, patternIds, { widthM, usedCodes, harN50Skog })
+  const isomCss = buildIsomCss(isomCatalog, patternIds, { widthM, usedCodes, harN50Skog, harSkogtoner })
 
   // Patterns refereres fra CSS (url(#iso-pat-X)) og evt inline; symboler fra
   // body (href="#iso-sym-X"). Behold kun defs med token til stede i kilden.

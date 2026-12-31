@@ -193,6 +193,7 @@ export function registerKartVerktoy(server, ctx) {
         n50ArealBase: env.N50_AREAL_BASE,
         n50VannBase: env.N50_VANN_BASE,
         n50VegBase: env.N50_VEG_BASE,
+        skoghoydeBase: env.SKOGHOYDE_BASE,
         osm: 'fallback',
         // Flisene først, gjennom service-bindingen til lende-proxy: et vanlig
         // fetch fra én workers.dev-Worker til en annen gir 404 (målt i v10.0.1).

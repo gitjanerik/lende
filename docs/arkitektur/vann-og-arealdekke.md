@@ -78,7 +78,7 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **`ÅpentOmråde` bakes ikke.** Åpent er standardtilstanden, og 112 020 flater ville bare
   malt bakgrunnen på nytt.
 
-## Skoghøyde (bakt, ikke tegnet ennå)
+## Skoghøyde og skogtoner
 
 - **Kilden er Kartverkets overflatemodell minus terrenget** (`scripts/bygg-skoghoyde.mjs`,
   workflow «Bygg skoghøyde» → `public/data/skoghoyde/`), bare der N50 har skog. Tallet er
@@ -91,6 +91,21 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
   er 115 kB, og et kart trenger én til fire. Hele landet er anslått til rundt 40 MB.
 - **En kjøring fyller bare rutene den har målt**, så fylkene kan bakes ett om gangen. 0
   betyr «ikke målt», og der skal dagens grønnfarge stå.
+- **Tonene tegnes oppå 406** (`skogtoner.js`, `<g data-layer="skog" data-tone>`): lav under
+  2,5 m, høy over 6 m, og fjellskog innen 120 m under skoggrensen. Skog i mellomhøyde og
+  umålt skog har ingen egen flate, så kart uten måling ser ut som før.
+- **Fargene er `--skog-lav/fjell/hoy`, uten reservefarge.** Bare Turkart har dem
+  (`themes.turkart.skogtoner`); andre temaer får `none` og er uendret.
+- **Tonene klippes mot skogflatene med `polygon-clipping`, ikke `clipPath`**: kartflata
+  virtualiserer arket, og defs følger ikke flisa. Koordinatene rundes til hele meter først.
+  Uten det ga biblioteket opp på enkelte skoger, og hele skogen mistet tonene uten varsel.
+- **Rutene hentes med 4 ruters marg**, så naboark jevnes over de samme tallene og tonene
+  møtes i skjøten.
+- **Skoggrensen er regnet ut, ikke gjettet** (`scripts/bygg-skoggrense.mjs` →
+  `skoggrense.json`): høyden der N50-skogen faller under en tredel oppover lia, per 20 km.
+  1009 moh. på Norefjell, 526 ved Bergen, 344 ved Tromsø. Ruter uten snaufjell arver naboene.
+- **Kotene i Turkart er mørkere enn før** (`#94612f`) fordi `#a3703f` bare ga 2,5:1 på den
+  mørkeste tonen. Nå er det minst 3:1 på alle. Åkeren er gul, ellers likner den lav skog.
 - **NIBIOs SR16** (16 m, fylkesvis, NLOD) er et alternativ som ikke er prøvd.
 
 ## Turkart-bakgrunnen: skog til vi vet bedre

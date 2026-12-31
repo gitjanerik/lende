@@ -16,7 +16,7 @@
  *       Everything else → network only (Google Fonts, opentype from CDN, etc.)
  */
 
-const CACHE_VERSION = '10.2.26'
+const CACHE_VERSION = '10.2.27'
 // NAVNENE MÅ HA `lende-`-PREFIKSET, og det er ikke pynt: opprydningen under
 // gjenkjenner sine egne cacher på det, og github.io er ÉN origin delt med
 // eierens andre Pages-prosjekter — en opprydning uten prefiks ville slettet
@@ -241,7 +241,8 @@ self.addEventListener('fetch', (e) => {
   //   manifest.json  → network-first: det er den som avgjør hvilke fliser som
   //   isbrenavn.json   finnes OG hvilken nøkkel flisene får, så den må aldri bli
   //                    stående gammel. Cachen er bare offline-fallbacken.
-  if (url.pathname.startsWith(`${BASE}data/n50-`) || url.pathname.startsWith(`${BASE}data/turruter/`)) {
+  if (url.pathname.startsWith(`${BASE}data/n50-`) || url.pathname.startsWith(`${BASE}data/turruter/`)
+    || url.pathname.startsWith(`${BASE}data/skoghoyde/`)) {
     if (url.pathname.endsWith('.bin')) {
       e.respondWith(
         caches.open(N50_CACHE).then((c) => c.match(req).then((hit) => {

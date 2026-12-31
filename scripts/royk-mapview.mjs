@@ -476,6 +476,40 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'skogtonene har farge i Turkart og er borte i andre temaer',
+    domene: 'mapSettingsApply + skogtoner',
+    maksMs: 120_000,
+    async kjør(page) {
+      return medSeedetKart(page, {
+        id: 'royk-skogtoner', navn: 'Skog-arket',
+        tillegg: (b, h) => '<style>.isom-map path.skog-hoy{fill:var(--skog-hoy, none)}</style>'
+          + `<g data-layer="skog" data-tone="skoghoyde"><path class="skog-hoy" d="M0,0L${b},0L${b},${h}L0,${h}Z"/></g>`,
+      }, async () => {
+        const farge = () => page.evaluate(() => {
+          const p = document.querySelector('svg.isom-map path.skog-hoy')
+          return p ? getComputedStyle(p).fill : 'mangler'
+        })
+        const velg = async (re) => {
+          await åpneDrawer(page)
+          await velgValg(page, 'kartstil')
+          await klikkTekst(page, re, SKUFF)
+        }
+        try {
+          await velg(/^Turkart/)
+          const turkart = await farge()
+          if (turkart !== 'rgb(176, 207, 140)') throw new Error(`høy skog har fargen ${turkart} i Turkart`)
+          await velg(/^Sepia/)
+          const sepia = await farge()
+          if (sepia !== 'none') throw new Error(`høy skog har fargen ${sepia} i Sepia`)
+          return `${turkart} i Turkart, ${sepia} i Sepia`
+        } finally {
+          await velg(/^Turkart/)
+          await lukkDrawer(page)
+        }
+      })
+    },
+  },
+  {
     // v6.5.49: kroppen i punkt-arket ligger i en `zoom`-blokk, så ved 200 % er
     // den effektive bredden HALVERT — og med faste `grid-cols-2`/`grid-cols-3`
     // fikk «Del kart og sted» rundt 100 px og ble fire ord under hverandre,
@@ -687,6 +721,7 @@ const SJEKKER = [
     domene: 'useLagStyring',
     async kjør(page) {
       await åpneDrawer(page)
+      await velgValg(page, 'lag')
       const synlige = () => page.evaluate(() => [...document.querySelectorAll('[data-layer="sti"]')]
         .filter((g) => g.style.display !== 'none').length)
       const før = await synlige()
