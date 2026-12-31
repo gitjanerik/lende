@@ -7,7 +7,7 @@ import {
   InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, ShapeUtils, Vector2,
 } from 'three'
 import { sampleElevation } from '../demSampling.js'
-import { HUSHOYDE_SKALA } from './modellSkygge.js'
+import { HUSHOYDE_GLSL, husAlfa } from './modellSkygge.js'
 
 export const MAKS_TRAER = 16000
 const MAKS_TRE_STR = 1.3
@@ -20,6 +20,7 @@ const HALV_SKJERM_PX = 400
 export const MAKS_HUS = 20000
 const HUSRUTER = 4
 const SALTAK_MAKS_M2 = 600
+const VOKS_MS = 700
 // Trærne dekker stier og koter, så de kommer først når man er helt tett på.
 const TRAER_FULLT_M = 450
 const TRAER_BORTE_M = 900
@@ -102,7 +103,7 @@ function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) 
                 * (1.0 - smoothstep(${(TRAER_REKKEVIDDE_M * 0.6).toFixed(1)}, ${TRAER_REKKEVIDDE_M.toFixed(1)}, langt));
             }
           #else
-            transformed.y -= color.a * ${(HUSHOYDE_SKALA * coords.exaggeration).toFixed(2)} * (1.0 - uVekst);
+            transformed.y -= ${HUSHOYDE_GLSL} * ${coords.exaggeration.toFixed(2)} * (1.0 - uVekst);
             fot = vec4(position, 1.0);
           #endif
           vec2 rute = (fot.xz / uArk + 0.5) * uRuteSkala + uRuteForskyv;
@@ -194,20 +195,32 @@ export function velgHus(flater, maks = MAKS_HUS) {
     if (p.length < 3) continue
     if (areal(p) < 0) p.reverse()
     const a = areal(p)
-    if (a >= 12) ut.push({ p, a })
+    if (a >= 12) ut.push({ p, a, flate })
   }
   return ut.length > maks ? ut.sort((x, y) => y.a - x.a).slice(0, maks) : ut
 }
 
 /**
- * Vegger og tak. Småhus får saltak med mønet langs den lange siden, resten flatt.
- * @param {Array<Array<[number,number]>>} flater
+ * Takets høyde over foten: målt når det finnes, ellers anslått av grunnflaten.
+ * Et lite hus under store trær måles som trærne, så det får ikke bli høyere enn
+ * det er bredt. Ren.
  */
-export function husGeometri(flater, dem, coords) {
-  return byggFlater(velgHus(flater), dem, coords)
+export function husHoyde({ a, fot, topp }) {
+  const maalt = topp - fot
+  if (!(maalt >= 2)) return a < 45 ? 4 : a < 400 ? 7.5 : a < 2500 ? 11 : 14
+  return a < 400 ? Math.min(maalt, 1.1 * Math.sqrt(a)) : maalt
 }
 
-function byggFlater(hus, dem, coords) {
+/**
+ * Vegger og tak. Småhus får saltak med mønet langs den lange siden, resten flatt.
+ * @param {Array<Array<[number,number]>>} flater
+ * @param {Map|null} tak  målte tak per flate, fra husHoyder.js
+ */
+export function husGeometri(flater, dem, coords, tak = null) {
+  return byggFlater(velgHus(flater), dem, coords, tak)
+}
+
+function byggFlater(hus, dem, coords, tak) {
   const pos = []
   const nor = []
   const col = []
@@ -218,26 +231,49 @@ function byggFlater(hus, dem, coords) {
     // Fire byte per punkt: skjermkort vil ha hvert attributt på en 4-byte-grense.
     // Alfa er ikke gjennomsikt, men høyden over foten: den styrer veksten og skyggen.
     nor.push(nx, ny, nz, 0)
-    col.push(c.r, c.g, c.b, Math.max(0, h - fot) / HUSHOYDE_SKALA)
+    col.push(c.r, c.g, c.b, husAlfa(h - fot))
   }
   let antall = 0
-  for (const { p, a } of hus) {
+  let maalte = 0
+  const kasse = (p, topp, vegg, takfarge) => {
+    p.forEach((s, i) => {
+      const r = p[(i + 1) % p.length]
+      const l = Math.hypot(r.x - s.x, r.y - s.y) || 1
+      const nx = (r.y - s.y) / l
+      const nz = -(r.x - s.x) / l
+      for (const [t, h] of [[s, fot - 3], [s, topp], [r, fot - 3], [r, fot - 3], [s, topp], [r, topp]]) {
+        punkt(t.x, t.y, h, nx, 0, nz, vegg)
+      }
+    })
+    for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) {
+      for (const t of [p[i], p[k], p[j]]) punkt(t.x, t.y, topp, 0, 1, 0, takfarge)
+    }
+  }
+  for (const { p, a, flate } of hus) {
     fot = Infinity
     for (const q of p) {
       const e = sampleElevation(dem, q.x, q.y)
       if (Number.isFinite(e)) fot = Math.min(fot, e)
     }
     if (!Number.isFinite(fot)) continue
-    const topp = fot + (a < 45 ? 4 : a < 400 ? 7.5 : a < 2500 ? 11 : 14)
+    const maalt = tak?.get(flate)
+    if (maalt) maalte++
+    const topp = fot + husHoyde({ a, fot, topp: maalt?.topp })
     const saltak = p.length === 4 && a < SALTAK_MAKS_M2
     const lott = tilfeldig(Math.round(p[0].x), Math.round(p[0].y))
     const vegg = saltak ? VEGGER[Math.floor(lott * VEGGER.length)] : VEGG_STOR
-    const tak = saltak ? TAK[Math.floor(((lott * 97) % 1) * TAK.length)] : a < SALTAK_MAKS_M2 ? TAK[0] : TAK_STOR
+    const takfarge = saltak ? TAK[Math.floor(((lott * 97) % 1) * TAK.length)] : a < SALTAK_MAKS_M2 ? TAK[0] : TAK_STOR
+    antall++
+    if (!saltak) {
+      kasse(p, topp, vegg, takfarge)
+      for (const t of maalt?.tarn ?? []) kasse(velgHus([t.ring])[0].p, t.topp, vegg, takfarge)
+      continue
+    }
 
     // q[0]–q[1] og q[2]–q[3] er langsidene, mønet går mellom kortsidene.
-    const q = saltak && p[0].distanceTo(p[1]) < p[1].distanceTo(p[2]) ? [p[1], p[2], p[3], p[0]] : p
-    const halv = saltak ? q[1].distanceTo(q[2]) / 2 : 0
-    const reising = saltak ? Math.min(5, halv * 0.7, (topp - fot) * 0.5) : 0
+    const q = p[0].distanceTo(p[1]) < p[1].distanceTo(p[2]) ? [p[1], p[2], p[3], p[0]] : p
+    const halv = q[1].distanceTo(q[2]) / 2
+    const reising = Math.min(5, halv * 0.7, (topp - fot) * 0.5)
     const gesims = topp - reising
     for (let i = 0; i < q.length; i++) {
       const s = q[i]
@@ -248,7 +284,6 @@ function byggFlater(hus, dem, coords) {
       for (const [t, h] of [[s, fot - 3], [s, gesims], [r, fot - 3], [r, fot - 3], [s, gesims], [r, gesims]]) {
         punkt(t.x, t.y, h, nx, 0, nz, vegg)
       }
-      if (!saltak) continue
       const midt = (u, v) => ({ x: (u.x + v.x) / 2, y: (u.y + v.y) / 2 })
       if (i % 2) {
         const m = midt(s, r)
@@ -258,26 +293,22 @@ function byggFlater(hus, dem, coords) {
         const m0 = midt(s, q[(i + 3) % 4])
         const n = Math.hypot(reising, halv) || 1
         for (const [t, h] of [[s, gesims], [m0, topp], [r, gesims], [r, gesims], [m0, topp], [m1, topp]]) {
-          punkt(t.x, t.y, h, (nx * reising) / n, halv / n, (nz * reising) / n, tak)
+          punkt(t.x, t.y, h, (nx * reising) / n, halv / n, (nz * reising) / n, takfarge)
         }
       }
     }
-    if (!saltak) {
-      for (const [i, j, k] of ShapeUtils.triangulateShape(p, [])) {
-        for (const t of [p[i], p[k], p[j]]) punkt(t.x, t.y, topp, 0, 1, 0, tak)
-      }
-    }
-    antall++
   }
   return {
     antall,
+    maalte,
     position: new Float32Array(pos),
     normal: Int8Array.from(nor, (v) => Math.round(v * 127)),
     color: Uint8Array.from(col, (v) => Math.round(v * 255)),
   }
 }
 
-export function byggHus({ flater, dem, coords, uniforms }) {
+/** @param {boolean} [opts.voks]  la husene reise seg når de vises første gang */
+export async function byggHus({ flater, tak = null, dem, coords, uniforms, voks = false }) {
   const ruter = new Map()
   const rute = (v, maks) => Math.min(HUSRUTER - 1, Math.max(0, Math.floor((v / maks) * HUSRUTER)))
   for (const h of velgHus(flater)) {
@@ -287,11 +318,14 @@ export function byggHus({ flater, dem, coords, uniforms }) {
   }
   const material = new MeshBasicMaterial({ vertexColors: true, side: 2 })
   // Kartlyset står i nordvest og blikket mot nord, så veggene man ser, er skyggesiden.
-  festLys(material, uniforms, coords, { skygge: 0.95 })
+  const uVekst = { value: 0 }
+  festLys(material, { ...uniforms, uVekst }, coords, { skygge: 0.95 })
   const mesh = new Group()
   let antall = 0
+  let maalte = 0
   for (const hus of ruter.values()) {
-    const g = byggFlater(hus, dem, coords)
+    await new Promise((ferdig) => { setTimeout(ferdig, 0) })
+    const g = byggFlater(hus, dem, coords, tak)
     if (!g.antall) continue
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(g.position, 3))
@@ -299,12 +333,21 @@ export function byggHus({ flater, dem, coords, uniforms }) {
     geometry.setAttribute('color', new BufferAttribute(g.color, 4, true))
     mesh.add(new Mesh(geometry, material))
     antall += g.antall
+    maalte += g.maalte
   }
   if (!antall) { material.dispose(); return null }
   return {
     mesh,
     antall,
-    oppdater() { mesh.visible = uniforms.uVekst.value > 0.001 },
+    maalte,
+    oppdater() {
+      const vekst = uniforms.uVekst.value
+      mesh.visible = vekst > 0.001
+      if (!mesh.visible) voks = false
+      if (voks === true) voks = performance.now()
+      const k = voks ? Math.min(1, (performance.now() - voks) / VOKS_MS) : 1
+      uVekst.value = vekst * (1 - (1 - k) ** 3)
+    },
     dispose() {
       for (const m of mesh.children) m.geometry.dispose()
       material.dispose()
@@ -323,6 +366,12 @@ export function lagKartmodell(scene) {
       if (!del) return
       deler.push(del)
       group.add(del.mesh)
+    },
+    fjern(del) {
+      if (!del) return
+      deler.splice(deler.indexOf(del), 1)
+      group.remove(del.mesh)
+      del.dispose()
     },
     oppdater(camera) { if (group.visible) for (const d of deler) d.oppdater?.(camera) },
     dispose() { for (const d of deler) d.dispose() },

@@ -8,8 +8,11 @@ import {
   OneFactor, RawShaderMaterial, RGFormat, Scene, Vector2, WebGLRenderTarget,
 } from 'three'
 
-/** Meter over foten per enhet i fargens alfa på husene. */
-export const HUSHOYDE_SKALA = 20
+// Husenes høyde over foten ligger i én byte i fargens alfa. Den er lagret som
+// kvadratrot, så småhus får trinn på et par desimeter og høyhusene likevel plass.
+const HUSHOYDE_MAKS = 150
+export const husAlfa = (hoydeM) => Math.sqrt(Math.min(1, Math.max(0, hoydeM) / HUSHOYDE_MAKS))
+export const HUSHOYDE_GLSL = `(color.a * color.a * ${HUSHOYDE_MAKS}.0)`
 const GROV_PX = 1024
 const MAKS_PX = 3072
 const SKARP_ETTER_MS = 220
@@ -46,7 +49,7 @@ function materiale(tre, uForskyv, uArk) {
     ? `vec4 fot = instanceMatrix * vec4(position.x, 0.0, position.z, 1.0);
         float h = position.y * instanceMatrix[1].y;`
     : `vec4 fot = vec4(position, 1.0);
-        float h = color.a * ${HUSHOYDE_SKALA}.0;`}
+        float h = ${HUSHOYDE_GLSL};`}
         gl_Position = vec4((fot.xz + uForskyv * max(h, 0.0)) / uArk * 2.0, 0.0, 1.0);
       }`,
     fragmentShader: `
@@ -117,6 +120,10 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
       solEndret = 0
       bilder = SKARP_ETTER_BILDER
       tegnet = null
+    },
+    fjern(del) {
+      const borte = new Set(del?.mesh.children.map((m) => m.geometry))
+      scene.remove(...scene.children.filter((m) => borte.has(m.geometry)))
     },
     solFlyttet() {
       solEndret = performance.now()

@@ -571,6 +571,14 @@ function tilPersonvern() {
             så de ikke dekker stiene ellers. Holder ikke telefonen tritt, tegnes
             3D litt grovere, så den fortsatt svarer raskt.
           </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            <strong class="text-ink">Husene står i riktig høyde.</strong> Kartverket
+            har målt landet fra fly med laser, både bakken og alt som står på den.
+            Lende trekker det ene fra det andre og finner taket på hvert hus, så
+            høyhusene rager opp der de skal. Høydene hentes når du åpner 3D, og
+            huskes til neste gang, også uten nett. Mangler målingen, eller er
+            huset nyere enn den, anslås høyden ut fra grunnflaten.
+          </p>
         </div>
         <div class="space-y-2">
           <h4 class="text-sm font-semibold text-ink">Sollys gjennom dagen</h4>
@@ -586,7 +594,8 @@ function tilPersonvern() {
             desember</strong>, så ser du hvor mye årstiden har å si, og hvilke
             daler som ligger i skygge hele vinterdagen. Fjellene inntil 20 km
             utenfor kartet kaster også skygge når de er hentet, og panelet sier
-            om de er med. Skog og hus gjør det ikke. Gjelder det ett bestemt
+            om de er med. Hus og trær kaster skygge på bakken når du er tett på,
+            men tidene i panelet regner bare med terrenget. Gjelder det ett bestemt
             sted, holder du fingeren på punktet i turkartet og ser «Sol i dag».
           </p>
         </div>
@@ -767,6 +776,8 @@ function tilPersonvern() {
         <p>Kartdata © <strong class="text-ink-2">OpenStreetMap</strong>-bidragsytere (ODbL),
           via månedlige uttrekk fra <strong class="text-ink-2">Geofabrik</strong>.</p>
         <p>Høydemodell, N50 og sjøkart: <strong class="text-ink-2">Kartverket</strong> (NLOD / CC BY 4.0).</p>
+        <p>Hushøyder i 3D: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
+          høydemodell, digital overflatemodell (NHM DOM), via Geonorge (NLOD / CC BY 4.0).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:
           <strong class="text-ink-2">NOAA Space Weather Prediction Center</strong>

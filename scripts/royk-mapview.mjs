@@ -5331,6 +5331,45 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: husene får målt høyde, og husker den uten nett',
+    domene: 'husHoyder + kartmodell (hus)',
+    krever: 'ektekart',
+    maksMs: 150_000,
+    async kjør(page) {
+      const DOM = /hoyde-dom-nhm/
+      const { writeArrayBuffer } = await import('geotiff')
+      const tiff = Buffer.from(await writeArrayBuffer(new Float32Array(200 * 200).fill(600), { width: 200, height: 200 }))
+      let hentet = 0
+      await page.route(DOM, (r) => {
+        hentet++
+        return r.fulfill({ body: tiff, contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' } })
+      })
+      const apne = async () => {
+        await klikkSnarvei(page, 'tre-d')
+        await page.waitForFunction(() => {
+          const d = document.querySelector('[data-antall-hus]')?.dataset
+          return d && Number(d.antallHus) > 0 && d.maalteHus === d.antallHus
+        }, null, { timeout: 60_000 }).catch(async () => {
+          const el = page.locator('[data-antall-hus]')
+          throw new Error(`${await el.getAttribute('data-maalte-hus')} av ${await el.getAttribute('data-antall-hus')} hus er målt (${hentet} ruter hentet)`)
+        })
+        const antall = await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+        await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+        return antall
+      }
+      await lukkDrawer(page)
+      const antall = await apne()
+      const ruter = hentet
+      if (!ruter) throw new Error('overflatemodellen ble aldri spurt')
+      await page.unroute(DOM)
+      await page.route(DOM, (r) => { hentet++; return r.abort() })
+      await apne()
+      if (hentet !== ruter) throw new Error(`andre gang ble ${hentet - ruter} ruter hentet på nytt`)
+      return `${antall} hus målt fra ${ruter} ruter, og igjen uten nett`
+    },
+  },
+  {
     navn: '3D: skyggene fra hus og trær kommer ved innzooming og følger sola, grovt i draget og skarpt når den står',
     domene: 'modellSkygge',
     krever: 'ektekart',

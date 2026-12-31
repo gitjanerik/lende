@@ -38,6 +38,8 @@ import { buildHimmelGlobe } from './himmelGlobe.js'
 import { HIMMELLEGEMER, harGlobe } from './himmellegemer.js'
 import { svgToWgs84, nordavvikForMeta } from '../utm.js'
 
+const VENT_TAK_MS = 800
+
 export class TourSceneError extends Error {
   constructor(code, message) {
     super(message ?? code)
@@ -602,7 +604,12 @@ export async function createSceneCore(container, {
   }
 
   // Masken er kartet tegnet en gang til, så den bygges først når scenen står.
-  async function byggModell({ hus = [] } = {}) {
+  /**
+   * @param {Promise<Map>} [opts.tak]  målte tak. Kommer de sent, bygges husene med
+   *   anslått høyde først og byttes ut etterpå.
+   * @param {(m: {hus: number, maalte: number}) => void} [opts.onHus]
+   */
+  async function byggModell({ hus = [], tak = null, onHus = null, voks = true } = {}) {
     if (!lys || disposed) return
     const spec = getTextureSpec({ dark: false })
     const maske = await byggTerrengMaske(spec, { px: (navigator.deviceMemory ?? 4) >= 6 ? 1024 : 768 })
@@ -614,11 +621,23 @@ export async function createSceneCore(container, {
     const felles = { dem: terrain.dem, coords, uniforms: lys.uniforms }
     const skogen = byggSkog({ maske, ...felles })
     modell.leggTil(skogen)
-    const husene = byggHus({ flater: hus, ...felles })
-    modell.leggTil(husene)
     modellSkygge.leggTil(skogen)
-    modellSkygge.leggTil(husene)
-    return { hus: husene?.antall ?? 0 }
+    let husene = null
+    async function settHus(maalt, opts) {
+      const nye = await byggHus({ flater: hus, tak: maalt, ...opts, ...felles })
+      if (disposed) { nye?.dispose(); return }
+      modellSkygge.fjern(husene)
+      modell.fjern(husene)
+      husene = nye
+      modell.leggTil(husene)
+      modellSkygge.leggTil(husene)
+      onHus?.({ hus: husene?.antall ?? 0, maalte: husene?.maalte ?? 0 })
+    }
+    const raskt = await Promise.race([tak, new Promise((ferdig) => { setTimeout(ferdig, VENT_TAK_MS) })])
+    if (disposed) return
+    await settHus(raskt)
+    const sent = raskt ? null : await tak
+    if (sent?.size && !disposed) await settHus(sent, { voks })
   }
 
   melding(null)
