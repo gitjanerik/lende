@@ -5275,6 +5275,38 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: lenken under «Sol i dag» åpner Sollys med en nål på stedet',
+    domene: 'ContextMenuSheet + use3dEntry + waypointMarkers',
+    krever: 'ektekart',
+    maksMs: 120_000,
+    async kjør(page) {
+      await lukkDrawer(page)
+      await apnePunktArk(page)
+      const lenke = page.locator('[data-sollys-3d]')
+      await lenke.waitFor({ timeout: 20_000 })
+      const boks = await lenke.boundingBox()
+      if (boks.height < 44) throw new Error(`lenken er bare ${boks.height} px høy`)
+      await lenke.click()
+      await page.locator('[data-sollys]').waitFor({ timeout: 60_000 })
+      if (await lenke.count()) throw new Error('punkt-arket står fortsatt åpent')
+      await page.waitForTimeout(6000)
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/sollys-sted.png` })
+      const flate = await page.locator('canvas').first().boundingBox()
+      // Nåla står med foten midt i bildet.
+      const midt = { x: flate.x + flate.width / 2, y: flate.y + flate.height / 2 }
+      const kort = page.locator('[data-naal-undertekst]')
+      for (const dy of [-10, -20, -30, -45, -60]) {
+        await page.mouse.click(midt.x, midt.y + dy)
+        if (await kort.waitFor({ timeout: 1200 }).then(() => true, () => false)) break
+      }
+      if (!await kort.count()) throw new Error('fant ingen nål midt i bildet')
+      const tekst = (await kort.locator('xpath=ancestor::*[contains(@class,"rounded-xl")][1]').innerText()).replace(/\s+/g, ' ')
+      await page.locator('button[aria-label="Lukk 3D-visning"]').click()
+      await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      return `nåla: «${tekst.slice(0, 80)}»`
+    },
+  },
+  {
     navn: 'to fingre opp skråstiller 2D-kartet, gestene virker der, og 3D åpner bare på knappen',
     domene: 'kamera + vippBro + SkraaValg + freeRig',
     krever: 'ektekart',

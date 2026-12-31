@@ -29,6 +29,7 @@ const props = defineProps({
   vaerQuery: { type: Object, default: null },
   // Når sola når punktet i dag — se useSolHer.
   solHer: { type: Object, default: null },
+  onSollys3d: { type: Function, required: true },
   expandedRedCat: { type: String, default: null },
   mapDataLabel: { type: String, default: '' },
   // Kart-fakta i headeren: «1:10 000» og «Høydekurver pr 5 m».
@@ -570,6 +571,13 @@ function formatDistance(m) {
           <template v-else>
             <span class="text-ink font-medium tabular-nums">{{ solHer.tekst }}</span>
             <span class="text-[10px] text-ink-3 leading-snug">{{ SOL_FJELL[solHer.fjell] }}</span>
+            <button type="button" data-sollys-3d
+                    class="self-start min-h-11 min-w-11 text-left text-[12px] font-medium text-aksent-300
+                           underline underline-offset-2 rounded
+                           focus-visible:outline-2 focus-visible:outline-aksent-400"
+                    @click="onSollys3d">
+              Se sollyset her i 3D
+            </button>
           </template>
         </div>
         <div v-if="contextMenuInfo.place"

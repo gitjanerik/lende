@@ -2467,6 +2467,13 @@ function onShortcut3d() {
   if (skraa.value) openFraVipp(flate.blikk())
   else openExplore3d()
 }
+function onSollys3d() {
+  const p = contextMenuPoint.value
+  if (!p) return
+  const sted = contextMenuInfo.value?.place
+  closeContextMenu()
+  openSollys3d({ x: p.svgX, y: p.svgY, navn: sted?.onFeature ? sted.name : null })
+}
 // ── Snarvei-rekkefølgen ───────────────────────────────────────────────────
 // Brukerens egen sortering, persistert. Den betyr noe: raden viser så mange
 // funksjoner som får plass på skjermen og legger resten bak nedtrekket, så
@@ -2942,7 +2949,7 @@ watch(animating, (v) => {
 const {
   view3dOpen, view3dLoading, view3dComp, view3dData, tour3dError,
   gpsFor3d, tour3dEstWalk,
-  openTour3d, openExplore3d, openInnsjo3d, close3d,
+  openTour3d, openExplore3d, openInnsjo3d, openSollys3d, close3d,
   view3dBlikk, view3dVippet, openFraVipp, fra3dBlikk,
   innsjoPinner, settInnsjoPinEl,
 } = use3dEntry({
@@ -4217,6 +4224,7 @@ onUnmounted(() => {
       :place-wiki-card="placeWikiCard"
       :vaer-query="vaerQuery"
       :sol-her="solHer"
+      :on-sollys3d="onSollys3d"
       :expanded-red-cat="expandedRedCat"
       :map-data-label="kartdataLabel"
       :print-scale-label="printScaleLabel"
@@ -4363,6 +4371,7 @@ onUnmounted(() => {
                :brukerminner="view3dData.brukerminner"
                :tour="view3dData.tour"
                :innsjo="view3dData.innsjo ?? null"
+               :sted="view3dData.sted"
                :est-walk-minutes="tour3dEstWalk"
                :get-texture-spec="(opts) => medAlleSpokelserFestet(() => mapSvgTilesFor3d({ theme: opts?.dark ? 'dark' : null, extent: view3dData.extent }))"
                :is-dark="isDark"

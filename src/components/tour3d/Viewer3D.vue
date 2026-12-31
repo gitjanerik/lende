@@ -92,6 +92,9 @@ const props = defineProps({
   userPos: { type: Object, default: null },
   // Innsjø-volumet: { navn, omriss, kurver } i SVG-meter. Null = vanlig 3D.
   innsjo: { type: Object, default: null },
+  // Punktet «Se sollyset her i 3D» ble trykket for: { x, y, navn } i SVG-meter.
+  // Det får en knappenål, og Sollys står åpent.
+  sted: { type: Object, default: null },
   // 2D-utsnittet når 3D åpnes fra et skrått kart: { x, y, pxPerM, r }. Viseren er
   // da gjennomsiktig til terrenget står, så det vippede kartet synes under.
   startBlikk: { type: Object, default: null },
@@ -686,6 +689,7 @@ async function byggMotor() {
       features: allFeatures,
       tour: tourOpts,
       innsjo: toRaw(props.innsjo) ?? null,
+      sted: toRaw(props.sted) ?? null,
       options: {
         estWalkMinutes: props.estWalkMinutes ?? null,
         tvingHimmel: himmelTvang,
@@ -817,6 +821,7 @@ async function byggMotor() {
     phase.value = 'ready'
     harModell.value = engine.levende
     if (!modellOn.value) engine.setModellVisible(false)
+    if (props.sted && !byggerOm && arkSenter && harModell.value) void aapneSollys()
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er
     // 3 × største utstrekning). Leses her og ikke ved montering: riggen finnes
     // først når motoren er bygget.
@@ -975,6 +980,7 @@ function lukkSollys() {
 // Faller utregningen igjennom (ark uten brukbar posisjon), er kart-temaet
 // fortsatt et bedre gjett enn en fast verdi.
 const nightOn = ref((() => {
+  if (props.sted) return false
   const m = props.meta
   if (m?.widthM && m?.heightM) {
     try {

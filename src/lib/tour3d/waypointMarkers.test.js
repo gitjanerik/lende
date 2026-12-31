@@ -50,6 +50,14 @@ describe('buildWaypointMarkers — trefftesting', () => {
     wp.dispose()
   })
 
+  it('ett sted uten rute får sin egen nål, som står når knappenålene er av', () => {
+    const wp = buildWaypointMarkers({ sted: { x: 60, y: 90, navn: null } }, dem, coords)
+    wp.setPinsVisible(false)
+    posér(wp)
+    expect(wp.pick(nedPaa(60, 90))).toMatchObject({ kind: 'sted', name: 'Stedet du valgte' })
+    wp.dispose()
+  })
+
   it('treffet bærer bakkepunktet, så kameraet kan fly dit', () => {
     const wp = buildWaypointMarkers({ route }, dem, coords)
     posér(wp)
