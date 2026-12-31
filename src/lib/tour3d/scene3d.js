@@ -84,7 +84,7 @@ const JUNCTION_PAST_M = 30
 
 export async function create3dScene(container, {
   dem, meta, getTextureSpec, onProgress = null, onTextureNote = null,
-  pathFeatures = [], barrierFeatures = [], features = [],
+  pathFeatures = [], barrierFeatures = [], bymasseHus = [], features = [],
   tour = null,
   innsjo = null,
   sted = null,
@@ -150,6 +150,7 @@ export async function create3dScene(container, {
   let reis = null
   let leggNed = null
   let vekst = 0
+  let antallHus = 0
   const settReis = (k) => {
     core.settReis(k)
     const y = Math.max(0.002, k)
@@ -814,6 +815,7 @@ export async function create3dScene(container, {
       // resten av blikket — 8 avlesninger i sekundet henger med i et drag.
       avstand: freeRig.avstand,
       traer: Math.round(vekst * 100),
+      hus: antallHus,
     }
   }
 
@@ -1339,11 +1341,13 @@ export async function create3dScene(container, {
   loop.start()
   const hus = barrierFeatures
     .filter((f) => String(f.isomCode) === '521').map((f) => f.coordinates)
+    .concat(bymasseHus)
   // Bygges etter reisningen: dekodingen er det tyngste som skjer i 3D, og ville
   // hakket midt i kamerabevegelsen.
   function settOppModell() {
     setTimeout(() => {
       core.byggModell({ hus })
+        .then((m) => { antallHus = m?.hus ?? 0 })
         .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
     }, 60)
   }

@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.18: Alle husene i 3D, med saltak
+
+I tettbygde strøk viste 3D bare de få husene som står for seg selv, fordi kartet slår tette nabolag sammen til én grå flate. Nå husker kartet hvert enkelt hus, og 3D reiser dem alle med vegger og saltak, i litt ulike farger, så sola treffer takflatene ulikt gjennom dagen. Store bygg har fortsatt flatt tak. Høyden er anslått etter grunnflaten. 2D-kartet ser ut som før. Kart du har fra før må bygges på nytt for å få husene; Vardåsen, som følger med appen, har dem alt. På svært store ark vises de 20 000 største.
+
+---
+
 ## 2026-12-31 — v10.2.17: Se sollyset på stedet i 3D
 
 Under «Sol i dag» i panelet du får når du holder på et punkt, står nå lenken «Se sollyset her i 3D». Den åpner 3D-visningen med Sollys-panelet framme og en rød knappenål på stedet, så du kan dra i klokka og se når skyggene når dit. Kameraet lander ved stedet i stedet for over hele kartet. Nåla står selv om du har skrudd av knappenålene i Kartlag, og visningen åpner i dagslys også når det er mørkt ute.

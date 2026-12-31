@@ -224,6 +224,10 @@ Skjøtene mellom fliser · Kjente issues
   bygg til det.
 - **Retningen er den som gir minst omsluttende areal, ikke lengste kant.** Et bygg med
   utbygg kan ha den lengste kanten på skrå av huskroppen.
+- **Husene i bymassen lagres i `data-hus` på 522-gruppa** (`husData.js`), bare for 3D: fem
+  heltall per hus, omriss for bygg over 500 m². Det er ett attributt og ingen noder, så
+  2D-kartet koster det samme. Midtpunktet avgjør hvilken flis huset hører til. Bygg som er
+  OSM-relasjoner er med her, men gårdsrommet fylles.
 - **Bymasse krever minst fem bygg innen 15 m av hverandre** (`classifyBuildings`).
   Rektanglene gjelder de spredte byggene, som er dem man navigerer etter.
 

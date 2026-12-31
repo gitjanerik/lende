@@ -548,7 +548,8 @@ function tilPersonvern() {
             kartet reiser seg som terreng: du ser utsnittet fra sentrum med utsyn
             nordover, i sakte rotasjon til du tar over med fingeren. Under
             <strong class="text-ink">Kartlag</strong> velger du hva som vises:
-            knappenåler, stier, høydekurver, hus og trær. Slår du på
+            knappenåler, stier, høydekurver, hus og trær. Mangler husene i et
+            boligfelt, er kartet fra før de kom med: bygg det på nytt. Slår du på
             <strong class="text-ink">Stier</strong>, lyser stinettet opp så du
             ser hvor det går an å gå, og
             <strong class="text-ink">trykker du på en sti, følger kameraet

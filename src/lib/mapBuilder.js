@@ -35,6 +35,7 @@ import {
 } from './marineTopology.js'
 import { polylineToPath, simplifyDP, isPointNearPolylines } from './pathUtils.js'
 import { orientertRektangel } from './byggRektangel.js'
+import { pakkHus } from './husData.js'
 import { thinParkering } from './parkingRules.js'
 import { separasjonerFor, erDroppet, konturTallTakFor } from './mapDensityRules.js'
 import { bboxOfPoints, unionBbox, cellKeyFor, bboxAttr } from './spatialBucket.js'
@@ -925,6 +926,7 @@ export function buildSvg(elements, bbox, options = {}) {
   // 'bygning'). Tidligere v8.9.27 forsøk på å fjerne urbanMass helt
   // ga uakseptabel ytelse i bymiljø-kart.
   let urbanMassMultiPoly = []
+  let husTil3d = ''
   if (buckets['521'].length >= 5) {
     const buildingsXY = buckets['521']
       .filter(el => el.geometry && el.geometry.length >= 3)
@@ -956,6 +958,17 @@ export function buildSvg(elements, bbox, options = {}) {
       urbanMassMultiPoly = _time('bymasseForenkling', () => simplifyUrbanMass(urbanMass, {
         minAreaM2: URBAN_MASS_MIN_AREA_M2 * areaScale,
       }))
+      const spredt = new Set(scattered)
+      const samlet = buildingsXY.filter(b => !spredt.has(b)).map(b => b.ring)
+      // Relasjonene (bygg med gårdsrom) er verken i `urbanMass` eller `scattered`.
+      for (const el of buckets['521']) {
+        if (el.geometry || !el.members) continue
+        for (const ring of assembleRelationRings(el.members, 'outer')) {
+          if (ring.length < 3) continue
+          samlet.push(ring.map(g => { const p = project(g.lat, g.lon); return [p.x, p.y] }))
+        }
+      }
+      husTil3d = _time('husTil3d', () => pakkHus(samlet, { widthM, heightM }))
       buckets['521'] = scattered.map(b => b.original)
       counts['521'] = buckets['521'].length
       counts['522'] = urbanMassMultiPoly.length
@@ -3031,7 +3044,7 @@ export function buildSvg(elements, bbox, options = {}) {
     ? multiPolyToPath(urbanMassMultiPoly, Math.round)
     : ''
   const urbanMassLayerSvg = urbanMassPath
-    ? `  <g data-layer="bymasse" data-iso="522"><path d="${urbanMassPath}" fill-rule="evenodd"/></g>\n`
+    ? `  <g data-layer="bymasse" data-iso="522"${husTil3d ? ` data-hus="${husTil3d}"` : ''}><path d="${urbanMassPath}" fill-rule="evenodd"/></g>\n`
     : ''
 
   const bgFill = isomCatalog.background.color

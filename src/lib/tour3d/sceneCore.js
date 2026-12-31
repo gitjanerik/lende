@@ -609,7 +609,9 @@ export async function createSceneCore(container, {
     if (disposed) return
     const felles = { dem: terrain.dem, coords, uniforms: lys.uniforms }
     modell.leggTil(byggSkog({ maske, ...felles }))
-    modell.leggTil(byggHus({ flater: hus, ...felles }))
+    const husene = byggHus({ flater: hus, ...felles })
+    modell.leggTil(husene)
+    return { hus: husene?.antall ?? 0 }
   }
 
   melding(null)
