@@ -1,4 +1,5 @@
 <script setup>
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUiTextScale } from '../composables/useUiTextScale.js'
 import AppMenuButton from '../components/AppMenuButton.vue'
@@ -10,6 +11,7 @@ import MapLibrary from '../components/MapLibrary.vue'
 // tekst-skaleringen.
 const { uiTextScale } = useUiTextScale()
 const router = useRouter()
+const kart = ref(null)
 
 </script>
 
@@ -41,7 +43,7 @@ const router = useRouter()
          Siden scroller selv (ingen indre overflow-container), så mobil-nettleserens
          adressefelt oppfører seg normalt. Global tekststørrelse skalerer flaten. -->
     <main class="mx-auto w-full max-w-[700px] px-4 pt-4 pb-32" :style="{ zoom: uiTextScale }">
-      <FrysVarsel />
+      <FrysVarsel :kart="kart" />
       <button type="button" data-hjem-nytt @click="router.push('/nytt')"
               class="w-full mb-3 px-4 py-3 rounded-lg bg-aksent-500 text-on-aksent
                      text-[15px] font-semibold flex items-center justify-center gap-2
@@ -52,7 +54,7 @@ const router = useRouter()
         </svg>
         Nytt turkart
       </button>
-      <MapLibrary />
+      <MapLibrary @lest="kart = $event" />
     </main>
   </div>
 </template>

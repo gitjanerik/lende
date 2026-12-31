@@ -44,7 +44,7 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
 - **`lib/frysvakt.js` holder et merke i `localStorage` mens et kart er åpent**, fornyet
   hvert andre sekund. Et merke eldre enn 5 s ved oppstart betyr at økta døde, og
   routeren går til forsiden, der `FrysVarsel` sier fra og gir loggen. Et ferskere
-  merke er en annen fane.
+  merke er en annen fane. At kartet ligger i lista, sies bare når `MapLibrary` har lest det der (`@lest`).
 - **`lende-boot-pending` fjernes først når kartet har vært i bruk i 6 s**, ikke når
   MapView monteres. Det tunge arbeidet kommer etter monteringen.
 - **Merket rykkes ikke fram når skjermen har sluttet å tegne**, selv om koden går.
