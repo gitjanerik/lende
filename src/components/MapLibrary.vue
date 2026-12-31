@@ -42,7 +42,8 @@ const props = defineProps({
   // inn. Nullstilles av verten når byggingen er meldt (`@navigert`).
   byggFra: { type: Object, default: null },
 })
-const emit = defineEmits(['navigert'])
+// `lest`: kartene i lista, eller null når den ikke kunne leses.
+const emit = defineEmits(['navigert', 'lest'])
 
 const router = useRouter()
 
@@ -69,6 +70,7 @@ async function onInstallClick() {
 const maps = ref([])
 const alleFliser = ref([])
 const loading = ref(true)
+const leseFeil = ref(false)
 
 // Lista har ingen lag-nytt-flyt selv (v9.0.36): et nytt kart lages fra
 // hovedmenyen, og kommer hit bare som en bestilling i `byggFra`.
@@ -113,7 +115,13 @@ async function refresh() {
     const alle = await listMaps()
     alleFliser.value = alle
     maps.value = alle.filter(m => !m.isAuto)
-  } catch { /* lista står som den var */ } finally {
+    leseFeil.value = false
+    emit('lest', maps.value)
+  } catch (e) {
+    console.warn('«Mine kart» kunne ikke leses:', e)
+    leseFeil.value = true
+    emit('lest', null)
+  } finally {
     loading.value = false
   }
 }
@@ -467,6 +475,15 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
     <div class="w-5 h-5 border-2 border-ink/15 border-t-ink/60 rounded-full animate-spin"/>
   </div>
 
+  <div v-if="!loading && leseFeil" role="alert" data-lista-feil
+       class="mb-3 px-4 py-3 rounded-lg bg-surface-2 border border-ink/15 text-[14px] leading-snug text-ink">
+    <p>
+      <strong class="font-semibold">Kartene dine kunne ikke leses.</strong>
+      Det betyr ikke at de er slettet.
+    </p>
+    <button type="button" class="mt-1 min-h-11 underline underline-offset-2" @click="refresh">Prøv igjen</button>
+  </div>
+
   <!-- Kunne ikke lage fila for ett av kartene. Står over lista, ikke i raden:
        en feiltekst inne i en rad ville presset kortet ut av form akkurat der
        brukeren nettopp trykket. -->
@@ -608,7 +625,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
     </div>
   </div>
 
-  <div v-if="!loading && maps.length === 0"
+  <div v-if="!loading && !leseFeil && maps.length === 0"
        class="mt-6 px-6 py-8 rounded-xl bg-ink/[0.03] border border-ink/10
               flex flex-col items-center text-center">
     <!-- Stort ton-i-ton kart-ikon (samme folde-kart-glyf som lista bruker). -->

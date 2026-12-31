@@ -5400,12 +5400,43 @@ const SJEKKER = [
         if (await page.locator('svg.isom-map').count()) throw new Error('kartet ble åpnet likevel')
         const logg = await page.evaluate(() => localStorage.getItem('lende-perflog') ?? '')
         if (!logg.includes('[frys] forrige økt svarte ikke')) throw new Error('loggen sier ikke hva som skjedde')
+        if ((await varsel.innerText()).includes('ligger fortsatt i listen')) throw new Error('varselet lover et kart som ikke er lagret')
+        const meta = (gjor) => page.evaluate((gjor) => new Promise((ok, nei) => {
+          const r = indexedDB.open('lende-maps')
+          r.onerror = () => nei(r.error)
+          r.onsuccess = () => {
+            const t = r.result.transaction('meta', 'readwrite')
+            if (gjor === 'legg') t.objectStore('meta').put({ id: 'royk-frys', navn: 'Oslo', opprettet: 1, antallStier: 0 })
+            else t.objectStore('meta').delete('royk-frys')
+            t.oncomplete = () => { r.result.close(); ok() }
+          }
+        }), gjor)
+        await meta('legg')
+        try {
+          await page.evaluate(() => localStorage.setItem('lende-frys-merke',
+            JSON.stringify({ id: 'royk-frys', navn: 'Oslo', steg: 'i bruk', t: Date.now() - 60_000 })))
+          await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+          await varsel.getByText('ligger fortsatt i listen').waitFor({ state: 'visible', timeout: 10_000 })
+        } finally { await meta('slett') }
+        await page.evaluate(() => {
+          window.__tx = IDBDatabase.prototype.transaction
+          IDBDatabase.prototype.transaction = () => { throw new Error('røyk: lageret svarer ikke') }
+        })
+        await page.locator('[data-hjem-nytt]').click()
+        await page.waitForURL(/\/nytt/)
+        await page.goBack()
+        const feil = page.locator('[data-lista-feil]')
+        await feil.waitFor({ state: 'visible', timeout: 10_000 })
+        if (await page.getByText('Ingen egne kart ennå').count()) throw new Error('en lesefeil ser ut som en tom liste')
+        await page.evaluate(() => { IDBDatabase.prototype.transaction = window.__tx })
+        await feil.getByRole('button', { name: 'Prøv igjen' }).click()
+        await feil.waitFor({ state: 'detached', timeout: 10_000 })
       } finally {
         await page.goto(kart, { waitUntil: 'domcontentloaded' })
         await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
         await lukkDrawer(page)
       }
-      return 'forsiden i stedet for kartet, med varsel og logglinje; en vanlig lukking gir intet merke'
+      return 'forsiden i stedet for kartet, med varsel og logglinje; en lesefeil i lista sies fra om og kan prøves igjen'
     },
   },
   {

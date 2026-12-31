@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.24: Forsiden sier riktig fra om kartene dine
+
+Varselet om et kart som ikke svarte, sier nå bare at kartet ligger i listen når det faktisk gjør det. Kan ikke listen leses, står det rett ut, med en knapp for å prøve igjen. Før så det ut som om du ikke hadde noen kart.
+
+---
+
 ## 2026-12-31 — v10.2.23: Oslofjorden låser ikke appen lenger
 
 Kart ved en kyst med mange badestrender kunne låse appen i flere minutter rett etter at kartet kom opp. Søket fant ut hvilket vann hver strand ligger ved ved å måle mot hvert eneste punkt i sjøkartet. Nå ser det bare på vannet i nærheten av stranda, og svarene er de samme.
