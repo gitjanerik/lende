@@ -74,6 +74,18 @@ export function lengdeTekst(m) {
   return `${(m / 1000).toFixed(1).replace('.', ',')} km`
 }
 
+function krysser(x, y, xi, yi, xj, yj) {
+  return (yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi
+}
+
+function kantAvstand2(x, y, xi, yi, xj, yj) {
+  const dx = xi - xj, dy = yi - yj
+  const l2 = dx * dx + dy * dy
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - xj) * dx + (y - yj) * dy) / l2)) : 0
+  const ex = x - (xj + t * dx), ey = y - (yj + t * dy)
+  return ex * ex + ey * ey
+}
+
 /** Avstand fra punktet til flata; 0 når punktet ligger i vannet. */
 export function avstandTilFlate(flate, x, y) {
   let inne = false
@@ -84,15 +96,75 @@ export function avstandTilFlate(flate, x, y) {
     for (let i = flate.linje ? 1 : 0, j = flate.linje ? 0 : n - 1; i < n; j = i++) {
       const [xi, yi] = ring[i]
       const [xj, yj] = ring[j]
-      if (!flate.linje && (yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inne = !inne
-      const dx = xi - xj, dy = yi - yj
-      const l2 = dx * dx + dy * dy
-      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - xj) * dx + (y - yj) * dy) / l2)) : 0
-      const d = Math.hypot(x - (xj + t * dx), y - (yj + t * dy))
+      if (!flate.linje && krysser(x, y, xi, yi, xj, yj)) inne = !inne
+      const d = kantAvstand2(x, y, xi, yi, xj, yj)
       if (d < best) best = d
     }
   }
-  return inne ? 0 : best
+  return inne ? 0 : Math.sqrt(best)
+}
+
+/** Kan flater med disse boksene ligge innen `maksM` fra hverandre? */
+export function boksNaer(a, b, maksM) {
+  return !(b.minX > a.maxX + maksM || b.maxX < a.minX - maksM ||
+           b.minY > a.maxY + maksM || b.maxY < a.minY - maksM)
+}
+
+const BIT = 128
+
+// Ringene delt i biter på 128 kanter, hver med sin egen boks.
+function biterAv(flate) {
+  const biter = []
+  for (const ring of flate.ringer) {
+    const n = ring.length
+    for (let fra = flate.linje ? 1 : 0; fra < n; fra += BIT) {
+      const til = Math.min(n, fra + BIT)
+      let [minX, minY] = ring[fra ? fra - 1 : n - 1]
+      let maxX = minX, maxY = minY
+      for (let i = fra; i < til; i++) {
+        const p = ring[i], x = p[0], y = p[1]
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+      biter.push({ ring, fra, til, minX, minY, maxX, maxY })
+    }
+  }
+  return biter
+}
+
+// Kantene i flata som kan avgjøre noe for et punkt i `boks`: de som er nær nok
+// til å være nærmest, og de en stråle mot høyre kan krysse. En sjøflate har
+// titusener av hjørner. Målt mot alle, for hvert punkt på hver strand, låste
+// Oslofjorden telefonen i 156 sekunder.
+function kanterVed(flate, boks, maksM) {
+  const teller = (minX, minY, maxX, maxY) => boksNaer(boks, { minX, minY, maxX, maxY }, maksM) ||
+    (!flate.linje && minY <= boks.maxY && maxY >= boks.minY && maxX >= boks.minX)
+  const kanter = []
+  flate.biter ??= biterAv(flate)
+  for (const b of flate.biter) {
+    if (!teller(b.minX, b.minY, b.maxX, b.maxY)) continue
+    const ring = b.ring
+    for (let i = b.fra, j = i ? i - 1 : ring.length - 1; i < b.til; j = i++) {
+      const [xi, yi] = ring[i]
+      const [xj, yj] = ring[j]
+      if (teller(Math.min(xi, xj), Math.min(yi, yj), Math.max(xi, xj), Math.max(yi, yj))) kanter.push(xi, yi, xj, yj)
+    }
+  }
+  return kanter
+}
+
+function avstandTilKanter(kanter, linje, x, y) {
+  let inne = false
+  let best = Infinity
+  for (let i = 0; i < kanter.length; i += 4) {
+    const xi = kanter[i], yi = kanter[i + 1], xj = kanter[i + 2], yj = kanter[i + 3]
+    if (!linje && krysser(x, y, xi, yi, xj, yj)) inne = !inne
+    const d = kantAvstand2(x, y, xi, yi, xj, yj)
+    if (d < best) best = d
+  }
+  return inne ? 0 : Math.sqrt(best)
 }
 
 function strandPunkter(ringer) {
@@ -115,12 +187,11 @@ export function finnStrandVann(strandRinger, vannflater, maksM = STRAND_VANN_MAK
   let best = null
   for (const flate of vannflater ?? []) {
     const b = flate.boks ?? (flate.boks = boksForRinger(flate.ringer))
-    if (!b) continue
-    if (b.minX > boks.maxX + maksM || b.maxX < boks.minX - maksM ||
-        b.minY > boks.maxY + maksM || b.maxY < boks.minY - maksM) continue
+    if (!b || !boksNaer(boks, b, maksM)) continue
+    const kanter = kanterVed(flate, boks, maksM)
     let avstand = Infinity
     for (const [x, y] of punkter) {
-      const d = avstandTilFlate(flate, x, y)
+      const d = avstandTilKanter(kanter, flate.linje, x, y)
       if (d < avstand) avstand = d
       if (avstand === 0) break
     }

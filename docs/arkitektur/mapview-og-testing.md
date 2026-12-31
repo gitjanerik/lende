@@ -52,6 +52,12 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
   Chrome hvilke funksjoner som tok tida (`long-animation-frame`). Et nytt tungt steg i
   lastingen skal ha sin egen `settSteg`.
 
+- **`indeks` i perf-linja er søkeindeksen, ikke kartflata.** Den bygges i ett strekk rett etter
+  første bilde. Strand-passet (`finnStrandVann`) sto for 156 s i Oslo på 6 km: 48 punkter per
+  strand mot over en million hjørner i sjøkartets dybdeareal. Nå leses bare vannflater med
+  `data-bbox` ved en strand, og ringene er delt i biter med egen boks. Sjøkartet er sperret i
+  sandkassa, så et kart bygget der viser ikke slike feil: legg inn syntetisk `307` og `556`.
+
 ## Uttrekk fra MapView
 
 - **To porter er obligatoriske: `npm run royk` og `npm run navnediff`.**

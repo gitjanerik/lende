@@ -46,6 +46,34 @@ describe('finnStrandVann', () => {
   })
 })
 
+describe('finnStrandVann mot en stor sjøflate', () => {
+  const N = 4000
+  const kyst = Array.from({ length: N }, (_, i) => {
+    const a = (i / N) * 2 * Math.PI
+    const r = 1000 + 40 * Math.sin(37 * a)
+    return [r * Math.cos(a), r * Math.sin(a)]
+  })
+  const strand = [Array.from({ length: 60 }, (_, i) => [1060 + (i % 8), i - 30])]
+
+  it('leser hvert hjørne noen få ganger, ikke én gang per punkt på stranda', () => {
+    let lest = 0
+    const ring = new Proxy(kyst, {
+      get(t, k) {
+        if (typeof k === 'string' && /^\d+$/.test(k)) lest++
+        return t[k]
+      },
+    })
+    const sjo = { navn: null, salt: true, ringer: [ring] }
+    expect(finnStrandVann(strand, [sjo])).toBe(sjo)
+    expect(lest).toBeLessThan(6 * N)
+  })
+
+  it('vet at en strand langt inne i sjøflata ligger i vannet', () => {
+    const sjo = { navn: null, salt: true, ringer: [kyst] }
+    expect(finnStrandVann(firkant(0, 0, 10), [sjo])).toBe(sjo)
+  })
+})
+
 describe('velgVannStasjon', () => {
   const flate = { ringer: firkant(0, 0, 100) }
   it('tar stasjonen i eller ved vannet, ikke en lenger unna', () => {

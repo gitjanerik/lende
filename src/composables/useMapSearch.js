@@ -2,7 +2,9 @@ import { ref, computed, shallowRef } from 'vue'
 import { lesSpokelsesNavn, readPeakLabel, NUMERIC_RE } from '../lib/kartNavn.js'
 import { parkCoversBbox } from '../lib/nasjonalparkData.js'
 import { wgs84ToSvg } from '../lib/utm.js'
-import { ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate, strandLengde, lengdeTekst } from '../lib/strandSok.js'
+import {
+  ringerFraPath, ringSenter, finnStrandVann, avstandTilFlate, strandLengde, lengdeTekst, boksForRinger, boksNaer,
+} from '../lib/strandSok.js'
 
 // Re-eksporteres for de som alt importerer den herfra.
 export { readPeakLabel }
@@ -755,9 +757,10 @@ const ELV_ISO = ['304', '305']
 
 // 3b) Strender (556, OSM natural=beach). Navngitte står som egne paths med
 //     data-name; de navnløse er slått sammen per bucket og leses ring for ring.
-//     Vannflatene parses bare når kartet faktisk har en strand.
+//     Bare vannflatene ved en strand parses: sjøkartet kan være 15 MB med stier.
 function indekserStrender(svgEl, out) {
   const strender = []
+  let utenNavn = 0
   for (const g of svgEl.querySelectorAll('g[data-iso="556"]')) {
     const [dx, dy] = ancestorTranslate(g, svgEl)
     for (const path of g.querySelectorAll('path')) {
@@ -765,10 +768,22 @@ function indekserStrender(svgEl, out) {
       if (!ringer.length) continue
       const navn = path.getAttribute('data-name')?.trim()
       if (navn) strender.push({ navn, ringer, el: path })
-      else for (const ring of ringer) strender.push({ navn: null, ringer: [ring], el: null })
+      else {
+        for (const ring of ringer) {
+          if (utenNavn++ < MAX_STRENDER_UTEN_NAVN) strender.push({ navn: null, ringer: [ring], el: null })
+        }
+      }
     }
   }
   if (!strender.length) return
+
+  const strandBokser = strender.map(s => boksForRinger(s.ringer))
+  const vedStrand = (path, dx, dy) => {
+    const [x0, y0, x1, y1] = (path.getAttribute('data-bbox') ?? '').split(/[\s,]+/).map(Number)
+    if (!Number.isFinite(y1)) return true
+    const boks = { minX: x0 + dx, minY: y0 + dy, maxX: x1 + dx, maxY: y1 + dy }
+    return strandBokser.some(b => boksNaer(b, boks, ELVENAVN_MAKS_M))
+  }
 
   const vannflater = []
   const les = (isoer, ekstra, bareNavngitte = false) => {
@@ -780,6 +795,7 @@ function indekserStrender(svgEl, out) {
         for (const path of g.querySelectorAll('path')) {
           const navn = path.getAttribute('data-name')?.trim() || null
           if (bareNavngitte && !navn) continue
+          if (!vedStrand(path, dx, dy)) continue
           const ringer = ringerFraPath(path.getAttribute('d'), dx, dy)
           if (ringer.length) vannflater.push({ navn, ringer, ...ekstra })
         }
@@ -799,7 +815,11 @@ function indekserStrender(svgEl, out) {
     for (const r of vannNavn) {
       const iSjoLag = r.el?.closest?.('[data-layer="sjo-navn"]') != null
       if (flate.salt !== iSjoLag) continue
-      if (!flate.salt && avstandTilFlate(flate, r.x, r.y) > 0) continue
+      if (!flate.salt) {
+        const b = flate.boks
+        if (r.x < b.minX || r.x > b.maxX || r.y < b.minY || r.y > b.maxY) continue
+        if (avstandTilFlate(flate, r.x, r.y) > 0) continue
+      }
       const d = Math.hypot(r.x - punkt.x, r.y - punkt.y)
       if (d < bestD) { bestD = d; best = r }
     }
@@ -837,9 +857,7 @@ function indekserStrender(svgEl, out) {
     return best?.name ?? null
   }
 
-  let utenNavn = 0
   for (const s of strender) {
-    if (!s.navn && ++utenNavn > MAX_STRENDER_UTEN_NAVN) continue
     const pos = ringSenter(s.ringer)
     if (!pos) continue
     const flate = finnStrandVann(s.ringer, vannflater)

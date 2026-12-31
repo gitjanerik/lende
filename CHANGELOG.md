@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.23: Oslofjorden låser ikke appen lenger
+
+Kart ved en kyst med mange badestrender kunne låse appen i flere minutter rett etter at kartet kom opp. Søket fant ut hvilket vann hver strand ligger ved ved å måle mot hvert eneste punkt i sjøkartet. Nå ser det bare på vannet i nærheten av stranda, og svarene er de samme.
+
+---
+
 ## 2026-12-31 — v10.2.22: Lettere bykart, og ingen vei inn i et kart som henger
 
 Tette kart som Oslo viser nå bare hovedtrekkene når man ser hele kartet. Småveier, bygninger, broer og parkering kommer når man zoomer inn. Slike områder forenkles også når tetthetsmålingen ikke svarer, og appen låser seg i kortere perioder mens kartet bygges. Svarer et kart ikke, åpner Lende forsiden neste gang i stedet for det samme kartet, og forsiden har en feillogg som kan kopieres.
