@@ -293,6 +293,10 @@ nord.
 - **Tekststørrelsen er et spenn, 100–200 % i hele prosent** (`useUiTextScale` klemmer). Bestilt.
   A-knappen hopper mellom 100, 125, 150 og 200, viser den satte verdien nøyaktig og går til første
   hakk over den. Hakkene er knappens, ikke skalaens lovlige verdier.
+- **Uten et eget valg følger skalaen enhetens skriftstørrelse** (`lib/systemSkrift.js`): nettleserens
+  standardskrift, `env(preferred-text-scale)` i Chrome på Android og `-apple-system-body` på iPhone.
+  Største av dem, aldri produktet, og den måles på nytt når appen får fokus. `html` er låst til 16 px,
+  ellers ble `rem`-tekst forstørret to ganger. `<meta name="text-scale">` brukes ikke av samme grunn.
 - **Slideren under «Utseende» setter skalaen på `change`, ikke `input`.** Per piksel ville sporet flyttet seg
   under tommelen. Tallet følger fingeren, i en boks reservert for den største verdien. En test må
   fyre `input` og `change` hver for seg; Playwrights `fill()` fyrer begge.

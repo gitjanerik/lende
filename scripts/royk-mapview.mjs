@@ -5375,6 +5375,42 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'uten eget valg følger teksten nettleserens skriftstørrelse, og et eget valg går foran',
+    domene: 'systemSkrift + useUiTextScale + UtseendeInnhold',
+    async kjør(page) {
+      const cdp = await page.context().newCDPSession(page)
+      const last = async () => {
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
+        await lukkDrawer(page)
+      }
+      const lesSkala = () => page.evaluate(() =>
+        [getComputedStyle(document.documentElement).getPropertyValue('--ui-skala').trim(),
+          getComputedStyle(document.documentElement).fontSize].join(' '))
+      const krev = async (hva, ventet) => {
+        const fikk = await lesSkala()
+        if (fikk !== ventet) throw new Error(`${hva}: «${fikk}», ventet «${ventet}»`)
+      }
+      try {
+        await page.evaluate(() => localStorage.removeItem('lende-ui-text-scale'))
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24, fixed: 20 } })
+        await last()
+        await krev('nettleser på 24 px', '1.5 16px')
+        await page.evaluate(() => localStorage.setItem('lende-ui-text-scale', '1.2'))
+        await last()
+        await krev('eget valg 120 %', '1.2 16px')
+        const ark = await åpneUtseende(page)
+        await ark.locator('[data-folg-system]').click({ timeout: 10_000 })
+        await krev('tilbake til enhetens', '1.5 16px')
+      } finally {
+        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16, fixed: 13 } })
+        await page.evaluate(() => localStorage.setItem('lende-ui-text-scale', '1'))
+        await last()
+      }
+      return '24 px → 150 %, eget valg 120 % går foran, og «Følg enhetens» gir 150 %'
+    },
+  },
+  {
     navn: '«Nytt turkart» på 200 % tekst: hele utsnittet står i minikartet, i alle formater og bredder',
     domene: 'MapPickerContent (forhåndsvisning) + AppModal',
     async kjør(page) {

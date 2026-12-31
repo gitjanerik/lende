@@ -1,5 +1,6 @@
 import { ref, computed, watch } from 'vue'
 import { useLiggende } from './useLiggende.js'
+import { lesSystemSkala } from '../lib/systemSkrift.js'
 
 // Global UI-tekststørrelse. Modulnivå-singleton (som useAppMenu): settes fra
 // hovedmenyens slider og konsumeres som `zoom`-style på tekst-flatene
@@ -90,15 +91,23 @@ export function klemTextScale(v, min = UI_TEXT_MIN, maks = UI_TEXT_MAKS) {
   return Math.round(Math.min(maks, Math.max(min, n)) * 100) / 100
 }
 
-function load() {
+function lesValgt() {
   try {
     const raa = localStorage.getItem(LS_KEY) ?? localStorage.getItem(LEGACY_LS_KEY)
     const v = Number(raa)
-    return Number.isFinite(v) && v > 0 ? klemTextScale(v) : UI_TEXT_MIN
-  } catch { return UI_TEXT_MIN }
+    return Number.isFinite(v) && v > 0 ? klemTextScale(v) : null
+  } catch { return null }
 }
 
-const uiTextScale = ref(load())
+// Et valg gjort i Lende går foran; uten et valg følges telefonen eller nettleseren.
+const valgtSkala = ref(lesValgt())
+const systemSkala = ref(klemTextScale(lesSystemSkala()))
+const uiTextScale = computed(() => valgtSkala.value ?? systemSkala.value)
+
+// Innstillingen endres utenfor appen, så den måles på nytt når brukeren kommer tilbake.
+globalThis.document?.addEventListener?.('visibilitychange', () => {
+  if (!document.hidden) systemSkala.value = klemTextScale(lesSystemSkala())
+})
 
 // `--ui-skala` mater BARE overlay-slottene (`--ovl-top`, `--ovl-nav` i
 // style.css) og snarvei-pillas max-høyde — altså nøyaktig det chromet taket
@@ -131,12 +140,19 @@ export function nesteTextScale(v, skalaer = UI_TEXT_SCALES) {
 export function useUiTextScale() {
   function setTextScale(v) {
     const n = klemTextScale(v)
-    if (n === uiTextScale.value) return
-    uiTextScale.value = n
+    if (n === valgtSkala.value) return
+    valgtSkala.value = n
     try { localStorage.setItem(LS_KEY, String(n)) } catch { /* ignorer */ }
   }
   function cycleTextScale() {
     setTextScale(nesteTextScale(uiTextScale.value))
   }
-  return { uiTextScale, overleggSkala, setTextScale, cycleTextScale }
+  function folgSystemet() {
+    valgtSkala.value = null
+    try {
+      localStorage.removeItem(LS_KEY)
+      localStorage.removeItem(LEGACY_LS_KEY)
+    } catch { /* ignorer */ }
+  }
+  return { uiTextScale, valgtSkala, systemSkala, overleggSkala, setTextScale, cycleTextScale, folgSystemet }
 }

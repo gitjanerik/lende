@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.21: Lende følger skriftstørrelsen din
+
+Har du valgt større skrift på telefonen eller i nettleseren, starter Lende med den samme størrelsen, opptil 200 %. Velger du en størrelse i Lende, går den foran, og under «Utseende» kan du gå tilbake til enhetens. På Android krever det en ny utgave av Chrome.
+
+---
+
 ## 2026-12-31 — v10.2.20: «Nytt turkart» tåler stor tekst
 
 Med stor tekst stakk rammen rundt kartutsnittet utenfor det lille kartet. Nå vises hele utsnittet, enten det er kvadratisk, stående eller liggende, og kartet flytter seg like langt som fingeren når du drar i det. Målet og «© Kartverket» står under kartet i stedet for oppå rammen, bredden og høydekurvene deler linje med etiketten sin, ordene deles ikke lenger midt i, og tittelen i vinduene kuttes ikke. Skjemaet følger også tekststørrelsen når det åpnes fra forsiden.
