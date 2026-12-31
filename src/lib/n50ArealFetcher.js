@@ -43,7 +43,7 @@ const FLIS_TIMEOUT_MS = 15000
  * grep som for stiene. Uten det får headless-bygde kart null N50-myr, helt
  * stille, siden uthentingen aldri feiler hardt.
  */
-async function hentBytesViaFetch(url, signal) {
+export async function hentBytesViaFetch(url, signal) {
   // Flis-URL-er får manifest-nøkkelen påhengt (se n50FlisNokkel): den gjør
   // service workerens cache-first-gren trygg, siden en ny bake skriver samme
   // filnavn med nytt innhold. Manifestet selv skal aldri ha nøkkel — det ER

@@ -16,6 +16,7 @@ import { fetchTurruteRoutes, turruteElementsFrom, fetchSkiloyper, skiloypeElemen
 import { fetchN50StiLinjer, n50StiElementerFra, fetchN50VegLinjer, n50VegTilElementer } from '../src/lib/n50StiFetcher.js'
 import { fjernGrovOsm } from '../src/lib/linjeDedup.js'
 import { fetchN50Areal, fetchN50Vann } from '../src/lib/n50ArealFetcher.js'
+import { hentSkoghoyde } from '../src/lib/skoghoydeFetcher.js'
 import { utm32BboxFromWgs84 } from '../src/lib/utm.js'
 import { parsePathSubpaths } from '../src/lib/pathUtils.js'
 import { ROUTABLE_CODES, BARRIER_CODES } from '../src/lib/routing.js'
@@ -188,7 +189,7 @@ export const OSM_FRIST_FALLBACK_MS = 45000
  */
 export async function buildMapHeadless({
   lat, lon, halfKm, equidistanceM, detaljNivaa: eksplisittNivaa, tetthetAv = false,
-  n50StiBase, n50ArealBase, n50VannBase, n50VegBase,
+  n50StiBase, n50ArealBase, n50VannBase, n50VegBase, skoghoydeBase,
   // OSM-kravet. 'krev' (standard) kaster når Overpass feiler, som før — fasit og
   // probene måler OSM-pipelinen og skal ikke få et N50-ark i stedet. 'fallback'
   // bygger N50-arket når Overpass feiler (MCP-verktøyene), og 'av' bygger det
@@ -251,7 +252,7 @@ export async function buildMapHeadless({
   const osmSignal = osmFrist ? AbortSignal.timeout(osmFrist) : undefined
   let osmFeil = null
   let osmFlisFeil = null
-  const [overpass, n50Water, dem, turruteRoutes, skiloyper, n50StiLinjer, n50Areal, n50Rivers, n50VegLinjer] = await Promise.all([
+  const [overpass, n50Water, dem, turruteRoutes, skiloyper, n50StiLinjer, n50Areal, n50Rivers, n50VegLinjer, skoghoyde] = await Promise.all([
     osm === 'av' ? Promise.resolve(null) : fetchOsm(bbox, { kilde: osmKilde, flisBase: osmFlisBase, flisHent: osmFlisHent, signal: osmSignal }).catch((e) => {
       if (osm !== 'fallback') throw e
       osmFlisFeil = e?.flisFeil ?? null
@@ -327,6 +328,10 @@ export async function buildMapHeadless({
       if (!kilde) return []
       return fetchN50VegLinjer(bbox, kilde).catch(() => [])
     })(),
+    (async () => {
+      const kilde = n50FlisKilde(skoghoydeBase, 'skoghoyde')
+      return kilde ? hentSkoghoyde(utmBbox, kilde).catch(() => null) : null
+    })(),
   ])
 
   // Vann-stacken slås sammen med SAMME kode som appen (lib/vannMerge.js).
@@ -361,6 +366,7 @@ export async function buildMapHeadless({
     // beholdt Turkarts skog-påstand mens appens ikke gjorde det — nøyaktig den
     // typen sprik mellom app og headless som vann-stacken brukte månedsvis på.
     arealDekning: n50ArealStatus?.dekning === true,
+    skoghoyde,
     n50VannStatus,
     detaljNivaa,
     tetthet,

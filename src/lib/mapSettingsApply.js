@@ -120,6 +120,7 @@ export function themeVarEntries(temaKey, catalog = isomCatalogDefault) {
       if (def.omriss?.color) vars.push([`--iso-${code}-omriss-stroke`, def.omriss.color])
       vars.push(...temaDashVars(code, def.stroke, catalog))
     }
+    for (const [tone, farge] of Object.entries(t.skogtoner ?? {})) vars.push([`--skog-${tone}`, farge])
     if (Array.isArray(t.depthScale)) {
       t.depthScale.forEach((c, i) => vars.push([`--iso-depth-${i + 1}`, c]))
     }

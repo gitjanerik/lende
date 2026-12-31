@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.27: Skogen får lyse og mørke grønntoner
+
+Turkartet viser nå forskjell på skogen i Buskerud: høy og tett skog er mørkere grønn, lav og åpen skog er lysere, og fjellskogen opp mot skoggrensen er lysest. Skoggrensen er regnet ut for hver del av landet, så den ligger høyt i Jotunheimen og lavt ved kysten og i nord. Høydekurvene er litt mørkere så de synes godt på alle tonene, og åkeren er blitt gul så den ikke forveksles med åpen skog. Bygg kartet på nytt for å få tonene. Resten av landet får dem når skogen der er målt.
+
+---
+
 ## 2026-12-31 — v10.2.26: Skoghøyde for Buskerud, klar til å tegnes
 
 Skogen i Buskerud er målt og lagt i små datafiler: hvor høy og tett den er, i ruter på 40 meter. Det er grunnlaget for ulike grønntoner i turkartet, der høy og tett skog blir mørkere enn lav og åpen. Kartet ser ut som før inntil tonene er på plass.

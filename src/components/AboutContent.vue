@@ -491,6 +491,12 @@ function tilPersonvern() {
               myr og isbre, ferdig klargjort i appen — supplert med OpenStreetMap. Der Kartverket viser
               skog, er resten av kartet åpen mark; der det mangler skogdata,
               tegner Turkart-stilen skog som bakgrunn.</li>
+            <li><strong class="text-ink">Skogtonene</strong> i Turkart-stilen viser hvor
+              høy og tett skogen er: mørk der den er høy og tett, lys der den er lav
+              eller åpen, og lysest i fjellskogen opp mot skoggrensen. Høyden er
+              forskjellen mellom Kartverkets overflatemodell og terrenget. Skoggrensen er
+              regnet ut fra hvor skogen slutter i liene i hver del av landet, og synker
+              mot nord og ut mot kysten. Foreløpig er bare Buskerud målt.</li>
             <li><strong class="text-ink">Stier og veier</strong> hentes fra tre
               kilder: OpenStreetMap, Kartverkets
               <strong class="text-ink">Turrutebasen</strong> for merkede fotruter,
@@ -776,7 +782,7 @@ function tilPersonvern() {
         <p>Kartdata © <strong class="text-ink-2">OpenStreetMap</strong>-bidragsytere (ODbL),
           via månedlige uttrekk fra <strong class="text-ink-2">Geofabrik</strong>.</p>
         <p>Høydemodell, N50 og sjøkart: <strong class="text-ink-2">Kartverket</strong> (NLOD / CC BY 4.0).</p>
-        <p>Hushøyder i 3D: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
+        <p>Hushøyder i 3D og skogtoner: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
           høydemodell, digital overflatemodell (NHM DOM), via Geonorge (NLOD / CC BY 4.0).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:

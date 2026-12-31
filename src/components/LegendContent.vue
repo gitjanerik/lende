@@ -30,6 +30,14 @@ const startTema = THEMES.some((t) => t.key === mapTheme.value)
   : (THEMES[0]?.key ?? 'light')
 const currentTheme = ref(startTema)
 const themeObj = computed(() => isomCatalog.themes?.[currentTheme.value])
+const SKOGTONER = [
+  { tone: 'hoy', navn: 'Høy og tett skog' },
+  { tone: 'lav', navn: 'Lav eller åpen skog' },
+  { tone: 'fjell', navn: 'Fjellskog' },
+]
+const skogtoner = computed(() => SKOGTONER
+  .map((t) => ({ ...t, farge: themeObj.value?.skogtoner?.[t.tone] }))
+  .filter((t) => t.farge))
 const bgColor = computed(() => themeObj.value?.background ?? isomCatalog.background.color)
 
 // UI-et rundt prøvene (kort, overskrifter) følger temaets bakgrunnsluminans —
@@ -245,6 +253,19 @@ function sampleSvg(category, code) {
               </div>
             </div>
           </div>
+          <template v-if="section.codes.includes('406')">
+            <div v-for="t in skogtoner" :key="t.tone" :data-skogtone="t.tone"
+                 class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-3 py-2"
+                 :class="isDark ? 'bg-white/5' : 'bg-white border border-zinc-200'">
+              <div class="basis-30 min-w-18 grow-0 h-8 rounded ring-1 ring-zinc-200" :style="{ background: t.farge }" />
+              <div class="flex-1 basis-40 min-w-0">
+                <div class="text-sm leading-tight">{{ t.navn }}</div>
+                <div class="text-[10px] mt-0.5" :class="isDark ? 'text-white/70' : 'text-zinc-500'">
+                  Der skogen er målt, foreløpig i Buskerud
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
       </section>
 

@@ -1676,6 +1676,12 @@
       "background": "#dbe8c2",
       "$backgroundApen": "Bakgrunnen over ER påstanden «her er skog», og den gjelder bare så lenge vi ikke vet bedre. Har arket ekte N50-skog (mapBuilder setter data-areal=\"skog\" på rot-SVG-en), byttes den mot tonen under, og skogen males oppå som 406 fra kilden. Uten byttet ligger påstand og data oppå hverandre, og da er høyfjellet like grønt som granskogen uansett hva N50 sier. Tonen er den samme som 401 åpen mark: over tregrensa ER marka åpen, og da skal den ikke ha sin egen ekstra farge.",
       "backgroundApen": "#f6f4e8",
+      "$skogtoner": "Oppå 406, bare der skoghøyden er målt (skogtoner.js). Skog i mellomhøyde har ingen egen tone og beholder 406-fargen. Temaer uten skogtoner tegner ingenting her.",
+      "skogtoner": {
+        "lav": "#d8e7b6",
+        "fjell": "#e4edcb",
+        "hoy": "#b0cf8c"
+      },
       "depthScale": ["#bfe0f0", "#a9d5ea", "#93cae4", "#7dbfde", "#67b4d8"],
       "categories": {
         "561": {
@@ -1693,22 +1699,22 @@
         },
         "101": {
           "stroke": {
-            "color": "#a3703f"
+            "color": "#94612f"
           }
         },
         "102": {
           "stroke": {
-            "color": "#8a5a2b"
+            "color": "#74481f"
           }
         },
         "103": {
           "stroke": {
-            "color": "#b8895c"
+            "color": "#a3703f"
           }
         },
         "104": {
           "stroke": {
-            "color": "#a3703f"
+            "color": "#94612f"
           }
         },
         "201": {
@@ -1782,7 +1788,7 @@
         },
         "404": {
           "fill": {
-            "color": "#e2ecc9"
+            "color": "#f5e9b8"
           }
         },
         "405": {
@@ -1918,7 +1924,7 @@
           "haloColor": "#f6f4e8"
         },
         "kontur-tall": {
-          "color": "#8a5a2b",
+          "color": "#74481f",
           "haloColor": "#f6f4e8"
         },
         "vann-navn": {

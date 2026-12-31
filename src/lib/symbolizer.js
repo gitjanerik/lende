@@ -710,6 +710,11 @@ export function buildIsomCss(catalog = isomCatalogDefault, patternIds, options =
   if (options.harN50Skog) {
     rules.push(`${root}[data-areal~="skog"] { --bg: var(--bg-apen, ${catalog.background.color}); }`)
   }
+  if (options.harSkogtoner) {
+    for (const tone of ['lav', 'fjell', 'hoy']) {
+      rules.push(`${root} path.skog-${tone} { fill: var(--skog-${tone}, none); }`)
+    }
+  }
   rules.push(`${root} [data-layer] path { vector-effect: non-scaling-stroke; }`)
   // v8.10.3 — Perf: CSS containment isolerer layer-grupper så browseren kan
   // skippe repaint av lag som ikke har endret seg (toggle av/på, hill-shade

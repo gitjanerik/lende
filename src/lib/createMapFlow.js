@@ -36,6 +36,7 @@ import { fetchSjokart, sjokartToElements, sjokartTimeoutForBbox, summarizeSjokar
 // er navnet testene og kallerne kjenner.
 import { slaaSammenVann, vannKildeFlagg, filterOsmWaterElements } from './vannMerge.js'
 export { filterOsmWaterElements }
+import { hentSkoghoyde } from './skoghoydeFetcher.js'
 import { fillDemVoidsFromTerrarium } from './terrariumDem.js'
 import { utm32ToWgs84, utm32BboxFromWgs84 } from './utm.js'
 import { saveMap, loadMap, generateMapId } from './mapStorage.js'
@@ -571,6 +572,13 @@ export async function buildMapFromCenter({
   // så et ark uten elveflatene er fortsatt et lesbart turkart. Flisene ligger
   // dessuten på vårt eget opphav og er cachet av service workeren, så de er
   // normalt inne lenge før Overpass — budsjettet biter bare hvis noe henger.
+  let skoghoydeFliser = 0
+  const skoghoydeP = timeAsync('skoghoyde', hentSkoghoyde(utmBbox, {
+    signal, onStatus: s => { skoghoydeFliser = s.fliser },
+  }).catch(e => {
+    console.warn('Skoghøyde ikke tilgjengelig:', e?.message ?? e)
+    return null
+  }))
   let n50VannStatus = null
   const n50VannP = timeAsync('n50vann', fetchN50Vann(bbox, {
     signal, onStatus: s => { n50VannStatus = s },
@@ -887,7 +895,7 @@ export async function buildMapFromCenter({
       ])
       return { fot, ski }
     }
-    const [sjokart, kulturminner, { fot: turruteRoutes, ski: skiloyper }, n50StiLinjer, n50Areal, n50Rivers] = await Promise.all([
+    const [sjokart, kulturminner, { fot: turruteRoutes, ski: skiloyper }, n50StiLinjer, n50Areal, n50Rivers, skoghoyde] = await Promise.all([
       budsjett(sjokartPromise, { ...EMPTY_SJOKART, timedOut: true }, 'Sjøkart (restbudsjett)'),
       budsjett(kulturminneP, [], 'Kulturminner (restbudsjett)'),
       turruterMedBudsjett(),
@@ -897,6 +905,7 @@ export async function buildMapFromCenter({
         () => { n50ArealStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
       budsjett(n50VannP, [], 'N50-vann (restbudsjett)',
         () => { n50VannStatus = { state: 'feil', message: 'svarte ikke innen restbudsjettet' } }),
+      budsjett(skoghoydeP, null, 'Skoghøyde (restbudsjett)'),
     ])
     const sjokartElements = sjokartToElements(sjokart)
     // Merkede fotruter, tynnet mot OSM-ferdselslinjene: ~72 % av Turrutebasen
@@ -956,6 +965,7 @@ export async function buildMapFromCenter({
       if (flagg.harIsbre) deler.push('isbre')
       sourceParts.push(`N50-arealdekke (${n50Areal.length} flater: ${deler.join(', ') || 'navn'})`)
     }
+    if (skoghoyde) sourceParts.push(`Skoghøyde (${skoghoydeFliser} fliser)`)
     sourceParts.push('DEM-sjø (NHM_DTM_25832)')
     const source = sourceParts.join(' + ')
 
@@ -981,6 +991,7 @@ export async function buildMapFromCenter({
       // DEKNING for N50-arealdekket, ikke «fant vi skog». Over tregrensa er
       // «ingen skog» et SVAR, ikke et manglende svar — se mapBuilder.
       arealDekning: n50ArealStatus?.dekning === true,
+      skoghoyde,
       skipDemSea: !coastal,
       coastal,                       // kyst vs innland → meta.coastal (MapView høyde-ærlighet)
       kystStatus,                    // HVILKEN halvdel av gaten som svarte hva (Utvikler-fanen)
