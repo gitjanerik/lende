@@ -287,6 +287,9 @@ nord.
   hånd.
 - **`vw` og `vh` inne i et `zoom`-lag skaleres opp; `%` gjør det ikke.** Del på skalaen, eller bruk
   `max-w-full`.
+- **`getBoundingClientRect` gir skjermpiksler, også inne i et `zoom`-lag.** Skal målet brukes til å
+  plassere noe i laget, ta `clientWidth`; skal et fingerdrag bli til meter, del på zoomen.
+  Utsnittsrammen i «Nytt turkart» ble dobbelt så stor som kartet sitt på 200 % av nettopp dette.
 - **Tekststørrelsen er et spenn, 100–200 % i hele prosent** (`useUiTextScale` klemmer). Bestilt.
   A-knappen hopper mellom 100, 125, 150 og 200, viser den satte verdien nøyaktig og går til første
   hakk over den. Hakkene er knappens, ikke skalaens lovlige verdier.

@@ -311,6 +311,7 @@ onMounted(() => {
   document.addEventListener('focusout', maalTastatur)
 })
 onBeforeUnmount(() => {
+  previewMaaler?.disconnect()
   window.visualViewport?.removeEventListener('resize', maalTastatur)
   window.removeEventListener('resize', maalTastatur)
   document.removeEventListener('focusin', maalTastatur)
@@ -536,16 +537,20 @@ const previewSize = ref({ w: 0, h: 0 })
 // kvadratiske previewen, ellers stikker bbox-rammen utenfor toppen/bunnen.
 const previewZoom = computed(() => zoomForKm(halfKm.value * 2 * effectiveAspect.value + 2))
 
+// `clientWidth` og ikke `getBoundingClientRect`: modalen forstørrer teksten med
+// `zoom`, og boksen måles da i skjermpiksler mens rammen plasseres i lagets egne.
 function measurePreview() {
-  const r = previewRef.value?.getBoundingClientRect()
-  if (r) previewSize.value = { w: r.width, h: r.height }
+  const el = previewRef.value
+  if (el) previewSize.value = { w: el.clientWidth, h: el.clientHeight }
 }
+let previewMaaler = null
+const trang = computed(() => uiTextScale.value > 1.25)
 
 // Flis-zoomen er trinnvis, så rammen i flisenes egne piksler er alt fra halve
 // til dobbel previewbredde (14,5 km på z11 er 380 px — bredere enn hele
 // previewen på en telefon, og rammen lå da utenfor bildet). Flislaget skaleres
 // derfor så rammen alltid fyller RAMME_ANDEL av previewen.
-const RAMME_ANDEL = 0.86
+const RAMME_ANDEL = 0.82
 const rammeRaaPx = computed(() => {
   const mPerPx = metersPerPixel(center.value.lat, previewZoom.value)
   const widthM = halfKm.value * 2 * 1000
@@ -555,7 +560,7 @@ const previewSkala = computed(() => {
   const { w, h } = previewSize.value
   if (!w) return 1
   const storst = Math.max(rammeRaaPx.value.w, rammeRaaPx.value.h)
-  return Math.max(0.4, Math.min(2.5, RAMME_ANDEL * Math.min(w, h) / storst))
+  return Math.max(0.15, Math.min(2.5, RAMME_ANDEL * Math.min(w, h) / storst))
 })
 const flislagPx = computed(() => ({
   w: previewSize.value.w / previewSkala.value,
@@ -597,7 +602,9 @@ function panShiftToCenter(dxPx, dyPx) {
   // Når kartet flyttes høyre med dxPx skal sentrum-punktet flyttes
   // VENSTRE i geografisk rom (kartet under flyttes til venstre).
   // I tile-rom: y øker nedover = lat synker.
-  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value) / previewSkala.value
+  const el = previewRef.value
+  const zoom = el?.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1
+  const mPerPx = metersPerPixel(center.value.lat, previewZoom.value) / previewSkala.value / zoom
   const dLat = (dyPx * mPerPx) / 111111
   const dLon = -(dxPx * mPerPx) / (111111 * Math.cos(center.value.lat * Math.PI / 180))
   return { dLat, dLon }
@@ -694,8 +701,8 @@ onMounted(() => {
     nextTick(() => generateMap())
   }
   if (!shareInvite.value) void startDerDuEr()
-  nextTick(() => measurePreview())
-  window.addEventListener('resize', measurePreview)
+  previewMaaler = new ResizeObserver(measurePreview)
+  previewMaaler.observe(previewRef.value)
 })
 </script>
 
@@ -778,10 +785,10 @@ onMounted(() => {
 
   <!-- Søkefelt. v9.1.x: skjult i delingsmodus — mottakeren skal bare se og
        lage det delte kartet, ikke søke/velge sted. -->
-  <div v-if="!shareInvite" class="px-4 pt-4 pb-3 relative z-20">
+  <div v-if="!shareInvite" class="pt-4 pb-3 relative z-20 hyphens-none" :class="trang ? 'px-2' : 'px-4'">
     <label for="mappicker-sok" class="text-ink-3 text-[11px] uppercase tracking-wide block mb-2">Sted, postnummer eller adresse</label>
     <div class="relative">
-      <svg viewBox="0 0 24 24" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-4"
+      <svg v-if="!trang" viewBox="0 0 24 24" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-4"
            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/>
       </svg>
@@ -791,8 +798,8 @@ onMounted(() => {
              role="combobox" aria-autocomplete="list" :aria-expanded="showResults"
              aria-controls="mappicker-results"
              :aria-activedescendant="searchActiveIndex >= 0 ? `mappicker-opt-${searchActiveIndex}` : undefined"
-             :placeholder="controlsLocked ? lockedSearchPlaceholder : 'f.eks. Sognsvann, 0855, Vardåsen Asker'"
-             :class="['w-full pl-10 py-3 rounded-xl bg-ink/[0.06] border border-ink/15',
+             :placeholder="controlsLocked ? lockedSearchPlaceholder : trang ? 'Søk' : 'f.eks. Sognsvann, 0855, Vardåsen Asker'"
+             :class="[trang ? 'pl-3' : 'pl-10', 'w-full py-3 rounded-xl bg-ink/[0.06] border border-ink/15',
                       'text-[14px] placeholder-ink/30 focus:bg-ink/12',
                       'focus:border-slate-300/50 transition disabled:opacity-50 disabled:cursor-not-allowed',
                       searchRightPad]" />
@@ -845,8 +852,9 @@ onMounted(() => {
     </div>
     <Transition name="fade">
       <div v-if="showResults" id="mappicker-results" role="listbox"
-           class="absolute left-4 right-4 mt-1 rounded-xl bg-surface/98 backdrop-blur
-                  border border-ink/10 shadow-2xl max-h-[50dvh] overflow-y-auto z-40">
+           :class="trang ? 'inset-x-2' : 'inset-x-4'" :style="{ maxHeight: `${50 / uiTextScale}dvh` }"
+           class="absolute mt-1 rounded-xl bg-surface/98 backdrop-blur
+                  border border-ink/10 shadow-2xl overflow-y-auto z-40">
         <div v-if="results.length === 0 && !isSearching"
              class="px-4 py-3 text-[13px] text-ink-4">Ingen treff</div>
         <button v-for="(r, index) in results" :key="r.id"
@@ -878,8 +886,8 @@ onMounted(() => {
 
   <!-- Kartets navn. Skjult i delingsmodus (navnet er låst til det delte kartet) og når GPS
        ikke fant et navngitt sted (nameHidden) — da får kartet navn + dato fra byggeflyten. -->
-  <div v-if="!shareInvite && !nameHidden" class="px-4 pb-2">
-    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 px-4 py-3">
+  <div v-if="!shareInvite && !nameHidden" class="pb-2" :class="trang ? 'px-2' : 'px-4'">
+    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 py-3" :class="trang ? 'px-3' : 'px-4'">
       <div class="text-[11px] text-ink-4 uppercase tracking-wide mb-1">Navn på kart</div>
       <input id="mappicker-navn" v-model="customName"
              type="text" placeholder="Hvor i lende?" aria-label="Navn på kartet"
@@ -894,7 +902,7 @@ onMounted(() => {
        (Bredde, Høydekurver, Format) justerer det man allerede ser. Fram til nå
        lå den nederst, etter tre seksjoner man måtte scrolle forbi for å se hva
        de gjorde med kartet. -->
-  <div class="px-4 pb-3 flex flex-col gap-3">
+  <div class="pb-3 flex flex-col gap-3 hyphens-none" :class="trang ? 'px-2' : 'px-4'">
     <!-- Forhåndsvisningen står rett under navnet fordi den er det man faktisk bestemmer her;
          bredde, høydekurver og format er finjustering og følger etter. -->
     <div v-if="!shareInvite" class="text-ink-3 text-[11px] uppercase tracking-wide">
@@ -907,7 +915,7 @@ onMounted(() => {
          forbi den kartet i stedet for siden. Skjult ved delt kart — der er
          utsnittet låst uansett, og en bryter som ikke kan slås på er støy. -->
     <label v-if="!controlsLocked"
-           class="-mt-1 flex items-center gap-2.5 cursor-pointer select-none">
+           class="-mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 cursor-pointer select-none">
       <input type="checkbox" v-model="justerUtsnitt" class="sr-only peer" />
       <span class="relative shrink-0 w-10 h-6 rounded-full bg-ink/15 border border-ink/20
                    transition-colors peer-checked:bg-aksent-500 peer-checked:border-aksent-400
@@ -916,7 +924,7 @@ onMounted(() => {
                    after:left-[3px] after:w-[18px] after:h-[18px] after:rounded-full
                    after:bg-white peer-checked:after:bg-on-aksent after:shadow-md after:transition-transform
                    peer-checked:after:translate-x-[15px]"></span>
-      <span class="text-[12px] text-ink-3 leading-snug">
+      <span class="flex-1 basis-32 text-[12px] text-ink-3 leading-snug">
         Flytt og zoom utsnittet direkte i kartet
       </span>
     </label>
@@ -932,7 +940,7 @@ onMounted(() => {
          over kartet rulle siden — derfor `touch-auto` ved lås og `touch-none` ellers.
          Touch-/wheel-handlerne early-returner på det samme. Previewen går ut til seksjonens
          kanter; med bryteren på ruller man siden fra seksjonene over og under. -->
-    <div ref="previewRef"
+    <div ref="previewRef" data-utsnitt-kart
          class="aspect-square rounded-xl bg-surface-2 border border-ink/10 overflow-hidden
                 relative"
          :class="previewLaast
@@ -977,7 +985,7 @@ onMounted(() => {
            kartet fyller fullskjerm). Brukeren drar kartet UNDER rammen for å
            velge utsnitt. Pinch / scroll endrer størrelse. Ingen dark-mask
            rundt — bruttokartet skal være synlig på 100% opacity. -->
-      <div class="absolute pointer-events-none border-2 border-white rounded-sm
+      <div data-utsnitt-ramme class="absolute pointer-events-none border-2 border-white rounded-sm
                   shadow-[0_0_0_2px_rgba(0,0,0,0.5)]"
            :style="{
              width:  bboxOverlayPx.w + 'px',
@@ -993,22 +1001,27 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-surface text-[11px]
+      <div v-if="!trang" class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-surface text-[11px]
                   text-ink border border-ink/30 font-medium shadow-lg z-10 whitespace-nowrap">
         {{ sizeKm }} × {{ sizeHeightKm }} km
       </div>
-      <div class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-surface/85 text-ink-2 text-[8px]
+      <div v-if="!trang" class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-surface/85 text-ink-2 text-[8px]
                   text-ink-2 border border-ink/15 leading-tight pointer-events-none whitespace-nowrap">
         © Kartverket
       </div>
     </div>
+    <!-- Med stor tekst dekket merkene et hjørne av utsnittet, så de står under. -->
+    <div v-if="trang" class="-mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+      <span class="text-[13px] text-ink font-medium whitespace-nowrap">{{ sizeKm }} × {{ sizeHeightKm }} km</span>
+      <span class="text-[8px] text-ink-3 whitespace-nowrap">© Kartverket</span>
+    </div>
 
     <!-- Slider for størrelse -->
-    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 px-4 py-3">
-      <div class="flex items-center justify-between mb-2">
+    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 py-3" :class="trang ? 'px-3' : 'px-4'">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
         <div id="mappicker-bredde-etikett"
              class="text-[11px] text-ink-4 uppercase tracking-wide">Bredde</div>
-        <div class="text-[13px] font-medium tabular-nums"
+        <div class="text-[13px] font-medium tabular-nums whitespace-nowrap"
              :class="overAnbefalt ? 'text-orange-300' : ''">{{ sizeKm }} km</div>
       </div>
       <!-- Anbefalt-tak fra tetthets-sonderingen: sonen over taket tones ned så
@@ -1021,13 +1034,13 @@ onMounted(() => {
              :style="{ width: `${amberAndel}%` }"></div>
         <!-- aria-valuetext fordi input-en holder HALVBREDDEN mens skjermen viser
              hele: uten den leser skjermleseren «5» der det står «10 km». -->
-        <input type="range" :min="HALV_MIN" :max="HALV_MAKS" step="0.25" v-model.number="halfKm"
+        <input type="range" :min="HALV_MIN" :max="HALV_MAKS" step="0.25" v-model.number="halfKm" data-bredde-skyv
                aria-labelledby="mappicker-bredde-etikett"
                :aria-valuetext="`${sizeKm} km`"
                :disabled="controlsLocked"
-               class="relative w-full accent-slate-400 disabled:opacity-50 disabled:cursor-not-allowed" />
+               class="relative block w-full accent-slate-400 disabled:opacity-50 disabled:cursor-not-allowed" />
       </div>
-      <div class="flex justify-between text-[10px] text-ink-4 mt-1">
+      <div class="flex justify-between text-[10px] text-ink-4 mt-1 whitespace-nowrap">
         <span>{{ BREDDE_MIN_KM }} km</span><span>{{ (BREDDE_MIN_KM + BREDDE_MAKS_KM) / 2 }} km</span><span>{{ BREDDE_MAKS_KM }} km</span>
       </div>
       <div v-if="tetthetTekst" class="text-[10px] mt-1.5"
@@ -1038,11 +1051,11 @@ onMounted(() => {
     </div>
 
     <!-- Ekvidistanse-velger -->
-    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 px-4 py-3">
-      <div class="flex items-center justify-between mb-2">
+    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 py-3" :class="trang ? 'px-3' : 'px-4'">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
         <div id="mappicker-ekvi-etikett"
              class="text-[11px] text-ink-4 uppercase tracking-wide">Høydekurver</div>
-        <div class="text-[13px] font-medium tabular-nums">hver {{ equidistanceM }} m</div>
+        <div class="text-[13px] font-medium tabular-nums whitespace-nowrap">{{ trang ? '' : 'hver ' }}{{ equidistanceM }} m</div>
       </div>
       <input type="range" min="0" :max="EQUIDISTANCE_OPTIONS.length - 1" step="1"
              :value="ekviIndeks" @input="settEkvi" data-ekvi-skyv
@@ -1054,7 +1067,7 @@ onMounted(() => {
            en halv håndtaksbredde i hver ende, derav polstringen. -->
       <div class="flex justify-between px-[2px] text-[11px] tabular-nums mt-1" aria-hidden="true">
         <span v-for="opt in EQUIDISTANCE_OPTIONS" :key="opt.value"
-              class="w-8 text-center first:text-left last:text-right"
+              class="flex-1 max-w-8 text-center first:text-left last:text-right"
               :class="opt.value === equidistanceM ? 'text-aksent-100 font-semibold'
                       : opt.value < minEquidistance ? 'text-ink-4 opacity-40' : 'text-ink-4'">{{ opt.value }}</span>
       </div>
@@ -1067,7 +1080,7 @@ onMounted(() => {
          Kvadratisk (default), Portrett (mobilskjerm) eller Utskrift (stående
          A-format √2 for ren utskrift / PDF / SVG). Previewen og det genererte
          kartet følger valget. -->
-    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 px-4 py-3">
+    <div class="rounded-xl bg-ink/[0.04] border border-ink/10 py-3" :class="trang ? 'px-3' : 'px-4'">
       <div id="mappicker-format-etikett"
            class="text-[11px] text-ink-4 uppercase tracking-wide mb-2">Format</div>
       <!-- Flex-wrap og ikke `grid-cols-3`: ved 150–200 % tekst får ikke tre

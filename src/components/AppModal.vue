@@ -74,12 +74,15 @@ watch(() => props.open, async (open) => {
       <div ref="dialogRef" class="kart-ui pointer-events-auto w-full max-w-[700px] max-h-full flex flex-col
                   rounded-2xl bg-modal text-ink shadow-2xl ring-1 ring-ink/10 overflow-hidden"
            role="dialog" aria-modal="true" :aria-label="props.title">
-        <div class="shrink-0 px-4 py-3 flex items-center gap-3 border-b border-ink/10">
+        <div class="shrink-0 px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-ink/10">
           <!-- Tittelen ZOOMES med kroppen (v6.6.0) — A-knappen skal gjøre det
                samme i alle paneler. Zoomet FOR SEG og ikke headeren: en zoomet
-               rad skalerer polstringen og dytter lukkeknappen ut (v6.3.12). -->
-          <h2 class="text-lg font-semibold flex-1 min-w-0 truncate text-ink"
+               rad skalerer polstringen og dytter lukkeknappen ut (v6.3.12).
+               Tittelen bryter mellom ord, og knappene flytter seg under først når
+               det lengste ordet ikke får plass ved siden av dem. -->
+          <h2 class="text-lg font-semibold leading-tight grow shrink basis-min max-w-full hyphens-none text-ink"
               :style="{ zoom: uiTextScale }">{{ props.title }}</h2>
+          <div class="ml-auto shrink-0 flex items-center gap-3">
           <slot name="header" />
           <!-- Tekststørrelse for kroppen under. Den står i HEADEREN, altså
                utenfor `zoom`-flaten, og vokser derfor ikke med sin egen effekt. -->
@@ -92,6 +95,7 @@ watch(() => props.open, async (open) => {
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
           </button>
+          </div>
         </div>
         <div ref="scrollerRef" class="flex-1 min-h-0 overflow-y-auto" :class="props.bodyClass"
              :style="{ zoom: uiTextScale }">
