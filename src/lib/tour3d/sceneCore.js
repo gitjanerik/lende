@@ -647,7 +647,7 @@ export async function createSceneCore(container, {
 
     /** Vann, skog og hus fra vektorkartet. Kalles når første bilde er tegnet. */
     byggModell,
-    /** Trærne vokser fram, 0–1. */
+    /** Trær og hus vokser fram, 0–1. */
     settVekst(k) { if (lys) lys.uniforms.uVekst.value = k },
     setModellVisible(v) {
       if (!modell) return
@@ -693,7 +693,7 @@ export async function createSceneCore(container, {
       // Hovedscenen: alt UNNTATT globe-laget.
       camera.layers.set(0)
       modell?.oppdater(camera)
-      if (modell?.group.visible && !nightOn) modellSkygge.oppdater()
+      if (modell?.group.visible && !nightOn && lys.uniforms.uVekst.value > 0.001) modellSkygge.oppdater()
       renderer.render(scene, camera)
       // Globen oppå, med tømt dybdebuffer. Se GLOBE_LAG for hvorfor.
       // `autoClear` MÅ av rundt den andre passen — med den på ville

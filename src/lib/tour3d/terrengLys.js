@@ -148,10 +148,13 @@ export function lagTerrengLys(dem, coords, { ekvidistanse = 20, demFint = dem } 
               } else {
                 vec3 kart = diffuseColor.rgb;
                 float s = mix(1.0, texture2D(uSlagskygge, rute).r, uReis);
-                // Treskyggene tones ut med avstanden, som trærne selv.
-                vec2 ms = texture2D(uModellSkygge, tk, 0.7).rg;
-                ms.g *= uVekst * (1.0 - smoothstep(0.55, 1.0, distance(cameraPosition, vVerden) / uTreRekk));
-                s *= 1.0 - max(ms.r, ms.g) * uModellPaa * uReis;
+                // Skyggene kommer med trærne og husene. Treskyggene tones også ut med
+                // avstanden, som trærne selv.
+                if (uModellPaa * uVekst > 0.001 && uNatt < 1.0) {
+                  vec2 ms = texture2D(uModellSkygge, tk, 0.7).rg;
+                  ms.g *= (1.0 - smoothstep(0.55, 1.0, distance(cameraPosition, vVerden) / uTreRekk));
+                  s *= 1.0 - max(ms.r, ms.g) * uVekst * uReis;
+                }
                 float sol = max(dot(n, uSol), 0.0) * mix(s, 0.75, uSkydekke);
                 float sokk = mix(1.0, mix(0.80, 1.10, nt.b), uReis);
                 vec3 lys = uOmgivelse * (0.55 + 0.45 * n.y) * sokk + uSolFarge * sol;

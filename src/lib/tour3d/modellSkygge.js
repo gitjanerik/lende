@@ -1,17 +1,20 @@
 // Skyggene hus og trær kaster på bakken. Hvert punkt dyttes langs solstrålen ned
 // på flat mark og tegnes rett ovenfra i en tekstur over hele arket, som terrengets
-// shader leser: R = hus, G = trær. De ligger i hver sin kanal fordi trærne
-// kommer og går med zoomen, uten at teksturen tegnes på nytt.
+// shader leser: R = hus, G = trær. De ligger i hver sin kanal fordi
+// trærnes skygger også tones ut med avstanden.
 
 import {
   Camera, CustomBlending, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh,
   OneFactor, RawShaderMaterial, RGFormat, Scene, Vector2, WebGLRenderTarget,
 } from 'three'
 
-/** Meter over foten per enhet i `normal.w` på husene (Int8, normalisert). */
+/** Meter over foten per enhet i fargens alfa på husene. */
 export const HUSHOYDE_SKALA = 20
 const GROV_PX = 1024
+const MAKS_PX = 3072
 const SKARP_ETTER_MS = 220
+// Tiden alene holder ikke: tar hvert bilde lenger enn den, tegnes de skarpe midt i draget.
+const SKARP_ETTER_BILDER = 3
 // Lavere sol enn dette gir ikke lengre skygger, ellers dekker de hele nabolaget.
 const MIN_TAN = Math.tan((8 * Math.PI) / 180)
 
@@ -25,9 +28,8 @@ export function skyggeForskyv([x, y, z]) {
 }
 
 /** Teksturens [bredde, høyde]: rundt en meter per piksel, så langt telefonen rekker. Ren. */
-export function skyggePx({ widthM, heightM, maksTekstur = 4096, minneGb = 4 }) {
-  const tak = Math.min(maksTekstur, minneGb > 4 ? 4096 : 3072)
-  const perM = Math.min(1, tak / Math.max(widthM, heightM))
+export function skyggePx({ widthM, heightM, maksTekstur = MAKS_PX }) {
+  const perM = Math.min(1, Math.min(maksTekstur, MAKS_PX) / Math.max(widthM, heightM))
   return [Math.max(1, Math.round(widthM * perM)), Math.max(1, Math.round(heightM * perM))]
 }
 
@@ -37,14 +39,14 @@ function materiale(tre, uForskyv, uArk) {
     vertexShader: `
       precision highp float;
       attribute vec3 position;
-      ${tre ? 'attribute mat4 instanceMatrix;' : 'attribute vec4 normal;'}
+      ${tre ? 'attribute mat4 instanceMatrix;' : 'attribute vec4 color;'}
       uniform vec2 uForskyv, uArk;
       void main() {
         ${tre
     ? `vec4 fot = instanceMatrix * vec4(position.x, 0.0, position.z, 1.0);
         float h = position.y * instanceMatrix[1].y;`
     : `vec4 fot = vec4(position, 1.0);
-        float h = normal.w * ${HUSHOYDE_SKALA}.0;`}
+        float h = color.a * ${HUSHOYDE_SKALA}.0;`}
         gl_Position = vec4((fot.xz + uForskyv * max(h, 0.0)) / uArk * 2.0, 0.0, 1.0);
       }`,
     fragmentShader: `
@@ -69,11 +71,11 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
   const skarpPx = skyggePx({
     widthM: coords.widthM, heightM: coords.heightM,
     maksTekstur: renderer.capabilities.maxTextureSize,
-    minneGb: navigator.deviceMemory ?? 4,
   })
   const grovt = Math.min(1, GROV_PX / Math.max(...skarpPx))
   const maal = {}
   let solEndret = 0
+  let bilder = SKARP_ETTER_BILDER
   let tegnet = null
 
   function flate(navn) {
@@ -83,7 +85,6 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
       format: RGFormat, depthBuffer: false, generateMipmaps: true,
       minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter,
     })
-    t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
     return (maal[navn] = t)
   }
 
@@ -114,10 +115,12 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
         scene.add(kopi)
       }
       solEndret = 0
+      bilder = SKARP_ETTER_BILDER
       tegnet = null
     },
     solFlyttet() {
-      solEndret = scene.children.length ? performance.now() : 0
+      solEndret = performance.now()
+      bilder = 0
       tegnet = null
     },
     /** Kalles per bilde, før hovedscenen. Tegner bare når sola har flyttet seg. */
@@ -125,7 +128,7 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
       if (!scene.children.length || tegnet === 'skarp') return
       const forskyv = skyggeForskyv(uniforms.uSol.value.toArray())
       if (!forskyv) return
-      const iRo = performance.now() - solEndret > SKARP_ETTER_MS
+      const iRo = ++bilder > SKARP_ETTER_BILDER && performance.now() - solEndret > SKARP_ETTER_MS
       if (!iRo && tegnet === 'grov') return
       uForskyv.value.set(...forskyv)
       tegn(iRo ? 'skarp' : 'grov')

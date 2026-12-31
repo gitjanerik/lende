@@ -25,7 +25,7 @@ const TRAER_FULLT_M = 450
 const TRAER_BORTE_M = 900
 const TRAER_REKKEVIDDE_M = 2200
 
-/** Hvor mye av skogen som vises, 0–1: tett på, eller når en nål er valgt. Ren. */
+/** Hvor mye av trær og hus som vises, 0–1: tett på, eller når en nål er valgt. Ren. */
 export function treAndel({ avstandM, valgtNaal = false, fri = true }) {
   if (valgtNaal) return 1
   if (!fri || !Number.isFinite(avstandM)) return 0
@@ -102,6 +102,7 @@ function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) 
                 * (1.0 - smoothstep(${(TRAER_REKKEVIDDE_M * 0.6).toFixed(1)}, ${TRAER_REKKEVIDDE_M.toFixed(1)}, langt));
             }
           #else
+            transformed.y -= color.a * ${(HUSHOYDE_SKALA * coords.exaggeration).toFixed(2)} * (1.0 - uVekst);
             fot = vec4(position, 1.0);
           #endif
           vec2 rute = (fot.xz / uArk + 0.5) * uRuteSkala + uRuteForskyv;
@@ -215,9 +216,9 @@ function byggFlater(hus, dem, coords) {
     const [wx, wy, wz] = coords.toWorld(x, y, h)
     pos.push(wx, wy, wz)
     // Fire byte per punkt: skjermkort vil ha hvert attributt på en 4-byte-grense.
-    // Den fjerde er høyden over foten, som skyggen regnes av.
-    nor.push(nx, ny, nz, Math.max(0, h - fot) / HUSHOYDE_SKALA)
-    col.push(c.r, c.g, c.b, 1)
+    // Alfa er ikke gjennomsikt, men høyden over foten: den styrer veksten og skyggen.
+    nor.push(nx, ny, nz, 0)
+    col.push(c.r, c.g, c.b, Math.max(0, h - fot) / HUSHOYDE_SKALA)
   }
   let antall = 0
   for (const { p, a } of hus) {
@@ -303,6 +304,7 @@ export function byggHus({ flater, dem, coords, uniforms }) {
   return {
     mesh,
     antall,
+    oppdater() { mesh.visible = uniforms.uVekst.value > 0.001 },
     dispose() {
       for (const m of mesh.children) m.geometry.dispose()
       material.dispose()

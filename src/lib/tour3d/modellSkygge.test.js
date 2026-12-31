@@ -24,8 +24,7 @@ describe('skyggeForskyv', () => {
 describe('skyggePx', () => {
   it('en meter per piksel på små ark, og aldri over det telefonen tåler', () => {
     expect(skyggePx({ widthM: 2000, heightM: 1500 })).toEqual([2000, 1500])
-    expect(skyggePx({ widthM: 8000, heightM: 4000, minneGb: 8 })).toEqual([4096, 2048])
-    expect(skyggePx({ widthM: 8000, heightM: 4000, minneGb: 4 })).toEqual([3072, 1536])
-    expect(skyggePx({ widthM: 8000, heightM: 4000, minneGb: 8, maksTekstur: 2048 })).toEqual([2048, 1024])
+    expect(skyggePx({ widthM: 8000, heightM: 4000 })).toEqual([3072, 1536])
+    expect(skyggePx({ widthM: 8000, heightM: 4000, maksTekstur: 2048 })).toEqual([2048, 1024])
   })
 })
