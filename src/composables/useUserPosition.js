@@ -1,5 +1,6 @@
 import { reactive, onUnmounted } from 'vue'
 import { wgs84ToSvg } from '../lib/utm.js'
+import { settAktivFix } from '../lib/kjentPosisjon.js'
 
 /**
  * GPS-posisjon konvertert til SVG-koordinater. Tar en getter for meta
@@ -74,6 +75,7 @@ export function useUserPosition(getMeta, getBounds = null) {
       return
     }
     lastCoords = { latitude: c.latitude, longitude: c.longitude }
+    settAktivFix({ lat: c.latitude, lon: c.longitude })
     state.latRaw = c.latitude
     state.lonRaw = c.longitude
     state.accuracyM = Number.isFinite(newAcc) ? newAcc : null
@@ -154,6 +156,7 @@ export function useUserPosition(getMeta, getBounds = null) {
     state.isWatching = false
     // Posisjonen følger GPS-en: av betyr at den blå prikken skal bort
     lastCoords = null
+    settAktivFix(null)
     state.svgX = null
     state.svgY = null
     state.latRaw = null

@@ -41,11 +41,8 @@ onBeforeUnmount(() => cancelAnimationFrame(ramme))
 
 <style scoped>
 .hf { border: 0; margin: 0; padding: 0; min-width: 0; }
-.hf-tittel {
-  font-size: 0.72em; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--am-dim); padding: 0 4px 8px;
-}
-.hf-rad { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(44px, 4em, 22%), 1fr)); gap: 2px; }
+.hf-tittel { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; color: var(--color-ink-2); }
+.hf-rad { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(44px, 4em), 1fr)); gap: 2px; }
 .hf-prove {
   position: relative; display: grid; place-items: center;
   height: max(44px, 2.75em); cursor: pointer;
@@ -53,16 +50,16 @@ onBeforeUnmount(() => cancelAnimationFrame(ramme))
 .hf-prove::before, .hf-prove::after { pointer-events: none; }
 .hf-prove::before {
   content: ''; position: absolute; inset: 5px; border-radius: 999px;
-  background: var(--fyll); box-shadow: 0 0 0 1px var(--am-dim);
+  background: var(--fyll); box-shadow: 0 0 0 1px var(--color-ink-3);
   transition: inset 0.18s ease;
 }
 .hf-prove::after {
   content: ''; position: absolute; inset: 1px; border-radius: 999px;
   border: 2px solid transparent; transition: border-color 0.18s ease;
 }
-.hf-prove:has(input:checked)::after, .er-valgt::after { border-color: var(--am-text); }
+.hf-prove:has(input:checked)::after, .er-valgt::after { border-color: var(--color-ink); }
 .hf-prove:has(input:checked)::before, .er-valgt::before { inset: 6px; }
-.hf-prove:has(input:focus-visible) { outline: 3px solid var(--am-text); outline-offset: 1px; border-radius: 999px; }
+.hf-prove:has(input:focus-visible) { outline: 3px solid var(--color-ink); outline-offset: 1px; border-radius: 999px; }
 .hf-prove input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .hf-prove svg {
   position: relative; width: 1.25em; height: 1.25em; pointer-events: none; opacity: 0;
@@ -72,9 +69,9 @@ onBeforeUnmount(() => cancelAnimationFrame(ramme))
 .hf-egen:not(.er-valgt)::before {
   background: conic-gradient(#e5484d, #f2a13b, #e8d44d, #46a758, #2aa5a0, #3e7bd6, #8e4ec6, #e5484d);
 }
-.hf-egen:not(.er-valgt)::after { inset: 12px; border: 0; background: var(--am-bg); }
-.hf-egen .hf-pluss { z-index: 1; stroke: var(--am-text); }
-.hf-status { margin: 6px 4px 0; font-size: 0.8em; line-height: 1.4; color: var(--am-dim); }
-.hf-status strong { font-weight: 600; color: var(--am-text); }
+.hf-egen:not(.er-valgt)::after { inset: 12px; border: 0; background: var(--color-modal); }
+.hf-egen .hf-pluss { z-index: 1; stroke: var(--color-ink); }
+.hf-status { margin: 6px 4px 0; font-size: 0.8em; line-height: 1.4; color: var(--color-ink-3); }
+.hf-status strong { font-weight: 600; color: var(--color-ink); }
 @media (prefers-reduced-motion: reduce) { .hf-prove::before, .hf-prove::after { transition: none; } }
 </style>

@@ -251,6 +251,17 @@ nord.
 - **Tre valg øverst (v9.0.36):** «Nytt turkart» (`.am-nytt`, menyens ene fylte flate) åpner skjemaet
   `MapPickerContent`; «Kart der du står» (`.am-snarvei`, omriss) bygger fra GPS; «Mine kart»
   (`.am-kart`) er bare lista.
+- **Nederst står Om, Utseende og Preferanser på én rad** (`BUNNRAD`). Bestilt: fargene skal ikke
+  vises før man ber om dem. Hver åpner en `AppModal`. «Hold skjermen våken» blir i menyen, fordi den
+  er en funksjon.
+- **«Utseende» (`UtseendeInnhold.vue`) eier tema, hovedfarge, tekststørrelse og skriften på kartet.**
+  Skriften sto i Stil-fana, men er global og hører til brukeren. Den byttes direkte på et åpent kart.
+- **«Preferanser» i menyen og i Valg-skuffa er de samme komponentene** (`DrawerPrefsTab`,
+  `DrawerAboutTab`). De tar ingen props: all tilstand er modulnivå-singletons, ellers ville de to
+  stedene sprikt. Utvikler-seksjonen gjelder et åpent kart og finnes bare i skuffa.
+- **«Nytt turkart» åpner der brukeren er når posisjonen er kjent** (`lib/kjentPosisjon.js`): GPS-en på
+  kartet går, eller tillatelsen er alt gitt. Den utløser aldri et tillatelsesspørsmål, og en feil er
+  stille. Ellers starter det på demokartet (`lib/demokart.js`), som byggeskriptet også leser.
 - **Menyen henter posisjonen, `MapLibrary` bygger.** En avvist tillatelse må sies der knappen står,
   mens framdrift, avbryt og navigasjon alt bor i «Mine kart». Koordinatene går i propen `byggFra`.
   Ikke lag en andre byggeflyt i menyen. Innsjølista i «Om appen» går samme vei, med navn og bredde i
@@ -279,7 +290,7 @@ nord.
 - **Tekststørrelsen er et spenn, 100–200 % i hele prosent** (`useUiTextScale` klemmer). Bestilt.
   A-knappen hopper mellom 100, 125, 150 og 200, viser den satte verdien nøyaktig og går til første
   hakk over den. Hakkene er knappens, ikke skalaens lovlige verdier.
-- **Menyens slider setter skalaen på `change`, ikke `input`.** Per piksel ville sporet flyttet seg
+- **Slideren under «Utseende» setter skalaen på `change`, ikke `input`.** Per piksel ville sporet flyttet seg
   under tommelen. Tallet følger fingeren, i en boks reservert for den største verdien. En test må
   fyre `input` og `change` hver for seg; Playwrights `fill()` fyrer begge.
 - **Chrome over kartet bruker `overleggSkala`, ikke brukerens skala.** Den har tak på 125 % i
@@ -344,6 +355,7 @@ nord.
   alle `aksent-*` per tema: kulør og metning beholdes, lysheten flyttes til WCAG 2.2 AA holder.
   Teksten på fyllet kan da bli HVIT, så bruk `text-on-aksent` og aldri en fast mørk farge.
   Standardfargen legger ikke på noe stilark, og er unntatt 3:1 i lyst tema fordi den er bestilt.
+  `main.js` laster `useHovedfarge`, ellers males fargen først når «Utseende» åpnes.
 - **Ingen opasitet på `text-aksent-*`.** Paletten er målt for hele farger. Dempet tekst er `text-ink-3`.
 - **3D-visningen har klassen `paa-morkt`**, som gir de mørke aksenttrinnene også i lyst UI-tema.
 - **Varsler er `orange-*` og stjernemerker `amber-*`.** Ikke bland dem inn i `aksent`.

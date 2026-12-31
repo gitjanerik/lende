@@ -16,16 +16,17 @@
 // — den har sin egen «bruk på alle kart» — og det er nettopp derfor den hører
 // her og ikke i en fane om formatet på neste kart.
 //
-// «Vis fulle navn» og «Navnetetthet» er FLYTTET, ikke kopiert: modellene er de
-// samme refene i MapView, så et bytte her er samme bytte som før.
+// Fana står to steder: i Valg-skuffa på kartet og bak «Preferanser» i
+// hovedmenyen. All tilstand er derfor modulnivå-singletons, ikke props.
 //
 // ALLE BRYTERNE ER SAMME KOMPONENT (`PrefBryterRad`) FRA v7.8.35. Himmel-
 // tvangen kom hit som en full-bredde flate med etiketten «… : PÅ» og en
 // forklaring som bare sto når den var på — formen Utvikler-fana bruker på alt.
 // I en liste med vippebrytere leses den som noe annet enn den er, og en tekst
 // man først ser ETTER at man har trykket, kan ikke leses før man bestemmer seg.
-import { computed } from 'vue'
-import { DENSITY_PRESETS } from '../../composables/useLabelDensity.js'
+import { computed, useId } from 'vue'
+import { useLabelDensity, DENSITY_PRESETS } from '../../composables/useLabelDensity.js'
+import { useFulleNavn } from '../../composables/useFulleNavn.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useKompassNord } from '../../composables/useKompassNord.js'
 import { useDemoFlagg, DEMO_NOKLER } from '../../composables/useDemoFlagg.js'
@@ -33,12 +34,10 @@ import { useRutePreferanse } from '../../composables/useRutePreferanse.js'
 import PrefBryterRad from './PrefBryterRad.vue'
 import { useAutofliser } from '../../composables/useAutofliser.js'
 
-const showFullNames = defineModel('showFullNames', { type: Boolean, default: false })
-const densityId = defineModel('densityId', { type: String, default: 'normal' })
-const densityApplyToAll = defineModel('densityApplyToAll', { type: Boolean, default: true })
+const { fulleNavn } = useFulleNavn()
+const { harKart, densityId, applyToAll: densityApplyToAll } = useLabelDensity()
+const slakkId = useId()
 
-// Begge er modulnivå-singletons, så fana leser og skriver den samme tilstanden
-// som kartet og hver utgående lenke. Ingen props, ingen kabling i MapView.
 const { zoomUt: kompassZoomUt } = useKompassNord()
 const { pa: autofliser } = useAutofliser()
 const { nyFane } = useEksterneLenker()
@@ -113,11 +112,11 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
            er ingen innvending mot ruta. -->
       <div class="mt-3">
         <label class="flex items-center justify-between gap-3 text-[12px] text-ink-2"
-               for="rute-slakk">
+               :for="slakkId">
           <span>Fri sone ved start og mål</span>
           <span class="tabular-nums text-ink font-medium shrink-0">{{ ruteSlakk }} m</span>
         </label>
-        <input id="rute-slakk" type="range" v-model.number="ruteSlakk"
+        <input :id="slakkId" data-rute-slakk type="range" v-model.number="ruteSlakk"
                :min="SLAKK_MIN_M" :max="SLAKK_MAKS_M" :step="SLAKK_STEG_M"
                class="w-full mt-1.5 accent-aksent-600" />
         <div class="text-[11px] text-ink-3 leading-snug mt-0.5">
@@ -157,7 +156,7 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
     </PrefBryterRad>
     <!-- Flerspråklige navn (norsk - samisk - kvensk) i Nord-Norge.
          Default AV = vis kun det norske navnet for et renere kart. -->
-    <PrefBryterRad v-model="showFullNames"
+    <PrefBryterRad v-model="fulleNavn"
                    tittel="Vis fulle navn"
                    aria-av="Vis kun norske navn"
                    aria-pa="Vis fulle navn">
@@ -186,7 +185,8 @@ const demoAktiv = computed(() => vaerDemo.value || nordlysDemo.value)
       <!-- PÅ: tettheten gjelder konsekvent for alle kart. AV: valget over
            gjelder kun kartet du ser på nå (per-kart-overstyring). -->
       <PrefBryterRad v-model="densityApplyToAll" nostet tittel="Bruk på alle kart">
-        {{ densityApplyToAll ? 'Samme tetthet overalt' : 'Gjelder kun dette kartet' }}
+        {{ densityApplyToAll ? 'Samme tetthet overalt'
+          : harKart ? 'Gjelder kun dette kartet' : 'Kart med egen tetthet beholder den' }}
       </PrefBryterRad>
     </div>
     <!-- Eksterne lenker (flyttet fra hovedmenyen i v7.8.34). Se

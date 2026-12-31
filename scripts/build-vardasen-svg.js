@@ -11,6 +11,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildSvg } from '../src/lib/mapBuilder.js'
 import { fetchOverpass } from '../src/lib/overpassSporring.js'
+import { DEMOKART_SENTER } from '../src/lib/demokart.js'
 import { bboxFromCenter } from '../src/lib/kartUtsnitt.js'
 import { fetchDEM } from '../src/lib/demFetcher.js'
 import { fetchN50Water } from '../src/lib/n50Fetcher.js'
@@ -18,7 +19,7 @@ import { utm32BboxFromWgs84 } from '../src/lib/utm.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-const CENTER = { lat: 59.813746, lon: 10.414616 }
+const CENTER = DEMOKART_SENTER
 // 4 km bredt kvadrat med 10 m ekvidistanse. Dette var app-standarden fram til
 // den ble 8 km / 20 m (`DEFAULT_MAP_WIDTH_KM`), og demokartet FULGTE den ikke
 // videre — utsnittet er nå valgt for sin egen del og skal ikke «synkes» tilbake:

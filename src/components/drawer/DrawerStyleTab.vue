@@ -18,7 +18,6 @@ import { computed } from 'vue'
 import { KARTSTILER, STI_PALETTER } from '../../lib/kartStiler.js'
 import { kartStilForhandsvisning, THEME_GROUPS } from '../../lib/mapSettingsApply.js'
 import { STROKE_GROUPS } from '../../lib/strokeOverrides.js'
-import { FONT_PAIRS } from '../../composables/useLabelFonts.js'
 
 // FANA VISER FIRE AV NI STREK-GRUPPER (v7.8.12), og lista i `strokeOverrides`
 // er MED VILJE ikke rørt: den er kontrakten MCP-verktøyet `juster_kart`
@@ -49,10 +48,6 @@ const props = defineProps({
   trailSwatches: { type: Object, default: () => ({ fg: '#000000', bg: '#fbf7ec' }) },
   setTrailColor: { type: Function, default: null },
 
-  // Font-parets to familier, til prøven under nedtrekket (v7.8.12).
-  landFont: { type: String, default: '' },
-  waterFont: { type: String, default: '' },
-
   // Stemningene — den monokrome familien. Se seksjonen nederst i malen.
   themes: { type: Array, default: () => [] },
   currentTheme: { type: String, default: null },
@@ -80,12 +75,6 @@ const emit = defineEmits([
 // «0» på slideren er av. At av/på lagres per kart mens trinnet er globalt, vet
 // kallstedet (MapView, `settSnarveiRelieff`); komponenten viser trinnet den får.
 const reliefMode = defineModel('reliefMode', { type: String, default: 'vektor' })
-
-// SKRIFTEN PÅ KART-NAVN KOM HIT FRA «STEMNING» (v7.8.12). Nedtrekket sto i en
-// fane som ellers bare var tema-knapper, og det er ikke en stemning — det er
-// hvordan kartet SER UT, altså nøyaktig det denne fana eier. Prøven under er
-// ikke pynt: font-par leses ikke av navnet sitt.
-const fontPairId = defineModel('fontPairId', { type: String, default: '' })
 
 const stiler = computed(() => KARTSTILER.map((s) => ({
   ...s, farger: kartStilForhandsvisning(s.key),
@@ -200,30 +189,6 @@ const temaSeksjoner = computed(() => {
     <div class="text-[11px] text-ink-4 leading-snug mt-1.5">
       «Følg tema» gir kartstilens egne sti-farger igjen. Stitråkk (svakeste sti)
       har ingen bakgrunnslinje og påvirkes bare av strek-fargen.
-    </div>
-
-    <!-- ── Skrift ── Land = sans (bebyggelse/topp/område), vann = kursiv serif. Prøven under
-         står i parets EGNE familier: et font-par leses ikke av id-en sin. -->
-    <div class="mt-5 pt-4 border-t border-ink/10">
-      <div class="text-[11px] font-semibold text-ink-3 uppercase tracking-wide mb-1.5">
-        Skrift på kart-navn
-      </div>
-      <div class="rounded-lg bg-ink/5 px-3 py-2.5">
-        <select v-model="fontPairId" aria-label="Font-par for kart-navn"
-                class="w-full rounded-md bg-ink/10 text-ink text-[12px] px-2 py-1.5
-                       border border-ink/10 focus:outline-none focus:ring-1 focus:ring-aksent-400
-                       [&>option]:text-zinc-900 [&>option]:bg-white">
-          <option v-for="p in FONT_PAIRS" :key="p.id" :value="p.id">{{ p.id }}</option>
-        </select>
-        <div class="mt-2 flex items-baseline gap-2" aria-hidden="true">
-          <span class="text-ink text-[14px]" :style="{ fontFamily: landFont }">Stubdalskampen</span>
-          <span class="text-sky-300 text-[14px] italic" :style="{ fontFamily: waterFont }">Damtjern</span>
-        </div>
-        <div class="text-[11px] text-ink-3 leading-snug mt-1.5">
-          Bebyggelse, topp og område settes i sans; vann-navn i kursiv serif.
-          Gjelder kart bygd etter denne oppdateringen — eldre kart må regenereres.
-        </div>
-      </div>
     </div>
 
     <!-- ── Strek (v7.4.0) ───────────────────────────────────────────────

@@ -4,6 +4,7 @@ defineProps({
   apen: { type: Boolean, required: true },
   etter: { type: Number, required: true },
   fest: { type: Boolean, required: true },
+  prefiks: { type: String, default: 'drawer' },
 })
 defineEmits(['velg'])
 </script>
@@ -14,8 +15,8 @@ defineEmits(['velg'])
        rulleflatas polstring i bunnen (pb-6). -->
   <h3 data-valg-hode class="valg-hode -mx-4 px-4" :class="fest ? 'valg-hode--fest' : ''"
       :style="{ bottom: fest ? `${etter * 44 - 24}px` : undefined }">
-    <button type="button" :id="`drawer-fane-${seksjon.key}`"
-            :aria-expanded="apen" :aria-controls="`drawer-panel-${seksjon.key}`"
+    <button type="button" :id="`${prefiks}-fane-${seksjon.key}`"
+            :aria-expanded="apen" :aria-controls="`${prefiks}-panel-${seksjon.key}`"
             :aria-disabled="apen || undefined"
             class="w-full h-11 flex items-center justify-between gap-2 text-left
                    text-[14px] font-semibold transition-colors"

@@ -291,6 +291,35 @@ try {
   sjekk('X-en skjuler varselet i utsnitts-velgeren', vBorte, vBorte ? 'borte' : 'står igjen')
   await sV.close()
 
+  // Senteret i «Nytt turkart» leses av flisene i forhåndsvisningen: der brukeren
+  // er når tillatelsen alt er gitt, ellers på demokartet.
+  for (const [navn, tillatt, lat, lon] of [
+    ['åpner på Vardåsen uten GPS-tillatelse', false, 59.813746, 10.414616],
+    ['åpner der brukeren er når GPS er tillatt', true, 61.6364, 8.3125],
+  ]) {
+    const c = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      ...(tillatt ? { geolocation: { latitude: 61.6364, longitude: 8.3125 }, permissions: ['geolocation'] } : {}),
+    })
+    const s = await c.newPage()
+    s.on('pageerror', (e) => jsFeil.push(e.message))
+    await s.goto(`${BASE}/nytt`, { waitUntil: 'domcontentloaded' })
+    await sov(1500)
+    const treff = await s.evaluate(([lat, lon]) => {
+      const src = [...document.querySelectorAll('div.aspect-square img')].map((i) => i.src)
+      const osm = src.map((u) => u.match(/openstreetmap\.org\/(\d+)\/(\d+)\/(\d+)/)).filter(Boolean)
+      if (!osm.length) return `ingen fliser (${src[0] ?? 'tomt'})`
+      const n = 2 ** Number(osm[0][1]), r = lat * Math.PI / 180
+      const x = Math.floor((lon + 180) / 360 * n)
+      const y = Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)
+      const xs = osm.map((m) => +m[2]), ys = osm.map((m) => +m[3])
+      const midt = (v) => (Math.min(...v) + Math.max(...v)) / 2
+      return Math.abs(midt(xs) - x) <= 1 && Math.abs(midt(ys) - y) <= 1 ? 'ok' : `flisene ligger rundt ${midt(xs)}/${midt(ys)}, ventet ${x}/${y}`
+    }, [lat, lon])
+    sjekk(`Nytt turkart ${navn}`, treff === 'ok', treff)
+    await c.close()
+  }
+
   // /om er lukkede seksjoner med søk fra v8.0.13 (Fritt lende-fana falt i
   // v7.8.14 og Ruteplanlegger-seksjonen i v9.0.2). Sjekken trykker på en
   // overskrift og søker, fordi det er de to tingene som kan være brutt uten at
