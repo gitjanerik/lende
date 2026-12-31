@@ -5375,6 +5375,50 @@ const SJEKKER = [
     },
   },
   {
+    navn: '«Nytt turkart» på 200 % tekst: hele utsnittet står i minikartet, i alle formater og bredder',
+    domene: 'MapPickerContent (forhåndsvisning) + AppModal',
+    async kjør(page) {
+      await page.evaluate(() => localStorage.setItem('lende-ui-text-scale', '2'))
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
+      await lukkDrawer(page)
+      await page.locator('button[aria-label="Åpne meny"]').click({ timeout: 10_000 })
+      await page.locator('aside[aria-label="Hovedmeny"] .am-cta-tittel', { hasText: 'Nytt turkart' }).click({ timeout: 10_000 })
+      const dialog = page.locator('[role="dialog"][aria-label="Nytt turkart"]')
+      await dialog.locator('[data-utsnitt-ramme]').waitFor({ timeout: 10_000 })
+      const feil = []
+      let malt = 0
+      for (const format of ['Kvadratisk', 'Stående', 'Liggende']) {
+        await dialog.getByRole('radio', { name: format }).click()
+        for (const andel of [0, 0.3, 0.6, 1]) {
+          await dialog.locator('[data-bredde-skyv]').evaluate((el, a) => {
+            el.value = String(+el.min + (el.max - el.min) * a)
+            el.dispatchEvent(new Event('input', { bubbles: true }))
+          }, andel)
+          await page.waitForTimeout(300)
+          const m = await dialog.evaluate((d) => {
+            const r = d.querySelector('[data-utsnitt-ramme]').getBoundingClientRect()
+            const k = d.querySelector('[data-utsnitt-kart]').getBoundingClientRect()
+            return {
+              inne: r.left > k.left && r.right < k.right && r.top > k.top && r.bottom < k.bottom,
+              andel: Math.max(r.width, r.height) / k.width,
+            }
+          })
+          malt++
+          if (!m.inne || m.andel < 0.5) feil.push(`${format} ${andel}: ${Math.round(m.andel * 100)} %`)
+        }
+      }
+      const tittel = await dialog.locator('h2').evaluate((h) => h.scrollWidth <= h.clientWidth + 1)
+      if (!tittel) feil.push('tittelen er kuttet')
+      await page.evaluate(() => localStorage.setItem('lende-ui-text-scale', '1'))
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
+      await lukkDrawer(page)
+      if (feil.length) throw new Error(feil.join('; '))
+      return `${malt} utsnitt, alle hele`
+    },
+  },
+  {
     navn: 'to fingre opp skråstiller 2D-kartet, gestene virker der, og 3D åpner bare på knappen',
     domene: 'kamera + vippBro + SkraaValg + freeRig',
     krever: 'ektekart',

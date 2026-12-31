@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.20: «Nytt turkart» tåler stor tekst
+
+Med stor tekst stakk rammen rundt kartutsnittet utenfor det lille kartet. Nå vises hele utsnittet, enten det er kvadratisk, stående eller liggende, og kartet flytter seg like langt som fingeren når du drar i det. Målet og «© Kartverket» står under kartet i stedet for oppå rammen, bredden og høydekurvene deler linje med etiketten sin, ordene deles ikke lenger midt i, og tittelen i vinduene kuttes ikke. Skjemaet følger også tekststørrelsen når det åpnes fra forsiden.
+
+---
+
 ## 2026-12-31 — v10.2.19: Hus og trær kaster skygge i 3D
 
 Husene og trærne kaster nå skygge på bakken. Husene kommer dessuten først når du zoomer inn, slik trærne alt gjør: de vokser opp av bakken sammen med skyggene, så oversikten er ren og rask. Skyggene følger sola: dra i klokka under Sollys og se dem svinge rundt og bli lange mot kvelden. Uten valgt klokkeslett kommer lyset fra nordvest, som på kartet ellers. Skyggene er litt grovere mens du drar, og skarpe når du slipper. De forsvinner om natta og når «Hus og trær» er av. De faller på bakken og vannet, ikke på veggen til nabohuset, og i bratte bakker er lengden omtrentlig. Kart du har fra før trenger ikke bygges på nytt for dette.

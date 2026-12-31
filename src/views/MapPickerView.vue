@@ -2,12 +2,14 @@
 import { useRouter } from 'vue-router'
 import MapPickerContent from '../components/MapPickerContent.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
+import { useUiTextScale } from '../composables/useUiTextScale.js'
 
 // Ruten /nytt. Skjemaet ligger i MapPickerContent, som deles med modalen
 // hovedmenyens «+» åpner. Ruten består fordi den er inngangen for delte
 // kart-lenker (?share=…) — banneret og den låste utsnitts-logikken lever i
 // innholdet og leser ruten selv.
 const router = useRouter()
+const { uiTextScale } = useUiTextScale()
 </script>
 
 <template>
@@ -30,6 +32,6 @@ const router = useRouter()
       <AppMenuButton variant="header" />
     </div>
 
-    <main class="contents"><MapPickerContent /></main>
+    <main :style="{ zoom: uiTextScale }"><MapPickerContent /></main>
   </div>
 </template>
