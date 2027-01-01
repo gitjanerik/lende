@@ -87,6 +87,19 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
   kartet uklart. Arket tegnes på nytt i ro, ved 1,5x zoom og når utsnittet forlater
   klippet. Mål skarphet med `--force-device-scale-factor`, ikke Playwrights
   `deviceScaleFactor`: den emulerte tettheten gir 1x raster på slike lag.
+- **Klippet til det skrå arket ligger på en egen holder i laget, med en nesten usynlig prikk
+  utenfor** (`klipp` i `kartflate.js`). Med klippet på selve laget tegnet Chrome alt via et
+  mellombilde på størrelse med laget. Sammen med de to punktene under ga det, målt uten
+  skjermkort på 5x og 45°: 67 → 18 ms per bilde i en vridning og 33 → 17 ms i et drag, som
+  flatt. Prikken ser overflødig ut, men uten den får
+  alt i laget samme klipp og mellombildet kommer tilbake.
+- **Skrått snus ikke navnene under en vridning** (`folgRotasjon`), bare når fingrene er sluppet.
+  Hver snuing tegnet hele laget på nytt. Bestilt.
+- **Klippet rommer trapeset som vises i alle retninger** (`#synligeHjorner`). Var det bare
+  litt bredere enn utsnittet, sveipet hjørnene øverst ut av det for hver tiende grad, og hele
+  arket ble tegnet på nytt med hakk på 400 ms.
+- **Mål vridning med mer enn 1,5° per bilde**, ellers kastes den som skjelving og tallet blir
+  for pent.
 - **På skrått kart er bare aktiv flis montert** (`bareAktiv` i `kartflate.js`, `bareFlis` i
   `virtuellArk.js` og `relieff.js`). Naboene står som gule ruter (`[data-flisruter]`), fordi
   et stort ark ble for tungt på telefonen. Går man inn på en rute, blir den aktiv flis.

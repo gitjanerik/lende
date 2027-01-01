@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.30: Skrått kart går lettere
+
+Skrått 2D-kart var tungt å dra og særlig å rotere når man var zoomet inn. Tre ting kostet: nettleseren tegnet hele det skrå arket via et stort mellombilde, arket ble tegnet på nytt for hver tiende grad, og navnene ble snudd for hvert bilde mens man roterte. De to første er borte, og på skrått kart følger navnene arket til man slipper, og rettes opp da. I testnettleseren tar hvert bilde nå 18 ms ved rotasjon mot 67 før, og 17 mot 33 når man drar. Det lengste hakket er under det halve av før. Det flate kartet er uendret.
+
+---
+
 ## 2027-01-01 — v10.2.29: Skogtonene gjelder hele landet
 
 Lyse og mørke grønntoner etter skogens høyde fantes bare i Buskerud. Nå er all skog på fastlandet målt, 128 000 km² fra Agder til Finnmark, bortsett fra noen få kvadratkilometer helt øst i Finnmark. Skoggrensen som skiller ut fjellskogen, er regnet på nytt og dekker også Øst-Finnmark: rundt 1000 moh. på Norefjell, 334 ved Tromsø og 165 ved Kirkenes. Et nytt kart laster bare de én til fire flisene det trenger, og største flis er 117 kB. Kart som alt er lagret, får tonene når de bygges på nytt.

@@ -40,7 +40,8 @@ export class Kamera {
   constructor(flate, lag, { breddeM, hoydeM, nord = 0, taster = true }) {
     this.flate = flate
     this.lag = lag
-    this.arkholder = lag.firstElementChild
+    this.klipp = lag.firstElementChild
+    this.arkholder = this.klipp.firstElementChild
     this.tegnet = null
     this.breddeM = breddeM
     this.hoydeM = hoydeM
@@ -397,7 +398,7 @@ export class Kamera {
     if (this.vipp > 0) return this.#skrivSkraa()
     if (this.tegnet) {
       this.tegnet = null
-      this.lag.style.clipPath = ''
+      this.klipp.style.clipPath = ''
       this.arkholder.style.transform = ''
     }
     this.lag.style.transform = tilCss(this.transform)
@@ -411,12 +412,12 @@ export class Kamera {
   #skrivSkraa() {
     let d = this.tegnet && this.#sidenTegnet()
     if (!d) {
-      const { hw, hh, y } = this.ramme
-      const px = hw * (1 + 2 * TEGN_MARG), py = hh * (1 + 2 * TEGN_MARG)
-      const boks = [this.W / 2 - px, this.H / 2 + y - py, this.W / 2 + px, this.H / 2 + y + py]
+      // Hjørnene øverst er lengst fra midten, og de sveiper sidelengs i en vridning.
+      const px = Math.max(...this.#synligeHjorner().map(([x, y]) => Math.hypot(x, y))) * (1 + TEGN_MARG)
+      const boks = [this.W / 2 - px, this.H / 2 - px, this.W / 2 + px, this.H / 2 + px]
       this.tegnet = { t: this.transform, boks }
       this.arkholder.style.transform = tilCss(this.tegnet.t)
-      this.lag.style.clipPath = `inset(${[boks[1], this.W - boks[2], this.H - boks[3], boks[0]].map((v) => `${v.toFixed(1)}px`).join(' ')})`
+      this.klipp.style.clipPath = `inset(${[boks[1], this.W - boks[2], this.H - boks[3], boks[0]].map((v) => `${v.toFixed(1)}px`).join(' ')})`
       d = { tx: 0, ty: 0, grader: 0, s: 1 }
     }
     this.lag.style.transform = this.#vippForan() + tilCss(d)
@@ -430,13 +431,19 @@ export class Kamera {
     const grader = til.grader - fra.grader, v = (grader * Math.PI) / 180
     const c = Math.cos(v), n = Math.sin(v)
     const tx = til.tx - s * (fra.tx * c - fra.ty * n), ty = til.ty - s * (fra.tx * n + fra.ty * c)
-    const { hw, hh, y } = this.ramme
-    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const x = this.W / 2 + sx * hw - tx, yy = this.H / 2 + y + sy * hh - ty
+    for (const [hx, hy] of this.#synligeHjorner()) {
+      const x = this.W / 2 + hx - tx, yy = this.H / 2 + hy - ty
       const px = (x * c + yy * n) / s, py = (yy * c - x * n) / s
       if (px < boks[0] || py < boks[1] || px > boks[2] || py > boks[3]) return null
     }
     return { tx, ty, grader, s }
+  }
+
+  // Det som vises av et skrått ark er et trapes: bredt øverst og smalt nederst.
+  #synligeHjorner() {
+    const rom = this.#vippRom(Math.max(this.reist, this.vippMaal) * vippVedZoom(this.s))
+    const w = this.W / 2, h = this.H / 2
+    return [[-w, -h], [w, -h], [-w, h], [w, h]].map(([x, y]) => vippetTilFlat(x, y, rom))
   }
 
   // Vippen ligger utenfor kartets egen transform og dreier om midten av flata.
