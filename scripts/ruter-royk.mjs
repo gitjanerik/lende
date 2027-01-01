@@ -71,7 +71,12 @@ for (let i = 0; i < 60; i++) {
 const browser = await chromium.launch({
   executablePath: existsSync('/opt/pw-browsers/chromium') ? '/opt/pw-browsers/chromium' : undefined,
 })
-const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } })
+const ctx = await browser.newContext({
+  viewport: { width: 430, height: 900 },
+  // Service workeren tar over ved første besøk, og da laster main.js siden på nytt
+  // midt i en måling («Execution context was destroyed»).
+  serviceWorkers: 'block',
+})
 const page = await ctx.newPage()
 const jsFeil = []
 page.on('pageerror', (e) => jsFeil.push(e.message))

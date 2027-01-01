@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  wgs84ToUtm32, wgs84ToUtm33, utm32ToWgs84, utm32BboxFromWgs84, wgs84BboxFromMeta, svgToWgs84,
+  wgs84ToUtm32, wgs84ToUtm33, utm32ToWgs84, utm32BboxFromWgs84, wgs84BboxFromUtm32, wgs84BboxFromMeta, svgToWgs84,
   nordavvikDeg, nordavvikForMeta, sannNordRotasjonForMeta, nordavvikTekst,
   punktSkala, punktSkalaISone, punktSkalaForMeta, bakkeMeter, bakkeAreal,
 } from './utm.js'
@@ -352,5 +352,22 @@ describe('ark-spredning — marginene «Om Lende» oppgir (v7.9.7)', () => {
   it('over et 8 km-ark er UTM32-spredningen rundt 0,02 % i Finnmark', () => {
     const v = spenn(hjorner(70.3705, 31.1107, 8).map(([la, lo]) => punktSkala(la, lo)))
     expect(v * 100).toBeCloseTo(0.021, 2)
+  })
+})
+
+describe('wgs84BboxFromUtm32', () => {
+  it('dekker alle fire hjørner av UTM-rektangelet, også langt øst', () => {
+    const inn = { south: 69.443, north: 69.497, west: 25.443, east: 25.597 }
+    const utm = utm32BboxFromWgs84(inn)
+    const ut = wgs84BboxFromUtm32(utm)
+    for (const [e, n] of [[utm.minE, utm.minN], [utm.maxE, utm.minN], [utm.minE, utm.maxN], [utm.maxE, utm.maxN]]) {
+      const { lat, lon } = utm32ToWgs84(e, n)
+      expect(lat).toBeGreaterThanOrEqual(ut.south)
+      expect(lat).toBeLessThanOrEqual(ut.north)
+      expect(lon).toBeGreaterThanOrEqual(ut.west)
+      expect(lon).toBeLessThanOrEqual(ut.east)
+    }
+    expect(ut.north).toBeGreaterThan(inn.north + 0.01)
+    expect(ut.east).toBeGreaterThan(inn.east + 0.03)
   })
 })

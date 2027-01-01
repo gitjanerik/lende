@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.31: Hele arket får data i MCP-kart
+
+Kart som MCP-serveren bygget langt øst i landet, manglet skog, stier og annet i hjørnene. Ved Karasjok stoppet skogen langs rette linjer. Serveren spurte om data for en boks som ikke dekket hele arket. Nå regner den ut boksen på samme måte som appen. Kart bygget i appen er uendret.
+
+---
+
 ## 2027-01-01 — v10.2.30: Skrått kart går lettere
 
 Skrått 2D-kart var tungt å dra og særlig å rotere når man var zoomet inn. Tre ting kostet: nettleseren tegnet hele det skrå arket via et stort mellombilde, arket ble tegnet på nytt for hver tiende grad, og navnene ble snudd for hvert bilde mens man roterte. De to første er borte, og på skrått kart følger navnene arket til man slipper, og rettes opp da. I testnettleseren tar hvert bilde nå 18 ms ved rotasjon mot 67 før, og 17 mot 33 når man drar. Det lengste hakket er under det halve av før. Det flate kartet er uendret.

@@ -94,6 +94,20 @@ export function utm32BboxFromWgs84(bbox) {
   return { minE, maxE, minN, maxN }
 }
 
+// Den andre veien: lat/lon-boksen som dekker HELE UTM-rektangelet. Det er den
+// datakildene skal spørres med. Lat/lon-boksen rektangelet ble regnet ut fra,
+// er for liten: hjørnene stikker utenfor, mer jo lenger øst man er.
+export function wgs84BboxFromUtm32({ minE, maxE, minN, maxN }) {
+  const cs = [
+    utm32ToWgs84(minE, minN), utm32ToWgs84(maxE, minN),
+    utm32ToWgs84(minE, maxN), utm32ToWgs84(maxE, maxN),
+  ]
+  return {
+    south: Math.min(...cs.map(c => c.lat)), north: Math.max(...cs.map(c => c.lat)),
+    west: Math.min(...cs.map(c => c.lon)), east: Math.max(...cs.map(c => c.lon)),
+  }
+}
+
 // Gitt UTM-bbox lagret i kartets metadata, regn om en posisjon
 // til SVG-koordinater (1 SVG-enhet = 1 m, y-aksen flippet).
 export function utmToSvg(utm, meta) {
