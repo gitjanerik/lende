@@ -140,7 +140,15 @@ export function apneKartflate({
   const arkholder = dok.createElement('div')
   arkholder.style.cssText = 'position:absolute;inset:0;transform-origin:0 0'
   arkholder.append(svg)
-  lag.replaceChildren(arkholder)
+  // Klippet til et skrått ark ligger på en egen holder, og prikken står utenfor den. Deler alt
+  // i laget samme klipp, løfter Chrome det ut og tegner hele laget via et mellombilde, og det
+  // tok over halvparten av tida i hvert bilde.
+  const klipp = dok.createElement('div')
+  klipp.style.cssText = 'position:absolute;inset:0'
+  klipp.append(arkholder)
+  const prikk = dok.createElement('div')
+  prikk.style.cssText = 'position:absolute;left:50%;top:50%;width:1px;height:1px;background:rgba(0,0,0,.01)'
+  lag.replaceChildren(klipp, prikk)
   // Rutenettet peker mot kartnord. Arket hviler i sann nord, som i appen.
   const kamera = new Kamera(flate, lag, {
     breddeM: prim.breddeM, hoydeM: prim.hoydeM, taster,
@@ -256,6 +264,7 @@ export function apneKartflate({
   // ---------- Montering ----------
 
   let indre = null
+  let monterR = 0
   let sist = { montert: 0, totalt: 0 }
   let sisteValg = null
   let oversikt = null
@@ -305,6 +314,7 @@ export function apneKartflate({
     if (holdtHel) return
     ark.bareFlis = bareAktiv ? prim.id : null
     indre = alt ? HELE : margBoks(marg)
+    monterR = kamera.r
     // Under en knipe-zoom står navnevalget stille: boksene endrer størrelse for
     // hvert bilde, og et nytt valg per bilde ville fått navnene til å blinke.
     const zoomer = !ro && Math.abs(kamera.s / navnS - 1) > 0.02
@@ -440,9 +450,10 @@ export function apneKartflate({
     reistGrader = g
   }
 
+  // Skrått følger navnene arket til gesten er over: å snu dem tegner hele laget på nytt.
   function folgRotasjon() {
     if (Math.abs(kamera.r) > 0.005) harRotert = true
-    if (!harRotert || !oppLive || Math.abs(grader() - reistGrader) < 0.5) return
+    if (!harRotert || !oppLive || kamera.reist > 0 || kamera.vippMaal > 0 || Math.abs(grader() - reistGrader) < 0.5) return
     reisOpp(kamera.utsnitt())
     maalBildet()
   }
@@ -474,7 +485,9 @@ export function apneKartflate({
     folgRotasjon()
     if (!alt && indre) {
       const u = kamera.utsnitt()
-      if (u[0] < indre[0] || u[1] < indre[1] || u[2] > indre[2] || u[3] > indre[3]) oppdater({ ro: false })
+      // Hjørnene øverst i et skrått utsnitt sveiper langt, og margen holder for åtte grader.
+      const vridd = kamera.vippMaal > 0 && Math.abs(kamera.r - monterR) > 0.14
+      if (vridd || u[0] < indre[0] || u[1] < indre[1] || u[2] > indre[2] || u[3] > indre[3]) oppdater({ ro: false })
     }
     si('endring')
   }

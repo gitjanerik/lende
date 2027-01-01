@@ -559,6 +559,41 @@ try {
     skraa.flatt.fliser > 1 && !skraa.flatt.ruter && skraa.oppe.fliser === 1 && skraa.oppe.ruter === 8 &&
     skraa.klone === 0 && skraa.nede.fliser > 1 && !skraa.nede.ruter, JSON.stringify(skraa))
 
+  const navnSkraa = () => page.evaluate(() => {
+    const kf = document.querySelector('[data-kartflate]').kartflate
+    const opp = [...kf.ark.montert].filter((b) => b.opp)
+    return {
+      antall: opp.length, r: kf.kamera.r,
+      vinkler: [...new Set(opp.map((b) => b.oppGrader ?? 0))],
+      lagKlipp: kf.kamera.lag.style.clipPath, klipp: kf.kamera.klipp.style.clipPath,
+    }
+  })
+  await page.evaluate(() => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    k.gaTil({ x: k.breddeM / 2, y: k.hoydeM / 2, s: 1.5, ms: 0 })
+    k.vippTil(1, 0)
+  })
+  await ro()
+  await sov(300)
+  const forVri = await navnSkraa()
+  await knip({ fra: 220, til: 220, vri: 0.8, steg: 12, slipp: false })
+  const iVri = await navnSkraa()
+  await beror('touchEnd', [])
+  await ro()
+  await sov(300)
+  const etterVri = await navnSkraa()
+  sjekk('skrått står navnene stille i arket mens man vrir, og rettes opp når man slipper',
+    forVri.antall > 0 && Math.abs(iVri.r - forVri.r) > 0.3 &&
+    iVri.vinkler.every((v) => forVri.vinkler.includes(v)) &&
+    etterVri.vinkler.length === 1 && Math.abs(etterVri.vinkler[0] - etterVri.r * 180 / Math.PI) < 1,
+    JSON.stringify({ forVri: [forVri.r, ...forVri.vinkler], iVri: [iVri.r, ...iVri.vinkler], etter: [etterVri.r, ...etterVri.vinkler] }))
+  sjekk('klippet til det skrå arket ligger på holderen og ikke på laget', !!etterVri.klipp && !etterVri.lagKlipp)
+  await page.evaluate(() => {
+    const k = document.querySelector('[data-kartflate]').kartflate.kamera
+    k.vippTil(0, 0)
+  })
+  await ro()
+
   // ---------- Et annet kart ----------
   // Ruta byttes i appen, uten ny sidelasting: flata som sto skal ryddes ut.
   await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/kart/vardasen'))
