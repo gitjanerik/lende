@@ -8,6 +8,8 @@ import { linjeLengde } from './nvdbBruer.js'
 import { parsePathSubpaths } from './pathUtils.js'
 import { nestedSvgOffset } from './svgNestedOffset.js'
 
+/** Lagene som avgjør hva slags vei som går over en umerket bro. */
+export const STIBRU_KODER = ['501', '502', '503', '504', '505', '506', '507']
 const VEIKODER = new Set(['501', '502', '503'])
 const MIN_LENGDE_M = 2
 const MAKS_LENGDE_M = 600

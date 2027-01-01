@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.35: Broen får navn og fakta i 2D
+
+Trykk på en bro i 2D-kartet, så viser infopanelet navnet, hva slags bro det er, lengde, spenn, bredde, materiale og byggeår. Opplysningene kommer fra Statens vegvesen, slik som i 3D, med lenke til Vegkart. Broer på stier og traktorveier hentes fra OpenStreetMap. «Se broen i 3D» åpner 3D rett på broen, sett fra siden. Det virker også på nabofliser, og broer du har sett før, huskes uten nett.
+
+---
+
 ## 2027-01-01 — v10.2.34: Kjente bygg i 3D
 
 Kjente bygg i Oslo har fått sin egen form i 3D, så det er lettere å se hvor du er: Slottet, Operahuset, MUNCH, Plaza, Posthuset, Rådhuset, Barcode, Deichman, Stortinget, domkirken, Nationaltheatret, Universitetet og Spektrum. Form og høyde er målt i Kartverkets laserdata og forenklet, mens vinduer og farger er omtrentlige. Byggene står i stedet for de vanlige husene og kan slås av under Kartlag. Trykk på bygget i 2D-kartet, så finner du en lenke rett til det i 3D. «Om» har fått en egen, søkbar liste der hvert bygg vises i sakte rotasjon på et lite kart, og en billedserie som viser veien fra laserpunkter til ferdig modell. Kilder og lisenser står i «Om» og i ATTRIBUTION.md.

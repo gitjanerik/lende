@@ -5,7 +5,7 @@
 import { ref, watch, computed } from 'vue'
 import { fmtKm } from '../../lib/tour3d/tourFormat.js'
 import { svgToWgs84 } from '../../lib/utm.js'
-import { bruAnslag, bruNavn, vegkartUrl } from '../../lib/nvdbBruer.js'
+import { bruAnslag, bruFakta, bruKilde, bruNavn, vegkartUrl } from '../../lib/nvdbBruer.js'
 import { hentNaalInfo, kildeNavn } from '../../lib/stedsInfo.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useUiTextScale } from '../../composables/useUiTextScale.js'
@@ -72,18 +72,7 @@ function vippInfo() {
 }
 
 const bru = computed(() => props.feature?.detail?.bru ?? null)
-const meter = (v) => `${v.toLocaleString('nb-NO', { maximumFractionDigits: v < 20 ? 1 : 0 })} m`
-const bruFakta = computed(() => {
-  const b = bru.value
-  if (!b) return []
-  return [
-    ['Lengde', b.lengde && meter(b.lengde)],
-    ['Lengste spenn', b.spenn && meter(b.spenn)],
-    ['Bredde', b.bredde && meter(b.bredde)],
-    ['Materiale', b.kilde !== 'kart' && b.materiale],
-    ['Bygget', b.byggeaar],
-  ].filter(([, v]) => v)
-})
+const fakta = computed(() => (bru.value ? bruFakta(bru.value) : []))
 const bruNotat = computed(() => {
   if (!bru.value) return ''
   if (!bru.value.linje) return 'Broen er ikke tegnet i 3D. Kilden sier ikke sikkert hvor den går.'
@@ -128,12 +117,12 @@ function fmtObs(o, unit, digits = 1) {
 
           <div v-if="bru" class="mt-1.5 text-[0.6875rem]" data-bru-kort>
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-              <template v-for="[navn, verdi] in bruFakta" :key="navn">
+              <template v-for="[navn, verdi] in fakta" :key="navn">
                 <dt class="text-white/75 whitespace-nowrap">{{ navn }}</dt>
                 <dd class="tabular-nums">{{ verdi }}</dd>
               </template>
             </dl>
-            <p class="mt-1.5 text-white/75 leading-snug">{{ bruNotat }} Kilde: {{ bru.kilde === 'kart' ? 'OpenStreetMap' : 'Statens vegvesen' }}.</p>
+            <p class="mt-1.5 text-white/75 leading-snug">{{ bruNotat }} Kilde: {{ bruKilde(bru) }}.</p>
             <a v-if="bru.kilde !== 'kart'" :href="vegkartUrl(bru.id)" :target="eksternTarget" rel="noopener"
                class="mt-2 inline-flex items-center min-h-11 px-3 rounded-lg border border-white/25 bg-white/10 font-medium whitespace-nowrap">
               Se broen i Vegkart ↗

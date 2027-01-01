@@ -5600,6 +5600,74 @@ const SJEKKER = [
     },
   },
   {
+    navn: 'broen man trykker på i 2D viser vegdatabankens opplysninger, og lenken åpner den i 3D',
+    domene: 'useBruHer + BruInfo + nvdbBruer',
+    maksMs: 120_000,
+    async kjør(page) {
+      const NVDB = /nvdbapiles\.atlas\.vegvesen\.no/
+      const TERRENG = /wcs\.geonorge\.no/
+      const { writeArrayBuffer } = await import('geotiff')
+      await tomLager(page, 'bruer1:')
+      await page.waitForSelector('svg.isom-map', { timeout: 20_000 })
+      const meta = JSON.parse(await page.evaluate(async (u) => {
+        const tekst = await (await fetch(u)).text()
+        return new DOMParser().parseFromString(tekst, 'image/svg+xml').documentElement.getAttribute('data-meta')
+      }, `${BASE}/maps/vardasen.svg`))
+      const e = meta.utmBbox.minE + meta.widthM / 2, n = meta.utmBbox.minN + meta.heightM / 2
+      const { x, y } = await page.evaluate(() => {
+        const svg = document.querySelector('svg.isom-map')
+        const { width, height } = svg.viewBox.baseVal
+        const p = new DOMPoint(width / 2, height / 2).matrixTransform(svg.getScreenCTM())
+        return { x: p.x, y: p.y }
+      })
+      const wkt = `LINESTRING Z (${e - 100} ${n} 300, ${e + 100} ${n} 300)`
+      const verdier = {
+        Navn: 'Røykbrua', Byggverkstype: 'Fagverksbru (621)', Brukategori: 'Vegbru', Status: 'Trafikkert ',
+        Lengde: 200, 'Lengste spenn': 60, Materialtype: 'Stål', Byggeår: 1913,
+      }
+      const objekt = {
+        id: 21, egenskaper: Object.entries(verdier).map(([navn, verdi]) => ({ navn, verdi })),
+        geometri: { wkt, egengeometri: false }, lokasjon: { geometri: { wkt } },
+      }
+      await page.route(NVDB, (r) => r.fulfill({
+        json: { objekter: [objekt], metadata: {} },
+        headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      }))
+      await page.route(TERRENG, async (r) => {
+        const q = new URL(r.request().url()).searchParams
+        const [w, h] = [Number(q.get('WIDTH')), Number(q.get('HEIGHT'))]
+        if (!w || !h) return r.abort()
+        const body = Buffer.from(await writeArrayBuffer(new Float32Array(w * h).fill(290), { width: w, height: h }))
+        return r.fulfill({ body, contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' } })
+      })
+      try {
+        await lukkDrawer(page)
+        const info = page.locator('[data-bru-her]')
+        await page.mouse.click(x, y, { button: 'right' })
+        await info.getByText('Røykbrua').waitFor({ timeout: 10_000 }).catch(() => { throw new Error('punkt-arket viser ikke broen') })
+        const tekst = (await info.innerText()).replace(/\s+/g, ' ')
+        for (const bit of ['Fagverksbro', '200 m', '60 m', 'Stål', '1913', 'Statens vegvesen']) {
+          if (!tekst.includes(bit)) throw new Error(`broinfoen mangler «${bit}»: ${tekst}`)
+        }
+        if (await info.locator('a').getAttribute('href') !== 'https://vegkart.atlas.vegvesen.no/#valgt:21:60') throw new Error('lenken til Vegkart peker feil')
+        const lenke = info.locator('[data-bru-3d]')
+        if ((await lenke.boundingBox()).height < 44) throw new Error('lenken til 3D er for lav å treffe')
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/bru-2d.png` })
+        await lenke.click()
+        await page.waitForFunction(() => Number(document.querySelector('[data-antall-bruer]')?.dataset.antallBruer) > 0, null, { timeout: 60_000 })
+        if (await page.locator('[data-sollys]').count()) throw new Error('Sollys åpnet seg, det hører til den andre lenken')
+        await page.waitForTimeout(3000)
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/bru-3d.png` })
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+        await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+        return tekst
+      } finally {
+        await page.unroute(NVDB).catch(() => {})
+        await page.unroute(TERRENG).catch(() => {})
+      }
+    },
+  },
+  {
     navn: '3D: kjente bygg står på kartet, har lenke fra 2D, kan slås av, og roterer i «Om»',
     domene: 'landemerker + LandemerkeListe',
     maksMs: 150_000,
