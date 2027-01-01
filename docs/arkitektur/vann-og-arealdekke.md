@@ -87,8 +87,17 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Høyder og ikke ferdige toner**, så grensene mellom tonene kan endres uten ny bake.
 - **Prøvetatt hver tiende meter.** Mot 2,5 m bytter 8 % av rutene tone, uten skjevhet; ved
   20 m er det 20 %. Tonene fra flisene er knapt til å skille fra prøven i full oppløsning.
-- **Bare Buskerud er bakt**: 7 903 km² skog, 54 fliser, 2,7 MB, 5,5 minutter. Største flis
-  er 115 kB, og et kart trenger én til fire. Hele landet er anslått til rundt 40 MB.
+- **Hele fastlandet er bakt** (januar 2027): 128 000 km² skog, 1 056 fliser, 44 MB, rundt en
+  time. Største flis er 117 kB, og et kart trenger én til fire. Under 0,1 % av skogen mangler
+  måling, nesten alt helt øst i Finnmark (43 km²), og der står dagens grønnfarge.
+- **Nordland, Troms og Finnmark hentes fra sone 33-modellen** i de samme koordinatene
+  (`SONE33`). Sone 32-modellen stopper i Trøndelag.
+- **Nær 0 m skog i nord er ekte.** Ved Tana er en tredel av rutene under 5 cm, fordi
+  fjellbjørka er lav og glissen. I Finnmark er 90 % av skogen under 2,5 m.
+- **Terreng uten overflatemodell er «ikke målt»** (`UMULIG_M`). Langs riksgrensen svarer bare
+  terrenget, og differansen ville blitt lest som skog på 0 m.
+- **Manifestet har en kontrollsum av flisene** (`innhold`). Det er cache-nøkkelen, og uten
+  summen når ikke en ny måling av de samme flisene en telefon som har lastet dem.
 - **En kjøring fyller bare rutene den har målt**, så fylkene kan bakes ett om gangen. 0
   betyr «ikke målt», og der skal dagens grønnfarge stå.
 - **Tonene tegnes oppå 406** (`skogtoner.js`, `<g data-layer="skog" data-tone>`): lav under
@@ -103,7 +112,7 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
   møtes i skjøten.
 - **Skoggrensen er regnet ut, ikke gjettet** (`scripts/bygg-skoggrense.mjs` →
   `skoggrense.json`): høyden der N50-skogen faller under en tredel oppover lia, per 20 km.
-  1009 moh. på Norefjell, 526 ved Bergen, 344 ved Tromsø. Ruter uten snaufjell arver naboene.
+  1011 moh. på Norefjell, 503 ved Bergen, 334 ved Tromsø, 165 ved Kirkenes. Ruter uten snaufjell arver naboene.
 - **Kotene i Turkart er mørkere enn før** (`#94612f`) fordi `#a3703f` bare ga 2,5:1 på den
   mørkeste tonen. Nå er det minst 3:1 på alle. Åkeren er gul, ellers likner den lav skog.
 - **NIBIOs SR16** (16 m, fylkesvis, NLOD) er et alternativ som ikke er prøvd.

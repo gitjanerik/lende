@@ -18,7 +18,7 @@ import { skogI } from './bygg-skoghoyde.mjs'
 
 const PROVE_M = 200
 const TRINN_M = 50
-const BOKS = { minE: -80000, minN: 6440000, maxE: 1140000, maxN: 7960000 }
+const BOKS = { minE: -80000, minN: 6440000, maxE: 1320000, maxN: 8020000 }
 const ZOOM = 9
 const ANDEL = 1 / 3
 

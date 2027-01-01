@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.29: Skogtonene gjelder hele landet
+
+Lyse og mørke grønntoner etter skogens høyde fantes bare i Buskerud. Nå er all skog på fastlandet målt, 128 000 km² fra Agder til Finnmark, bortsett fra noen få kvadratkilometer helt øst i Finnmark. Skoggrensen som skiller ut fjellskogen, er regnet på nytt og dekker også Øst-Finnmark: rundt 1000 moh. på Norefjell, 334 ved Tromsø og 165 ved Kirkenes. Et nytt kart laster bare de én til fire flisene det trenger, og største flis er 117 kB. Kart som alt er lagret, får tonene når de bygges på nytt.
+
+---
+
 ## 2026-12-31 — v10.2.28: 3D-knappene følger tekststørrelsen
 
 Knappene øverst i 3D var like små uansett hvilken tekststørrelse man hadde valgt. Nå vokser de med teksten, så langt fire knapper får plass i bredden, og det samme gjør knappene og skyveren i Sollys. Oversikt, Sollys og Vær la seg under hverandre ved stor tekst og dekket en tredjedel av kartet. Nå står de på én rad med ikonet over teksten når bredden er knapp. I liggende format kan man igjen dra og zoome i kartet ved siden av Sollys-panelet, der en usynlig stripe stoppet trykkene, og hele panelet får plass på skjermen. Har man slettet alle kartene sine, sier meldingen nå «Du har ingen kart» og tilbyr «Kart der du er» og «Nytt turkart» i stedet for en vei til en tom liste.
