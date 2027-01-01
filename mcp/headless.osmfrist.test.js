@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { buildMapHeadless, OSM_FRIST_FALLBACK_MS } from './headless.js'
+import { utm32ToWgs84 } from '../src/lib/utm.js'
 import { nullstillOsmManifest } from '../src/lib/osmFlisFetcher.js'
 
 // Det MCP-Workeren så i desember 2026: flisene nektet (et kall fra én
@@ -52,5 +53,19 @@ describe('OSM-fristen i headless', () => {
     nettDerOverpassHenger()
     await expect(buildMapHeadless({ ...VARDASEN, osm: 'krev', osmKilde: 'overpass', osmFristMs: 150 }))
       .rejects.toThrow()
+  }, 30000)
+})
+
+describe('hentingsboksen i headless', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('dekker hjørnene av arket ved Karasjok', async () => {
+    nettDerOverpassHenger()
+    const { bbox, meta } = await buildMapHeadless({ lat: 69.47, lon: 25.52, halfKm: 0.5, tetthetAv: true, osm: 'av' })
+    const { minE, maxE, maxN } = meta.utmBbox
+    const ne = utm32ToWgs84(maxE, maxN)
+    const nv = utm32ToWgs84(minE, maxN)
+    expect(bbox.east).toBeGreaterThanOrEqual(ne.lon - 1e-4)
+    expect(bbox.north).toBeGreaterThanOrEqual(Math.max(ne.lat, nv.lat) - 1e-4)
   }, 30000)
 })

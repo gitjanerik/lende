@@ -38,7 +38,7 @@ import { slaaSammenVann, vannKildeFlagg, filterOsmWaterElements } from './vannMe
 export { filterOsmWaterElements }
 import { hentSkoghoyde } from './skoghoydeFetcher.js'
 import { fillDemVoidsFromTerrarium } from './terrariumDem.js'
-import { utm32ToWgs84, utm32BboxFromWgs84 } from './utm.js'
+import { wgs84BboxFromUtm32, utm32BboxFromWgs84 } from './utm.js'
 import { saveMap, loadMap, generateMapId } from './mapStorage.js'
 import { snapUtmBboxToGrid, fetchDEMMedKant } from './demTileCache.js'
 import { logPerf } from './perfLog.js'
@@ -212,14 +212,7 @@ export async function forhaandshentKartdata({ center, halfKm, aspect, utmBbox: g
   // En naboflis kommer med ferdig, rutenett-snappet bboks (som i bygget).
   const utmBbox = gittUtmBbox ?? snapUtmBboxToGrid(
     utm32BboxFromWgs84(bboxFromCenter(center.lat, center.lon, halfKm, aspect ?? viewportAspect())), resolutionM)
-  const hjorner = [
-    utm32ToWgs84(utmBbox.minE, utmBbox.minN), utm32ToWgs84(utmBbox.maxE, utmBbox.minN),
-    utm32ToWgs84(utmBbox.minE, utmBbox.maxN), utm32ToWgs84(utmBbox.maxE, utmBbox.maxN),
-  ]
-  const bbox = {
-    south: Math.min(...hjorner.map(c => c.lat)), north: Math.max(...hjorner.map(c => c.lat)),
-    west: Math.min(...hjorner.map(c => c.lon)), east: Math.max(...hjorner.map(c => c.lon)),
-  }
+  const bbox = wgs84BboxFromUtm32(utmBbox)
   const [osm, dem] = await Promise.allSettled([
     varmOsm(bbox, { signal }),
     fetchDEMMedKant(utmBbox, { resolutionM, signal, rejectSynthetic: true }),
@@ -403,20 +396,6 @@ export async function buildMapFromCenter({
   // kyst-oppgraderingen under feiler/timer ut (aldri verre enn før).
   const resolutionM = demProbeOpplosning(demResolutionM)
 
-  // Recompute WGS84-bbox fra ALLE fire UTM-hjørner (ikke bare SW+NE) så Overpass
-  // dekker hele det rektangulære utsnittet — med bare diagonalen ble hjørnene
-  // under-dekket og OSM-data manglet i kart-kantene.
-  const wgs84FromUtmCorners = (ub) => {
-    const cs = [
-      utm32ToWgs84(ub.minE, ub.minN), utm32ToWgs84(ub.maxE, ub.minN),
-      utm32ToWgs84(ub.minE, ub.maxN), utm32ToWgs84(ub.maxE, ub.maxN),
-    ]
-    return {
-      south: Math.min(...cs.map(c => c.lat)), north: Math.max(...cs.map(c => c.lat)),
-      west: Math.min(...cs.map(c => c.lon)), east: Math.max(...cs.map(c => c.lon)),
-    }
-  }
-
   // Beregn UTM-bbox tidlig så DEM-hentingen kan startes parallelt med Overpass/N50.
   let utmBbox
   if (explicitUtmBbox) {
@@ -426,7 +405,7 @@ export async function buildMapFromCenter({
     // IKKE re-snap (no-op på en on-grid bboks, men unngår fremtidig drift). WGS84-
     // bboksen utledes fortsatt fra de fire hjørnene så fetch-laget dekker samme extent.
     utmBbox = explicitUtmBbox
-    bbox = wgs84FromUtmCorners(utmBbox)
+    bbox = wgs84BboxFromUtm32(utmBbox)
   } else {
     // Fire-hjørners UTM-extent (utm32BboxFromWgs84) så kartet blir kvadratisk for
     // en kvadratisk bbox — SW+NE-diagonalen alene undervurderte øst-vest og ga
@@ -436,7 +415,7 @@ export async function buildMapFromCenter({
     // (ingen resampling). Recompute WGS84-bbox fra de snappede hjørnene så
     // Overpass/buildSvg bruker SAMME extent som DEM-en.
     utmBbox = snapUtmBboxToGrid(utmBbox, resolutionM)
-    bbox = wgs84FromUtmCorners(utmBbox)
+    bbox = wgs84BboxFromUtm32(utmBbox)
   }
 
   // DEM-henting via flis-cache: gjenbruker overlappende fliser mellom kart, og

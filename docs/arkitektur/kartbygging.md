@@ -180,6 +180,9 @@ Skjøtene mellom fliser · Kjente issues
 
 ## MCP og headless
 
+- **Datakildene spørres med boksen rundt UTM-arket** (`wgs84BboxFromUtm32`), i appen og i
+  headless. Lat/lon-boksen arket ble regnet ut fra, mangler hjørnene, og ved Karasjok ga det
+  skog som stoppet langs rette linjer.
 - **Headless tar `osm: 'krev' | 'fallback' | 'av'`.** MCP-verktøyene bruker `fallback`,
   fasit og probene `krev`: de måler OSM-pipelinen og skal ikke få et N50-ark.
 - **`fallback` har samlet frist på 45 s** (`OSM_FRIST_FALLBACK_MS`). Et Overpass som

@@ -202,6 +202,8 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
   `npm run royk` monterer bare `/kart/:id` og sier ingenting om dem.
 - **Testen må nullstille localStorage før hver navigasjon.** Boot-hooken leser
   `lende-last-mode` og sender ellers neste last av «/» et annet sted.
+- **Service workeren er blokkert**, som i de andre røyktestene. Den tar over ved første besøk,
+  og da laster `main.js` siden på nytt etter rundt 250 ms, midt i en måling.
 
 ## Fasit-suiten
 
@@ -231,3 +233,6 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
 - **Overpass er standardkilden her**, ikke flisene. `--osm fliser --mot
   <overpass.json>` sammenligner de to, og kan ikke brukes med `--oppdater`.
 - **Advarsler (⚠) er datakvalitet i kildene** og feiler ikke bygget.
+- **Lengder og broer teller hele linja, også utenfor arket.** En litt større hentingsboks
+  løftet broene på Vardåsen fra 60 til 84, men bare 6 av de nye lå på arket. Mål innenfor og
+  utenfor hver for seg før du kaller et hopp en feil.

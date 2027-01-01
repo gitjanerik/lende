@@ -17,7 +17,7 @@ import { fetchN50StiLinjer, n50StiElementerFra, fetchN50VegLinjer, n50VegTilElem
 import { fjernGrovOsm } from '../src/lib/linjeDedup.js'
 import { fetchN50Areal, fetchN50Vann } from '../src/lib/n50ArealFetcher.js'
 import { hentSkoghoyde } from '../src/lib/skoghoydeFetcher.js'
-import { utm32BboxFromWgs84 } from '../src/lib/utm.js'
+import { utm32BboxFromWgs84, wgs84BboxFromUtm32 } from '../src/lib/utm.js'
 import { parsePathSubpaths } from '../src/lib/pathUtils.js'
 import { ROUTABLE_CODES, BARRIER_CODES } from '../src/lib/routing.js'
 import { poiType, parseLen, sumTranslate, mmToUnitFromSvg, dedupePoi } from '../src/lib/mapPoi.js'
@@ -235,6 +235,7 @@ export async function buildMapHeadless({
   }
 
   const utmBbox = utm32BboxFromWgs84(bbox)
+  bbox = wgs84BboxFromUtm32(utmBbox)
   const resolutionM = demResolutionForArea(utmBbox)
   console.error(`[buildMapHeadless] halfKm=${effHalfKm} → DEM/DOM-oppløsning ${resolutionM} m`)
 
