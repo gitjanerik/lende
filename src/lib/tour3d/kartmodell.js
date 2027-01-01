@@ -75,7 +75,7 @@ export function delISkogruter(traer, widthM, heightM, delt = SKOGRUTER) {
 /** Hvor langt unna et tre på `hoyde` meter fortsatt er synlig. Ren. */
 export const synligTilM = (hoyde, proj11) => (hoyde * proj11 * HALV_SKJERM_PX) / TRE_MIN_PX
 
-function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) {
+export function festLys(material, uniforms, coords, { krymp = 0, skygge = 0.62 } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
       uArk: { value: new Vector2(coords.widthM, coords.heightM) },

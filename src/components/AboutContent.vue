@@ -555,7 +555,7 @@ function tilPersonvern() {
             kartet reiser seg som terreng: du ser utsnittet fra sentrum med utsyn
             nordover, i sakte rotasjon til du tar over med fingeren. Under
             <strong class="text-ink">Kartlag</strong> velger du hva som vises:
-            knappenåler, stier, høydekurver, hus og trær. Mangler husene i et
+            knappenåler, stier, høydekurver, hus, trær og broer. Mangler husene i et
             boligfelt, er kartet fra før de kom med: bygg det på nytt. Slår du på
             <strong class="text-ink">Stier</strong>, lyser stinettet opp så du
             ser hvor det går an å gå, og
@@ -566,7 +566,7 @@ function tilPersonvern() {
             U-svingen snur der du er og går tilbake til start, og firkanten
             avslutter turen. Hold på en knapp, så sier den hva den gjør.
             En planlagt rute kan du gå fra start eller fra mål. Topper, vann, hytter,
-            kulturminner og NVEs målestasjoner står som fargekodede knappenåler
+            broer, kulturminner og NVEs målestasjoner står som fargekodede knappenåler
             (lilla for automatisk fredede kulturminner, grått for uavklarte —
             samme farger som i kartet); trykk på en nål og kameraet flyr dit, og
             kortet sier høyden over havet.
@@ -585,6 +585,23 @@ function tilPersonvern() {
             høyhusene rager opp der de skal. Høydene hentes når du åpner 3D, og
             huskes til neste gang, også uten nett. Mangler målingen, eller er
             huset nyere enn den, anslås høyden ut fra grunnflaten.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            <strong class="text-ink">Broene har sin egen form.</strong> En hengebro
+            får tårn og kabler, en buebro får bue, og fagverk, hvelv, skråstag,
+            flytebroer og trebroer er også til å kjenne igjen. Hvor broen går, hva
+            slags bro det er og målene kommer fra
+            <strong class="text-ink">Nasjonal vegdatabank</strong> hos Statens
+            vegvesen. Tårnhøyde, buer og pilarer står ikke der, så de er anslått,
+            og kortet sier hva som er anslått. Trykk på en bro eller nåla dens for
+            navn, lengde, spenn, materiale og byggeår, med lenke til Vegkart.
+          </p>
+          <p class="text-[13px] leading-relaxed text-ink-2">
+            Store broer synes på avstand, og de små kommer når du er tett på. Nål
+            får broer over 20 meter, trebroer og de særpregede typene. Databanken
+            dekker det offentlige veinettet, så små broer på stier mangler som
+            regel. Er det uklart hvor en bro går, får den nål, men ingen form.
+            Broene hentes når du åpner 3D, og huskes til neste gang.
           </p>
         </div>
         <div class="space-y-2">
@@ -785,6 +802,8 @@ function tilPersonvern() {
         <p>Høydemodell, N50 og sjøkart: <strong class="text-ink-2">Kartverket</strong> (NLOD / CC BY 4.0).</p>
         <p>Hushøyder i 3D og skogtoner: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
           høydemodell, digital overflatemodell (NHM DOM), via Geonorge (NLOD / CC BY 4.0).</p>
+        <p>Broer i 3D: inneholder data fra Nasjonal vegdatabank (NVDB),
+          <strong class="text-ink-2">Statens vegvesen</strong>, under Norsk lisens for offentlige data (NLOD).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:
           <strong class="text-ink-2">NOAA Space Weather Prediction Center</strong>

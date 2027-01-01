@@ -134,7 +134,7 @@ export function createPinLayer({ scene, dem, coords, project, maxVisible = MAX_V
       items = list ?? []
       if (items.length) {
         field = buildPinField(
-          items.map(f => ({ x: f.x, y: f.y, color: poiColor(f) })),
+          items.map(f => ({ x: f.x, y: f.y, color: poiColor(f), moh: f.kind === 'bru' ? f.ele : null })),
           dem, coords,
         )
         group.add(field.stems)

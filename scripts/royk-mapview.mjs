@@ -5247,7 +5247,7 @@ const SJEKKER = [
           .filter((r) => r.width && r.bottom > kort.top + 1 && r.top < kort.bottom - 1 && r.right > kort.left && r.left < kort.right).length
       })
       if (dekket) throw new Error(`nålekortet dekker ${dekket} knapper`)
-      if (!/\d+ moh/.test(undertekst)) throw new Error(`nålekortet mangler høyden: «${undertekst}»`)
+      if (!/\d+\smoh/.test(undertekst)) throw new Error(`nålekortet mangler høyden: «${undertekst}»`)
       if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/traer-naal.png` })
       await page.locator('button[aria-label="Lukk"]').last().click()
       await page.locator('[data-naal-undertekst]').waitFor({ state: 'detached', timeout: 5000 })
@@ -5469,6 +5469,98 @@ const SJEKKER = [
       await apne()
       if (hentet !== ruter) throw new Error(`andre gang ble ${hentet - ruter} ruter hentet på nytt`)
       return `${antall} hus målt fra ${ruter} ruter, og igjen uten nett`
+    },
+  },
+  {
+    navn: '3D: broene fra vegdatabanken får form, nål og kort med lenke, og huskes uten nett',
+    domene: 'nvdbBruer + bruModell + Tour3dFeatureCard',
+    krever: 'ektekart',
+    maksMs: 150_000,
+    async kjør(page) {
+      const NVDB = /nvdbapiles\.atlas\.vegvesen\.no/
+      const { wgs84ToUtm32 } = await import('../src/lib/utm.js')
+      const { DEMOKART_SENTER } = await import('../src/lib/demokart.js')
+      const { e, n } = wgs84ToUtm32(DEMOKART_SENTER.lat, DEMOKART_SENTER.lon)
+      const objekt = (id, navn, type, lengde, nord, mer = {}) => {
+        const wkt = `LINESTRING Z (${e - lengde / 2} ${n + nord} 400, ${e + lengde / 2} ${n + nord} 400)`
+        return {
+          id,
+          egenskaper: Object.entries({
+            Navn: navn, Byggverkstype: type, Brukategori: 'Vegbru', Status: 'Trafikkert ', Lengde: lengde, ...mer,
+          }).map(([k, verdi]) => ({ navn: k, verdi })),
+          geometri: { wkt, egengeometri: false },
+          lokasjon: { geometri: { wkt } },
+        }
+      }
+      const objekter = [
+        objekt(11, 'Røykbrua', 'Hengebru (731)', 600, 0, { 'Lengste spenn': 400, Materialtype: 'Stål', Byggeår: 1999 }),
+        objekt(12, 'Småbrua', 'Platebru (211)', 12, 300),
+        objekt(13, 'Kulverten', 'Kulvert, plassp (111)', 12, -300),
+      ]
+      let hentet = 0
+      await page.route(NVDB, (r) => {
+        hentet++
+        return r.fulfill({ json: { objekter, metadata: {} }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
+      })
+      const apne = async () => {
+        await klikkSnarvei(page, 'tre-d')
+        await page.waitForFunction(() => document.querySelector('[data-antall-bruer]')?.dataset.antallBruer === '2',
+          null, { timeout: 60_000 }).catch(async () => {
+          throw new Error(`3D tegnet ${await page.locator('[data-antall-bruer]').getAttribute('data-antall-bruer')} broer, ventet 2`)
+        })
+      }
+      const lukk = async () => {
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+        await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+      }
+      await lukkDrawer(page)
+      await apne()
+      const dag = page.locator('button[aria-label="Bytt til dag"]')
+      if (await dag.count()) await dag.click({ timeout: KLIKK_3D_MS })
+      await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
+      await page.locator('[data-velg-typer]').click({ timeout: KLIKK_3D_MS })
+      await page.locator('#tour3d-naaletyper button', { hasText: 'Fjern alle' }).click({ timeout: KLIKK_3D_MS })
+      const type = page.locator('#tour3d-naaletyper [role="checkbox"]', { hasText: 'Broer' })
+      if (!/1$/.test((await type.innerText()).trim())) throw new Error(`nåletypen sier «${await type.innerText()}», ventet én nål`)
+      await type.click({ timeout: KLIKK_3D_MS })
+      await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
+      const kort = page.locator('[data-bru-kort]')
+      const flate = await page.locator('canvas').first().boundingBox()
+      const let_ = async () => {
+        for (const dy of [0, -20, -40, -60, -80, -100, -130, 20, 40, 60, 90]) {
+          await page.mouse.click(flate.x + flate.width / 2, flate.y + flate.height / 2 + dy)
+          if (await kort.waitFor({ timeout: 900 }).then(() => true, () => false)) return
+        }
+        throw new Error('fant ikke broen midt i bildet')
+      }
+      await let_()
+      const tekst = (await kort.innerText()).replace(/\s+/g, ' ')
+      for (const bit of ['600 m', '400 m', 'Stål', '1999', 'Anslått', 'tårnene og kablene']) {
+        if (!tekst.includes(bit)) throw new Error(`kortet mangler «${bit}»: ${tekst}`)
+      }
+      const undertekst = await page.locator('[data-naal-undertekst]').innerText()
+      if (!undertekst.includes('Hengebro')) throw new Error(`kortet sier «${undertekst}»`)
+      const lenke = kort.locator('a')
+      if (await lenke.getAttribute('href') !== 'https://vegkart.atlas.vegvesen.no/#valgt:11:60') throw new Error('lenken peker feil')
+      if ((await lenke.boundingBox()).height < 44) throw new Error('lenken er for lav å treffe')
+      await page.waitForTimeout(2500)
+      if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/bro.png` })
+      await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
+      const bryter = page.locator('[data-lag="bruer"]')
+      await bryter.click({ timeout: KLIKK_3D_MS })
+      if (await bryter.getAttribute('aria-checked') !== 'false') throw new Error('broene lar seg ikke slå av')
+      await bryter.click({ timeout: KLIKK_3D_MS })
+      await page.locator('[data-velg-typer]').click({ timeout: KLIKK_3D_MS })
+      await page.locator('#tour3d-naaletyper button', { hasText: 'Velg alle' }).click({ timeout: KLIKK_3D_MS })
+      await lukk()
+      await page.unroute(NVDB)
+      const forste = hentet
+      await page.route(NVDB, (r) => { hentet++; return r.abort() })
+      await apne()
+      await lukk()
+      await page.unroute(NVDB)
+      if (hentet !== forste) throw new Error('broene ble hentet på nytt selv om de var lagret')
+      return `«${undertekst}», 2 broer av 3 objekter, og igjen uten nett`
     },
   },
   {

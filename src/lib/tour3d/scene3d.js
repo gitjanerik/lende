@@ -32,6 +32,8 @@ import { naermesteTreff } from './himmelObjekter.js'
 import { skalRippe } from './valgRipple.js'
 import { createSceneCore, TourSceneError } from './sceneCore.js'
 import { treAndel, velgHus } from './kartmodell.js'
+import { broSikt, naermesteBru } from './bruModell.js'
+import { bruFeature } from '../nvdbBruer.js'
 import { hentTak } from '../husHoyder.js'
 import { createFreeRig } from './freeRig.js'
 import { createFollowRig, terrainFloorY } from './cameraRigs.js'
@@ -152,6 +154,9 @@ export async function create3dScene(container, {
   let leggNed = null
   let vekst = 0
   let husTall = null
+  let bruTall = 0
+  let ventendeBruer = null
+  let modellKlar = false
   const settReis = (k) => {
     core.settReis(k)
     const y = Math.max(0.002, k)
@@ -818,6 +823,7 @@ export async function create3dScene(container, {
       traer: Math.round(vekst * 100),
       hus: husTall?.hus ?? 0,
       maalteHus: husTall?.maalte ?? 0,
+      bruer: bruTall,
       modellSkygge: core.modellSkygge,
     }
   }
@@ -1049,8 +1055,17 @@ export async function create3dScene(container, {
     const rectH = core.renderer.domElement.clientHeight
     const fx = ((ndc.x + 1) / 2) * rectW
     const fy = ((1 - ndc.y) / 2) * rectH
+    const visBru = (treff) => {
+      poseForFeature = freeRig.hentPose?.() ?? null
+      // Lyssøylen ville dekket broen, så den er bare for dem uten form.
+      if (treff.bru.linje && core.levende) highlight.hide()
+      else highlight.showAt(...treff.world)
+      lookAt(treff.world, broSikt(treff.bru, [camera.position.x - treff.world[0], camera.position.z - treff.world[2]]))
+      emit('feature', { feature: { ...bruFeature(treff.bru), type: 'bru' } })
+    }
     const pin = pins.raycast(raycaster)
       ?? pins.naermesteISkjerm?.(core.project, fx, fy, NAAL_TERSKEL_PX)
+    if (pin?.feature.detail?.bru) { visBru({ bru: pin.feature.detail.bru, world: pin.world }); return }
     if (pin) {
       // Posen FØR flyturen legges til side, så X-en på kortet kan angre både
       // fremhevingen og forflytningen (se angreFeature).
@@ -1081,6 +1096,13 @@ export async function create3dScene(container, {
 
     // Ellers: traff vi terrenget, ser vi etter en sti der.
     const hit = raycaster.intersectObject(terrain.mesh, false)[0]
+    // Selve broen er trykkbar når ingen sti kan være ment. En bro bak en ås
+    // ligger lenger unna enn terrenget strålen traff.
+    if (!trip && !pathsVisible && !core.erNatt) {
+      const bro = naermesteBru(core.bruTrykk, core.project, fx, fy, { medSmaa: vekst > 0.5 })
+      const unna = bro && camera.position.distanceTo(new Vector3(...bro.world))
+      if (bro && (!hit || unna < hit.distance * 1.15 + 30)) { visBru(bro); return }
+    }
     // BOMMET TERRENGET = trykket gikk i himmelen. Det er den eneste situasjonen
     // himmel-plukkingen kjører i, og derfor kan den per konstruksjon ikke stjele
     // et trykk fra en nål, en sti eller GPS-en — de er alle avklart over.
@@ -1352,8 +1374,17 @@ export async function create3dScene(container, {
     : null
   // Bygges etter reisningen: dekodingen er det tyngste som skjer i 3D, og ville
   // hakket midt i kamerabevegelsen.
+  function byggVentendeBruer() {
+    if (!ventendeBruer || !modellKlar) return
+    const liste = ventendeBruer
+    ventendeBruer = null
+    core.settBruer(liste).then((n) => { bruTall = n })
+      .catch((e) => console.warn('[3D] Broene uteble:', e))
+  }
   function settOppModell() {
     setTimeout(() => {
+      modellKlar = true
+      byggVentendeBruer()
       core.byggModell({ hus, tak, onHus: (m) => { husTall = m }, voks: !reduserBevegelse() })
         .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
     }, 60)
@@ -1707,6 +1738,8 @@ export async function create3dScene(container, {
 
     // --- delt verden ---
     setModellVisible: (v) => core.setModellVisible(v),
+    settBruer(liste) { ventendeBruer = liste; byggVentendeBruer() },
+    setBruerVisible: (v) => core.setBruerVisible(v),
     settSoltid: (dato) => core.settSoltid(dato),
     settFjellRundt: (rundt) => core.settFjellRundt(rundt),
     get levende() { return core.levende },

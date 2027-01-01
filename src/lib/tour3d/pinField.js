@@ -170,7 +170,9 @@ export function buildPinField(items, dem, coords, { stemColor = 0xffffff } = {})
 
   for (let i = 0; i < n; i++) {
     const it = items[i]
-    const [wx, wy, wz] = drapedWorld(dem, coords, it.x, it.y)
+    // En nål på en bro står på brobanen, ikke i vannet under.
+    const [wx, wy, wz] = Number.isFinite(it.moh)
+      ? coords.toWorld(it.x, it.y, it.moh) : drapedWorld(dem, coords, it.x, it.y)
     const ok = [wx, wy, wz].every(v => Number.isFinite(v) && Math.abs(v) <= MAKS_WORLD_M)
     if (ok) {
       bases[i * 3] = wx
@@ -290,7 +292,10 @@ export function buildPinField(items, dem, coords, { stemColor = 0xffffff } = {})
       _camForrige.copy(_cam)
       writeInstances((i, bx, by, bz) => {
         if (visible && !visible.has(i)) return 0
-        return pinScaleForCamera(_cam, bx, by, bz)
+        const s = pinScaleForCamera(_cam, bx, by, bz)
+        // Tett på ville nåla dekket broen den står på.
+        if (!Number.isFinite(items[i].moh)) return s
+        return s * Math.min(1, Math.max(0.12, Math.hypot(_cam.x - bx, _cam.y - by, _cam.z - bz) / 300))
       })
     },
     /**

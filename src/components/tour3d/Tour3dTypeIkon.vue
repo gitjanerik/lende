@@ -26,6 +26,9 @@ defineProps({
       <path d="M12 3v11"/><path d="M12 5h3M12 8h2M12 11h3"/>
       <path d="M3 18c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0"/>
     </template>
+    <template v-else-if="type === 'bru'">
+      <path d="M2 16h20"/><path d="M7 20V5M17 20V5"/><path d="M2 13c2.500-1 4-4 5-8 2 9 8 9 10 0 1 4 2.500 7 5 8"/>
+    </template>
     <template v-else-if="type === 'område'">
       <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>
     </template>

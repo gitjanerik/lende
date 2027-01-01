@@ -124,6 +124,7 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
     fjern(del) {
       const borte = new Set(del?.mesh.children.map((m) => m.geometry))
       scene.remove(...scene.children.filter((m) => borte.has(m.geometry)))
+      tegnet = null
     },
     solFlyttet() {
       solEndret = performance.now()
@@ -132,7 +133,7 @@ export function lagModellSkygge({ renderer, coords, uniforms }) {
     },
     /** Kalles per bilde, før hovedscenen. Tegner bare når sola har flyttet seg. */
     oppdater() {
-      if (!scene.children.length || tegnet === 'skarp') return
+      if (tegnet === 'skarp' || (!scene.children.length && !maal.skarp)) return
       const forskyv = skyggeForskyv(uniforms.uSol.value.toArray())
       if (!forskyv) return
       const iRo = ++bilder > SKARP_ETTER_BILDER && performance.now() - solEndret > SKARP_ETTER_MS
