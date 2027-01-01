@@ -1,6 +1,6 @@
 ## 2027-01-01 — v10.2.40: 3D-sjekkene tåler at Kartverket er nede
 
-Ingen endring i appen. Røyktestene av 3D trenger høydedata, og kunne bli røde når Kartverkets høydetjeneste var nede. Nå hoppes de over da, slik som relieff-sjekkene. De hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test.
+Ingen endring i appen. Røyktestene av 3D trenger høydedata, og kunne bli røde når Kartverkets høydetjeneste var nede. Nå hoppes de over da, slik som relieff-sjekkene. De hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test. Vakler tjenesten, slik at appen mister den mens prøven får svar, kjøres sjekken én gang til.
 
 ---
 

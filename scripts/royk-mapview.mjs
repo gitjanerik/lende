@@ -35,11 +35,16 @@ import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 // grunn. Hoppet krever BEGGE: appens egen logg sier at hvert endepunkt feilet,
 // og proben får 5xx eller ingen forbindelse nå. Ellers er det røde vårt.
 class HoppetOver extends Error {}
+// Appen mistet tjenesten, men proben får svar: den vakler, eller så er feilen vår.
+// Et nytt forsøk skiller dem.
+class HoydedataVakler extends Error {}
 const konsollLinjer = []
 async function hoppUtenHoydedata(hva, linjer = konsollLinjer) {
-  if (appMistetWcs(linjer) && await kartverketNede()) {
+  if (!appMistetWcs(linjer)) return
+  if (await kartverketNede()) {
     throw new HoppetOver(`Kartverkets høydetjeneste (WCS) svarer ikke — ${hva} kan ikke prøves uten DEM`)
   }
+  throw new HoydedataVakler(`${hva}: appen fikk ikke høydedata, men Kartverkets høydetjeneste (WCS) svarer`)
 }
 
 /** Venter på noe i 3D. Kommer det ikke fordi Kartverket er nede, hoppes sjekken over. */
@@ -11632,6 +11637,13 @@ try {
     throw new Error(BARE ? `--bare=${BARE.source} valgte ingen sjekker`
       : `del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
   }
+  const nullstill = (navn) => medTak((async () => {
+    await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+      null, { timeout: 30_000 })
+  })(), 60_000, `nullstilling etter ${navn}`)
+    .catch((e) => console.log(`  ⚠ ${e.message}`))
+
   for (const s of mine) {
     // Legger du til en NY `krever: 'ektekart'`-sjekk: sjekk at domenets filer
     // står på MAA_HA_EKTEKART i scripts/trenger-ektekart.mjs. Den lista styrer
@@ -11654,7 +11666,13 @@ try {
       // venter den i det uendelige. Taket gjør hengingen til en lesbar feil med
       // et skjermbilde ved siden av.
       const t0 = Date.now()
-      const obs = await medTak(s.kjør(page), s.maksMs ?? SJEKK_TAK_MS, s.navn)
+      const kjør = () => medTak(s.kjør(page), s.maksMs ?? SJEKK_TAK_MS, s.navn)
+      const obs = await kjør().catch(async (err) => {
+        if (!(err instanceof HoydedataVakler)) throw err
+        console.log(`↻ ${s.navn} — prøver én gang til: ${err.message}`)
+        await nullstill(s.navn)
+        return kjør()
+      })
       const ms = Date.now() - t0
       resultat.push({ ...s, ok: true, obs, ms })
       console.log(`✓ ${s.navn} — ${obs} (${(ms / 1000).toFixed(1)} s)`)
@@ -11695,12 +11713,7 @@ try {
     // ETTER SKJERMBILDET, ikke før: bildet er bevismaterialet for feilen.
     // localStorage overlever en reload, så sjekker som lagrer et valg er urørt.
     if (!resultat[resultat.length - 1].ok && !resultat[resultat.length - 1].hoppet) {
-      await medTak((async () => {
-        await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
-          null, { timeout: 30_000 })
-      })(), 60_000, `nullstilling etter ${s.navn}`)
-        .catch((e) => console.log(`  ⚠ ${e.message}`))
+      await nullstill(s.navn)
     }
   }
 

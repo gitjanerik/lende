@@ -194,6 +194,8 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
   (`ventEllerHopp`) hopper
   over bare ved 5xx, tidsavbrudd eller brutt forbindelse fra hvert endepunkt. Et
   4xx- eller 200-svar betyr at en rød test er vår.
+  Mister appen tjenesten mens proben får svar (`HoydedataVakler`), kjører `royk`
+  sjekken én gang til på et nylastet kart. Feiler den da også, er den rød.
 - **Proben spør om et nytt utsnitt hver gang.** Kartverket har en cache foran
   WCS-en som svarte 200 på en fast adresse mens hver ekte henting ga 503.
 
