@@ -23,7 +23,8 @@ const EGEN = {
  * når det åpnes, også i grader fra øst. `fot` er omrissene i [u, v], og
  * det er de som fjerner de vanlige husene under. Har bygget `laser`, er formen utledet av
  * laserdata innenfor omrissene (scripts/bak-landemerker.mjs). Ellers er den i modeller.js.
- * `laser.vegg` er én farge, eller én per omriss.
+ * `laser.vegg` er én farge, eller én per omriss. `laser.spir` er spirene, som er for smale til å
+ * komme med i takflatene: [u, v, halv bredde, fot, topp].
  */
 export const LANDEMERKER = [
   {
@@ -104,13 +105,60 @@ export const LANDEMERKER = [
     fot: [[[-50, -38], [50, -38], [50, 38], [-50, 38]]],
     laser: { vegg: '#9a6a52', takfarge: '#8b8f8e', vindu: 0 }, ...EGEN,
   },
+  {
+    id: 'holmenkollen', navn: 'Holmenkollbakken', kort: 'Holmenkollbakken', by: 'Oslo', aar: '2010', arkitekt: 'JDS Architects',
+    midt: [592967.6, 6648658], vinkel: -30, front: 275, bakke: 366, hoyde: 57,
+    fot: [[[-40, -8], [44, -8], [44, 8], [-40, 8]], [[44, -28], [97, -28], [97, 30], [44, 30]]],
+    ...EGEN,
+  },
+  {
+    id: 'akershus', navn: 'Akershus slott', kort: 'Akershus slott', by: 'Oslo', aar: '1300-tallet', arkitekt: 'Ukjent, ombygd under Christian 4.',
+    midt: [597104, 6642293], vinkel: 6.5, front: 200, bakke: 25, hoyde: 28,
+    fot: [[[-19, -39], [24, -39], [24, 44], [-19, 44]]],
+    laser: { vegg: '#b08a72', takfarge: '#97604c', vindu: 0, spir: [[1.5, -22, 3.4, 46, 54], [-3, 27, 3.2, 45, 53]], valg: { avvik: 1.5, minFlateM2: 20, tolM: 1.5 } }, ...EGEN,
+  },
+  {
+    id: 'nidarosdomen', navn: 'Nidarosdomen', kort: 'Nidarosdomen', by: 'Trondheim', aar: 'Rundt 1300', arkitekt: 'Ukjent, gjenreist fra 1869',
+    midt: [569718, 7033916], vinkel: 2, front: 215, bakke: 13.8, hoyde: 76,
+    fot: [[[-54, -13], [53, -13], [53, 13], [-54, 13]], [[-11, -27], [10, -27], [10, 28], [-11, 28]], [[-55, -25], [-39, -25], [-39, 20], [-55, 20]]],
+    laser: { vegg: '#9b9f97', takfarge: '#7f9488', vindu: 0, spir: [[-0.5, 1, 8, 52, 91]], valg: { avvik: 2, minFlateM2: 16, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'kristiansten', navn: 'Kristiansten festning', kort: 'Kristiansten', by: 'Trondheim', aar: '1685', arkitekt: 'Johan Caspar von Cicignon',
+    midt: [570400, 7033928.5], vinkel: 2, front: 215, bakke: 67, hoyde: 18,
+    fot: [[[-9.5, -11], [9.5, -11], [9.5, 11], [-9.5, 11]]],
+    laser: { vegg: '#efebe0', takfarge: '#8d6253', etasje: 4, vindu: 1 }, ...EGEN,
+  },
+  {
+    id: 'haakonshallen', navn: 'Håkonshallen', kort: 'Håkonshallen', by: 'Bergen', aar: '1261', arkitekt: 'Ukjent, bygget for Håkon Håkonsson',
+    midt: [297148, 6701596], vinkel: -53.6, front: 205, bakke: 4, hoyde: 25,
+    fot: [[[-20, -9.5], [20, -9.5], [20, 9.5], [-20, 9.5]]],
+    laser: { vegg: '#b3a68f', takfarge: '#716a62', vindu: 0, valg: { avvik: 1.5, minFlateM2: 20, tolM: 1.4 } }, ...EGEN,
+  },
+  {
+    id: 'rosenkrantz', navn: 'Rosenkrantztårnet', kort: 'Rosenkrantztårnet', by: 'Bergen', aar: '1560-årene', arkitekt: 'Ukjent, ombygd for Erik Rosenkrantz',
+    midt: [297195, 6701520], vinkel: 45, front: 245, bakke: 5, hoyde: 27,
+    fot: [[[-12.5, -8.5], [12.5, -8.5], [12.5, 8.5], [-12.5, 8.5]]],
+    laser: { vegg: '#b5a993', takfarge: '#7b746b', etasje: 5, vindu: 0, valg: { avvik: 1.5, minFlateM2: 16, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'stavangerdomkirke', navn: 'Stavanger domkirke', kort: 'Domkirken', by: 'Stavanger', aar: '1100-tallet', arkitekt: 'Ukjent',
+    midt: [312208, 6541255], vinkel: -28, front: 215, bakke: 10.6, hoyde: 24,
+    fot: [[[-32, -12.5], [33, -12.5], [33, 12.5], [-32, 12.5]]],
+    laser: { vegg: '#aaa597', takfarge: '#7d8585', vindu: 0, valg: { avvik: 1.5, minFlateM2: 18, tolM: 1.4 } }, ...EGEN,
+  },
+  {
+    id: 'bragerneskirke', navn: 'Bragernes kirke', kort: 'Bragernes kirke', by: 'Drammen', aar: '1871', arkitekt: 'Ernst Norgrenn',
+    midt: [567813, 6623817], vinkel: 68, front: 225, bakke: 17.8, hoyde: 50,
+    fot: [[[-29, -12], [27, -12], [27, 12], [-29, 12]]],
+    laser: { vegg: '#a5563f', takfarge: '#5f6568', vindu: 0, spir: [[-23, 0, 5.2, 46, 72]], valg: { avvik: 2, minFlateM2: 14, tolM: 1.2 } }, ...EGEN,
+  },
 ]
 
 /** Ønsket, men uten en modell vi kan bruke ennå. Vises i ATTRIBUTION.md. */
 export const MANGLER = [
-  { navn: 'Akershus festning', by: 'Oslo', hvorfor: 'Ingen fri modell funnet. Kan bygges av laserdata.' },
+  { navn: 'Ishavskatedralen', by: 'Tromsø', hvorfor: 'Laserdataene der er i en annen kartsone. Oppslaget må utvides først.' },
   { navn: 'Astrup Fearnley Museet', by: 'Oslo', hvorfor: 'Ingen fri modell funnet. Kan bygges av laserdata.' },
-  { navn: 'Holmenkollbakken', by: 'Oslo', hvorfor: 'Ingen fri modell funnet. Kan bygges av laserdata.' },
 ]
 
 /** [u, v] i modellen → [øst, nord] i UTM 32. Ren. */
