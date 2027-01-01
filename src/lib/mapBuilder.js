@@ -5,6 +5,7 @@
 // Brukes både fra build-vardasen-svg.js (Node) og fra MapPickerView.vue
 // (klient-side ved kart-generering).
 
+import { broMerke } from './broMerke.js'
 import { bassengPunkt, iVann } from './vannEtikett.js'
 import { wgs84ToUtm32, utm32BboxFromWgs84 } from './utm.js'
 import { APP_VERSION } from '../version.js'
@@ -2432,7 +2433,7 @@ export function buildSvg(elements, bbox, options = {}) {
       right.push({ x: pts[i].x - nx * broOffsetM, y: pts[i].y - ny * broOffsetM })
     }
     const toPath = poly => 'M' + poly.map(p => `${fmt(p.x)} ${fmt(p.y)}`).join(' L')
-    return `    <path d="${toPath(left)}" fill="none" style="${broStyle}" stroke-linecap="round" stroke-linejoin="round"/>\n    <path d="${toPath(right)}" fill="none" style="${broStyle}" stroke-linecap="round" stroke-linejoin="round"/>`
+    return `    <path d="${toPath(left)}"${broMerke(el.tags ?? {}, xmlEscape)} fill="none" style="${broStyle}" stroke-linecap="round" stroke-linejoin="round"/>\n    <path d="${toPath(right)}" fill="none" style="${broStyle}" stroke-linecap="round" stroke-linejoin="round"/>`
   }).filter(Boolean).join('\n')
 
   // Cliff-teeth (ISOM 203): perpendikulær tann på nedside. Hvis vi har

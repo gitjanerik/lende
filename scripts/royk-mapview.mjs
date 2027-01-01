@@ -106,6 +106,28 @@ const STØY = new RegExp([
   '429', '503', 'navigator\\.vibrate', 'blocked by CORS policy',
 ].join('|'), 'i')
 
+/** En tidligere sjekk kan ha åpnet 3D og lagret ekte svar. Tømmer det med prefikset, og laster på nytt. */
+async function tomLager(page, prefiks) {
+  await page.evaluate(async (fra) => {
+    const db = await new Promise((ok, feil) => {
+      const r = indexedDB.open('lende-cache')
+      r.onsuccess = () => ok(r.result)
+      r.onerror = () => feil(r.error)
+    })
+    for (const navn of db.objectStoreNames) {
+      await new Promise((ok, feil) => {
+        const tx = db.transaction(navn, 'readwrite')
+        tx.objectStore(navn).delete(IDBKeyRange.bound(fra, `${fra}~`))
+        tx.oncomplete = ok
+        tx.onerror = () => feil(tx.error)
+      })
+    }
+    db.close()
+  }, prefiks)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1500)
+}
+
 // ---- sjekkene -------------------------------------------------------------
 // Hver sjekk: { navn, domene, kjør(page) → string (hva som ble observert) }.
 // Kast for å feile. `domene` peker på composable-en sjekken dekker, så det er
@@ -5278,8 +5300,11 @@ const SJEKKER = [
       return `${morgen.tekst} → ${middag.tekst}; nålekortet sa «${undertekst}»`
     },
   },
-  {
-    navn: '3D: knappene følger tekststørrelsen, og kartet er fritt ved siden av Sollys',
+  ...[
+    ['mobil', [[328, 687, 1], [328, 687, 1.5], [328, 687, 2]]],
+    ['liten og liggende', [[320, 568, 2], [733, 309, 2], [733, 309, 1]]],
+  ].map(([skjerm, maal]) => ({
+    navn: `3D: knappene følger tekststørrelsen, og kartet er fritt ved siden av Sollys (${skjerm})`,
     domene: 'Viewer3D + Tour3dSollys',
     maksMs: 120_000,
     async kjør(desktop) {
@@ -5295,7 +5320,7 @@ const SJEKKER = [
         await natt.first().waitFor({ timeout: 60_000 })
         if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
         const svar = []
-        for (const [b, h, skala] of [[328, 687, 1], [328, 687, 1.5], [328, 687, 2], [320, 568, 2], [733, 309, 2], [733, 309, 1]]) {
+        for (const [b, h, skala] of maal) {
           await page.setViewportSize({ width: b, height: h })
           await settSkala3d(page, skala * 100)
           await page.waitForTimeout(300)
@@ -5342,7 +5367,7 @@ const SJEKKER = [
         return svar.join(', ')
       } finally { await ctx.close().catch(() => {}) }
     },
-  },
+  })),
   {
     navn: '3D: sollys-panelet sier om fjellene rundt kartet er med',
     domene: 'fjellRundt + Tour3dSollys',
@@ -5442,6 +5467,7 @@ const SJEKKER = [
       const { writeArrayBuffer } = await import('geotiff')
       const tiff = Buffer.from(await writeArrayBuffer(new Float32Array(200 * 200).fill(600), { width: 200, height: 200 }))
       let hentet = 0
+      await tomLager(page, 'dom5:')
       await page.route(DOM, (r) => {
         hentet++
         return r.fulfill({ body: tiff, contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' } })
@@ -5472,8 +5498,8 @@ const SJEKKER = [
     },
   },
   {
-    navn: '3D: broene fra vegdatabanken får form, nål og kort med lenke, og huskes uten nett',
-    domene: 'nvdbBruer + bruModell + Tour3dFeatureCard',
+    navn: '3D: broene fra kartet og vegdatabanken får form, nål og kort med lenke, og huskes uten nett',
+    domene: 'nvdbBruer + stibruer + bruModell + Tour3dFeatureCard',
     krever: 'ektekart',
     maksMs: 150_000,
     async kjør(page) {
@@ -5492,55 +5518,46 @@ const SJEKKER = [
           lokasjon: { geometri: { wkt } },
         }
       }
-      // En tidligere sjekk kan ha åpnet 3D og lagret de ekte broene.
-      await page.evaluate(async () => {
-        const db = await new Promise((ok, feil) => {
-          const r = indexedDB.open('lende-cache')
-          r.onsuccess = () => ok(r.result)
-          r.onerror = () => feil(r.error)
-        })
-        for (const navn of db.objectStoreNames) {
-          await new Promise((ok, feil) => {
-            const tx = db.transaction(navn, 'readwrite')
-            tx.objectStore(navn).delete(IDBKeyRange.bound('bruer1:', 'bruer1:~'))
-            tx.oncomplete = ok
-            tx.onerror = () => feil(tx.error)
-          })
-        }
-        db.close()
-      })
-      await page.reload({ waitUntil: 'domcontentloaded' })
-      await page.waitForTimeout(1500)
+      await tomLager(page, 'bruer1:')
       const objekter = [
         objekt(11, 'Røykbrua', 'Hengebru (731)', 600, 0, { 'Lengste spenn': 400, Materialtype: 'Stål', Byggeår: 1999 }),
         objekt(12, 'Småbrua', 'Platebru (211)', 12, 300),
         objekt(13, 'Kulverten', 'Kulvert, plassp (111)', 12, -300),
       ]
       let hentet = 0
-      await page.route(NVDB, (r) => {
+      const medNett = (r) => {
         hentet++
         return r.fulfill({ json: { objekter, metadata: {} }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
-      })
-      const apne = async () => {
+      }
+      const utenNett = (r) => { hentet++; return r.abort() }
+      const antall = () => page.locator('[data-antall-bruer]').getAttribute('data-antall-bruer').then(Number)
+      const apne = async (minst) => {
         await klikkSnarvei(page, 'tre-d')
-        await page.waitForFunction(() => document.querySelector('[data-antall-bruer]')?.dataset.antallBruer === '2',
-          null, { timeout: 60_000 }).catch(async () => {
-          throw new Error(`3D tegnet ${await page.locator('[data-antall-bruer]').getAttribute('data-antall-bruer')} broer, ventet 2`)
+        await page.waitForFunction((n) => Number(document.querySelector('[data-antall-bruer]')?.dataset.antallBruer) >= n,
+          minst, { timeout: 60_000 }).catch(async () => {
+          throw new Error(`3D tegnet ${await antall()} broer, ventet minst ${minst}`)
         })
+        return antall()
       }
       const lukk = async () => {
         await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
       }
       await lukkDrawer(page)
-      await apne()
+      await page.route(NVDB, utenNett)
+      const stibroer = await apne(1)
+      await lukk()
+      await page.unroute(NVDB)
+      await page.route(NVDB, medNett)
+      const alle = await apne(stibroer + 2)
+      if (alle !== stibroer + 2) throw new Error(`3D tegnet ${alle} broer, ventet ${stibroer} fra kartet og 2 fra vegdatabanken`)
       const dag = page.locator('button[aria-label="Bytt til dag"]')
       if (await dag.count()) await dag.click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-velg-typer]').click({ timeout: KLIKK_3D_MS })
       await page.locator('#tour3d-naaletyper button', { hasText: 'Fjern alle' }).click({ timeout: KLIKK_3D_MS })
       const type = page.locator('#tour3d-naaletyper [role="checkbox"]', { hasText: 'Broer' })
-      if (!/1$/.test((await type.innerText()).trim())) throw new Error(`nåletypen sier «${await type.innerText()}», ventet én nål`)
+      if (!/[1-9]\d*$/.test((await type.innerText()).trim())) throw new Error(`nåletypen sier «${await type.innerText()}», ventet minst én nål`)
       await type.click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
       const kort = page.locator('[data-bru-kort]')
@@ -5574,12 +5591,12 @@ const SJEKKER = [
       await lukk()
       await page.unroute(NVDB)
       const forste = hentet
-      await page.route(NVDB, (r) => { hentet++; return r.abort() })
-      await apne()
+      await page.route(NVDB, utenNett)
+      await apne(stibroer + 2)
       await lukk()
       await page.unroute(NVDB)
       if (hentet !== forste) throw new Error('broene ble hentet på nytt selv om de var lagret')
-      return `«${undertekst}», 2 broer av 3 objekter, og igjen uten nett`
+      return `«${undertekst}», ${stibroer} broer fra kartet og 2 av 3 objekter fra vegdatabanken, og igjen uten nett`
     },
   },
   {

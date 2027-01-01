@@ -1378,7 +1378,7 @@ export async function create3dScene(container, {
     if (!ventendeBruer || !modellKlar) return
     const liste = ventendeBruer
     ventendeBruer = null
-    core.settBruer(liste).then((n) => { bruTall = n })
+    core.settBruer(liste).then((n) => { bruTall = n ?? bruTall })
       .catch((e) => console.warn('[3D] Broene uteble:', e))
   }
   function settOppModell() {

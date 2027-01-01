@@ -80,7 +80,7 @@ const bruFakta = computed(() => {
     ['Lengde', b.lengde && meter(b.lengde)],
     ['Lengste spenn', b.spenn && meter(b.spenn)],
     ['Bredde', b.bredde && meter(b.bredde)],
-    ['Materiale', b.materiale],
+    ['Materiale', b.kilde !== 'kart' && b.materiale],
     ['Bygget', b.byggeaar],
   ].filter(([, v]) => v)
 })
@@ -133,8 +133,8 @@ function fmtObs(o, unit, digits = 1) {
                 <dd class="tabular-nums">{{ verdi }}</dd>
               </template>
             </dl>
-            <p class="mt-1.5 text-white/75 leading-snug">{{ bruNotat }} Kilde: Statens vegvesen.</p>
-            <a :href="vegkartUrl(bru.id)" :target="eksternTarget" rel="noopener"
+            <p class="mt-1.5 text-white/75 leading-snug">{{ bruNotat }} Kilde: {{ bru.kilde === 'kart' ? 'OpenStreetMap' : 'Statens vegvesen' }}.</p>
+            <a v-if="bru.kilde !== 'kart'" :href="vegkartUrl(bru.id)" :target="eksternTarget" rel="noopener"
                class="mt-2 inline-flex items-center min-h-11 px-3 rounded-lg border border-white/25 bg-white/10 font-medium whitespace-nowrap">
               Se broen i Vegkart ↗
             </a>

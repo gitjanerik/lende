@@ -191,14 +191,16 @@ function linjeMidt(linje) {
 }
 
 /** «Hengebro», og «Trebro» når materialet sier mer enn formen. Ren. */
-export function bruNavn({ form, materiale }) {
+export function bruNavn({ form, materiale, kilde }) {
   const vanlig = ['bjelke', 'plate', 'kasse', 'ukjent'].includes(form)
+  if (vanlig && kilde === 'kart') return 'Enkel bro'
   if (vanlig && materiale === 'Tre') return 'Trebro'
   return FORMNAVN[form] ?? FORMNAVN.ukjent
 }
 
 /** Fortjener broen en nål? Lange broer og særpregede typer. Ren. */
-export const harNaal = (b) => LANDEMERKE.has(b.form) || b.materiale === 'Tre' || (b.lengde ?? 0) >= NAAL_FRA_M
+export const harNaal = (b) => !b.utenNaal && (LANDEMERKE.has(b.form) || b.navngitt
+  || (b.materiale === 'Tre' && b.kilde !== 'kart') || (b.lengde ?? 0) >= NAAL_FRA_M)
 
 function utsnitt33({ widthM, heightM, ...meta }) {
   const m = { widthM, heightM, ...meta }
@@ -276,6 +278,7 @@ export function bruFeature(b) {
 export function bruAnslag(b) {
   if (!b.linje) return []
   const ut = []
+  if (b.kilde === 'kart') ut.push('materialet')
   if (!b.bredde) ut.push('bredden')
   if (!b.spenn && !['ukjent', 'plate'].includes(b.form)) ut.push('spennet')
   if (b.linje.some((p) => p[2] == null)) ut.push('høyden over bakken')
@@ -283,6 +286,7 @@ export function bruAnslag(b) {
     heng: 'tårnene og kablene', skraastag: 'tårnet og stagene', bue: 'buen', fagverk: 'fagverket',
     hvelv: 'hvelvene', sprengverk: 'skråstøttene', flyte: 'pontongene',
   }[b.form]
-  ut.push(form ?? 'pilarene')
+  if (form) ut.push(form)
+  else if (b.kilde !== 'kart') ut.push('pilarene')
   return ut
 }

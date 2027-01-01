@@ -78,6 +78,8 @@ const props = defineProps({
   barrierFeatures: { type: Array, default: () => [] },
   // Husene kartet viser som én bymasse-flate — se husData.js.
   bymasseHus: { type: Array, default: () => [] },
+  // Broene kartet selv har på stier. Vegdatabankens hentes her inne.
+  stibruer: { type: Array, default: () => [] },
   // Brukerminner bakt inn i SVG-en — offline-tilgjengelige.
   brukerminner: { type: Array, default: () => [] },
   // Planlagt tur fra Stifinneren: { route: {coordinates, lengthM}, via, isLoop }.
@@ -652,7 +654,7 @@ async function byggMotor() {
     const {
       create3dScene, collectAllFeatures, collectMapFeatures,
       findParkingSpots, findPauseSpots, loadNveFeatures, loadHeritageForMap,
-      clusterFeaturesByMeters, PIN_GROUPS, countByGroup, hentBruer, bruNaaler,
+      clusterFeaturesByMeters, PIN_GROUPS, countByGroup, hentBruer, bruNaaler, utenDoble,
     } = mod
 
     pinGroups.value = PIN_GROUPS
@@ -862,14 +864,20 @@ async function byggMotor() {
       applyPinGroups()
     }
     const meta = toRaw(props.meta)
+    const stibruer = toRaw(props.stibruer) ?? []
+    const visBruer = (bruer) => {
+      if (!engine) return
+      harBruer.value = engine.levende && bruer.some((b) => b.linje)
+      engine.settBruer(bruer)
+    }
+    if (stibruer.length) visBruer(stibruer)
     await Promise.allSettled([
       loadNveFeatures({ meta, signal: abort.signal }).then(merge),
       loadHeritageForMap({ meta, signal: abort.signal }).then(merge),
-      hentBruer(meta, { signal: abort.signal }).then((bruer) => {
-        if (!engine) return
-        harBruer.value = engine.levende && bruer.some((b) => b.linje)
-        engine.settBruer(bruer)
-        merge(bruNaaler(bruer))
+      hentBruer(meta, { signal: abort.signal }).catch(() => []).then((fraVegen) => {
+        const alle = [...fraVegen, ...utenDoble(stibruer, fraVegen)]
+        if (fraVegen.length) visBruer(alle)
+        merge(bruNaaler(alle))
       }),
     ])
     extrasLoading.value = false
