@@ -190,7 +190,8 @@ brukeren ute for godt, og eieren måtte en gang avinstallere appen (Oslo, v10.2.
   Byggeskriptet kaster ikke når Kartverkets WCS er nede. Uten sjekken bærer
   cachen feilen videre.
 - **Nedetid hos Kartverket hoppes over, våre feil gjør det ikke**
-  (`scripts/wcsProbe.mjs`). `royk:n50ark`, relieff-sjekkene og 3D-knappene i `royk` hopper
+  (`scripts/wcsProbe.mjs`). `royk:n50ark`, relieff-sjekkene og 3D-sjekkene i `royk`
+  (`ventEllerHopp`) hopper
   over bare ved 5xx, tidsavbrudd eller brutt forbindelse fra hvert endepunkt. Et
   4xx- eller 200-svar betyr at en rød test er vår.
 - **Proben spør om et nytt utsnitt hver gang.** Kartverket har en cache foran

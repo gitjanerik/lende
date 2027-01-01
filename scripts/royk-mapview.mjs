@@ -42,6 +42,12 @@ async function hoppUtenHoydedata(hva, linjer = konsollLinjer) {
   }
 }
 
+/** Venter på noe i 3D. Kommer det ikke fordi Kartverket er nede, hoppes sjekken over. */
+const ventEllerHopp = (locator, timeout, linjer) => locator.waitFor({ timeout }).catch(async (e) => {
+  await hoppUtenHoydedata('3D', linjer)
+  throw e
+})
+
 const args = process.argv.slice(2)
 const flagg = (navn, def = null) => {
   const t = args.find((a) => a.startsWith(`--${navn}=`))
@@ -5226,7 +5232,7 @@ const SJEKKER = [
       await klikkSnarvei(page, 'tre-d')
       const klar = page.locator('button', { hasText: /^\s*Oversikt\s*$/ })
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
       await klar.waitFor({ timeout: 20_000 })
       await page.waitForTimeout(6000)
@@ -5319,10 +5325,7 @@ const SJEKKER = [
         await lukkDrawer(page)
         await klikkSnarvei(page, 'tre-d')
         const natt = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-        await natt.first().waitFor({ timeout: 60_000 }).catch(async (e) => {
-          await hoppUtenHoydedata('3D-knappene', linjer)
-          throw e
-        })
+        await ventEllerHopp(natt.first(), 60_000, linjer)
         if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
         const svar = []
         for (const [b, h, skala] of maal) {
@@ -5382,7 +5385,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
       await page.locator('[data-sollys-knapp]').click({ timeout: 20_000 })
       const linje = page.locator('[data-sollys] [data-fjell]')
@@ -5418,7 +5421,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await apnePunktArk(page)
       const lenke = page.locator('[data-sollys-3d]')
-      await lenke.waitFor({ timeout: 20_000 })
+      await ventEllerHopp(lenke, 20_000)
       const boks = await lenke.boundingBox()
       if (boks.height < 44) throw new Error(`lenken er bare ${boks.height} px høy`)
       await lenke.click()
@@ -5454,6 +5457,7 @@ const SJEKKER = [
       await klikkSnarvei(page, 'tre-d')
       await page.waitForFunction((n) => Number(document.querySelector('[data-antall-hus]')?.dataset.antallHus) >= n,
         lagret, { timeout: 90_000 }).catch(async () => {
+        await hoppUtenHoydedata('husene i 3D')
         throw new Error(`3D tegnet ${await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')} hus, kartet bærer ${lagret}`)
       })
       const tegnet = await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')
@@ -5483,6 +5487,7 @@ const SJEKKER = [
           const d = document.querySelector('[data-antall-hus]')?.dataset
           return d && Number(d.antallHus) > 0 && d.maalteHus === d.antallHus
         }, null, { timeout: 60_000 }).catch(async () => {
+          await hoppUtenHoydedata('hushøydene')
           const el = page.locator('[data-antall-hus]')
           throw new Error(`${await el.getAttribute('data-maalte-hus')} av ${await el.getAttribute('data-antall-hus')} hus er målt (${hentet} ruter hentet)`)
         })
@@ -5540,6 +5545,7 @@ const SJEKKER = [
         await klikkSnarvei(page, 'tre-d')
         await page.waitForFunction((n) => Number(document.querySelector('[data-antall-bruer]')?.dataset.antallBruer) >= n,
           minst, { timeout: 60_000 }).catch(async () => {
+          await hoppUtenHoydedata('broene i 3D')
           throw new Error(`3D tegnet ${await antall()} broer, ventet minst ${minst}`)
         })
         return antall()
@@ -5769,7 +5775,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click({ timeout: KLIKK_3D_MS })
       const vent = (v) => page.waitForFunction(
         (x) => document.querySelector('[data-modell-skygge]')?.dataset.modellSkygge === x, v, { timeout: 60_000 },
@@ -10018,7 +10024,7 @@ const SJEKKER = [
       }, async () => {
         await klikkSnarvei(page, 'tre-d')
         const bryter = page.locator('button[aria-label^="Bytt til"]')
-        await bryter.waitFor({ timeout: 60_000 })
+        await ventEllerHopp(bryter, 60_000)
         if (await bryter.getAttribute('aria-label') === 'Bytt til dag') await bryter.click()
         await page.getByRole('button', { name: 'Oversikt' }).click()
         await page.waitForTimeout(2500)
@@ -11657,6 +11663,8 @@ try {
         resultat.push({ ...s, hoppet: true, obs: err.message })
         console.log(`⊘ ${s.navn} — hoppet over: ${err.message}`)
         if (process.env.GITHUB_ACTIONS) console.log(`::warning title=røyk-sjekk hoppet over::${s.navn}: ${err.message}`)
+        // Visningen uten høydedata blir ellers stående over kartet i neste sjekk.
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 2000 }).catch(() => {})
       } else {
         resultat.push({ ...s, ok: false, obs: err.message })
         console.log(`✗ ${s.navn} — ${err.message}`)

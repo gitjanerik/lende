@@ -1,6 +1,6 @@
-## 2027-01-01 — v10.2.40: 3D-sjekken tåler at Kartverket er nede
+## 2027-01-01 — v10.2.40: 3D-sjekkene tåler at Kartverket er nede
 
-Ingen endring i appen. Røyktesten av 3D-knappene og tekststørrelsen trenger høydedata, og ble rød når Kartverkets høydetjeneste var nede. Nå hoppes den over da, slik som de andre høydesjekkene. Den hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test.
+Ingen endring i appen. Røyktestene av 3D trenger høydedata, og kunne bli røde når Kartverkets høydetjeneste var nede. Nå hoppes de over da, slik som relieff-sjekkene. De hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test.
 
 ---
 
