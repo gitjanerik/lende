@@ -35,12 +35,23 @@ import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 // grunn. Hoppet krever BEGGE: appens egen logg sier at hvert endepunkt feilet,
 // og proben får 5xx eller ingen forbindelse nå. Ellers er det røde vårt.
 class HoppetOver extends Error {}
+// Appen mistet tjenesten, men proben får svar: den vakler, eller så er feilen vår.
+// Et nytt forsøk skiller dem.
+class HoydedataVakler extends Error {}
 const konsollLinjer = []
-async function hoppUtenHoydedata(hva) {
-  if (appMistetWcs(konsollLinjer) && await kartverketNede()) {
+async function hoppUtenHoydedata(hva, linjer = konsollLinjer) {
+  if (!appMistetWcs(linjer)) return
+  if (await kartverketNede()) {
     throw new HoppetOver(`Kartverkets høydetjeneste (WCS) svarer ikke — ${hva} kan ikke prøves uten DEM`)
   }
+  throw new HoydedataVakler(`${hva}: appen fikk ikke høydedata, men Kartverkets høydetjeneste (WCS) svarer`)
 }
+
+/** Venter på noe i 3D. Kommer det ikke fordi Kartverket er nede, hoppes sjekken over. */
+const ventEllerHopp = (locator, timeout, linjer) => locator.waitFor({ timeout }).catch(async (e) => {
+  await hoppUtenHoydedata('3D', linjer)
+  throw e
+})
 
 const args = process.argv.slice(2)
 const flagg = (navn, def = null) => {
@@ -451,11 +462,8 @@ const SJEKKER = [
       await lukkDrawer(page)
       await apnePunktArk(page)
       const rad = page.locator('[data-sol-her]')
-      await rad.waitFor({ timeout: 5000 })
-      await page.waitForFunction(() => {
-        const t = document.querySelector('[data-sol-her]')?.innerText ?? ''
-        return t && !t.includes('regner ut')
-      }, null, { timeout: 15_000 })
+      await ventEllerHopp(rad, 30_000)
+      await ventEllerHopp(rad.filter({ hasText: /\S/, hasNotText: 'regner ut' }), 30_000)
       const tekst = (await rad.innerText()).replace(/\s+/g, ' ').trim()
       await page.locator('button[aria-label="Lukk"]').first().click()
       await page.waitForTimeout(300)
@@ -5226,7 +5234,7 @@ const SJEKKER = [
       await klikkSnarvei(page, 'tre-d')
       const klar = page.locator('button', { hasText: /^\s*Oversikt\s*$/ })
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
       await klar.waitFor({ timeout: 20_000 })
       await page.waitForTimeout(6000)
@@ -5311,13 +5319,15 @@ const SJEKKER = [
       // Berøring: med mus ligger navigasjonssøyla på høyre side og tar bredde.
       const ctx = await egenKontekst(desktop, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
       const page = await ctx.newPage()
+      const linjer = []
+      page.on('console', (m) => linjer.push(m.text()))
       try {
         await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
         await lukkDrawer(page)
         await klikkSnarvei(page, 'tre-d')
         const natt = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-        await natt.first().waitFor({ timeout: 60_000 })
+        await ventEllerHopp(natt.first(), 60_000, linjer)
         if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
         const svar = []
         for (const [b, h, skala] of maal) {
@@ -5377,7 +5387,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click()
       await page.locator('[data-sollys-knapp]').click({ timeout: 20_000 })
       const linje = page.locator('[data-sollys] [data-fjell]')
@@ -5413,7 +5423,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await apnePunktArk(page)
       const lenke = page.locator('[data-sollys-3d]')
-      await lenke.waitFor({ timeout: 20_000 })
+      await ventEllerHopp(lenke, 20_000)
       const boks = await lenke.boundingBox()
       if (boks.height < 44) throw new Error(`lenken er bare ${boks.height} px høy`)
       await lenke.click()
@@ -5449,6 +5459,7 @@ const SJEKKER = [
       await klikkSnarvei(page, 'tre-d')
       await page.waitForFunction((n) => Number(document.querySelector('[data-antall-hus]')?.dataset.antallHus) >= n,
         lagret, { timeout: 90_000 }).catch(async () => {
+        await hoppUtenHoydedata('husene i 3D')
         throw new Error(`3D tegnet ${await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')} hus, kartet bærer ${lagret}`)
       })
       const tegnet = await page.locator('[data-antall-hus]').getAttribute('data-antall-hus')
@@ -5478,6 +5489,7 @@ const SJEKKER = [
           const d = document.querySelector('[data-antall-hus]')?.dataset
           return d && Number(d.antallHus) > 0 && d.maalteHus === d.antallHus
         }, null, { timeout: 60_000 }).catch(async () => {
+          await hoppUtenHoydedata('hushøydene')
           const el = page.locator('[data-antall-hus]')
           throw new Error(`${await el.getAttribute('data-maalte-hus')} av ${await el.getAttribute('data-antall-hus')} hus er målt (${hentet} ruter hentet)`)
         })
@@ -5535,6 +5547,7 @@ const SJEKKER = [
         await klikkSnarvei(page, 'tre-d')
         await page.waitForFunction((n) => Number(document.querySelector('[data-antall-bruer]')?.dataset.antallBruer) >= n,
           minst, { timeout: 60_000 }).catch(async () => {
+          await hoppUtenHoydedata('broene i 3D')
           throw new Error(`3D tegnet ${await antall()} broer, ventet minst ${minst}`)
         })
         return antall()
@@ -5764,7 +5777,7 @@ const SJEKKER = [
       await lukkDrawer(page)
       await klikkSnarvei(page, 'tre-d')
       const knapp = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-      await knapp.first().waitFor({ timeout: 60_000 })
+      await ventEllerHopp(knapp.first(), 60_000)
       if (await knapp.first().getAttribute('aria-label') === 'Bytt til dag') await knapp.first().click({ timeout: KLIKK_3D_MS })
       const vent = (v) => page.waitForFunction(
         (x) => document.querySelector('[data-modell-skygge]')?.dataset.modellSkygge === x, v, { timeout: 60_000 },
@@ -5958,6 +5971,8 @@ const SJEKKER = [
       }, Date.UTC(2026, 5, 15, 10, 0, 0))
       try {
         const p = await ctx.newPage()
+        const linjer = []
+        p.on('console', (m) => linjer.push(m.text()))
         await p.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await ventPåFerdigKart(p)
         const cdp = await ctx.newCDPSession(p)
@@ -6123,6 +6138,7 @@ const SJEKKER = [
           await p.getByRole('button', { name: 'Vis i 3D' }).click()
           await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
           await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
+          await ventEllerHopp(p.locator('canvas').first(), 15_000, linjer)
           await p.waitForTimeout(ventMs)
           await dra(300, 480, { msPerSteg: 15 })
           await p.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 15_000 })
@@ -10013,7 +10029,7 @@ const SJEKKER = [
       }, async () => {
         await klikkSnarvei(page, 'tre-d')
         const bryter = page.locator('button[aria-label^="Bytt til"]')
-        await bryter.waitFor({ timeout: 60_000 })
+        await ventEllerHopp(bryter, 60_000)
         if (await bryter.getAttribute('aria-label') === 'Bytt til dag') await bryter.click()
         await page.getByRole('button', { name: 'Oversikt' }).click()
         await page.waitForTimeout(2500)
@@ -11621,6 +11637,13 @@ try {
     throw new Error(BARE ? `--bare=${BARE.source} valgte ingen sjekker`
       : `del ${DEL.n}/${DEL.av} valgte ingen sjekker`)
   }
+  const nullstill = (navn) => medTak((async () => {
+    await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
+      null, { timeout: 30_000 })
+  })(), 60_000, `nullstilling etter ${navn}`)
+    .catch((e) => console.log(`  ⚠ ${e.message}`))
+
   for (const s of mine) {
     // Legger du til en NY `krever: 'ektekart'`-sjekk: sjekk at domenets filer
     // står på MAA_HA_EKTEKART i scripts/trenger-ektekart.mjs. Den lista styrer
@@ -11643,7 +11666,13 @@ try {
       // venter den i det uendelige. Taket gjør hengingen til en lesbar feil med
       // et skjermbilde ved siden av.
       const t0 = Date.now()
-      const obs = await medTak(s.kjør(page), s.maksMs ?? SJEKK_TAK_MS, s.navn)
+      const kjør = () => medTak(s.kjør(page), s.maksMs ?? SJEKK_TAK_MS, s.navn)
+      const obs = await kjør().catch(async (err) => {
+        if (!(err instanceof HoydedataVakler)) throw err
+        console.log(`↻ ${s.navn} — prøver én gang til: ${err.message}`)
+        await nullstill(s.navn)
+        return kjør()
+      })
       const ms = Date.now() - t0
       resultat.push({ ...s, ok: true, obs, ms })
       console.log(`✓ ${s.navn} — ${obs} (${(ms / 1000).toFixed(1)} s)`)
@@ -11652,6 +11681,8 @@ try {
         resultat.push({ ...s, hoppet: true, obs: err.message })
         console.log(`⊘ ${s.navn} — hoppet over: ${err.message}`)
         if (process.env.GITHUB_ACTIONS) console.log(`::warning title=røyk-sjekk hoppet over::${s.navn}: ${err.message}`)
+        // Visningen uten høydedata blir ellers stående over kartet i neste sjekk.
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: 2000 }).catch(() => {})
       } else {
         resultat.push({ ...s, ok: false, obs: err.message })
         console.log(`✗ ${s.navn} — ${err.message}`)
@@ -11682,12 +11713,7 @@ try {
     // ETTER SKJERMBILDET, ikke før: bildet er bevismaterialet for feilen.
     // localStorage overlever en reload, så sjekker som lagrer et valg er urørt.
     if (!resultat[resultat.length - 1].ok && !resultat[resultat.length - 1].hoppet) {
-      await medTak((async () => {
-        await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'),
-          null, { timeout: 30_000 })
-      })(), 60_000, `nullstilling etter ${s.navn}`)
-        .catch((e) => console.log(`  ⚠ ${e.message}`))
+      await nullstill(s.navn)
     }
   }
 

@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.40: 3D-sjekkene tåler at Kartverket er nede
+
+Ingen endring i appen. Røyktestene av 3D trenger høydedata, og kunne bli røde når Kartverkets høydetjeneste var nede. Nå hoppes de over da, slik som relieff-sjekkene. De hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test. Vakler tjenesten, slik at appen mister den mens prøven får svar, kjøres sjekken én gang til.
+
+---
+
 ## 2027-01-01 — v10.2.39: Jernbanebroene kommer med
 
 Broene på jernbane, T-bane og trikk står nå i 3D, med skinner for hvert spor, og viser navn og mål når du trykker på dem i 2D eller 3D. De leses ut av kartet, der OpenStreetMap er kilden, så de er med på lagrede kart og uten nett. Nye kart husker i tillegg navnet på banen. Dobbeltspor blir én bro. Kjenner Statens vegvesen broen, hentes mål og byggeår derfra. Noen jernbanebroer ble før tegnet langs veien under i stedet for langs sporet, og det er rettet. Form og pilarer er som regel anslått, og kortet sier det. Kylling bru og Stuguflåtbrua på Raumabanen har fått steinhvelvene sine, med riktige spennvidder.
