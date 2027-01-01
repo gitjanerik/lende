@@ -5600,6 +5600,92 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: kjente bygg står på kartet, har lenke fra 2D, kan slås av, og roterer i «Om»',
+    domene: 'landemerker + LandemerkeListe',
+    maksMs: 150_000,
+    async kjør(page) {
+      const { LANDEMERKER } = await import('../src/lib/landemerker/register.js')
+      const { writeArrayBuffer } = await import('geotiff')
+      const slottet = LANDEMERKER.find((l) => l.id === 'slottet')
+      const KART = '**/maps/vardasen.svg*'
+      const TERRENG = /wcs\.geonorge\.no/
+      // Det innebygde kartet flyttes til Slottsparken, og terrenget er flatt. Da trengs ikke Kartverket.
+      await page.route(KART, async (r) => {
+        const svar = await r.fetch()
+        const tekst = await svar.text()
+        const tall = (k) => Number(tekst.match(new RegExp(`"${k}":\\s*([\\d.]+)`))[1])
+        const hjorne = {
+          minE: slottet.midt[0] - tall('widthM') / 2, maxE: slottet.midt[0] + tall('widthM') / 2,
+          minN: slottet.midt[1] - tall('heightM') / 2, maxN: slottet.midt[1] + tall('heightM') / 2,
+        }
+        return r.fulfill({
+          response: svar,
+          body: tekst.replace(/"(minE|maxE|minN|maxN)":\s*[\d.]+/g, (_, k) => `"${k}":${hjorne[k]}`),
+        })
+      })
+      await page.route(TERRENG, async (r) => {
+        const q = new URL(r.request().url()).searchParams
+        const [w, h] = [Number(q.get('WIDTH')), Number(q.get('HEIGHT'))]
+        if (!w || !h) return r.abort()
+        const body = Buffer.from(await writeArrayBuffer(new Float32Array(w * h).fill(34.5), { width: w, height: h }))
+        return r.fulfill({ body, contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' } })
+      })
+      try {
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await page.waitForSelector('svg.isom-map', { timeout: 20_000 })
+        await page.waitForTimeout(1500)
+        await lukkDrawer(page)
+        const [x, y] = await page.evaluate(() => {
+          const svg = document.querySelector('svg.isom-map')
+          const { width, height } = svg.viewBox.baseVal
+          const p = new DOMPoint(width / 2, height / 2).matrixTransform(svg.getScreenCTM())
+          return [p.x, p.y]
+        })
+        const lenke = page.locator('[data-landemerke-3d]')
+        await page.mouse.click(x, y, { button: 'right' })
+        await lenke.waitFor({ timeout: 8000 }).catch(() => { throw new Error(`ingen lenke til 3D ved ${Math.round(x)}, ${Math.round(y)}`) })
+        await lenke.scrollIntoViewIfNeeded()
+        const tekst = (await lenke.innerText()).trim()
+        if (tekst !== 'Se Slottet i 3D') throw new Error(`lenken sier «${tekst}»`)
+        if ((await lenke.boundingBox()).height < 44) throw new Error('lenken er for lav å treffe')
+        await lenke.click()
+        await page.waitForFunction(() => Number(document.querySelector('[data-landemerker]')?.dataset.landemerker) > 0, null, { timeout: 60_000 })
+        const antall = await page.locator('[data-landemerker]').getAttribute('data-landemerker')
+        if (await page.locator('[data-sollys]').count()) throw new Error('Sollys åpnet seg, det hører til den andre lenken')
+        if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/landemerke.png` })
+        await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
+        const bryter = page.locator('[data-lag="landemerker"]')
+        if (await bryter.getAttribute('aria-checked') !== 'true') throw new Error('Kjente bygg er ikke på fra start')
+        await bryter.click({ timeout: KLIKK_3D_MS })
+        if (await bryter.getAttribute('aria-checked') !== 'false') throw new Error('Kjente bygg lar seg ikke slå av')
+        await bryter.click({ timeout: KLIKK_3D_MS })
+        await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
+        await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
+
+        const tilbake = page.url()
+        await page.goto(`${BASE}/om`, { waitUntil: 'domcontentloaded' })
+        await page.locator('summary', { hasText: 'Kjente bygg i 3D' }).click()
+        const liste = page.locator('[data-landemerkeliste]')
+        await liste.locator('input').fill('oslo slott')
+        if (await liste.locator('[data-bygg]').count() !== 1) throw new Error('søket på «oslo slott» ga ikke ett bygg')
+        await liste.locator('[data-bygg="slottet"]').click()
+        await liste.locator('[data-landemerke-viser="klar"]').waitFor({ timeout: 60_000 })
+        await liste.getByRole('button', { name: 'Stopp rotasjonen' }).click()
+        await liste.getByRole('button', { name: 'Roter bygget' }).waitFor({ timeout: 4000 })
+        await page.waitForTimeout(1500)
+        if (process.env.ROYK_BILDER) await liste.screenshot({ path: `${process.env.ROYK_BILDER}/landemerke-om.png` })
+        await liste.locator('[data-bygg="slottet"]').click()
+        if (await page.locator('canvas').count()) throw new Error('3D ble ikke ryddet da bygget ble lukket')
+        await page.unroute(KART)
+        await page.goto(tilbake, { waitUntil: 'domcontentloaded' })
+        return `«${tekst}», ${antall} bygg på arket, av og på i Kartlag, og rotasjon med stoppknapp i «Om»`
+      } finally {
+        await page.unroute(KART).catch(() => {})
+        await page.unroute(TERRENG).catch(() => {})
+      }
+    },
+  },
+  {
     navn: '3D: skyggene fra hus og trær kommer ved innzooming og følger sola, grovt i draget og skarpt når den står',
     domene: 'modellSkygge',
     krever: 'ektekart',

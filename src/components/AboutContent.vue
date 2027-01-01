@@ -4,6 +4,8 @@ import { hasAiToken, hentAiModell } from '../lib/lendeAi.js'
 import VersjonSjekk from './VersjonSjekk.vue'
 import { useOsmOppdatering } from '../composables/useOsmOppdatering.js'
 import InnsjoDybdeListe from './InnsjoDybdeListe.vue'
+import LandemerkeListe from './LandemerkeListe.vue'
+import LaserSerie from './LaserSerie.vue'
 import { usePwaInstall } from '../composables/usePwaInstall.js'
 
 const { sistOppdatert: osmSistOppdatert, nesteKjoring: osmNesteKjoring } = useOsmOppdatering()
@@ -461,6 +463,24 @@ function tilPersonvern() {
 
     <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
       <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">Kjente bygg i 3D</h3>
+        <svg viewBox="0 0 24 24" class="om-pil w-4 h-4 shrink-0 text-ink-4" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="px-4 pb-4 space-y-3">
+      <p class="text-[13px] leading-relaxed text-ink-2">
+        Noen bygg har fått sin egen form i 3D, så det er lettere å kjenne seg igjen.
+        De står i stedet for de vanlige husene, og kan slås av under
+        <strong class="text-ink">Kartlag</strong>. Trykk på bygget i 2D-kartet for å gå
+        rett til det i 3D.
+      </p>
+      <LandemerkeListe />
+      <LaserSerie />
+      </div>
+    </details>
+
+    <details class="om-seksjon rounded-2xl bg-ink/5 border border-ink/10" data-seksjon>
+      <summary class="om-summary flex items-center justify-between gap-3 p-4 cursor-pointer select-none list-none">
         <h3 class="text-sm font-semibold uppercase tracking-wide text-ink-3">Turkart</h3>
         <svg viewBox="0 0 24 24" class="om-pil w-4 h-4 shrink-0 text-ink-4" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -804,6 +824,8 @@ function tilPersonvern() {
         <p>Høydemodell, N50 og sjøkart: <strong class="text-ink-2">Kartverket</strong> (NLOD / CC BY 4.0).</p>
         <p>Hushøyder i 3D og skogtoner: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
           høydemodell, digital overflatemodell (NHM DOM), via Geonorge (NLOD / CC BY 4.0).</p>
+        <p>Kjente bygg i 3D: egne modeller, bygget på høydedata © <strong class="text-ink-2">Kartverket</strong>
+          (NHM DOM og DTM), CC BY 4.0. Omtrentlige og endret fra originaldataene.</p>
         <p>Broer i 3D: inneholder data fra Nasjonal vegdatabank (NVDB),
           <strong class="text-ink-2">Statens vegvesen</strong>, under Norsk lisens for offentlige data (NLOD).
           Broer på stier: © OpenStreetMap-bidragsytere (ODbL).</p>

@@ -1,0 +1,231 @@
+// Modellene, i byggets egne akser og moh. Tallene er lest av laserdata (DOM) langs
+// aksene i registeret. Vinduer, søyler og farger er tegnet etter bygget.
+
+import { byggesett } from './byggesett.js'
+import { LANDEMERKER } from './register.js'
+import FORMER from './former.json' with { type: 'json' }
+
+const etasjer = (h0, h1, n, andel = 0.6) => {
+  const e = (h1 - h0) / n
+  return Array.from({ length: n }, (_, i) => [h0 + e * (i + (1 - andel) / 2), h0 + e * (i + (1 + andel) / 2)])
+}
+
+function slottet(b) {
+  const gul = '#ead9a8', hvit = '#f4efe2', tak = '#75807b', sokkel = '#c9c0ab', glass = '#4a5560'
+  const B = 31
+  b.kloss(-45, -29, 58, -3, B, 58.4, gul)
+  b.kloss(-45.3, -29.3, 58.3, -2.7, B, 36, sokkel)
+  b.kloss(-45.5, -29.5, 58.5, -2.5, 57.6, 58.6, hvit)
+  b.valmtakU(-45.5, -29.5, 58.5, -2.5, 58.6, 61, tak, { valm: [9, 9] })
+  for (const [u0, u1] of [[-45, -28], [42, 58]]) {
+    b.kloss(u0, -3, u1, 37, B, 50, gul)
+    b.kloss(u0 - 0.4, -3, u1 + 0.4, 37.4, 49.6, 50.5, hvit)
+    b.valmtakV(u0 - 0.4, -3, u1 + 0.4, 37.4, 50.5, 51.5, tak, { valm: [0, 5] })
+    b.kloss(u0 - 0.2, -3, u1 + 0.2, 37.2, B, 36, sokkel)
+  }
+  // Midtpartiet: terrasse på buer, seks søyler og gavl mot Karl Johan.
+  b.kloss(-5, -3, 18, 0.5, B, 58.6, gul)
+  b.valmtakV(-6, -36.5, 19, 0.8, 58.6, 61.2, tak, { gavl: hvit })
+  b.kloss(-7, -37, 20, -29, B, 42.3, hvit)
+  b.kloss(-5.5, -36.3, 18.5, -29, 54.6, 58.6, hvit)
+  for (let i = 0; i < 6; i++) {
+    const u = -4.1 + i * 4.24
+    b.kloss(u - 1, -36.2, u + 1, -34.2, 42.3, 42.9, hvit)
+    b.soyle(u, -35.2, 0.78, 42.9, 53.6, hvit, { kanter: 10, r1: 0.66 })
+    b.kloss(u - 0.95, -36.1, u + 0.95, -34.3, 53.6, 54.6, hvit)
+  }
+  b.vinduer([-7, -37], [20, -37], [[34.6, 40.2]], { antall: 5, bredde: 3.2, farge: '#5b5347' })
+  for (let u = -6.6; u < 20; u += 0.9) b.soyle(u, -36.7, 0.12, 42.3, 43.3, hvit, { kanter: 4, ut: b.detalj })
+  b.kloss(-7, -36.9, 20, -36.5, 43.3, 43.5, hvit, hvit, b.detalj)
+  const rader = [[37.6, 40.6], [43.2, 47.6], [51, 54]]
+  const v = { bredde: 1.5, farge: glass, kant: hvit }
+  b.vinduer([-45, -29], [-7, -29], rader, { ...v, antall: 10 })
+  b.vinduer([20, -29], [58, -29], rader, { ...v, antall: 10 })
+  b.vinduer([-5, -29], [18, -29], rader.slice(1), { ...v, antall: 7 })
+  b.vinduer([58, -29], [58, -3], rader, { ...v, antall: 7 })
+  b.vinduer([-45, -3], [-45, -29], rader, { ...v, antall: 7 })
+  b.vinduer([42, -3], [18, -3], rader, { ...v, antall: 6 })
+  b.vinduer([-5, -3], [-28, -3], rader, { ...v, antall: 6 })
+  const lav = [[37.6, 40.4], [43.6, 46.8]]
+  for (const [p, q] of [[[58, -3], [58, 37]], [[42, 37], [42, -3]], [[-28, -3], [-28, 37]], [[-45, 37], [-45, -3]]]) b.vinduer(p, q, lav, { ...v, antall: 10 })
+  for (const [p, q] of [[[58, 37], [42, 37]], [[-28, 37], [-45, 37]]]) b.vinduer(p, q, lav, { ...v, antall: 4 })
+  b.soyle(6.5, -10, 0.16, 60, 71, '#e9e6dc', { kanter: 5 })
+  b.flate([[6.6, -10, 68.2], [10.6, -10, 68.2], [10.6, -10, 70.8], [6.6, -10, 70.8]], '#c8102e')
+  b.flate([[6.6, -9.98, 70.8], [10.6, -9.98, 70.8], [10.6, -9.98, 68.2], [6.6, -9.98, 68.2]], '#c8102e')
+}
+
+function operaen(b) {
+  const marmor = '#f1f0ec', vegg = '#dfe1e1', alu = '#c4cacd', glass = '#7fa0ad', morkt = '#5c6b73'
+  const B = -2
+  // Marmorplata som stiger fra vannet. Høyden er ett plan, målt i laserdata.
+  const plan = (u, v) => 14.1 + 0.083 * (u - 15) - 0.137 * (v - 63)
+  const paa = (r) => r.map(([u, v]) => plan(u, v))
+  const plate = (r) => b.prisme(r, B, paa(r), marmor)
+  plate([[-50, 66], [-16, 66], [13, 66], [-14, 99], [-60, 99], [-60, 66]])
+  b.prisme([[-60, -66], [-50, -66], [-50, 66], [-60, 66]], B, [23, 23, 9.2, 9.2], marmor)
+  plate([[-16, 66], [9, 20], [41, 20], [41, 35], [13, 66]])
+  b.prisme([[9, 20], [-12, 20], [-12, -28], [47, -22], [41, 20]], B, [21.4, 22.3, 21.4, 21.9, 20.4], vegg, marmor)
+  b.prisme([[-50, -28], [-12, -28], [-12, 20], [-50, 20]], B, [21.4, 21.4, 22.3, 23.2], vegg, marmor)
+  // Foajeen: kilen av glass under det øverste taket.
+  b.vegger([[-50, 20], [8, 20], [-17, 66], [-50, 66]], 9, [23.2, 21.4, 24.6, 25.4], glass)
+  b.flate([[-51, 19, 23.4], [9, 19, 21.7], [-16, 67.5, 24.9], [-51, 67.5, 25.7]], marmor)
+  b.vegger([[-51, 19], [9, 19], [-16, 67.5], [-51, 67.5]], 22.2, [23.4, 21.7, 24.9, 25.7], marmor)
+  b.kloss(-40, -1, -9, 23, 20, 36.1, alu, '#d9dcdc')
+  b.kloss(-40, -1, -9, 1.5, 36, 38.3, alu)
+  b.kloss(6, -20, 30, 1, 20, 26.5, alu, '#d9dcdc')
+  // Verkstedene bak, med det åpne gårdsrommet.
+  b.prisme([[-60, -95], [-42, -92], [-42, -66], [-60, -66]], B, 20, vegg, alu)
+  b.kloss(-50, -66, -42, -28, B, 22.3, vegg, marmor)
+  b.prisme([[-42, -92], [-12, -88], [-12, -62], [-42, -62]], B, 24.4, alu, '#cfd3d4')
+  b.kloss(-42, -35, -16, -28, B, 23, vegg, alu)
+  b.kloss(-16, -62, -12, -28, B, 24.6, alu)
+  b.prisme([[-12, -88], [4, -86], [4, -35], [-12, -35]], B, 20, alu)
+  b.kloss(-12, -35, 20, -26, B, 21.9, vegg, marmor)
+  b.prisme([[4, -76], [50, -80], [50, -24], [20, -35], [4, -35]], B, 16.9, alu, '#cfd3d4')
+  b.kloss(-42, -62, -16, -35, B, 2.9, vegg, '#b9bcba')
+  b.vinduer([8, 20], [-17, 66], [[12, 22.6]], { antall: 20, bredde: 2.3, farge: '#9dbac4' })
+  b.vinduer([-17, 66], [-50, 66], [[11, 23.4]], { antall: 13, bredde: 2.2, farge: '#9dbac4' })
+  b.vinduer([-50, 66], [-50, 20], [[15, 23]], { antall: 16, bredde: 2.5, farge: '#9dbac4' })
+  const band = { bredde: 2.6, farge: morkt }
+  b.vinduer([50, -80], [50, -24], [[4.6, 6.6], [8.6, 10.6], [12.6, 14.6]], { ...band, antall: 15 })
+  b.vinduer([4, -76], [50, -80], [[4.6, 6.6], [8.6, 10.6], [12.6, 14.6]], { ...band, antall: 12 })
+  b.vinduer([-42, -92], [-12, -88], [[4.6, 6.6], [9, 11], [13.4, 15.4], [18, 20]], { ...band, antall: 8 })
+  b.vinduer([-60, -66], [-60, -95], [[4.6, 6.6], [9, 11], [13.4, 15.4]], { ...band, antall: 8 })
+}
+
+function munch(b) {
+  const alu = '#b6bcbf', lys = '#cfd4d6', tak = '#9aa1a4', glass = '#8ca3ad'
+  b.prisme([[-35, -18], [44, -30], [44, 22.5], [4, 22.5], [-35, 17.5]], -1, 16.7, glass, '#c6c9c7')
+  b.prisme([[-35.4, -18.4], [44.4, -30.4], [44.4, 22.9], [4, 22.9], [-35.4, 17.9]], 15.2, 16.9, '#d8dad8', '#c6c9c7')
+  // Tårnet står rett til 38 moh og lener seg så inn mot byen.
+  const [u0, u1, k, t] = [-27.5, 38.5, 38, 60.3]
+  const lag = (h) => { const d = h <= k ? 0 : ((h - k) / (t - k)) * 10; return [-30 + d, -4 + d] }
+  for (const [h0, h1] of [[-1, k], [k, t]]) {
+    const [a0, c0] = lag(h0), [a1, c1] = lag(h1)
+    b.flate([[u0, a0, h0], [u1, a0, h0], [u1, a1, h1], [u0, a1, h1]], alu)
+    b.flate([[u1, c0, h0], [u0, c0, h0], [u0, c1, h1], [u1, c1, h1]], alu)
+    b.flate([[u1, a0, h0], [u1, c0, h0], [u1, c1, h1], [u1, a1, h1]], lys)
+    b.flate([[u0, c0, h0], [u0, a0, h0], [u0, a1, h1], [u0, c1, h1]], lys)
+  }
+  b.flate([[u0, -20, t], [u1, -20, t], [u1, 6, t], [u0, 6, t]], tak)
+  // Bølgeplatene i fasaden leses som vannrette bånd.
+  for (let h = 19; h < 59; h += 4.1) {
+    const [a0, c0] = lag(h), [a1, c1] = lag(h + 1.5)
+    const e = 0.15
+    b.flate([[u0, a0 - e, h], [u1, a0 - e, h], [u1, a1 - e, h + 1.5], [u0, a1 - e, h + 1.5]], '#87949b', b.detalj)
+    b.flate([[u1, c0 + e, h], [u0, c0 + e, h], [u0, c1 + e, h + 1.5], [u1, c1 + e, h + 1.5]], '#87949b', b.detalj)
+    b.flate([[u1 + e, a0, h], [u1 + e, c0, h], [u1 + e, c1, h + 1.5], [u1 + e, a1, h + 1.5]], '#98a4aa', b.detalj)
+    b.flate([[u0 - e, c0, h], [u0 - e, a0, h], [u0 - e, a1, h + 1.5], [u0 - e, c1, h + 1.5]], '#98a4aa', b.detalj)
+  }
+  b.vinduer([44, 22.5], [4, 22.5], [[4, 13.5]], { antall: 14, bredde: 2.4, farge: '#5f747e' })
+  b.vinduer([44, -30], [44, 22.5], [[4, 13.5]], { antall: 18, bredde: 2.4, farge: '#5f747e' })
+}
+
+function plaza(b) {
+  const glass = '#8fa6b3', lys = '#a9bcc6', tak = '#7c919d', B = 1
+  const lav = [[-21.5, -5.5], [30, -5.5], [30, 0], [-21.5, 0]]
+  b.prisme(lav, B, 103.1, glass, tak)
+  b.prisme([[-25, 0], [37.5, 0], [37.5, 5], [34, 10], [34, 14.5], [-22, 14.5], [-22, 10], [-25, 5]], B,
+    [113.5, 113.5, 109.3, 104, 100.1, 100.1, 104, 109.3], lys, tak)
+  const striper = Array.from({ length: 31 }, (_, i) => [6 + i * 3.1, 7.5 + i * 3.1])
+  const v = { antall: 1, marg: 0.3, farge: '#64808f' }
+  b.vinduer([-21.5, -5.5], [30, -5.5], striper, { ...v, bredde: 50.5 })
+  b.vinduer([34, 14.5], [-22, 14.5], striper.slice(0, 30), { ...v, bredde: 55 })
+  b.vinduer([37.5, 0], [37.5, 5], striper, { ...v, bredde: 4.2 })
+  b.vinduer([-25, 5], [-25, 0], striper, { ...v, bredde: 4.2 })
+  b.vinduer([34, 10], [34, 14.5], striper.slice(0, 30), { ...v, bredde: 3.8 })
+  b.vinduer([-22, 14.5], [-22, 10], striper.slice(0, 30), { ...v, bredde: 3.8 })
+}
+
+function posthuset(b) {
+  const plate = '#c9ccc9', lys = '#dcdedb', tak = '#a3a8a6', glass = '#4d5d68', B = 1
+  b.kloss(-9.5, -11, 9.5, 25, B, 111.3, lys, tak)
+  b.kloss(-13.5, -2, 13.5, 25, B, 107.7, plate, tak)
+  b.kloss(-9.5, 25, 9.5, 31, B, 100.1, glass, tak)
+  b.kloss(-13.5, 31, 13.5, 58, B, 100.4, plate, tak)
+  b.kloss(-6, 46, 5, 54, 100, 102.9, lys, tak)
+  const rader = (n) => Array.from({ length: n }, (_, i) => [8 + i * 3.72, 10 + i * 3.72])
+  const v = { antall: 1, marg: 0.3, farge: glass }
+  b.vinduer([13.5, -2], [13.5, 25], rader(26), { ...v, bredde: 25 })
+  b.vinduer([-13.5, 25], [-13.5, -2], rader(26), { ...v, bredde: 25 })
+  b.vinduer([13.5, 31], [13.5, 58], rader(24), { ...v, bredde: 25 })
+  b.vinduer([-13.5, 58], [-13.5, 31], rader(24), { ...v, bredde: 25 })
+  b.vinduer([13.5, 58], [-13.5, 58], rader(24), { ...v, antall: 2, bredde: 11 })
+  b.vinduer([-9.5, -11], [9.5, -11], rader(27), { ...v, antall: 2, bredde: 7.5 })
+}
+
+function raadhuset(b) {
+  const tegl = '#8d4c3b', mork = '#7c4133', stein = '#b9ab98', tak = '#7b7f78', glass = '#3f4649', B = 1
+  b.kloss(-37, -31, -33.5, 30.5, B, 11.2, stein)
+  b.kloss(-33.5, -31, 14.5, 30.5, B, 31.5, tegl, tak)
+  b.valmtakU(-25, -20, 14.5, 16, 33, 34.2, '#8b9a8f')
+  b.vegger(b.firkant(-25, -20, 14.5, 16), 31, 33, mork)
+  b.kloss(14.5, -15.5, 35, 14.5, B, 38.2, tegl, tak)
+  b.kloss(35, -15.5, 49, -12.5, B, 16, tegl, tak)
+  b.kloss(35, 9.5, 49, 14.5, B, 17, tegl, tak)
+  for (const [v0, v1, topp] of [[-32.5, -15.5, 79], [14.5, 31, 70.4]]) {
+    b.kloss(14.5, v0, 48.5, v1, B, 66.4, tegl, tak)
+    b.vegger(b.firkant(14.5, v0, 48.5, v1), 66.4, 70.3, mork)
+    b.vegger(b.firkant(15.1, v0 + 0.6, 47.9, v1 - 0.6).reverse(), 66.4, 70.3, mork)
+    b.flate([[14.5, v0, 70.3], [48.5, v0, 70.3], [48.5, v0 + 0.6, 70.3], [14.5, v0 + 0.6, 70.3]], stein)
+    b.flate([[14.5, v1 - 0.6, 70.3], [48.5, v1 - 0.6, 70.3], [48.5, v1, 70.3], [14.5, v1, 70.3]], stein)
+    b.flate([[14.5, v0, 70.3], [15.1, v0, 70.3], [15.1, v1, 70.3], [14.5, v1, 70.3]], stein)
+    b.flate([[47.9, v0, 70.3], [48.5, v0, 70.3], [48.5, v1, 70.3], [47.9, v1, 70.3]], stein)
+    b.kloss(22, v0 + 4.5, 42, v1 - 5, 66.4, 71, mork, tak)
+    if (topp > 72) b.kloss(39.5, v0 + 5, 45.5, v0 + 9, 66.4, topp, mork, tak)
+    const r = etasjer(12, 63, 14, 0.5), o = { bredde: 1.3, farge: glass }
+    b.vinduer([14.5, v0], [48.5, v0], r, { ...o, antall: 11 })
+    b.vinduer([48.5, v1], [14.5, v1], r, { ...o, antall: 11 })
+    b.vinduer([48.5, v0], [48.5, v1], r, { ...o, antall: 5 })
+    b.vinduer([14.5, v1], [14.5, v0], r.slice(5), { ...o, antall: 5 })
+  }
+  // Tårnuret mot borggården.
+  const ur = (u, v, n) => {
+    const p = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * Math.PI * 2; return [Math.cos(a), Math.sin(a)] })
+    b.flate(p.map(([c, s]) => [u + n * 0.25, v + c * 4.1 * n, 58 + s * 4.1]), '#d9c68f')
+    b.flate(p.map(([c, s]) => [u + n * 0.4, v + c * 3.2 * n, 58 + s * 3.2]), '#4b3a30')
+  }
+  ur(48.5, 22.7, 1)
+  ur(14.5, -24, -1)
+  const o = { bredde: 1.5, farge: glass, kant: stein }
+  b.vinduer([-33.5, 30.5], [-33.5, -31], [[14, 20], [23, 27.5]], { ...o, antall: 14, bredde: 2 })
+  b.vinduer([-33.5, -31], [14.5, -31], etasjer(6, 30, 6, 0.5), { ...o, antall: 12 })
+  b.vinduer([14.5, 30.5], [-33.5, 30.5], etasjer(6, 30, 6, 0.5), { ...o, antall: 12 })
+  b.vinduer([35, -12.5], [35, 9.5], etasjer(12, 36, 5, 0.55), { ...o, antall: 6 })
+}
+
+/** Formen er utledet av laserdata (takform.js, scripts/bak-landemerker.mjs). Fargene er satt for hånd. */
+function fraLaser(b, l) {
+  const { tak, vegger } = FORMER[l.id]
+  const { vegg, takfarge = '#9a9f9d', glass = '#56646e', etasje = 3.8, vindu = 2.4 } = l.laser
+  const avstand = (r, u, v) => Math.hypot(...[0, 1].map((k) => {
+    const a = r.map((p) => p[k]), q = k ? v : u
+    return Math.max(0, Math.min(...a) - q, q - Math.max(...a))
+  }))
+  const farge = (u, v) => (Array.isArray(vegg)
+    ? vegg[l.fot.map((r, i) => [avstand(r, u, v), i]).sort((a, b) => a[0] - b[0])[0][1]] : vegg)
+  for (let i = 0; i < tak.length; i += 9) {
+    b.flate([0, 3, 6].map((k) => [tak[i + k] / 10, tak[i + k + 1] / 10, tak[i + k + 2] / 10]), takfarge)
+  }
+  for (let i = 0; i < vegger.length; i += 8) {
+    const [u0, v0, u1, v1, b0, b1, t0, t1] = vegger.slice(i, i + 8).map((q) => (q === null ? null : q / 10))
+    const bunn = [b0 ?? l.bakke - 4, b1 ?? l.bakke - 4]
+    b.flate([[u0, v0, bunn[0]], [u1, v1, bunn[1]], [u1, v1, t1], [u0, v0, t0]], farge((u0 + u1) / 2, (v0 + v1) / 2))
+    const L = Math.hypot(u1 - u0, v1 - v0), fra = Math.max(...bunn, l.bakke) + 1.2, til = Math.min(t0, t1) - 0.8
+    const n = Math.floor((til - fra) / etasje)
+    if (!vindu || L < 6 || n < 1) continue
+    const rader = Array.from({ length: n }, (_, k) => [fra + k * etasje, fra + k * etasje + etasje * 0.55])
+    b.vinduer([u0, v0], [u1, v1], rader, { antall: 1, bredde: L - 1.6, farge: glass })
+  }
+}
+
+const MODELLER = { slottet, operaen, munch, plaza, posthuset, raadhuset }
+
+/** @returns {{form: {pos, nor, col}, detalj: {pos, nor, col}}} i [u, v, moh]. Ren. */
+export function byggModell(id) {
+  const b = byggesett()
+  const l = LANDEMERKER.find((q) => q.id === id)
+  if (l.laser) fraLaser(b, l)
+  else MODELLER[id](b)
+  return { form: b.form, detalj: b.detalj }
+}

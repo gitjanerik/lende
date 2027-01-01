@@ -97,7 +97,7 @@ const props = defineProps({
   // Innsjø-volumet: { navn, omriss, kurver } i SVG-meter. Null = vanlig 3D.
   innsjo: { type: Object, default: null },
   // Punktet «Se sollyset her i 3D» ble trykket for: { x, y, navn } i SVG-meter.
-  // Det får en knappenål, og Sollys står åpent.
+  // Det får en knappenål, og Sollys står åpent. Et bygg eller en bro med egen modell (`modell`) får ingen av delene.
   sted: { type: Object, default: null },
   // 2D-utsnittet når 3D åpnes fra et skrått kart: { x, y, pxPerM, r }. Viseren er
   // da gjennomsiktig til terrenget står, så det vippede kartet synes under.
@@ -498,6 +498,10 @@ const lagRader = computed(() => [
   harBruer.value && {
     id: 'bruer', navn: 'Broer', hint: 'Store synes på avstand, små når du er tett på', paa: bruerOn.value,
   },
+  landemerker.value.length > 0 && {
+    id: 'landemerker', navn: 'Kjente bygg',
+    hint: `Egne modeller: ${landemerker.value.map((l) => l.kort).join(', ')}`, paa: landemerkerOn.value,
+  },
   harTurstopp.value && fixedTour.value && {
     id: 'turstopp', navn: 'Stopp ved severdigheter', hint: 'Turen venter ved steder langs ruta', paa: poiStopsOn.value,
   },
@@ -514,6 +518,7 @@ const LAG_BRYTER = {
   kurver: () => toggleContours(),
   modell: () => toggleModell(),
   bruer: () => toggleBruer(),
+  landemerker: () => toggleLandemerker(),
   turstopp: () => togglePoiStops(),
   kryss: () => toggleKryssPause(),
 }
@@ -842,7 +847,9 @@ async function byggMotor() {
     harModell.value = engine.levende
     if (!modellOn.value) engine.setModellVisible(false)
     if (!bruerOn.value) engine.setBruerVisible(false)
-    if (props.sted && !byggerOm && arkSenter && harModell.value) void aapneSollys()
+    landemerker.value = engine.landemerker
+    if (!landemerkerOn.value) engine.setLandemerkerVisible(false)
+    if (props.sted && !props.sted.modell && !byggerOm && arkSenter && harModell.value) void aapneSollys()
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er
     // 3 × største utstrekning). Leses her og ikke ved montering: riggen finnes
     // først når motoren er bygget.
@@ -971,6 +978,13 @@ const harBruer = ref(false)
 function toggleBruer() {
   bruerOn.value = !bruerOn.value
   engine?.setBruerVisible(bruerOn.value)
+}
+
+const landemerkerOn = ref(true)
+const landemerker = ref([])
+function toggleLandemerker() {
+  landemerkerOn.value = !landemerkerOn.value
+  engine?.setLandemerkerVisible(landemerkerOn.value)
 }
 
 const sollysApen = ref(false)
@@ -1575,7 +1589,7 @@ function branchLabel(opt, i) {
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
          class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
-         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0" :data-maalte-hus="blikk?.maalteHus ?? 0" :data-modell-skygge="blikk?.modellSkygge" :data-antall-bruer="blikk?.bruer ?? 0"
+         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0" :data-maalte-hus="blikk?.maalteHus ?? 0" :data-modell-skygge="blikk?.modellSkygge" :data-antall-bruer="blikk?.bruer ?? 0" :data-landemerker="blikk?.landemerker ?? 0"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>

@@ -130,6 +130,7 @@ import DrawerPrefsTab from '../components/drawer/DrawerPrefsTab.vue'
 import DrawerAboutTab from '../components/drawer/DrawerAboutTab.vue'
 import DrawerDevTab from '../components/drawer/DrawerDevTab.vue'
 import ValgSeksjonHode from '../components/drawer/ValgSeksjonHode.vue'
+import { landemerkeVed, stedForLandemerke } from '../lib/landemerker/register.js'
 import ContextMenuSheet from '../components/context-menu/ContextMenuSheet.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
 import { useChatTilstand } from '../composables/useChatTilstand.js'
@@ -2480,6 +2481,16 @@ function onSollys3d() {
   closeContextMenu()
   openSollys3d({ x: p.svgX, y: p.svgY, navn: sted?.onFeature ? sted.name : null })
 }
+const landemerkeHer = computed(() => {
+  const p = contextMenuPoint.value
+  return p && meta.value ? landemerkeVed(p.svgX, p.svgY, meta.value) : null
+})
+function onLandemerke3d() {
+  const l = landemerkeHer.value
+  if (!l) return
+  closeContextMenu()
+  openSollys3d(stedForLandemerke(l))
+}
 // ── Snarvei-rekkefølgen ───────────────────────────────────────────────────
 // Brukerens egen sortering, persistert. Den betyr noe: raden viser så mange
 // funksjoner som får plass på skjermen og legger resten bak nedtrekket, så
@@ -4228,6 +4239,8 @@ onUnmounted(() => {
       :vaer-query="vaerQuery"
       :sol-her="solHer"
       :on-sollys3d="onSollys3d"
+      :landemerke="landemerkeHer"
+      :on-landemerke3d="onLandemerke3d"
       :expanded-red-cat="expandedRedCat"
       :map-data-label="kartdataLabel"
       :print-scale-label="printScaleLabel"

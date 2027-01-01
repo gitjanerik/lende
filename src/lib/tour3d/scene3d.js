@@ -34,6 +34,7 @@ import { createSceneCore, TourSceneError } from './sceneCore.js'
 import { treAndel, velgHus } from './kartmodell.js'
 import { broSikt, naermesteBru } from './bruModell.js'
 import { bruFeature } from '../nvdbBruer.js'
+import { landemerkerPaaArket, utenLandemerkehus } from '../landemerker/register.js'
 import { hentTak } from '../husHoyder.js'
 import { createFreeRig } from './freeRig.js'
 import { createFollowRig, terrainFloorY } from './cameraRigs.js'
@@ -155,6 +156,7 @@ export async function create3dScene(container, {
   let vekst = 0
   let husTall = null
   let bruTall = 0
+  let landemerkeTall = 0
   let ventendeBruer = null
   let modellKlar = false
   const settReis = (k) => {
@@ -235,7 +237,7 @@ export async function create3dScene(container, {
   // Start-/mål-/via-nåler + P-skilt og hjem-skilt hører til en PLANLAGT tur.
   // En generert sti-tur har ingen avtalte punkter — der er markøren nok.
   let waypoints = null
-  if (tour || sted) {
+  if (tour || (sted && !sted.modell)) {
     waypoints = buildWaypointMarkers({
       sted,
       route: tour?.route ?? null,
@@ -451,7 +453,7 @@ export async function create3dScene(container, {
     domElement: core.renderer.domElement,
     // Med en tur eier følge-riggen åpningsbildet; da skal ikke den frie riggen
     // sette fugleperspektivet først (et blaff av oversikt før turen).
-    autoRotate: !tour,
+    autoRotate: !tour && options.snurr !== false,
     enabled: !tour,
   })
   // Med en innsjø åpner kameraet på den, ikke på hele arket.
@@ -824,6 +826,7 @@ export async function create3dScene(container, {
       hus: husTall?.hus ?? 0,
       maalteHus: husTall?.maalte ?? 0,
       bruer: bruTall,
+      landemerker: landemerkeTall,
       modellSkygge: core.modellSkygge,
     }
   }
@@ -1331,7 +1334,12 @@ export async function create3dScene(container, {
 
   const stedMaal = () => {
     const [x, y, z] = drapedWorld(dem, coords, sted.x, sted.y)
-    return { x, y, z, radiusM: STED_RADIUS_M }
+    const { vinkelFra } = sted
+    const fra = Number.isFinite(vinkelFra) ? (vinkelFra * Math.PI) / 180 : null
+    return {
+      x, z, y: y + (sted.loft ?? 0), radiusM: sted.radiusM ?? STED_RADIUS_M,
+      dirXZ: fra === null ? null : [Math.cos(fra), -Math.sin(fra)],
+    }
   }
 
   // Kartet reiser seg: det åpner flatt, slik man nettopp så det i 2D.
@@ -1364,12 +1372,16 @@ export async function create3dScene(container, {
   }
 
   loop.start()
-  const hus = barrierFeatures
+  const landemerker = core.levende ? landemerkerPaaArket(meta) : []
+  const alleHus = barrierFeatures
     .filter((f) => String(f.isomCode) === '521').map((f) => f.coordinates)
     .concat(bymasseHus)
+  const hus = utenLandemerkehus(alleHus, landemerker)
+  const beholdt = new Set(hus)
+  const husUnder = alleHus.filter((h) => !beholdt.has(h))
   const avbrytTak = new AbortController()
   const tak = core.levende
-    ? hentTak(velgHus(hus).map((h) => h.flate), meta, { signal: avbrytTak.signal })
+    ? hentTak(velgHus(alleHus).map((h) => h.flate), meta, { signal: avbrytTak.signal })
       .catch((e) => { console.warn('[3D] Hushøydene uteble:', e); return null })
     : null
   // Bygges etter reisningen: dekodingen er det tyngste som skjer i 3D, og ville
@@ -1385,7 +1397,9 @@ export async function create3dScene(container, {
     setTimeout(() => {
       modellKlar = true
       byggVentendeBruer()
-      core.byggModell({ hus, tak, onHus: (m) => { husTall = m }, voks: !reduserBevegelse() })
+      core.settLandemerker(landemerker).then((n) => { landemerkeTall = n })
+        .catch((e) => console.warn('[3D] Landemerkene uteble:', e))
+      core.byggModell({ hus, husUnder, tak, onHus: (m) => { husTall = m }, voks: !reduserBevegelse() })
         .catch((e) => console.warn('[3D] Skog og hus uteble:', e))
     }, 60)
   }
@@ -1740,6 +1754,10 @@ export async function create3dScene(container, {
     setModellVisible: (v) => core.setModellVisible(v),
     settBruer(liste) { ventendeBruer = liste; byggVentendeBruer() },
     setBruerVisible: (v) => core.setBruerVisible(v),
+    /** Landemerkene på arket: id, navn og sted i arkets meter. */
+    landemerker: landemerker.map(({ id, navn, kort, x, y }) => ({ id, navn, kort, x, y })),
+    settSnurr: (v) => freeRig.settSnurr(v),
+    setLandemerkerVisible: (v) => core.setLandemerkerVisible(v),
     settSoltid: (dato) => core.settSoltid(dato),
     settFjellRundt: (rundt) => core.settFjellRundt(rundt),
     get levende() { return core.levende },

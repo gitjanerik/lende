@@ -28,6 +28,7 @@ import { KARTLYS, solVektor } from './solskygge.js'
 import { byggTerrengMaske } from './terrengMaske.js'
 import { byggHus, byggSkog, lagKartmodell } from './kartmodell.js'
 import { byggBruer } from './bruModell.js'
+import { byggLandemerker } from './landemerkeModell.js'
 import { lagModellSkygge } from './modellSkygge.js'
 import { buildPuffClouds } from './puffSkyer.js'
 import { buildNordlysGardiner } from './nordlysGardiner.js'
@@ -223,6 +224,12 @@ export async function createSceneCore(container, {
   if (lys && bareRelieff) lys.uniforms.uLysPaa.value = 0
   const modell = levende ? lagKartmodell(scene) : null
   const bromodell = levende ? lagKartmodell(scene) : null
+  const landemerkemodell = levende ? lagKartmodell(scene) : null
+  // Kartets egne hus der landemerkene står. De vises bare når landemerkene er skrudd av.
+  const erstattede = levende ? lagKartmodell(scene) : null
+  if (erstattede) erstattede.group.visible = false
+  let landemerkeDeler = []
+  let erstattetHus = null
   let bruDeler = []
   let bruTrykk = []
   let bruRunde = 0
@@ -605,6 +612,8 @@ export async function createSceneCore(container, {
     loop.track(lys)
     loop.track(modell)
     loop.track(bromodell)
+    loop.track(landemerkemodell)
+    loop.track(erstattede)
     loop.track(modellSkygge)
     malDagslys()
   }
@@ -615,7 +624,7 @@ export async function createSceneCore(container, {
    *   anslått høyde først og byttes ut etterpå.
    * @param {(m: {hus: number, maalte: number}) => void} [opts.onHus]
    */
-  async function byggModell({ hus = [], tak = null, onHus = null, voks = true } = {}) {
+  async function byggModell({ hus = [], husUnder = [], tak = null, onHus = null, voks = true } = {}) {
     if (!lys || disposed) return
     const spec = getTextureSpec({ dark: false })
     const maske = await byggTerrengMaske(spec, { px: (navigator.deviceMemory ?? 4) >= 6 ? 1024 : 768 })
@@ -638,6 +647,14 @@ export async function createSceneCore(container, {
       modell.leggTil(husene)
       modellSkygge.leggTil(husene)
       onHus?.({ hus: husene?.antall ?? 0, maalte: husene?.maalte ?? 0 })
+      if (!husUnder.length) return
+      const under = await byggHus({ flater: husUnder, tak: maalt, ...felles })
+      if (disposed) { under?.dispose(); return }
+      modellSkygge.fjern(erstattetHus)
+      erstattede.fjern(erstattetHus)
+      erstattetHus = under
+      erstattede.leggTil(under)
+      if (erstattede.group.visible) modellSkygge.leggTil(under)
     }
     const raskt = await Promise.race([tak, new Promise((ferdig) => { setTimeout(ferdig, VENT_TAK_MS) })])
     if (disposed) return
@@ -660,6 +677,27 @@ export async function createSceneCore(container, {
       if (bromodell.group.visible) modellSkygge.leggTil(d)
     }
     return antall
+  }
+
+  /** @returns {Promise<number>} hvor mange landemerker som står på arket */
+  async function settLandemerker(landemerker) {
+    if (!lys || disposed || !landemerker.length) return 0
+    const deler = await byggLandemerker({ landemerker, dem: terrain.dem, meta, coords, uniforms: lys.uniforms })
+    if (disposed) { for (const d of deler) d.dispose(); return 0 }
+    landemerkeDeler = deler
+    for (const d of deler) {
+      landemerkemodell.leggTil(d)
+      if (d.skygge && landemerkemodell.group.visible) modellSkygge.leggTil(d)
+    }
+    return landemerker.length
+  }
+
+  function visErstattede() {
+    const vis = modell.group.visible && !landemerkemodell.group.visible
+    if (erstattede.group.visible === vis) return
+    erstattede.group.visible = vis
+    if (vis) modellSkygge.leggTil(erstattetHus)
+    else modellSkygge.fjern(erstattetHus)
   }
 
   melding(null)
@@ -694,6 +732,13 @@ export async function createSceneCore(container, {
       bromodell.group.visible = !!v
       for (const d of bruDeler) { if (v) modellSkygge.leggTil(d); else modellSkygge.fjern(d) }
     },
+    settLandemerker,
+    setLandemerkerVisible(v) {
+      if (!landemerkemodell || landemerkemodell.group.visible === !!v) return
+      landemerkemodell.group.visible = !!v
+      for (const d of landemerkeDeler.filter((x) => x.skygge)) { if (v) modellSkygge.leggTil(d); else modellSkygge.fjern(d) }
+      visErstattede()
+    },
     /** Broene et trykk kan treffe nå. */
     get bruTrykk() { return bromodell?.group.visible ? bruTrykk : [] },
     /** Trær og hus vokser fram, 0–1. */
@@ -701,6 +746,7 @@ export async function createSceneCore(container, {
     setModellVisible(v) {
       if (!modell) return
       modell.group.visible = !!v
+      visErstattede()
       lys.uniforms.uModellPaa.value = v ? 1 : 0
     },
     get modellSkygge() { return modellSkygge?.tegnet ?? '' },
@@ -736,6 +782,8 @@ export async function createSceneCore(container, {
       terrain.mesh.scale.y = y
       if (modell) modell.group.scale.y = y
       if (bromodell) bromodell.group.scale.y = y
+      if (landemerkemodell) landemerkemodell.group.scale.y = y
+      if (erstattede) erstattede.group.scale.y = y
       if (lys) lys.uniforms.uReis.value = Math.min(1, k)
     },
 
@@ -744,6 +792,8 @@ export async function createSceneCore(container, {
       camera.layers.set(0)
       modell?.oppdater(camera)
       bromodell?.oppdater(camera)
+      landemerkemodell?.oppdater(camera)
+      erstattede?.oppdater(camera)
       if (modell?.group.visible && !nightOn && lys.uniforms.uVekst.value > 0.001) modellSkygge.oppdater()
       renderer.render(scene, camera)
       // Globen oppå, med tømt dybdebuffer. Se GLOBE_LAG for hvorfor.
