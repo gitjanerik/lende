@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.32: Broene får form i 3D
+
+3D viser nå broene på veinettet, og de ser ut som det de er: hengebroer med tårn og kabler, buebroer, fagverk, steinhvelv, skråstag, flytebroer, trebroer og vanlige bjelkebroer. Plassering, type og mål kommer fra Nasjonal vegdatabank hos Statens vegvesen. Tårnhøyde, buer og pilarer er anslått, og kortet sier hva. Trykk på en bro eller nåla dens for navn, lengde, spenn, materiale og byggeår, med lenke til Vegkart. Broer over 20 meter og særpregede typer har egen nål. Både broene og nålene kan slås av under Kartlag. Gamle kart får dem også, og de huskes uten nett. Kilden står i «Om». Små broer på stier mangler som regel i databanken.
+
+---
+
 ## 2027-01-01 — v10.2.31: Hele arket får data i MCP-kart
 
 Kart som MCP-serveren bygget langt øst i landet, manglet skog, stier og annet i hjørnene. Ved Karasjok stoppet skogen langs rette linjer. Serveren spurte om data for en boks som ikke dekket hele arket. Nå regner den ut boksen på samme måte som appen. Kart bygget i appen er uendret.

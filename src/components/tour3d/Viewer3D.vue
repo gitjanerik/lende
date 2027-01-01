@@ -493,6 +493,9 @@ const lagRader = computed(() => [
   harModell.value && {
     id: 'modell', navn: 'Hus og trær', hint: 'Trærne kommer når du er tett på', paa: modellOn.value,
   },
+  harBruer.value && {
+    id: 'bruer', navn: 'Broer', hint: 'Store synes på avstand, små når du er tett på', paa: bruerOn.value,
+  },
   harTurstopp.value && fixedTour.value && {
     id: 'turstopp', navn: 'Stopp ved severdigheter', hint: 'Turen venter ved steder langs ruta', paa: poiStopsOn.value,
   },
@@ -508,6 +511,7 @@ const LAG_BRYTER = {
   },
   kurver: () => toggleContours(),
   modell: () => toggleModell(),
+  bruer: () => toggleBruer(),
   turstopp: () => togglePoiStops(),
   kryss: () => toggleKryssPause(),
 }
@@ -648,7 +652,7 @@ async function byggMotor() {
     const {
       create3dScene, collectAllFeatures, collectMapFeatures,
       findParkingSpots, findPauseSpots, loadNveFeatures, loadHeritageForMap,
-      clusterFeaturesByMeters, PIN_GROUPS, countByGroup,
+      clusterFeaturesByMeters, PIN_GROUPS, countByGroup, hentBruer, bruNaaler,
     } = mod
 
     pinGroups.value = PIN_GROUPS
@@ -835,6 +839,7 @@ async function byggMotor() {
     phase.value = 'ready'
     harModell.value = engine.levende
     if (!modellOn.value) engine.setModellVisible(false)
+    if (!bruerOn.value) engine.setBruerVisible(false)
     if (props.sted && !byggerOm && arkSenter && harModell.value) void aapneSollys()
     // Zoom-skyvens område kommer fra riggen og er kart-avhengig (maxDistance er
     // 3 × største utstrekning). Leses her og ikke ved montering: riggen finnes
@@ -860,6 +865,12 @@ async function byggMotor() {
     await Promise.allSettled([
       loadNveFeatures({ meta, signal: abort.signal }).then(merge),
       loadHeritageForMap({ meta, signal: abort.signal }).then(merge),
+      hentBruer(meta, { signal: abort.signal }).then((bruer) => {
+        if (!engine) return
+        harBruer.value = engine.levende && bruer.some((b) => b.linje)
+        engine.settBruer(bruer)
+        merge(bruNaaler(bruer))
+      }),
     ])
     extrasLoading.value = false
   } catch (err) {
@@ -945,6 +956,13 @@ const harModell = ref(false)
 function toggleModell() {
   modellOn.value = !modellOn.value
   engine?.setModellVisible(modellOn.value)
+}
+
+const bruerOn = ref(true)
+const harBruer = ref(false)
+function toggleBruer() {
+  bruerOn.value = !bruerOn.value
+  engine?.setBruerVisible(bruerOn.value)
 }
 
 const sollysApen = ref(false)
@@ -1549,7 +1567,7 @@ function branchLabel(opt, i) {
   <Teleport to="body">
     <div ref="overleggRef" role="dialog" aria-modal="true" aria-label="3D-visning"
          class="paa-morkt fixed inset-0 z-[220] flex flex-col" :class="gjennomsiktig ? '' : 'bg-[#101623]'"
-         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0" :data-maalte-hus="blikk?.maalteHus ?? 0" :data-modell-skygge="blikk?.modellSkygge"
+         :data-traer="blikk?.traer ?? 0" :data-antall-hus="blikk?.hus ?? 0" :data-maalte-hus="blikk?.maalteHus ?? 0" :data-modell-skygge="blikk?.modellSkygge" :data-antall-bruer="blikk?.bruer ?? 0"
          :style="overleggStil">
       <div ref="canvasHost" class="absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none"
            :class="gjennomsiktig ? 'opacity-0' : ''"></div>

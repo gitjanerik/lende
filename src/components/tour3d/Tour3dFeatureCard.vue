@@ -5,6 +5,7 @@
 import { ref, watch, computed } from 'vue'
 import { fmtKm } from '../../lib/tour3d/tourFormat.js'
 import { svgToWgs84 } from '../../lib/utm.js'
+import { bruAnslag, bruNavn, vegkartUrl } from '../../lib/nvdbBruer.js'
 import { hentNaalInfo, kildeNavn } from '../../lib/stedsInfo.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 import { useUiTextScale } from '../../composables/useUiTextScale.js'
@@ -70,12 +71,32 @@ function vippInfo() {
   if (infoApen.value) emit('les')
 }
 
+const bru = computed(() => props.feature?.detail?.bru ?? null)
+const meter = (v) => `${v.toLocaleString('nb-NO', { maximumFractionDigits: v < 20 ? 1 : 0 })} m`
+const bruFakta = computed(() => {
+  const b = bru.value
+  if (!b) return []
+  return [
+    ['Lengde', b.lengde && meter(b.lengde)],
+    ['Lengste spenn', b.spenn && meter(b.spenn)],
+    ['Bredde', b.bredde && meter(b.bredde)],
+    ['Materiale', b.materiale],
+    ['Bygget', b.byggeaar],
+  ].filter(([, v]) => v)
+})
+const bruNotat = computed(() => {
+  if (!bru.value) return ''
+  if (!bru.value.linje) return 'Broen er ikke tegnet i 3D. Kilden sier ikke sikkert hvor den går.'
+  const a = bruAnslag(bru.value)
+  return `Forenklet form. Anslått: ${a.length > 1 ? `${a.slice(0, -1).join(', ')} og ${a.at(-1)}` : a[0]}.`
+})
+
 const subtitle = computed(() => {
   const f = props.feature
   if (!f) return ''
-  const parts = [TYPE_LABELS[f.type] ?? f.type]
+  const parts = [bru.value ? bruNavn(bru.value) : TYPE_LABELS[f.type] ?? f.type]
   if (f.dybdeTekst) parts.push(f.dybdeTekst)
-  if (Number.isFinite(f.ele)) parts.push(`${Math.round(f.ele)} moh`)
+  if (Number.isFinite(f.ele)) parts.push(`${bru.value ? 'brobanen ' : ''}${Math.round(f.ele)}\u00a0moh`)
   if (Number.isFinite(f.alongM)) parts.push(`${fmtKm(f.alongM)} ute i turen`)
   return parts.join(' · ')
 })
@@ -103,6 +124,20 @@ function fmtObs(o, unit, digits = 1) {
           <div v-if="kulturminne" class="text-[0.6875rem] text-white/75 mt-1.5 space-y-0.5">
             <div v-if="kulturminne.art">{{ kulturminne.art }}</div>
             <div v-if="kulturminne.vernetype" class="text-white/75">{{ kulturminne.vernetype }}</div>
+          </div>
+
+          <div v-if="bru" class="mt-1.5 text-[0.6875rem]" data-bru-kort>
+            <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+              <template v-for="[navn, verdi] in bruFakta" :key="navn">
+                <dt class="text-white/75 whitespace-nowrap">{{ navn }}</dt>
+                <dd class="tabular-nums">{{ verdi }}</dd>
+              </template>
+            </dl>
+            <p class="mt-1.5 text-white/75 leading-snug">{{ bruNotat }} Kilde: Statens vegvesen.</p>
+            <a :href="vegkartUrl(bru.id)" :target="eksternTarget" rel="noopener"
+               class="mt-2 inline-flex items-center min-h-11 px-3 rounded-lg border border-white/25 bg-white/10 font-medium whitespace-nowrap">
+              Se broen i Vegkart ↗
+            </a>
           </div>
 
           <div v-if="feature.detail?.station" class="text-[0.6875rem] mt-1.5 space-y-0.5">

@@ -20,6 +20,7 @@ const KIND_META = {
   stedsnavn:       { type: 'sted',          radiusM: 120, priority: 2 },
   'hytte-navn':    { type: 'hytte',         radiusM: 150, priority: 4 },
   kirke:           { type: 'kirke',         radiusM: 150, priority: 4 },
+  bru:             { type: 'bru',           radiusM: 80,  priority: 3 },
   nve:             { type: 'vannstasjon',   radiusM: 300, priority: 2 },
 }
 

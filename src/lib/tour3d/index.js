@@ -2,6 +2,7 @@
 // én lazy chunk — importer aldri herfra statisk utenfor mappa.
 
 export { create3dScene } from './scene3d.js'
+export { bruNaaler, hentBruer } from '../nvdbBruer.js'
 export { collectMapFeatures, findParkingSpots, findPauseSpots, loadNveFeatures } from './tourData.js'
 export {
   collectAllFeatures, loadHeritageForMap, clusterFeaturesByMeters, PIN_GROUPS, countByGroup,

@@ -27,6 +27,7 @@ import { lagTerrengLys } from './terrengLys.js'
 import { KARTLYS, solVektor } from './solskygge.js'
 import { byggTerrengMaske } from './terrengMaske.js'
 import { byggHus, byggSkog, lagKartmodell } from './kartmodell.js'
+import { byggBruer } from './bruModell.js'
 import { lagModellSkygge } from './modellSkygge.js'
 import { buildPuffClouds } from './puffSkyer.js'
 import { buildNordlysGardiner } from './nordlysGardiner.js'
@@ -221,6 +222,9 @@ export async function createSceneCore(container, {
   lys?.festTil(terrain.material)
   if (lys && bareRelieff) lys.uniforms.uLysPaa.value = 0
   const modell = levende ? lagKartmodell(scene) : null
+  const bromodell = levende ? lagKartmodell(scene) : null
+  let bruDeler = []
+  let bruTrykk = []
   const modellSkygge = lys ? lagModellSkygge({ renderer, coords, uniforms: lys.uniforms }) : null
   // Under vann regnes disen bare av den delen av sikt-linja som går gjennom
   // VANNET: land over flata står klart, så strandlinja og fjellet rundt leses.
@@ -599,6 +603,7 @@ export async function createSceneCore(container, {
   if (lys) {
     loop.track(lys)
     loop.track(modell)
+    loop.track(bromodell)
     loop.track(modellSkygge)
     malDagslys()
   }
@@ -640,6 +645,21 @@ export async function createSceneCore(container, {
     if (sent?.size && !disposed) await settHus(sent, { voks })
   }
 
+  /** Broene fra NVDB. @returns {Promise<number>} hvor mange som fikk en form */
+  async function settBruer(bruer) {
+    if (!lys || disposed) return 0
+    const { deler, trykk, antall } = await byggBruer({ bruer, dem: terrain.dem, coords, uniforms: lys.uniforms })
+    if (disposed) { for (const d of deler) d.dispose(); return 0 }
+    for (const d of bruDeler) { modellSkygge.fjern(d); bromodell.fjern(d) }
+    bruDeler = deler
+    bruTrykk = trykk
+    for (const d of deler) {
+      bromodell.leggTil(d)
+      if (bromodell.group.visible) modellSkygge.leggTil(d)
+    }
+    return antall
+  }
+
   melding(null)
 
   const _v = new Vector3()
@@ -666,6 +686,14 @@ export async function createSceneCore(container, {
 
     /** Vann, skog og hus fra vektorkartet. Kalles når første bilde er tegnet. */
     byggModell,
+    settBruer,
+    setBruerVisible(v) {
+      if (!bromodell || bromodell.group.visible === !!v) return
+      bromodell.group.visible = !!v
+      for (const d of bruDeler) { if (v) modellSkygge.leggTil(d); else modellSkygge.fjern(d) }
+    },
+    /** Broene et trykk kan treffe nå. */
+    get bruTrykk() { return bromodell?.group.visible ? bruTrykk : [] },
     /** Trær og hus vokser fram, 0–1. */
     settVekst(k) { if (lys) lys.uniforms.uVekst.value = k },
     setModellVisible(v) {
@@ -705,6 +733,7 @@ export async function createSceneCore(container, {
       const y = Math.max(0.002, k)
       terrain.mesh.scale.y = y
       if (modell) modell.group.scale.y = y
+      if (bromodell) bromodell.group.scale.y = y
       if (lys) lys.uniforms.uReis.value = Math.min(1, k)
     },
 
@@ -712,6 +741,7 @@ export async function createSceneCore(container, {
       // Hovedscenen: alt UNNTATT globe-laget.
       camera.layers.set(0)
       modell?.oppdater(camera)
+      bromodell?.oppdater(camera)
       if (modell?.group.visible && !nightOn && lys.uniforms.uVekst.value > 0.001) modellSkygge.oppdater()
       renderer.render(scene, camera)
       // Globen oppå, med tømt dybdebuffer. Se GLOBE_LAG for hvorfor.

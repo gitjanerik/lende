@@ -37,6 +37,7 @@ export const POI_KIND_COLOR = {
   nve: '#1d4ed8',
   'hytte-navn': '#1f2937',
   kirke: '#9d174d',
+  bru: '#c2410c',
   'naturreservat-navn': '#15803d',
   naturreservat: '#15803d',
   omrade: '#6b7280',
