@@ -106,6 +106,28 @@ const STØY = new RegExp([
   '429', '503', 'navigator\\.vibrate', 'blocked by CORS policy',
 ].join('|'), 'i')
 
+/** En tidligere sjekk kan ha åpnet 3D og lagret ekte svar. Tømmer det med prefikset, og laster på nytt. */
+async function tomLager(page, prefiks) {
+  await page.evaluate(async (fra) => {
+    const db = await new Promise((ok, feil) => {
+      const r = indexedDB.open('lende-cache')
+      r.onsuccess = () => ok(r.result)
+      r.onerror = () => feil(r.error)
+    })
+    for (const navn of db.objectStoreNames) {
+      await new Promise((ok, feil) => {
+        const tx = db.transaction(navn, 'readwrite')
+        tx.objectStore(navn).delete(IDBKeyRange.bound(fra, `${fra}~`))
+        tx.oncomplete = ok
+        tx.onerror = () => feil(tx.error)
+      })
+    }
+    db.close()
+  }, prefiks)
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1500)
+}
+
 // ---- sjekkene -------------------------------------------------------------
 // Hver sjekk: { navn, domene, kjør(page) → string (hva som ble observert) }.
 // Kast for å feile. `domene` peker på composable-en sjekken dekker, så det er
@@ -5445,6 +5467,7 @@ const SJEKKER = [
       const { writeArrayBuffer } = await import('geotiff')
       const tiff = Buffer.from(await writeArrayBuffer(new Float32Array(200 * 200).fill(600), { width: 200, height: 200 }))
       let hentet = 0
+      await tomLager(page, 'dom5:')
       await page.route(DOM, (r) => {
         hentet++
         return r.fulfill({ body: tiff, contentType: 'image/tiff', headers: { 'access-control-allow-origin': '*' } })
@@ -5495,25 +5518,7 @@ const SJEKKER = [
           lokasjon: { geometri: { wkt } },
         }
       }
-      // En tidligere sjekk kan ha åpnet 3D og lagret de ekte broene.
-      await page.evaluate(async () => {
-        const db = await new Promise((ok, feil) => {
-          const r = indexedDB.open('lende-cache')
-          r.onsuccess = () => ok(r.result)
-          r.onerror = () => feil(r.error)
-        })
-        for (const navn of db.objectStoreNames) {
-          await new Promise((ok, feil) => {
-            const tx = db.transaction(navn, 'readwrite')
-            tx.objectStore(navn).delete(IDBKeyRange.bound('bruer1:', 'bruer1:~'))
-            tx.oncomplete = ok
-            tx.onerror = () => feil(tx.error)
-          })
-        }
-        db.close()
-      })
-      await page.reload({ waitUntil: 'domcontentloaded' })
-      await page.waitForTimeout(1500)
+      await tomLager(page, 'bruer1:')
       const objekter = [
         objekt(11, 'Røykbrua', 'Hengebru (731)', 600, 0, { 'Lengste spenn': 400, Materialtype: 'Stål', Byggeår: 1999 }),
         objekt(12, 'Småbrua', 'Platebru (211)', 12, 300),
