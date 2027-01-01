@@ -69,7 +69,7 @@ export function stinettFeaturesFromSvgEl(svgRootEl, koder = null, { hoppOverSkju
       for (const sub of parsePathSubpaths(d)) {
         if (sub.length < 2) continue
         const coordinates = (dx || dy) ? sub.map(([x, y]) => [x + dx, y + dy]) : sub
-        features.push({ coordinates, isomCode: code })
+        features.push(p.hasAttribute('data-tunnel') ? { coordinates, isomCode: code, tunnel: true } : { coordinates, isomCode: code })
       }
     }
   }

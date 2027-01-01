@@ -3,7 +3,7 @@
 
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three'
 import { sampleElevation } from '../demSampling.js'
-import { linjeLengde, tynnLinje } from '../nvdbBruer.js'
+import { erBanebru, linjeLengde, sporbredde, tynnLinje } from '../nvdbBruer.js'
 import { festLys } from './kartmodell.js'
 import { husAlfa } from './modellSkygge.js'
 
@@ -20,13 +20,15 @@ const UKJENT = farge('#b8b5ad')
 const ASFALT = farge('#6a6c70')
 const TREDEKKE = farge('#b98a58')
 const STEINKANT = farge('#a8a096')
+const PUKK = farge('#7d766c')
+const SKINNE = farge('#4b4744')
 const KABEL = farge('#e3e6e6')
 
 const BREDDE = { Stibro: 1.6, Traktorbro: 3.2, 'G/S-bru': 3.5, Jernbanebru: 6 }
 
 const LANG_FORM = new Set(['heng', 'skraastag', 'bue', 'fagverk', 'flyte'])
 /** Synlig på avstand, som landemerke. Resten kommer når man er tett på, som husene. Ren. */
-export const erStorBru = (b) => (b.lengde ?? 0) >= 100
+export const erStorBru = (b) => !!b.kjent || (b.lengde ?? 0) >= 100
   || (LANG_FORM.has(b.form) && Math.max(b.spenn ?? 0, (b.lengde ?? 0) * 0.6) >= 40)
 
 const MAKS_STIGNING = 0.12
@@ -46,6 +48,23 @@ export function glattHoyder(p) {
   return p.map((q) => {
     const t = (q[3] - a[3]) / L
     return [q[0], q[1], rett(t) + pil * 4 * Math.max(0, t * (1 - t)), q[3]]
+  })
+}
+
+/** Hvelvene langs broen: midten `c`, radien `r` og stykket fra–til hvert av dem bærer. Ren. */
+export function hvelvdeling(L, S, hvelv) {
+  if (!hvelv) {
+    const n = klem(Math.round(L / S), 1, 20), b = L / n
+    return Array.from({ length: n }, (_, k) => ({ fra: k * b, til: (k + 1) * b, c: (k + 0.5) * b, r: Math.min(S, b * 0.86) / 2 }))
+  }
+  const sum = hvelv.reduce((a, v) => a + v, 0)
+  const skala = Math.min(1, (L * 0.92) / sum)
+  const mur = (L - sum * skala) / (hvelv.length + 1)
+  let s = mur
+  return hvelv.map((v, i) => {
+    const r = (v * skala) / 2, c = s + r
+    s += 2 * r + mur
+    return { fra: i ? c - r - mur / 2 : 0, til: i < hvelv.length - 1 ? c + r + mur / 2 : L, c, r }
   })
 }
 
@@ -164,7 +183,7 @@ export function bruGeometri(bru, bakke, coords) {
   const tre = bru.materiale === 'Tre'
   const mat = MATERIALE[bru.materiale] ?? (bru.form === 'hvelv' ? MATERIALE.Stein : UKJENT)
   const gange = bru.kategori === 'G/S-bru' || bru.kategori === 'Stibro'
-  const w = klem(bru.bredde ?? BREDDE[bru.kategori] ?? 8, 1.2, 45)
+  const w = klem((erBanebru(bru) ? Math.max(bru.bredde ?? 0, sporbredde(bru) ?? 0) || null : bru.bredde) ?? BREDDE[bru.kategori] ?? 8, 1.2, 45)
   const h = w / 2
   const form = bru.form
   const S = klem(bru.spenn ?? (LANG_FORM.has(form) ? L * (L > 120 ? 0.5 : 0.8) : Math.min(L, 22)), 2, L)
@@ -172,25 +191,29 @@ export function bruGeometri(bru, bakke, coords) {
   const tykk = ['heng', 'skraastag', 'bue', 'fagverk', 'sprengverk', 'flyte'].includes(form)
     ? klem(S / 120, 0.5, 3.5)
     : form === 'kasse' ? klem(S / 18, 1, 5) : form === 'plate' ? klem(S / 22, 0.4, 1.4) : klem(S / 18, 0.5, 2.6)
-  const dekke = tre || (gange && form === 'heng') ? TREDEKKE : ASFALT
+  const bane = erBanebru(bru)
+  const dekke = bane ? PUKK : tre || (gange && form === 'heng') ? TREDEKKE : ASFALT
   const sz = P.map((p, i) => [sum[i], p[2]])
   const bakkeVed = (s) => { const q = ved(s); return grunn(q.x, q.y) }
 
+  if (bane) {
+    for (const v of bru.spor ?? [0]) {
+      for (const r of [-0.75, 0.75]) baand(sz.map(([s, z]) => [s, z, z + 0.25]), v + r - 0.15, v + r + 0.15, SKINNE)
+    }
+  }
+
   if (form === 'hvelv') {
-    const n = klem(Math.round(L / S), 1, 20)
-    const b = L / n
     const snitt = []
-    for (let k = 0; k < n; k++) {
-      const c = (k + 0.5) * b, r = Math.min(S, b * 0.86) / 2
+    for (const { fra, til: slutt, c, r } of hvelvdeling(L, S, bru.hvelv)) {
       const krone = ved(c).z - klem(r * 0.16, 0.5, 1.2)
       const fot = Math.max(Math.min(bakkeVed(c - r), bakkeVed(c), bakkeVed(c + r)) - 1, krone - r * 1.05)
       const ned = (s) => Math.min(fot, bakkeVed(s)) - 2
-      snitt.push([k * b, ned(k * b), ved(k * b).z], [c - r - 0.01, ned(c - r), ved(c - r).z])
+      snitt.push([fra, ned(fra), ved(fra).z], [c - r - 0.01, ned(c - r), ved(c - r).z])
       for (let i = 0; i <= 12; i++) {
         const s = c - r * Math.cos((Math.PI * i) / 12)
         snitt.push([s, fot + (krone - fot) * Math.sin((Math.PI * i) / 12), ved(s).z])
       }
-      snitt.push([c + r + 0.01, ned(c + r), ved(c + r).z], [(k + 1) * b, ned((k + 1) * b), ved((k + 1) * b).z])
+      snitt.push([c + r + 0.01, ned(c + r), ved(c + r).z], [slutt, ned(slutt), ved(slutt).z])
     }
     baand(snitt, -h, h, mat, dekke)
     for (const v of [-1, 1]) baand(sz.map(([s, z]) => [s, z, z + 0.9]), v > 0 ? h - 0.4 : -h, v > 0 ? h : -h + 0.4, STEINKANT)

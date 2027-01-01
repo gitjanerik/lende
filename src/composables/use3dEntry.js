@@ -179,7 +179,7 @@ export function use3dEntry({
       bymasseHus: extent
         ? husFraSvgEl(svgEl).map(h => shiftPoints(h, extent))
         : husFraSvgEl(svgEl),
-      stibruer: stibruerFraSvgEl(svgEl, stinettFeaturesFromSvgEl(svgEl, new Set(STIBRU_KODER)))
+      stibruer: stibruerFraSvgEl(svgEl, stinettFeaturesFromSvgEl(svgEl, new Set(STIBRU_KODER)), meta.value)
         .map(b => (extent ? { ...b, x: b.x - extent.minX, y: b.y - extent.minY, linje: shiftPoints(b.linje, extent).map(([x, y]) => [x, y, null]) } : b)),
       brukerminner: flyttPunkter(collectBrukerminnePins(svgEl)),
       // Navngitte POI-er i naboflisene. Leveres UFORSKJØVET — de slås sammen med

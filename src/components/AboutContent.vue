@@ -624,7 +624,10 @@ function tilPersonvern() {
             dekker det offentlige veinettet. Broene på stier og traktorveier
             kommer fra OpenStreetMap, som kartet ellers, og tegnes som enkle
             trebroer når kilden ikke sier noe annet. Der er materiale og bredde
-            anslått. Er det uklart hvor en bro går, får den nål, men ingen form.
+            anslått. Broene på jernbane, T-bane og trikk kommer også derfra, med
+            skinner for hvert spor. Kjenner Vegdatabanken jernbanebroen, står navn og
+            mål derfra på kortet. Kylling bru og Stuguflåtbrua på Raumabanen er formet
+            som steinhvelvene de er, med spennvidder fra Wikipedia. Er det uklart hvor en bro går, får den nål, men ingen form.
             Vegdatabankens broer hentes når du trykker på kartet eller åpner 3D, og
             huskes til neste gang.
           </p>
@@ -831,7 +834,7 @@ function tilPersonvern() {
           (NHM DOM og DTM), CC BY 4.0. Omtrentlige og endret fra originaldataene.</p>
         <p>Broer i 3D: inneholder data fra Nasjonal vegdatabank (NVDB),
           <strong class="text-ink-2">Statens vegvesen</strong>, under Norsk lisens for offentlige data (NLOD).
-          Broer på stier: © OpenStreetMap-bidragsytere (ODbL).</p>
+          Broer på stier og baner: © OpenStreetMap-bidragsytere (ODbL).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:
           <strong class="text-ink-2">NOAA Space Weather Prediction Center</strong>

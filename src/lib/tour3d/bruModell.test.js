@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FORMNAVN } from '../nvdbBruer.js'
 import { makeCoords } from './coords.js'
-import { broprofil, broSikt, bruGeometri, erStorBru, glattHoyder, naermesteBru } from './bruModell.js'
+import { hvelvdeling, broprofil, broSikt, bruGeometri, erStorBru, glattHoyder, naermesteBru } from './bruModell.js'
 
 const coords = makeCoords({ widthM: 2000, heightM: 2000, exaggeration: 1 })
 const flatt = () => 0
@@ -91,5 +91,20 @@ describe('valg og sikt', () => {
   it('kameraet ser på tvers av broen, fra siden man er på', () => {
     expect(broSikt(bru(), [5, 300]).headingXY.map(Math.round)[1]).toBe(-1)
     expect(broSikt(bru(), [5, -300]).headingXY.map(Math.round)[1]).toBe(1)
+  })
+})
+
+describe('hvelvdeling', () => {
+  it('gir kjente hvelv hver sin spennvidde og fyller hele broen', () => {
+    const d = hvelvdeling(77, 42, [10, 42, 8])
+    expect(d.map((h) => h.r * 2)).toEqual([10, 42, 8])
+    expect([d[0].fra, d.at(-1).til]).toEqual([0, 77])
+    for (let i = 1; i < d.length; i++) {
+      expect(d[i].fra).toBeCloseTo(d[i - 1].til)
+      expect(d[i].c - d[i].r).toBeGreaterThan(d[i - 1].c + d[i - 1].r)
+    }
+  })
+  it('uten kjente hvelv er de like', () => {
+    expect(hvelvdeling(60, 20).map((h) => h.c)).toEqual([10, 30, 50])
   })
 })
