@@ -457,11 +457,8 @@ const SJEKKER = [
       await lukkDrawer(page)
       await apnePunktArk(page)
       const rad = page.locator('[data-sol-her]')
-      await rad.waitFor({ timeout: 5000 })
-      await page.waitForFunction(() => {
-        const t = document.querySelector('[data-sol-her]')?.innerText ?? ''
-        return t && !t.includes('regner ut')
-      }, null, { timeout: 15_000 })
+      await ventEllerHopp(rad, 30_000)
+      await ventEllerHopp(rad.filter({ hasText: /\S/, hasNotText: 'regner ut' }), 30_000)
       const tekst = (await rad.innerText()).replace(/\s+/g, ' ').trim()
       await page.locator('button[aria-label="Lukk"]').first().click()
       await page.waitForTimeout(300)
