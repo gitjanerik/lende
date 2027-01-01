@@ -338,7 +338,119 @@ function garmo(b) {
   b.kloss(-9, 0.15, 6, 0.45, 260.1, 260.5, moene)
 }
 
-const MODELLER = { ishavskatedralen, vikingskipet, hamardomen, garmo, slottet, operaen, munch, plaza, posthuset, raadhuset, holmenkollen }
+function mjostaarnet(b) {
+  const tre = '#a9835c', lys = '#c39d74', glass = '#55636b', B = 125, T = 201.5
+  b.kloss(-5, 7, 20, 9, B, 133, tre)
+  b.kloss(-19, -9, 19, 7.5, B, T, tre, '#8d9193')
+  const rader = etasjer(133, T, 17, 0.5), v = { farge: glass, bredde: 1.5 }
+  b.vinduer([-19, -9], [19, -9], rader, { ...v, antall: 12 })
+  b.vinduer([19, 7.5], [-19, 7.5], rader, { ...v, antall: 12 })
+  b.vinduer([19, -9], [19, 7.5], rader, { ...v, antall: 4 })
+  b.vinduer([-19, 7.5], [-19, -9], rader, { ...v, antall: 4 })
+  // Balkongene mot sørvest og treverket som stikker opp over taket.
+  for (let i = 1; i < 17; i++) b.kloss(-18, -11, 18, -9, 133 + i * 4.03, 133.4 + i * 4.03, lys)
+  for (let u = -19; u <= 19; u += 7.6) for (const w of [-9, 6.7]) b.kloss(u - 0.4, w, u + 0.4, w + 0.8, T, 212, lys)
+  for (const w of [-9, 6.7]) b.kloss(-19.4, w, 19.4, w + 0.8, 211.4, 212.6, lys)
+  for (let u = -19; u <= 19; u += 3.8) b.kloss(u - 0.25, -9, u + 0.25, 7.5, 211.8, 212.5, lys)
+}
+
+function heddal(b) {
+  const vegg = '#6a4630', tak = '#4a3628', B = 20
+  // Svalgang, sideskip, midtskip og tre takryttere, trinn for trinn innover.
+  const trinn = (u0, v0, u1, v1, h0, h1, m) => { b.kloss(u0, v0, u1, v1, B, h0, vegg); b.valmtakU(u0 - 0.5, v0 - 0.5, u1 + 0.5, v1 + 0.5, h0 - 0.2, h1, tak, m) }
+  trinn(-9, -7, 5, 6.5, 25, 31, { valm: [3, 3] })
+  trinn(-6.5, -4.6, 4, 4.6, 30.5, 35, { valm: [1, 1] })
+  trinn(-5, -3, 3.4, 3, 34.5, 39.5, { gavl: vegg })
+  b.valmtakV(-2.4, -8.6, 1.4, 8, 26.5, 31, tak, { gavl: vegg })
+  trinn(4, -4.4, 14, 3.8, 24.5, 27.5, { valm: [0, 3] })
+  trinn(4, -2.4, 11.5, 2, 29, 33.5, { gavl: vegg })
+  const rytter = (u, r, h0, h1, h2) => { b.kloss(u - r, -r, u + r, r, h0, h1, vegg); b.soyle(u, 0, r * 1.6, h1 - 0.1, h2, tak, { kanter: 4, r1: 0.05 }) }
+  rytter(-0.8, 1.9, 37, 41.5, 44)
+  rytter(-0.8, 1.1, 42, 44.5, 48.3)
+  rytter(8, 0.9, 32, 35, 38.5)
+  b.soyle(13, 0, 1.6, 25, 29, vegg)
+  b.soyle(13, 0, 2, 28.8, 32.5, tak, { r1: 0.05 })
+}
+
+function lindesnes(b) {
+  const hvit = '#f2f1ec', roed = '#b3322a', tak = '#4b4f52'
+  b.kloss(-4.2, -10.2, 5.2, -3.6, 34, 42.6, hvit)
+  b.valmtakU(-4.6, -10.6, 5.6, -3.2, 42.4, 45, tak, { gavl: hvit })
+  b.soyle(0, 0.5, 2.9, 34, 48.5, hvit, { kanter: 16, r1: 2.3 })
+  b.soyle(0, 0.5, 3.1, 48.3, 49, roed, { kanter: 16 })
+  b.flate(Array.from({ length: 16 }, (_, i) => [3.1 * Math.cos(i * Math.PI / 8), 0.5 + 3.1 * Math.sin(i * Math.PI / 8), 49]), roed)
+  b.soyle(0, 0.5, 2, 49, 52, '#8fb0bb', { kanter: 16 })
+  b.soyle(0, 0.5, 2.3, 51.9, 54.2, roed, { kanter: 16, r1: 0.1 })
+}
+
+function nordlyskatedralen(b) {
+  const titan = '#bdb39c', lys = '#cfc6b0', skygge = '#a79d87', B = 48, S = [5, -1]
+  // Ytterveggen stiger i en spiral rundt kirkerommet og ender i tårnet.
+  const ytre = LANDEMERKER.find((l) => l.id === 'nordlyskatedralen').fot[0]
+  const hoyde = (p, h0, h1, start) => {
+    const v = (Math.atan2(p[1] - S[1], p[0] - S[0]) * 180) / Math.PI
+    return h0 + ((h1 - h0) * (((start - v) % 360) + 360) % 360) / 360
+  }
+  const ring = (r, h0, h1, start, f) => {
+    const t = r.map((p) => hoyde(p, h0, h1, start))
+    b.vegger(r, B, t, f)
+    r.forEach((p, i) => { const j = (i + 1) % r.length; b.flate([[...p, t[i]], [...r[j], t[j]], [...S, (t[i] + t[j]) / 2]], skygge) })
+  }
+  ring(ytre, 55, 62.5, -125, titan)
+  ring([[-9, -16], [-1.5, -16], [10.5, -8.5], [10.5, -2], [8, 3], [4, 5], [-2, 7.5], [-5, 6], [-7, 1], [-9, -6]], 65, 69.5, -115, lys)
+  b.soyle(...S, 4.2, 66, 84, titan, { kanter: 14, r1: 2.6 })
+  b.soyle(...S, 2.6, 84, 97.3, lys, { kanter: 14, r1: 0.1 })
+}
+
+function hammerfestkirke(b) {
+  const betong = '#dfddd5', tak = '#77807f', glass = '#5c7c8c', B = 14
+  const telt = (u0, u1, halv, topp, f) => {
+    b.flate([[u0, 2 - halv, B], [u1, 2 - halv, B], [u1, 2, topp], [u0, 2, topp]], f)
+    b.flate([[u1, 2 + halv, B], [u0, 2 + halv, B], [u0, 2, topp], [u1, 2, topp]], f)
+    b.flate([[u1, 2 - halv, B], [u1, 2 + halv, B], [u1, 2, topp]], betong)
+    b.flate([[u0, 2 + halv, B], [u0, 2 - halv, B], [u0, 2, topp]], betong)
+  }
+  telt(-23, 14, 8.8, 32.5, tak)
+  b.flate([[-23.1, 7, 18], [-23.1, -3, 18], [-23.1, 2, 29.5]], glass)
+  telt(13, 20, 6, 48, betong)
+  b.flate([[20.1, -0.5, 19], [20.1, 4.5, 19], [20.1, 2, 31]], glass)
+}
+
+function svolvaerkirke(b) {
+  const hvit = '#eceae2', tak = '#5a6164', glass = '#55636b', B = 9
+  b.kloss(-7.5, -5.8, 15, 7.8, B, 22, hvit)
+  b.valmtakU(-7.5, -6.3, 15.5, 8.3, 21.8, 30, tak, { gavl: hvit })
+  b.kloss(-16.5, -2.3, -7.3, 6.5, B, 38, hvit)
+  b.valmtakU(-16.9, -2.7, -6.9, 6.9, 37.8, 45, tak, { valm: [4.8, 4.8] })
+  const v = { farge: glass, bredde: 1.2 }
+  b.vinduer([-7, -5.8], [15, -5.8], [[15, 20]], { ...v, antall: 6 })
+  b.vinduer([15, 7.8], [-7, 7.8], [[15, 20]], { ...v, antall: 6 })
+  for (const [p, q] of [[[-16.5, -2.3], [-7.3, -2.3]], [[-7.3, 6.5], [-16.5, 6.5]], [[-16.5, 6.5], [-16.5, -2.3]]]) b.vinduer(p, q, [[31, 35]], { ...v, antall: 3 })
+}
+
+function vardohus(b) {
+  const stein = '#8f8d80', gress = '#9db07a', hvit = '#eeebe0', gul = '#d9b65c', tak = '#8b5140'
+  // Stjernen: en voll med steinkledd utside, åpen gårdsplass i midten.
+  const ytre = LANDEMERKER.find((l) => l.id === 'vardohus').fot[0]
+  const indre = ytre.map(([u, v]) => { const k = 26 / Math.hypot(u, v); return [u * k, v * k] })
+  b.vegger(ytre, 5, 13.6, stein)
+  ytre.forEach((p, i) => {
+    const j = (i + 1) % ytre.length
+    for (const t of [[p, ytre[j], indre[j]], [p, indre[j], indre[i]]]) b.flate(t.map((q) => [...q, 13.6]), gress)
+    b.flate([[...indre[j], 7], [...indre[i], 7], [...indre[i], 13.6], [...indre[j], 13.6]], stein)
+  })
+  const hus = (u0, v0, u1, v1, h, langsV, f) => {
+    b.kloss(u0, v0, u1, v1, 7, h - 2.6, f)
+    b[langsV ? 'valmtakV' : 'valmtakU'](u0 - 0.5, v0 - 0.5, u1 + 0.5, v1 + 0.5, h - 2.8, h, tak, { gavl: f })
+  }
+  hus(-12.5, 18, 12.5, 27, 16.5, false, gul)
+  hus(16.5, -16, 23.5, 27, 15.5, true, hvit)
+  hus(-21, -1, -15, 10, 14.5, true, hvit)
+  hus(-8, -12.5, 8.5, -4.5, 16, false, gul)
+  hus(-22, -17, -10, -9.5, 13.9, false, hvit)
+}
+
+const MODELLER = { mjostaarnet, heddal, lindesnes, nordlyskatedralen, hammerfestkirke, svolvaerkirke, vardohus, ishavskatedralen, vikingskipet, hamardomen, garmo, slottet, operaen, munch, plaza, posthuset, raadhuset, holmenkollen }
 
 /** @returns {{form: {pos, nor, col}, detalj: {pos, nor, col}}} i [u, v, moh]. Ren. */
 export function byggModell(id) {

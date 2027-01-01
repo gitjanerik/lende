@@ -183,6 +183,78 @@ export const LANDEMERKER = [
     fot: [[[-9, -7], [11, -7], [11, 8.5], [-9, 8.5]]],
     ...EGEN,
   },
+  {
+    id: 'mjostaarnet', navn: 'Mjøstårnet', kort: 'Mjøstårnet', by: 'Brumunddal', aar: '2019', arkitekt: 'Voll Arkitekter',
+    midt: [604777, 6750671], vinkel: -32, front: 255, bakke: 127.5, hoyde: 85,
+    fot: [[[-20, -12], [21, -12], [21, 9], [-20, 9]]],
+    ...EGEN,
+  },
+  {
+    id: 'roroskirke', navn: 'Røros kirke', kort: 'Røros kirke', by: 'Røros', aar: '1784', arkitekt: 'Peter Leonard Neumann',
+    midt: [622672, 6940772], vinkel: -53.8, front: 250, bakke: 651.7, hoyde: 50,
+    fot: [[[-26, -15], [26, -15], [26, 15], [-26, 15]]],
+    laser: { vegg: '#eeece4', takfarge: '#5c6063', vindu: 0, spir: [[20.3, 0.5, 2.6, 690, 702]], valg: { avvik: 1.5, minFlateM2: 18, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'heddal', navn: 'Heddal stavkirke', kort: 'Heddal stavkirke', by: 'Notodden', aar: '1200-tallet', arkitekt: 'Ukjent',
+    midt: [509955, 6604603], vinkel: -3, front: 235, bakke: 22.3, hoyde: 26,
+    fot: [[[-10, -9], [15, -9], [15, 8.5], [-10, 8.5]]],
+    ...EGEN,
+  },
+  {
+    id: 'kongsbergkirke', navn: 'Kongsberg kirke', kort: 'Kongsberg kirke', by: 'Kongsberg', aar: '1761', arkitekt: 'Joachim Andreas Stukenbrock',
+    midt: [536412, 6614373], vinkel: -3, front: 215, bakke: 170.9, hoyde: 48,
+    fot: [[[-19, -25], [17, -25], [17, 23], [-19, 23]]],
+    laser: { vegg: '#9c5a45', takfarge: '#51575a', vindu: 0, spir: [[-11.5, 0.4, 3, 209, 219.5]], valg: { avvik: 1.5, minFlateM2: 18, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'fredriksten', navn: 'Fredriksten festning', kort: 'Fredriksten', by: 'Halden', aar: '1661', arkitekt: 'Willem Coucheron',
+    midt: [637206, 6555819], vinkel: 10, front: 235, bakke: 110, hoyde: 16,
+    fot: [[[-72.9, 9.7], [-46.2, 11.3], [-46.3, 28.8], [-73.9, 27.3]], [[-45.8, 13.8], [-16.5, 14.6], [-16.2, 30.5], [-45.6, 29.6]], [[-14.9, 14.4], [26.4, 18.2], [25.9, 33.5], [-15.4, 31.3]], [[30.2, 5.8], [43.1, 6.7], [46.1, 57.9], [33.4, 60.1]], [[-60.0, 55.6], [-53.9, 50.8], [-36.6, 51.5], [-34.0, 62.5], [-46.7, 62.8], [-49.9, 77.0], [-65.0, 77.5]], [[-0.1, 39.0], [17.9, 40.3], [17.5, 48.6], [-0.5, 47.7]], [[-75.7, -47.6], [-51.2, -60.1], [-28.6, -50.5], [-28.5, -35.6], [-48.9, -43.4], [-71.1, -34.4]], [[44.9, 20.6], [60.4, 18.5], [61.9, 31.0], [46.4, 33.1]], [[-27.7, 44.2], [-16.0, 42.2], [-14.5, 50.8], [-26.2, 52.9]]],
+    laser: { vegg: '#e4ddcb', takfarge: '#8f5a46', vindu: 0, minst: 3, valg: { avvik: 1.5, minFlateM2: 30, tolM: 1.5 } }, ...EGEN,
+  },
+  {
+    id: 'kristiansanddomkirke', navn: 'Kristiansand domkirke', kort: 'Domkirken', by: 'Kristiansand', aar: '1885', arkitekt: 'Henrik Thrap-Meyer',
+    midt: [440814, 6445421], vinkel: -2, front: 305, bakke: 8.4, hoyde: 70,
+    fot: [[[-30, -22], [34, -22], [34, 21], [-30, 21]]],
+    laser: { vegg: '#b9b3a4', takfarge: '#5f6a6c', vindu: 0, spir: [[25.5, 0.8, 4.3, 42, 78.4]], valg: { avvik: 2, minFlateM2: 18, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'lindesnes', navn: 'Lindesnes fyr', kort: 'Lindesnes fyr', by: 'Lindesnes', aar: '1915', arkitekt: 'Ukjent',
+    midt: [384494, 6428431], vinkel: 0, front: 215, bakke: 38, hoyde: 16,
+    fot: [[[-5, -11], [6, -11], [6, 4.5], [-5, 4.5]]],
+    ...EGEN,
+  },
+  {
+    id: 'vaagankirke', navn: 'Vågan kirke', kort: 'Lofotkatedralen', by: 'Kabelvåg', aar: '1898', arkitekt: 'Carl Julius Bergstrøm',
+    midt: [726859, 7576997], vinkel: -19.5, front: 215, bakke: 8.5, hoyde: 41,
+    fot: [[[-26, -13], [24, -13], [24, 17], [-26, 17]]],
+    laser: { vegg: '#e3c56f', takfarge: '#5d6567', vindu: 0, spir: [[-20.7, 0.5, 3.4, 33.5, 49.5]], valg: { avvik: 1.5, minFlateM2: 18, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'svolvaerkirke', navn: 'Svolvær kirke', kort: 'Svolvær kirke', by: 'Svolvær', aar: '1934', arkitekt: 'Harald Sund og August Nielsen',
+    midt: [729964.4, 7579280.7], vinkel: 75, front: 225, bakke: 12.4, hoyde: 33,
+    fot: [[[-18, -8], [17, -8], [17, 9], [-18, 9]]],
+    ...EGEN,
+  },
+  {
+    id: 'nordlyskatedralen', navn: 'Nordlyskatedralen', kort: 'Nordlyskatedralen', by: 'Alta', aar: '2013', arkitekt: 'Schmidt Hammer Lassen og Link Arkitektur',
+    midt: [1041162, 7825688], vinkel: 0, front: 235, bakke: 50.3, hoyde: 47,
+    fot: [[[-14.4, 15.6], [-18.1, 11.2], [-20.0, 4.4], [-21.2, -5.0], [-20.0, -26.9], [-13.1, -20.0], [-10.0, -16.2], [7.5, -15.6], [17.5, -11.9], [20.6, -7.5], [20.9, -2.5], [18.1, 3.8], [13.8, 8.1], [6.2, 12.5], [1.2, 14.8], [-7.5, 15.6]]],
+    ...EGEN,
+  },
+  {
+    id: 'hammerfestkirke', navn: 'Hammerfest kirke', kort: 'Hammerfest kirke', by: 'Hammerfest', aar: '1961', arkitekt: 'Hans Magnus',
+    midt: [1037730, 7905080], vinkel: 46, front: 20, bakke: 18, hoyde: 30,
+    fot: [[[-25, -7], [22, -7], [22, 10], [-25, 10]]],
+    ...EGEN,
+  },
+  {
+    id: 'vardohus', navn: 'Vardøhus festning', kort: 'Vardøhus', by: 'Vardø', aar: '1738', arkitekt: 'Michael Jansen Sundt',
+    midt: [1312316, 7957165], vinkel: 20, front: 250, bakke: 9, hoyde: 8,
+    fot: [[[-3.2, 60.8], [-11.4, 54.8], [-15.1, 40.5], [-40.7, 41.7], [-35.4, 18.1], [-52.8, 4.3], [-42.2, -5.5], [-33.0, -8.8], [-34.1, -32.3], [-10.2, -26.1], [3.6, -45.3], [15.2, -25.7], [40.5, -25.9], [34.9, -2.3], [44.3, 1.0], [53.0, 10.5], [42.7, 21.0], [32.4, 25.5], [35.5, 47.5], [26.3, 47.8], [10.9, 42.2], [7.0, 51.9]]],
+    ...EGEN,
+  },
 ]
 
 /** Ønsket, men uten en modell vi kan bruke ennå. Vises i ATTRIBUTION.md. */
