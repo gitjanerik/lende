@@ -144,11 +144,13 @@ export function use3dEntry({
       { collectBrukerminnePins, collectGhostFeatures, collectKirkePunkter, merkKirker, collectVannhoyder, merkVannhoyder },
       { BARRIER_CODES },
       { husFraSvgEl },
+      { stibruerFraSvgEl },
     ] = await Promise.all([
       import('../lib/stinettAnalyse.js'),
       import('../lib/tour3d/exploreData.js'),
       import('../lib/routing.js'),
       import('../lib/husData.js'),
+      import('../lib/stibruer.js'),
     ])
     // Utvidet utsnitt: alt må inn i det forskjøvede rommet, ellers ligger
     // stinettet en flisebredde feil under turen.
@@ -177,6 +179,8 @@ export function use3dEntry({
       bymasseHus: extent
         ? husFraSvgEl(svgEl).map(h => shiftPoints(h, extent))
         : husFraSvgEl(svgEl),
+      stibruer: stibruerFraSvgEl(svgEl, stinettFeaturesFromSvgEl(svgEl, new Set(['501', '502', '503', '504', '505', '506', '507'])))
+        .map(b => (extent ? { ...b, x: b.x - extent.minX, y: b.y - extent.minY, linje: shiftPoints(b.linje, extent).map(([x, y]) => [x, y, null]) } : b)),
       brukerminner: flyttPunkter(collectBrukerminnePins(svgEl)),
       // Navngitte POI-er i naboflisene. Leveres UFORSKJØVET — de slås sammen med
       // søkeindeksen i prepare3dData og forskyves der, med shiftIndex, sammen

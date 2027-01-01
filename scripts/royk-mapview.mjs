@@ -5472,8 +5472,8 @@ const SJEKKER = [
     },
   },
   {
-    navn: '3D: broene fra vegdatabanken får form, nål og kort med lenke, og huskes uten nett',
-    domene: 'nvdbBruer + bruModell + Tour3dFeatureCard',
+    navn: '3D: broene fra kartet og vegdatabanken får form, nål og kort med lenke, og huskes uten nett',
+    domene: 'nvdbBruer + stibruer + bruModell + Tour3dFeatureCard',
     krever: 'ektekart',
     maksMs: 150_000,
     async kjør(page) {
@@ -5517,30 +5517,39 @@ const SJEKKER = [
         objekt(13, 'Kulverten', 'Kulvert, plassp (111)', 12, -300),
       ]
       let hentet = 0
-      await page.route(NVDB, (r) => {
+      const medNett = (r) => {
         hentet++
         return r.fulfill({ json: { objekter, metadata: {} }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
-      })
-      const apne = async () => {
+      }
+      const utenNett = (r) => { hentet++; return r.abort() }
+      const antall = () => page.locator('[data-antall-bruer]').getAttribute('data-antall-bruer').then(Number)
+      const apne = async (minst) => {
         await klikkSnarvei(page, 'tre-d')
-        await page.waitForFunction(() => document.querySelector('[data-antall-bruer]')?.dataset.antallBruer === '2',
-          null, { timeout: 60_000 }).catch(async () => {
-          throw new Error(`3D tegnet ${await page.locator('[data-antall-bruer]').getAttribute('data-antall-bruer')} broer, ventet 2`)
+        await page.waitForFunction((n) => Number(document.querySelector('[data-antall-bruer]')?.dataset.antallBruer) >= n,
+          minst, { timeout: 60_000 }).catch(async () => {
+          throw new Error(`3D tegnet ${await antall()} broer, ventet minst ${minst}`)
         })
+        return antall()
       }
       const lukk = async () => {
         await page.locator('button[aria-label="Lukk 3D-visning"]').click({ timeout: KLIKK_3D_MS })
         await page.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 8000 })
       }
       await lukkDrawer(page)
-      await apne()
+      await page.route(NVDB, utenNett)
+      const stibroer = await apne(1)
+      await lukk()
+      await page.unroute(NVDB)
+      await page.route(NVDB, medNett)
+      const alle = await apne(stibroer + 2)
+      if (alle !== stibroer + 2) throw new Error(`3D tegnet ${alle} broer, ventet ${stibroer} fra kartet og 2 fra vegdatabanken`)
       const dag = page.locator('button[aria-label="Bytt til dag"]')
       if (await dag.count()) await dag.click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-velg-typer]').click({ timeout: KLIKK_3D_MS })
       await page.locator('#tour3d-naaletyper button', { hasText: 'Fjern alle' }).click({ timeout: KLIKK_3D_MS })
       const type = page.locator('#tour3d-naaletyper [role="checkbox"]', { hasText: 'Broer' })
-      if (!/1$/.test((await type.innerText()).trim())) throw new Error(`nåletypen sier «${await type.innerText()}», ventet én nål`)
+      if (!/[1-9]\d*$/.test((await type.innerText()).trim())) throw new Error(`nåletypen sier «${await type.innerText()}», ventet minst én nål`)
       await type.click({ timeout: KLIKK_3D_MS })
       await page.locator('[data-panelknapp]').first().click({ timeout: KLIKK_3D_MS })
       const kort = page.locator('[data-bru-kort]')
@@ -5574,12 +5583,12 @@ const SJEKKER = [
       await lukk()
       await page.unroute(NVDB)
       const forste = hentet
-      await page.route(NVDB, (r) => { hentet++; return r.abort() })
-      await apne()
+      await page.route(NVDB, utenNett)
+      await apne(stibroer + 2)
       await lukk()
       await page.unroute(NVDB)
       if (hentet !== forste) throw new Error('broene ble hentet på nytt selv om de var lagret')
-      return `«${undertekst}», 2 broer av 3 objekter, og igjen uten nett`
+      return `«${undertekst}», ${stibroer} broer fra kartet og 2 av 3 objekter fra vegdatabanken, og igjen uten nett`
     },
   },
   {

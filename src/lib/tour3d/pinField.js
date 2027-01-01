@@ -294,7 +294,7 @@ export function buildPinField(items, dem, coords, { stemColor = 0xffffff } = {})
         if (visible && !visible.has(i)) return 0
         const s = pinScaleForCamera(_cam, bx, by, bz)
         // Tett på ville nåla dekket broen den står på.
-        if (!Number.isFinite(items[i].moh)) return s
+        if (!items[i].krymp) return s
         return s * Math.min(1, Math.max(0.12, Math.hypot(_cam.x - bx, _cam.y - by, _cam.z - bz) / 300))
       })
     },

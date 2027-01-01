@@ -225,6 +225,7 @@ export async function createSceneCore(container, {
   const bromodell = levende ? lagKartmodell(scene) : null
   let bruDeler = []
   let bruTrykk = []
+  let bruRunde = 0
   const modellSkygge = lys ? lagModellSkygge({ renderer, coords, uniforms: lys.uniforms }) : null
   // Under vann regnes disen bare av den delen av sikt-linja som går gjennom
   // VANNET: land over flata står klart, så strandlinja og fjellet rundt leses.
@@ -648,8 +649,9 @@ export async function createSceneCore(container, {
   /** Broene fra NVDB. @returns {Promise<number>} hvor mange som fikk en form */
   async function settBruer(bruer) {
     if (!lys || disposed) return 0
+    const runde = ++bruRunde
     const { deler, trykk, antall } = await byggBruer({ bruer, dem: terrain.dem, coords, uniforms: lys.uniforms })
-    if (disposed) { for (const d of deler) d.dispose(); return 0 }
+    if (disposed || runde !== bruRunde) { for (const d of deler) d.dispose(); return null }
     for (const d of bruDeler) { modellSkygge.fjern(d); bromodell.fjern(d) }
     bruDeler = deler
     bruTrykk = trykk

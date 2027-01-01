@@ -22,6 +22,8 @@ const TREDEKKE = farge('#b98a58')
 const STEINKANT = farge('#a8a096')
 const KABEL = farge('#e3e6e6')
 
+const BREDDE = { Stibro: 1.6, Traktorbro: 3.2, 'G/S-bru': 3.5, Jernbanebru: 6 }
+
 const LANG_FORM = new Set(['heng', 'skraastag', 'bue', 'fagverk', 'flyte'])
 /** Synlig på avstand, som landemerke. Resten kommer når man er tett på, som husene. Ren. */
 export const erStorBru = (b) => (b.lengde ?? 0) >= 100
@@ -161,8 +163,8 @@ export function bruGeometri(bru, bakke, coords) {
 
   const tre = bru.materiale === 'Tre'
   const mat = MATERIALE[bru.materiale] ?? (bru.form === 'hvelv' ? MATERIALE.Stein : UKJENT)
-  const gange = bru.kategori === 'G/S-bru'
-  const w = klem(bru.bredde ?? (gange ? 3.5 : bru.kategori === 'Jernbanebru' ? 6 : 8), 1.2, 45)
+  const gange = bru.kategori === 'G/S-bru' || bru.kategori === 'Stibro'
+  const w = klem(bru.bredde ?? BREDDE[bru.kategori] ?? 8, 1.2, 45)
   const h = w / 2
   const form = bru.form
   const S = klem(bru.spenn ?? (LANG_FORM.has(form) ? L * (L > 120 ? 0.5 : 0.8) : Math.min(L, 22)), 2, L)

@@ -599,9 +599,11 @@ function tilPersonvern() {
           <p class="text-[13px] leading-relaxed text-ink-2">
             Store broer synes på avstand, og de små kommer når du er tett på. Nål
             får broer over 20 meter, trebroer og de særpregede typene. Databanken
-            dekker det offentlige veinettet, så små broer på stier mangler som
-            regel. Er det uklart hvor en bro går, får den nål, men ingen form.
-            Broene hentes når du åpner 3D, og huskes til neste gang.
+            dekker det offentlige veinettet. Broene på stier og traktorveier
+            kommer fra OpenStreetMap, som kartet ellers, og tegnes som enkle
+            trebroer når kilden ikke sier noe annet. Der er materiale og bredde
+            anslått. Er det uklart hvor en bro går, får den nål, men ingen form.
+            Vegdatabankens broer hentes når du åpner 3D, og huskes til neste gang.
           </p>
         </div>
         <div class="space-y-2">
@@ -803,7 +805,8 @@ function tilPersonvern() {
         <p>Hushøyder i 3D og skogtoner: <strong class="text-ink-2">Kartverket</strong>, Nasjonal
           høydemodell, digital overflatemodell (NHM DOM), via Geonorge (NLOD / CC BY 4.0).</p>
         <p>Broer i 3D: inneholder data fra Nasjonal vegdatabank (NVDB),
-          <strong class="text-ink-2">Statens vegvesen</strong>, under Norsk lisens for offentlige data (NLOD).</p>
+          <strong class="text-ink-2">Statens vegvesen</strong>, under Norsk lisens for offentlige data (NLOD).
+          Broer på stier: © OpenStreetMap-bidragsytere (ODbL).</p>
         <p>Værvarsel: <strong class="text-ink-2">MET Norway</strong> (NLOD 2.0 / CC BY 4.0).</p>
         <p>Nordlysvarsel, Kp-indeks og solvind:
           <strong class="text-ink-2">NOAA Space Weather Prediction Center</strong>
