@@ -43,6 +43,18 @@ Vinduer og farger er tegnet omtrentlig for hånd.
 | Vikingskipet | Hamar | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Hamardomen | Hamar | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Garmo stavkirke | Lillehammer | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Mjøstårnet | Brumunddal | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Røros kirke | Røros | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Heddal stavkirke | Notodden | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kongsberg kirke | Kongsberg | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Fredriksten festning | Halden | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kristiansand domkirke | Kristiansand | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Lindesnes fyr | Lindesnes | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Vågan kirke | Kabelvåg | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Svolvær kirke | Svolvær | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Nordlyskatedralen | Alta | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Hammerfest kirke | Hammerfest | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Vardøhus festning | Vardø | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 <!-- /modeller -->
 
 ## Ønsket, men ikke på plass

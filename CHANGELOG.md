@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.38: Tolv kjente bygg til i 3D, fra Lindesnes til Vardø
+
+Nye bygg med egen form i 3D er Mjøstårnet, Heddal stavkirke, Røros kirke, Kongsberg kirke, Kristiansand domkirke, Lindesnes fyr, Fredriksten festning i Halden, Vågan kirke (Lofotkatedralen), Svolvær kirke, Nordlyskatedralen i Alta, Hammerfest kirke og Vardøhus festning med stjerneformen. Alle bygger på Kartverkets laserdata, står i listen i «Om» og kan åpnes fra 2D-kartet.
+
+---
+
 ## 2027-01-01 — v10.2.37: Ishavskatedralen, Vikingskipet og tre bygg til i 3D
 
 Kjente bygg i 3D dekker nå også Nord-Norge. Nye bygg er Ishavskatedralen og Tromsø domkirke i Tromsø, Vikingskipet og Hamardomen i Hamar, og Garmo stavkirke på Maihaugen i Lillehammer. Alle bygger på Kartverkets laserdata, som nå hentes fra dekningen for hele landet når bygget ligger i nord. Byggene står i listen i «Om» og kan åpnes fra 2D-kartet.
