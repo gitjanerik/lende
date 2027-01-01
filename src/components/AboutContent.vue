@@ -615,6 +615,8 @@ function tilPersonvern() {
             vegvesen. Tårnhøyde, buer og pilarer står ikke der, så de er anslått,
             og kortet sier hva som er anslått. Trykk på en bro eller nåla dens for
             navn, lengde, spenn, materiale og byggeår, med lenke til Vegkart.
+            De samme opplysningene får du i 2D når du trykker på broen, med en lenke
+            som åpner den i 3D.
           </p>
           <p class="text-[13px] leading-relaxed text-ink-2">
             Store broer synes på avstand, og de små kommer når du er tett på. Nål
@@ -623,7 +625,8 @@ function tilPersonvern() {
             kommer fra OpenStreetMap, som kartet ellers, og tegnes som enkle
             trebroer når kilden ikke sier noe annet. Der er materiale og bredde
             anslått. Er det uklart hvor en bro går, får den nål, men ingen form.
-            Vegdatabankens broer hentes når du åpner 3D, og huskes til neste gang.
+            Vegdatabankens broer hentes når du trykker på kartet eller åpner 3D, og
+            huskes til neste gang.
           </p>
         </div>
         <div class="space-y-2">

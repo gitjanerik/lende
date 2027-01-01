@@ -6,6 +6,7 @@ import { ref, computed, watch } from 'vue'
 import AnnotationIcon from '../AnnotationIcon.vue'
 import TekstStorrelseKnapp from '../TekstStorrelseKnapp.vue'
 import VaerIkon from '../VaerIkon.vue'
+import BruInfo from './BruInfo.vue'
 import { formatDistanceM, bearingToCompass } from '../../lib/mapContext.js'
 import { useEksterneLenker } from '../../composables/useEksterneLenker.js'
 
@@ -30,6 +31,9 @@ const props = defineProps({
   // Når sola når punktet i dag — se useSolHer.
   solHer: { type: Object, default: null },
   onSollys3d: { type: Function, required: true },
+  // Broen trykket traff, i arkets meter (useBruHer).
+  bru: { type: Object, default: null },
+  onBru3d: { type: Function, required: true },
   // Landemerket trykket traff, når det har en egen 3D-modell (landemerker/register.js).
   landemerke: { type: Object, default: null },
   onLandemerke3d: { type: Function, required: true },
@@ -489,6 +493,7 @@ function formatDistance(m) {
       <div :style="{ zoom: uiTextScale }">
       <!-- Info-seksjon: høyde / sted / sti / avstand-fra-deg -->
       <div class="px-4 pt-3 space-y-1.5">
+        <BruInfo v-if="bru" :bru="bru" :on-bru3d="onBru3d" />
         <!-- Innsjø med ekte data fra NVE Innsjødatabase (+ HydAPI sanntid). -->
         <template v-if="lakeQuery?.status === 'done'">
           <div class="flex flex-col text-[12px]">

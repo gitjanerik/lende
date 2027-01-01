@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  bruAnslag, bruFeature, bruNaaler, bruNavn, bruerPaaArket, bruform, harNaal, hentBruer, lesWkt, linjeLengde,
-  tolkBru, tynnLinje, vegkartUrl,
+  bruAnslag, bruFakta, bruFeature, bruNaaler, bruNavn, bruerPaaArket, bruform, bruVed, harNaal, hentBruer, hentBruerVed, lesWkt, linjeLengde,
+  stedForBru, tolkBru, tynnLinje, vegkartUrl,
 } from './nvdbBruer.js'
 
 const egenskaper = (o) => Object.entries(o).map(([navn, verdi]) => ({ navn, verdi }))
@@ -135,7 +135,44 @@ describe('hentBruer', () => {
     expect(await hentBruer(meta(2))).toHaveLength(1)
   })
 
+  it('rundt et punkt svares det i arkets meter, og nabotrykk fra lageret', async () => {
+    fetch.mockResolvedValue(svar([objekt()]))
+    const ark = { minE: 499300, minN: 6599200, widthM: 500, heightM: 500 }
+    const [b] = await hentBruerVed(ark, 750, -300)
+    expect([b.x, b.y]).toEqual([750, -300])
+    expect(b.linje.map(([x, y]) => [x, y])).toEqual([[700, -300], [800, -300]])
+    await hentBruerVed(ark, 760, -310)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('broer med midten utenfor arket er ute', () => {
     expect(bruerPaaArket([tolkBru(objekt())], { minE: 0, minN: 0, widthM: 100, heightM: 100 })).toEqual([])
+  })
+})
+
+describe('broen man trykket på', () => {
+  const bro = (mer) => ({ navn: 'A', x: 50, y: 0, bredde: 10, lengde: 100, linje: [[0, 0, 12], [100, 0, 12]], ...mer })
+
+  it('er den nærmeste innen rekkevidde, målt fra brokanten', () => {
+    expect(bruVed([bro()], 90, 16)?.navn).toBe('A')
+    expect(bruVed([bro()], 90, 18)).toBeNull()
+    expect(bruVed([bro(), bro({ navn: 'B', linje: [[0, 14, 1], [100, 14, 1]] })], 50, 13)?.navn).toBe('B')
+  })
+
+  it('uten kjent linje teller bare midten', () => {
+    expect(bruVed([bro({ linje: null })], 55, 5)?.navn).toBe('A')
+    expect(bruVed([bro({ linje: null })], 90, 0)).toBeNull()
+  })
+
+  it('vises fra siden i 3D, løftet til brobanen', () => {
+    const s = stedForBru(bro(), 2)
+    expect(s).toMatchObject({ x: 50, y: 0, modell: true, loft: 10 })
+    expect(s.radiusM).toBeCloseTo(70)
+    expect(Math.sin((s.vinkelFra * Math.PI) / 180)).toBeLessThan(-0.8)
+  })
+
+  it('viser bare det kilden vet', () => {
+    expect(bruFakta(bro({ materiale: 'Stål', byggeaar: 1999 }))).toEqual([['Lengde', '100 m'], ['Bredde', '10 m'], ['Materiale', 'Stål'], ['Bygget', 1999]])
+    expect(bruFakta(bro({ kilde: 'kart', materiale: 'Tre', bredde: null }))).toEqual([['Lengde', '100 m']])
   })
 })

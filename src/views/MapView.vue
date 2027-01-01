@@ -130,6 +130,8 @@ import DrawerPrefsTab from '../components/drawer/DrawerPrefsTab.vue'
 import DrawerAboutTab from '../components/drawer/DrawerAboutTab.vue'
 import DrawerDevTab from '../components/drawer/DrawerDevTab.vue'
 import ValgSeksjonHode from '../components/drawer/ValgSeksjonHode.vue'
+import { useBruHer } from '../composables/useBruHer.js'
+import { stedForBru } from '../lib/nvdbBruer.js'
 import { landemerkeVed, stedForLandemerke } from '../lib/landemerker/register.js'
 import ContextMenuSheet from '../components/context-menu/ContextMenuSheet.vue'
 import AppMenuButton from '../components/AppMenuButton.vue'
@@ -2481,6 +2483,14 @@ function onSollys3d() {
   closeContextMenu()
   openSollys3d({ x: p.svgX, y: p.svgY, navn: sted?.onFeature ? sted.name : null })
 }
+const { bruHer } = useBruHer({ contextMenuPoint, contextMenuOpen, meta, lesSvg: () => flate.lesedok.value })
+function onBru3d() {
+  const b = bruHer.value
+  if (!b?.linje) return
+  const bakke = contextMenuInfo.value?.elevationM
+  closeContextMenu()
+  openSollys3d(stedForBru(b, bakke))
+}
 const landemerkeHer = computed(() => {
   const p = contextMenuPoint.value
   return p && meta.value ? landemerkeVed(p.svgX, p.svgY, meta.value) : null
@@ -4239,6 +4249,8 @@ onUnmounted(() => {
       :vaer-query="vaerQuery"
       :sol-her="solHer"
       :on-sollys3d="onSollys3d"
+      :bru="bruHer"
+      :on-bru3d="onBru3d"
       :landemerke="landemerkeHer"
       :on-landemerke3d="onLandemerke3d"
       :expanded-red-cat="expandedRedCat"

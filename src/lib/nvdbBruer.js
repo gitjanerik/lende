@@ -255,6 +255,75 @@ export async function hentBruer(meta, { signal } = {}) {
   return bruerPaaArket(bruer, meta)
 }
 
+const RUTE_M = 1000
+
+/**
+ * Broene rundt ett punkt, i arkets meter. Spør om en kilometerrute med naboene, så
+ * et nytt trykk i nærheten svares fra lageret, og trykk på nabofliser virker også.
+ */
+export async function hentBruerVed({ minE, minN, heightM }, x, y, valg) {
+  const rute = (v) => (Math.floor(v / RUTE_M) - 1) * RUTE_M
+  const e0 = rute(minE + x), n0 = rute(minN + heightM - y)
+  const maal = RUTE_M * 3
+  const bruer = await hentBruer({ minE: e0, minN: n0, widthM: maal, heightM: maal }, valg)
+  const dx = e0 - minE, dy = heightM + minN - n0 - maal
+  return bruer.map((b) => ({
+    ...b, x: b.x + dx, y: b.y + dy, linje: b.linje?.map(([px, py, z]) => [px + dx, py + dy, z]) ?? null,
+  }))
+}
+
+const TREFF_M = 12
+
+function avstandTilLinje(linje, x, y) {
+  let best = Infinity
+  for (let i = 1; i < linje.length; i++) {
+    const [ax, ay] = linje[i - 1]
+    const dx = linje[i][0] - ax, dy = linje[i][1] - ay
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+    best = Math.min(best, Math.hypot(ax + dx * t - x, ay + dy * t - y))
+  }
+  return best
+}
+
+/** Broen et trykk traff, eller null. Uten kjent linje gjelder avstanden til midten. Ren. */
+export function bruVed(bruer, x, y) {
+  let best = TREFF_M, funn = null
+  for (const b of bruer) {
+    const d = b.linje
+      ? Math.max(0, avstandTilLinje(b.linje, x, y) - (b.bredde ?? 0) / 2)
+      : Math.hypot(b.x - x, b.y - y)
+    if (d < best) { best = d; funn = b }
+  }
+  return funn
+}
+
+/** Stedet 3D åpner på når man kommer fra broen i 2D: sett fra siden, litt på skrå. Ren. */
+export function stedForBru(b, bakkeMoh = null) {
+  const [a, c] = [b.linje[0], b.linje.at(-1)]
+  const langs = (Math.atan2(-(c[1] - a[1]), c[0] - a[0]) * 180) / Math.PI
+  const side = [langs + 90, langs - 90].find((v) => Math.sin((v * Math.PI) / 180) <= 0) ?? langs + 90
+  const topp = Math.max(...b.linje.map((p) => p[2] ?? -Infinity))
+  return {
+    x: b.x, y: b.y, navn: b.navn, modell: true,
+    loft: Number.isFinite(topp) && Number.isFinite(bakkeMoh) ? Math.max(0, topp - bakkeMoh) : 3,
+    radiusM: Math.max(35, linjeLengde(b.linje) * 0.7),
+    vinkelFra: side + 25,
+  }
+}
+
+const meter = (v) => `${v.toLocaleString('nb-NO', { maximumFractionDigits: v < 20 ? 1 : 0 })} m`
+
+/** Det kilden vet om broen, som [navn, verdi]. Likt i 2D og 3D. Ren. */
+export const bruFakta = (b) => [
+  ['Lengde', b.lengde && meter(b.lengde)],
+  ['Lengste spenn', b.spenn && meter(b.spenn)],
+  ['Bredde', b.bredde && meter(b.bredde)],
+  ['Materiale', b.kilde !== 'kart' && b.materiale],
+  ['Bygget', b.byggeaar],
+].filter(([, v]) => v)
+
+export const bruKilde = (b) => (b.kilde === 'kart' ? 'OpenStreetMap' : 'Statens vegvesen')
+
 /** Nålene 3D viser for broene. Ren. */
 export function bruNaaler(bruer) {
   return bruer.filter(harNaal).map(bruFeature)
