@@ -7,6 +7,8 @@ const props = defineProps({
   lat: { type: Number, required: true },
   lon: { type: Number, required: true },
   uiTextScale: { type: Number, default: 1 },
+  // Knappene følger teksten, men deler linje med klokka og skyveren.
+  toppSkala: { type: Number, default: 1 },
   valg: { type: Object, required: true },
   // Fjellene utenfor kartet: 'henter' | 'med' | 'delvis' | 'uten'
   fjell: { type: String, default: 'uten' },
@@ -19,6 +21,8 @@ const FJELL = {
   delvis: 'Fjellene rundt er regnet med, men noen mangler høydedata.',
   uten: 'Fjell utenfor kartet er ikke regnet med.',
 }
+
+const ledigTopp = computed(() => `${Math.round(44 * props.toppSkala) + 40}px`)
 
 const rolig = matchMedia('(prefers-reduced-motion: reduce)').matches
 const aar = new Date().getFullYear()
@@ -102,12 +106,12 @@ onUnmounted(() => { cancelAnimationFrame(bilde); cancelAnimationFrame(bedt) })
     <header>
       <p v-if="morkt" class="tall" :style="{ zoom: uiTextScale }">Sola kommer ikke opp denne dagen</p>
       <p v-else class="tall" :style="{ zoom: uiTextScale }"><strong>{{ valgt }}</strong> <span>{{ grader }}° i {{ retning }}</span></p>
-      <button type="button" class="ikon" aria-label="Lukk sollys" @click="emit('lukk')">
+      <button type="button" class="ikon" :style="{ zoom: toppSkala }" aria-label="Lukk sollys" @click="emit('lukk')">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
     </header>
     <div v-if="!morkt" class="skyv">
-      <button v-if="!rolig" type="button" class="ikon spill"
+      <button v-if="!rolig" type="button" class="ikon spill" :style="{ zoom: toppSkala }"
               :aria-label="spiller ? 'Stopp dagen' : 'Spill av dagen'" @click="spill">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path v-if="spiller" d="M8 5v14M16 5v14"/>
@@ -115,7 +119,7 @@ onUnmounted(() => { cancelAnimationFrame(bilde); cancelAnimationFrame(bedt) })
         </svg>
       </button>
       <div class="spor">
-        <input ref="skyver" v-model.number="klokke" type="range" :min="fra" :max="til" step="1"
+        <input ref="skyver" :style="{ zoom: toppSkala }" v-model.number="klokke" type="range" :min="fra" :max="til" step="1"
                aria-label="Klokkeslett" :aria-valuetext="tekst" @pointerdown="spiller = false">
         <div class="ender" aria-hidden="true" :style="{ zoom: uiTextScale }">
           <template v-if="doegn"><span>Sola er oppe hele døgnet</span></template>
@@ -140,7 +144,7 @@ onUnmounted(() => { cancelAnimationFrame(bilde); cancelAnimationFrame(bedt) })
   background: rgb(18 22 20 / .84);
   backdrop-filter: blur(14px);
   color: #fff;
-  max-height: calc(100dvh - 9rem);
+  max-height: calc(100dvh - v-bind(ledigTopp));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -180,5 +184,11 @@ input[type=range]::-moz-range-thumb {
 .dager label.paa { background: #fff; color: #161a17; }
 .dager input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dager label:focus-within, .ikon:focus-visible { outline: 3px solid var(--color-aksent-400); outline-offset: 2px; }
+@media (max-height: 26rem) {
+  .sollys { padding-block: .125rem .375rem; }
+  .skyv { margin-top: -.375rem; }
+  .dager { margin-top: .25rem; }
+  .forbehold { margin-top: .25rem; }
+}
 input[type=range]:focus-visible { outline: 3px solid var(--color-aksent-400); outline-offset: -4px; border-radius: 1rem; }
 </style>

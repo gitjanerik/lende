@@ -111,20 +111,21 @@ const STØY = new RegExp([
 // Kast for å feile. `domene` peker på composable-en sjekken dekker, så det er
 // synlig hvilke uttrekk som IKKE har røykdekning ennå.
 
+async function settSkala3d(page, prosent) {
+  await page.locator('[data-panelknapp="info"]').click()
+  const a = page.locator('[data-panel] button[aria-label^="Tekststørrelse i grensesnittet"]')
+  for (let i = 0; i < 4 && !(await a.getAttribute('aria-label')).includes(` ${prosent} prosent`); i++) await a.click()
+  await page.locator('[data-panelknapp="info"]').click()
+}
+
 // 3D-turens knapper i seks skjermformater: ingen utenfor skjermen eller kortet, ingen
 // under 44 px, og minst `minFritt` % av høyden fri for kart ved 100 % tekst.
 async function maal3dFormater(page, navn, minFritt) {
-  const settSkala = async (prosent) => {
-    await page.locator('[data-panelknapp="info"]').click()
-    const a = page.locator('[data-panel] button[aria-label^="Tekststørrelse i grensesnittet"]')
-    for (let i = 0; i < 4 && !(await a.getAttribute('aria-label')).includes(` ${prosent} prosent`); i++) await a.click()
-    await page.locator('[data-panelknapp="info"]').click()
-  }
   const foer = page.viewportSize()
   let naa = 1
   for (const [b, h, skala] of [[332, 739, 1], [320, 568, 1], [739, 332, 1], [568, 320, 1], [568, 320, 2], [332, 739, 2]]) {
     await page.setViewportSize({ width: b, height: h })
-    if (skala !== naa) await settSkala(skala * 100)
+    if (skala !== naa) await settSkala3d(page, skala * 100)
     naa = skala
     await page.waitForTimeout(350)
     const m = await page.evaluate(() => {
@@ -149,7 +150,7 @@ async function maal3dFormater(page, navn, minFritt) {
     if (m.feil.length) throw new Error(`${navn} ${b}×${h} ved ${skala * 100} %: ${m.feil.join(', ')}`)
     if (skala === 1 && m.fritt < minFritt) throw new Error(`${navn} ${b}×${h}: bare ${m.fritt} % av høyden er fri`)
   }
-  await settSkala(100)
+  await settSkala3d(page, 100)
   await page.setViewportSize(foer)
   await page.waitForTimeout(300)
 }
@@ -5278,6 +5279,71 @@ const SJEKKER = [
     },
   },
   {
+    navn: '3D: knappene følger tekststørrelsen, og kartet er fritt ved siden av Sollys',
+    domene: 'Viewer3D + Tour3dSollys',
+    maksMs: 120_000,
+    async kjør(desktop) {
+      // Berøring: med mus ligger navigasjonssøyla på høyre side og tar bredde.
+      const ctx = await egenKontekst(desktop, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
+      const page = await ctx.newPage()
+      try {
+        await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+        await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
+        await lukkDrawer(page)
+        await klikkSnarvei(page, 'tre-d')
+        const natt = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
+        await natt.first().waitFor({ timeout: 60_000 })
+        if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
+        const svar = []
+        for (const [b, h, skala] of [[328, 687, 1], [328, 687, 1.5], [328, 687, 2], [320, 568, 2], [733, 309, 2], [733, 309, 1]]) {
+          await page.setViewportSize({ width: b, height: h })
+          await settSkala3d(page, skala * 100)
+          await page.waitForTimeout(300)
+          const hvor = `${b}×${h} ved ${skala * 100} %`
+          const bilde = async (hva) => {
+            if (process.env.ROYK_BILDER) await page.screenshot({ path: `${process.env.ROYK_BILDER}/3d-${hva}-${b}-${skala * 100}.png` })
+          }
+          await bilde('knapper')
+          const m = await page.evaluate(() => {
+            const topp = [...document.querySelectorAll('[data-panelknapp], [aria-label="Lukk 3D-visning"]')].map((e) => e.getBoundingClientRect())
+            const bunn = [...document.querySelectorAll('[data-funksjoner] button')].map((e) => e.getBoundingClientRect())
+            return {
+              topp: topp[0].height,
+              overlapp: topp.at(-1).left < topp.at(-2).right,
+              utenfor: [...topp, ...bunn].some((r) => r.left < 0 || r.right > innerWidth || r.bottom > innerHeight),
+              rader: new Set(bunn.map((r) => Math.round(r.top))).size,
+              minst: Math.min(...bunn.map((r) => r.height)),
+            }
+          })
+          if (m.utenfor || m.overlapp) throw new Error(`${hvor}: en knapp er utenfor skjermen eller over en annen`)
+          if (m.rader !== 1) throw new Error(`${hvor}: funksjonsknappene står i ${m.rader} rader`)
+          if (m.minst < 44) throw new Error(`${hvor}: en knapp er ${Math.round(m.minst)} px høy`)
+          if (skala > 1 && m.topp < 54) throw new Error(`${hvor}: toppknappene følger ikke teksten (${Math.round(m.topp)} px)`)
+          await page.locator('[data-sollys-knapp]').click({ timeout: KLIKK_3D_MS })
+          await page.waitForTimeout(300)
+          await bilde('sollys')
+          const p = await page.evaluate(() => {
+            const el = document.querySelector('[data-sollys]')
+            const r = el.getBoundingClientRect()
+            const topp = document.querySelector('[data-panelknapp]').getBoundingClientRect().bottom
+            const ved = (x, y) => document.elementFromPoint(x, y)?.tagName
+            return {
+              overTopp: r.top < topp,
+              klippet: el.scrollHeight - el.clientHeight,
+              hoyre: innerWidth - r.right > 40 ? ved((r.right + innerWidth) / 2, (r.top + r.bottom) / 2) : 'CANVAS',
+            }
+          })
+          if (p.hoyre !== 'CANVAS') throw new Error(`${hvor}: kartet til høyre for Sollys tar ikke imot trykk (${p.hoyre})`)
+          if (p.overTopp) throw new Error(`${hvor}: Sollys ligger over toppknappene`)
+          if (b > h && p.klippet > 1) throw new Error(`${hvor}: Sollys er klippet med ${p.klippet} px`)
+          await page.locator('[data-sollys] button[aria-label="Lukk sollys"]').click({ timeout: KLIKK_3D_MS })
+          svar.push(`${hvor}: ${Math.round(m.topp)}/${Math.round(m.minst)} px`)
+        }
+        return svar.join(', ')
+      } finally { await ctx.close().catch(() => {}) }
+    },
+  },
+  {
     navn: '3D: sollys-panelet sier om fjellene rundt kartet er med',
     domene: 'fjellRundt + Tour3dSollys',
     krever: 'ektekart',
@@ -7950,17 +8016,24 @@ const SJEKKER = [
 
         // Meldinga står BAK modalen — den lukkes ikke av en sletting — så vi
         // leser den direkte og ikke via synlighet.
-        const melding = page.locator('[role="alert"]', { hasText: 'Kartet er slettet' })
+        const andre = await evalMedTak(page, async () => {
+          const db = await new Promise((ok) => { const r = indexedDB.open('lende-maps', 3); r.onsuccess = () => ok(r.result) })
+          const alle = await new Promise((ok) => { const r = db.transaction('meta').objectStore('meta').getAll(); r.onsuccess = () => ok(r.result) })
+          db.close()
+          return alle.filter((k) => !k.isAuto && !/^fritt/.test(k.id) && k.id !== 'royk-slettet-kart').length
+        })
+        const melding = page.locator('[role="alert"]', { hasText: andre ? 'Kartet er slettet' : 'Du har ingen kart' })
         await melding.waitFor({ timeout: 10_000 })
           .catch(() => { throw new Error('visningen sa ikke fra at kartet var slettet') })
 
         // DE TO VEIENE VIDERE MÅ VÆRE DER, og «Nytt turkart» må faktisk åpne
         // menyens modal — den har ingen rute, så koblingen er hele poenget.
-        for (const navn of ['Mine kart', 'Nytt turkart']) {
+        for (const navn of [andre ? 'Mine kart' : 'Kart der du er', 'Nytt turkart']) {
           if (!(await melding.locator('button', { hasText: navn }).count())) {
             throw new Error(`meldinga manglet veien videre: «${navn}»`)
           }
         }
+        if (await melding.locator('button').count() !== 2) throw new Error('meldinga har ikke nøyaktig to knapper')
         await page.locator('button[aria-label="Lukk"]').first().click({ timeout: 10_000 })
         await page.waitForTimeout(400)
         await melding.locator('button', { hasText: 'Nytt turkart' }).click({ timeout: 10_000 })
@@ -7969,7 +8042,7 @@ const SJEKKER = [
           .catch(() => { throw new Error('«Nytt turkart» åpnet ingen modal') })
         await page.locator('button[aria-label="Lukk"]').first().click({ timeout: 10_000 })
         await page.waitForTimeout(300)
-        return 'sletting gir melding med begge veiene videre, og «Nytt turkart» åpner'
+        return `sletting gir melding med begge veiene videre (${andre} andre kart), og «Nytt turkart» åpner`
       } finally {
         await rydd().catch(() => {})
       }

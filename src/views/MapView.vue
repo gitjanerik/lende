@@ -146,7 +146,7 @@ import { fetchDEM } from '../lib/demFetcher.js'
 import { buildMapFromCenter } from '../lib/byggKart.js'
 import { setBuildBusy } from '../lib/swUpdate.js'
 import { countAutoTiles, flisTakForAreal } from '../lib/tileCache.js'
-import { renameMap, onKartSlettet } from '../lib/mapStorage.js'
+import { renameMap, listMaps, onKartSlettet } from '../lib/mapStorage.js'
 import { useAppMenu } from '../composables/useAppMenu.js'
 import { svgToWgs84, wgs84ToSvg, nordavvikForMeta, sannNordRotasjonForMeta, punktSkalaForMeta } from '../lib/utm.js'
 import { naermesteMarkor, MARKOR_TREFF_PX } from '../lib/markorTreff.js'
@@ -1166,10 +1166,13 @@ const canRenameMap = computed(() => !BUILTIN[mapId.value])
 // flata og bærer veiene videre. `null` (Slett alle) tar med seg alt som IKKE er innebygd,
 // og det er det `BUILTIN`-porten sier.
 const kartSlettet = ref(false)
+const harAndreKart = ref(false)
 const { openMenuSheet, byggNyttTurkartHer } = useAppMenu()
 const stoppSlettLytter = onKartSlettet((id) => {
   if (BUILTIN[mapId.value]) return
-  if (id === null || id === mapId.value) kartSlettet.value = true
+  if (id !== null && id !== mapId.value && !kartSlettet.value) return
+  kartSlettet.value = true
+  listMaps().then((kart) => { harAndreKart.value = kart.some((k) => !k.isAuto) }, () => {})
 })
 onUnmounted(() => stoppSlettLytter())
 // En navigasjon til et annet kart rydder meldinga: `mapId` er ruta, så et bytte
@@ -3839,6 +3842,7 @@ onUnmounted(() => {
       :load-error="loadError"
       :position-error="userPos.error"
       :kart-slettet="kartSlettet"
+      :har-andre-kart="harAndreKart"
       @apne-mine-kart="openMenuSheet('kart')"
       @apne-nytt-kart="openMenuSheet('nytt')"
       :band-style="snarveiRadStyle"

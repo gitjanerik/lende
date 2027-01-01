@@ -1,3 +1,9 @@
+## 2026-12-31 — v10.2.28: 3D-knappene følger tekststørrelsen
+
+Knappene øverst i 3D var like små uansett hvilken tekststørrelse man hadde valgt. Nå vokser de med teksten, så langt fire knapper får plass i bredden, og det samme gjør knappene og skyveren i Sollys. Oversikt, Sollys og Vær la seg under hverandre ved stor tekst og dekket en tredjedel av kartet. Nå står de på én rad med ikonet over teksten når bredden er knapp. I liggende format kan man igjen dra og zoome i kartet ved siden av Sollys-panelet, der en usynlig stripe stoppet trykkene, og hele panelet får plass på skjermen. Har man slettet alle kartene sine, sier meldingen nå «Du har ingen kart» og tilbyr «Kart der du er» og «Nytt turkart» i stedet for en vei til en tom liste.
+
+---
+
 ## 2026-12-31 — v10.2.27: Skogen får lyse og mørke grønntoner
 
 Turkartet viser nå forskjell på skogen i Buskerud: høy og tett skog er mørkere grønn, lav og åpen skog er lysere, og fjellskogen opp mot skoggrensen er lysest. Skoggrensen er regnet ut for hver del av landet, så den ligger høyt i Jotunheimen og lavt ved kysten og i nord. Høydekurvene er litt mørkere så de synes godt på alle tonene, og åkeren er blitt gul så den ikke forveksles med åpen skog. Bygg kartet på nytt for å få tonene. Resten av landet får dem når skogen der er målt.

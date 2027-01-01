@@ -52,6 +52,7 @@ const props = defineProps({
   // Kartet man står i ble slettet mens det lå på skjermen (v7.8.13) — se
   // overlayet nederst i lasting-kjeden.
   kartSlettet: { type: Boolean, default: false },
+  harAndreKart: { type: Boolean, default: false },
 })
 defineEmits([
   'retryLoad', 'dismissOutside', 'dismissDetails', 'retryDetails', 'dismissLowAccuracy',
@@ -124,22 +125,24 @@ onBeforeUnmount(() => clearTimeout(fredetTimer))
       <path d="M4 4l16 16"/>
     </svg>
     <div class="text-lg font-semibold mb-2" :style="{ zoom: uiTextScale }">
-      Kartet er slettet
+      {{ harAndreKart ? 'Kartet er slettet' : 'Du har ingen kart' }}
     </div>
     <div class="text-sm opacity-80 mb-5 max-w-[22rem] leading-snug"
          :style="{ zoom: uiTextScale }">
-      Du har slettet kartet du sist brukte. Velg et annet, eller lag et nytt.
+      {{ harAndreKart
+        ? 'Du har slettet kartet du sist brukte. Velg et annet, eller lag et nytt.'
+        : 'Lag et nytt, enten der du er eller et annet sted.' }}
     </div>
     <div class="flex flex-wrap items-center justify-center gap-2">
-      <button type="button" @click="$emit('apneMineKart')"
-              class="px-4 py-2 rounded-lg border text-sm active:scale-95"
+      <button type="button" @click="$emit(harAndreKart ? 'apneMineKart' : 'byggHer')"
+              class="px-4 py-2 min-h-11 rounded-lg border text-sm active:scale-95"
               :class="isDark
                       ? 'bg-ink/10 border-ink/20 text-ink'
                       : 'bg-white border-zinc-300 text-zinc-800'">
-        <span :style="{ zoom: uiTextScale }">Mine kart</span>
+        <span :style="{ zoom: uiTextScale }">{{ harAndreKart ? 'Mine kart' : 'Kart der du er' }}</span>
       </button>
       <button type="button" @click="$emit('apneNyttKart')"
-              class="px-4 py-2 rounded-lg border text-sm active:scale-95"
+              class="px-4 py-2 min-h-11 rounded-lg border text-sm active:scale-95"
               :class="isDark
                       ? 'bg-aksent-500/20 border-aksent-400/35 text-aksent-100'
                       : 'bg-aksent-600 border-aksent-700 text-on-aksent'">

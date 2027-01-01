@@ -138,9 +138,19 @@ const panelStil = computed(() => {
   return {
     zoom: s,
     width: `min(${isLandscape.value ? 34 : 21}rem, calc((100vw - ${kant}px) / ${s}))`,
-    maxHeight: isLandscape.value ? `calc((100dvh - 76px) / ${s})` : `calc(62dvh / ${s})`,
+    maxHeight: isLandscape.value ? `calc((100dvh - ${Math.round(44 * toppSkala.value) + 32}px) / ${s})` : `calc(62dvh / ${s})`,
   }
 })
+const skjermBredde = ref(typeof window !== 'undefined' ? window.innerWidth : 400)
+// Fire knapper og litt luft skal alltid få plass på topplinja: 4 × 44 px + mellomrom.
+const radBredde = computed(() => skjermBredde.value - 24 - (finPeker ? NAV_SOYLE_PX : 0))
+const toppSkala = computed(() => Math.max(1, Math.min(overleggSkala.value, (radBredde.value - 8) / 188)))
+const underTopp = computed(() => ({ top: `calc(max(env(safe-area-inset-top), 10px) + ${Math.round(44 * toppSkala.value) + 8}px)` }))
+// Oversikt, Sollys og Vær er 252 px på rad. Får de ikke plass, står ikonet over teksten.
+const stablet = computed(() => 252 * overleggSkala.value > radBredde.value)
+const FUNKSJON_FORM = computed(() => (stablet.value
+  ? 'flex-auto flex-col justify-center gap-0.5 px-1 py-1 min-h-11 rounded-2xl leading-tight'
+  : 'shrink-0 h-11 px-3 gap-1.5 rounded-full'))
 function vekslePanel(navn) { panel.value = panel.value === navn ? null : navn }
 
 const KRYSSPAUSE_KEY = 'lende-3d-krysspause'
@@ -555,6 +565,7 @@ function onPopstate() {
 }
 function onOrientation() {
   isLandscape.value = window.innerWidth > window.innerHeight
+  skjermBredde.value = window.innerWidth
   engine?.resize()
 }
 function requestClose() {
@@ -1593,6 +1604,7 @@ function branchLabel(opt, i) {
            class="relative z-10 flex items-center gap-2 dykk-kant"
            style="padding-top: max(env(safe-area-inset-top), 10px);">
         <button type="button" data-dykk-opp @click="dykkOpp"
+                :style="{ zoom: overleggSkala }"
                 :disabled="dykk?.tilstand === 'opp'"
                 class="h-11 px-3.5 rounded-full bg-black/60 backdrop-blur text-white/90 text-xs font-medium
                        flex items-center gap-1.5 active:scale-95 disabled:opacity-60 transition">
@@ -1676,9 +1688,9 @@ function branchLabel(opt, i) {
         </button>
       </div>
 
-      <div v-if="!dykker" class="relative flex items-start justify-between gap-2 px-3" :class="panel ? 'z-20' : 'z-10'"
+      <div v-if="!dykker" class="relative flex items-start justify-between gap-2 px-3 pointer-events-none [&>*]:pointer-events-auto" :class="panel ? 'z-20' : 'z-10'"
            style="padding-top: max(env(safe-area-inset-top), 10px);">
-        <div class="flex items-center gap-1.5 shrink-0">
+        <div class="flex items-center gap-1.5 shrink-0" :style="{ zoom: toppSkala }">
           <!-- SOL/MÅNE STÅR FØRST, helt til venstre (v6.1.0). Den er
                modusvelgeren — den bestemmer hva de andre knappene i det hele tatt
                handler om — og i nattmodus er den den ENESTE som blir igjen på
@@ -1737,8 +1749,7 @@ function branchLabel(opt, i) {
              tre det eneste som finnes på skjermen.
              Teksten skalerer med hovedmenyens 100/125/150/200-valg: den som har satt
              større tekst der har gjort det fordi hun trenger det, og en
-             stjernehimmel leses i mørket. Chromet (knappene) skalerer bevisst
-             ikke — de er 44 px fordi en finger er det. -->
+             stjernehimmel leses i mørket. -->
         <div v-if="himmelSokSynlig" class="flex-1 min-w-0 flex justify-center"
              :style="{ zoom: uiTextScale }">
           <Tour3dHimmelSok :objekter="himmelListe" :valgt-id="valgtHimmel?.id ?? null"
@@ -1747,7 +1758,7 @@ function branchLabel(opt, i) {
 
         <!-- X-en. Dempet ned i nattmodus, som sol/måne: en hvit flate koster de
              20–30 minuttene et øye bruker på å mørkeadaptere. -->
-        <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-1 shrink-0" :style="{ zoom: toppSkala }">
           <button @click="requestClose"
                   aria-label="Lukk 3D-visning" v-hjelp="'Lukk 3D-visning'"
                   class="w-11 h-11 shrink-0 rounded-full backdrop-blur
@@ -1951,17 +1962,18 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'ready' && activeFeature"
            class="z-10 flex justify-center px-4 pointer-events-none"
            :class="stjernemodus || dykker
-             ? ['absolute left-0 right-0', isLandscape ? 'top-16' : 'top-20']
-             : 'relative mt-2'">
+             ? 'absolute left-0 right-0'
+             : 'relative mt-2'"
+           :style="stjernemodus || dykker ? underTopp : null">
         <Tour3dFeatureCard :feature="activeFeature" :meta="meta" @skip="onCardSkip" @les="onCardLes"/>
       </div>
 
       <!-- Bunn: kryssvalg, framdrift og turkontroller -->
       <div v-if="phase === 'ready' && !stjernemodus && !dykker" ref="bunnRef"
-           class="relative z-10 mt-auto px-3 flex flex-col gap-2"
+           class="relative z-10 mt-auto px-3 flex flex-col gap-2 pointer-events-none"
            style="padding-bottom: max(env(safe-area-inset-bottom), 12px);">
 
-        <div v-if="walking" class="w-full max-w-3xl mx-auto flex flex-col gap-2">
+        <div v-if="walking" class="w-full max-w-3xl mx-auto flex flex-col gap-2 [&>*]:pointer-events-auto">
           <!-- I et kryss vinner rett fram om brukeren ikke gjør noe. Med krysspause på står
                turen stille her til man velger gren eller trykker play. -->
           <div v-if="veivalg" data-turkort
@@ -1994,13 +2006,14 @@ function branchLabel(opt, i) {
                          @scrub-start="onScrubStart" @scrub="onScrub" @scrub-end="onScrubEnd"/>
         </div>
 
-        <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" :ui-text-scale="uiTextScale" :lat="arkSenter.lat" :lon="arkSenter.lon" :fjell="fjellRundt"
+        <Tour3dSollys v-else-if="sollysApen && arkSenter" v-model:valg="sollysValg" class="pointer-events-auto" :ui-text-scale="overleggSkala" :topp-skala="toppSkala" :lat="arkSenter.lat" :lon="arkSenter.lon" :fjell="fjellRundt"
                       @tid="(d) => engine?.settSoltid(d)" @lukk="lukkSollys"/>
 
-        <div v-else class="flex flex-wrap items-center gap-2" :style="{ zoom: uiTextScale }">
+        <div v-else class="flex flex-wrap [&>*]:pointer-events-auto" :class="stablet ? 'gap-[3px]' : 'items-center gap-2'"
+             data-funksjoner :style="{ zoom: overleggSkala }">
           <button @click="overview" v-hjelp="'Se hele kartet ovenfra'"
-                  class="h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
-                         text-xs font-medium flex items-center gap-1.5 active:scale-95">
+                  class="bg-black/72 backdrop-blur text-white/85
+                         text-xs font-medium flex items-center active:scale-95" :class="FUNKSJON_FORM">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 12a9 9 0 1 0 9-9"/><polyline points="3 4 3 9 8 9"/>
@@ -2009,8 +2022,8 @@ function branchLabel(opt, i) {
           </button>
           <button v-if="arkSenter && harModell" type="button" data-sollys-knapp @click="aapneSollys"
                   v-hjelp="'Dra i klokka og se hvor sola når'"
-                  class="shrink-0 h-11 px-3 rounded-full bg-black/72 backdrop-blur text-white/85
-                         text-xs font-medium flex items-center gap-1.5 active:scale-95">
+                  class="bg-black/72 backdrop-blur text-white/85
+                         text-xs font-medium flex items-center active:scale-95" :class="FUNKSJON_FORM">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 6v3M4.500 10.500l2 2M19.500 10.500l-2 2"/>
@@ -2020,9 +2033,8 @@ function branchLabel(opt, i) {
           <button v-if="arkSenter && !innsjoModus" type="button" data-varsel-knapp @click="vaerVist = !vaerVist"
                   v-hjelp="'Varselet for kartet, og en himmel som følger været'"
                   :aria-pressed="vaerVist"
-                  class="shrink-0 h-11 px-3 rounded-full backdrop-blur text-xs font-medium
-                         flex items-center gap-1.5 active:scale-95"
-                  :class="vaerVist ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85'">
+                  class="backdrop-blur text-xs font-medium flex items-center active:scale-95"
+                  :class="[FUNKSJON_FORM, vaerVist ? 'bg-white text-gray-900' : 'bg-black/72 text-white/85']">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M7 19h10a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.200 11.100 4 4 0 0 0 7 19z"/>
@@ -2035,8 +2047,8 @@ function branchLabel(opt, i) {
                flyr tilbake til innsjøen. -->
           <!-- Dykket starter her eller fra ringen over det dypeste punktet. -->
           <button v-if="innsjoInfo && engine?.kanDykke" type="button" data-dykk @click="dykkNed"
-                  class="on-accent shrink-0 h-11 px-3.5 rounded-full bg-sky-700 text-white text-xs font-semibold
-                         flex items-center gap-1.5 active:scale-95 transition"
+                  class="on-accent bg-sky-700 text-white text-xs font-semibold
+                         flex items-center active:scale-95 transition" :class="FUNKSJON_FORM"
                   :aria-label="`Dykk ned til det dypeste punktet, ${innsjoInfo.maksTekst} meter`">
             <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2137,7 +2149,7 @@ function branchLabel(opt, i) {
       <div v-if="phase === 'ready' && buildMsg"
            class="absolute left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 rounded-full
                   bg-black/72 backdrop-blur px-3 py-1.5 text-[0.6875rem] text-white/85"
-           :class="isLandscape ? 'top-16' : 'top-32'">
+           :style="underTopp">
         <span class="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin"></span>
         {{ buildMsg }}
       </div>
