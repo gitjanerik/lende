@@ -5969,6 +5969,8 @@ const SJEKKER = [
       }, Date.UTC(2026, 5, 15, 10, 0, 0))
       try {
         const p = await ctx.newPage()
+        const linjer = []
+        p.on('console', (m) => linjer.push(m.text()))
         await p.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await ventPåFerdigKart(p)
         const cdp = await ctx.newCDPSession(p)
@@ -6134,6 +6136,7 @@ const SJEKKER = [
           await p.getByRole('button', { name: 'Vis i 3D' }).click()
           await p.waitForSelector('button[aria-label="Lukk 3D-visning"]', { timeout: 45_000 })
           await p.waitForFunction(() => !/Reiser kartet/.test(document.body.innerText), null, { timeout: 45_000 })
+          await ventEllerHopp(p.locator('canvas').first(), 15_000, linjer)
           await p.waitForTimeout(ventMs)
           await dra(300, 480, { msPerSteg: 15 })
           await p.waitForFunction(() => !document.querySelector('canvas'), null, { timeout: 15_000 })
