@@ -115,6 +115,18 @@ describe('baner', () => {
     expect(ut[2]).toMatchObject({ navn: 'Storler', form: 'fagverk', lengde: 31, linje: kart[0].linje, spor: [0] })
   })
 
+  it('kjente broer treffes på stedet, med hvelvene i riktig ende', () => {
+    const sor = [455267, 6906158], nord = [455276, 6906211]
+    const el = (a, b) => svg(lag(`<path d="M${a} L${b}" data-bro="annet"/><path d="M${a} L${b}"/>`))
+    const p = ([e, n]) => `${e - 455000} ${6907000 - n}`
+    const les2 = (a, b) => stibruerFraSvgEl(el(p(a), p(b)), [vei('515', [267, 842], [276, 789])], { minE: 455000, minN: 6906000, heightM: 1000 })[0]
+    expect(les2(sor, nord)).toMatchObject({ navn: 'Stuguflåtbrua', form: 'hvelv', hvelv: [10.6, 30], spenn: 30 })
+    expect(les2(nord, sor).hvelv).toEqual([30, 10.6])
+    expect(bruAnslag(les2(sor, nord))).toEqual(['bredden', 'høyden over bakken', 'pilarene'])
+    expect(samleBruer([les2(sor, nord)], [{ id: 7, kategori: 'Jernbanebru', form: 'plate', x: 272, y: 816 }])).toHaveLength(1)
+    expect(les(bro(100, 130, 200, J))[0].hvelv).toBeUndefined()
+  })
+
   it('kortet kaller den jernbanebro og sier hva som er anslått', () => {
     const [b] = les(bro(100, 130, 200, J))
     expect(bruNavn(b)).toBe('Jernbanebro')

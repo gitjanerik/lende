@@ -330,11 +330,11 @@ export const bruFakta = (b) => [
   ['Lengste spenn', b.spenn && meter(b.spenn)],
   ['Bredde', b.bredde && meter(b.bredde)],
   ['Spor', b.spor?.length > 1 && b.spor.length],
-  ['Materiale', b.kilde !== 'kart' && b.materiale],
+  ['Materiale', (b.kilde !== 'kart' || b.kjent) && b.materiale],
   ['Bygget', b.byggeaar],
 ].filter(([, v]) => v)
 
-export const bruKilde = (b) => (b.kilde === 'kart' ? 'OpenStreetMap' : 'Statens vegvesen')
+export const bruKilde = (b) => (b.kjent ? 'OpenStreetMap og Wikipedia' : b.kilde === 'kart' ? 'OpenStreetMap' : 'Statens vegvesen')
 
 /** Nålene 3D viser for broene. Ren. */
 export function bruNaaler(bruer) {
@@ -359,13 +359,13 @@ export function bruFeature(b) {
 export function bruAnslag(b) {
   if (!b.linje) return []
   const ut = []
-  if (b.kilde === 'kart') ut.push('materialet')
+  if (b.kilde === 'kart' && !b.kjent) ut.push('materialet')
   if (!b.bredde) ut.push('bredden')
   if (!b.spenn && !['ukjent', 'plate'].includes(b.form)) ut.push('spennet')
   if (b.linje.some((p) => p[2] == null)) ut.push('høyden over bakken')
   const form = {
     heng: 'tårnene og kablene', skraastag: 'tårnet og stagene', bue: 'buen', fagverk: 'fagverket',
-    hvelv: 'hvelvene', sprengverk: 'skråstøttene', flyte: 'pontongene',
+    hvelv: !b.kjent ? 'hvelvene' : b.rekkefolgeKjent ? 'pilarene' : 'pilarene og rekkefølgen på hvelvene', sprengverk: 'skråstøttene', flyte: 'pontongene',
   }[b.form]
   if (form) ut.push(form)
   else if (b.kilde !== 'kart' || erBanebru(b)) ut.push('pilarene')

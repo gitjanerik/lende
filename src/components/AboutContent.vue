@@ -626,7 +626,8 @@ function tilPersonvern() {
             trebroer når kilden ikke sier noe annet. Der er materiale og bredde
             anslått. Broene på jernbane, T-bane og trikk kommer også derfra, med
             skinner for hvert spor. Kjenner Vegdatabanken jernbanebroen, står navn og
-            mål derfra på kortet. Er det uklart hvor en bro går, får den nål, men ingen form.
+            mål derfra på kortet. Kylling bru og Stuguflåtbrua på Raumabanen er formet
+            som steinhvelvene de er, med spennvidder fra Wikipedia. Er det uklart hvor en bro går, får den nål, men ingen form.
             Vegdatabankens broer hentes når du trykker på kartet eller åpner 3D, og
             huskes til neste gang.
           </p>

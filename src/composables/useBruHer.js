@@ -15,7 +15,7 @@ export function useBruHer({ contextMenuPoint, contextMenuOpen, meta, lesSvg }) {
       const [{ stibruerFraSvgEl, STIBRU_KODER }, { stinettFeaturesFromSvgEl }] = await Promise.all([
         import('../lib/stibruer.js'), import('../lib/stinettAnalyse.js'),
       ])
-      stibruer.set(svg, stibruerFraSvgEl(svg, stinettFeaturesFromSvgEl(svg, new Set(STIBRU_KODER))))
+      stibruer.set(svg, stibruerFraSvgEl(svg, stinettFeaturesFromSvgEl(svg, new Set(STIBRU_KODER)), meta.value))
     }
     return stibruer.get(svg)
   }

@@ -1,6 +1,6 @@
 ## 2027-01-01 — v10.2.39: Jernbanebroene kommer med
 
-Broene på jernbane, T-bane og trikk står nå i 3D, med skinner for hvert spor, og viser navn og mål når du trykker på dem i 2D eller 3D. De leses ut av kartet, der OpenStreetMap er kilden, så de er med på lagrede kart og uten nett. Nye kart husker i tillegg navnet på banen. Dobbeltspor blir én bro. Kjenner Statens vegvesen broen, hentes mål og byggeår derfra. Noen jernbanebroer ble før tegnet langs veien under i stedet for langs sporet, og det er rettet. Form og pilarer er som regel anslått, og kortet sier det.
+Broene på jernbane, T-bane og trikk står nå i 3D, med skinner for hvert spor, og viser navn og mål når du trykker på dem i 2D eller 3D. De leses ut av kartet, der OpenStreetMap er kilden, så de er med på lagrede kart og uten nett. Nye kart husker i tillegg navnet på banen. Dobbeltspor blir én bro. Kjenner Statens vegvesen broen, hentes mål og byggeår derfra. Noen jernbanebroer ble før tegnet langs veien under i stedet for langs sporet, og det er rettet. Form og pilarer er som regel anslått, og kortet sier det. Kylling bru og Stuguflåtbrua på Raumabanen har fått steinhvelvene sine, med riktige spennvidder.
 
 ---
 

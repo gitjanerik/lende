@@ -5,6 +5,7 @@
 // kart merker det første rekkverket med `data-bro`; på gamle kart avgjør stien under.
 
 import { erBanebru, linjeLengde, UTEN_NAVN } from './nvdbBruer.js'
+import { kjentBro } from './kjenteBroer.js'
 import { parsePathSubpaths } from './pathUtils.js'
 import { nestedSvgOffset } from './svgNestedOffset.js'
 
@@ -144,8 +145,9 @@ function forskyv(linje, v) {
 /**
  * Broene på stier, traktorveier og baner, i arkets meter, nabofliser med.
  * @param {Array<{coordinates, isomCode}>} veier  stier OG veier, for kart uten merking
+ * @param {{minE, minN, heightM}|null} meta  arkets plass, til broene i kjenteBroer.js
  */
-export function stibruerFraSvgEl(svgEl, veier = []) {
+export function stibruerFraSvgEl(svgEl, veier = [], meta = null) {
   const medBoks = veier.filter((v) => v.isomCode !== '509' && !v.tunnel).map((v) => {
     const b = [Infinity, Infinity, -Infinity, -Infinity]
     for (const [x, y] of v.coordinates) {
@@ -168,6 +170,7 @@ export function stibruerFraSvgEl(svgEl, veier = []) {
       x: m.x,
       y: m.y,
       linje,
+      ...(b.kategori === 'Jernbanebru' ? kjentBro({ x: m.x, y: m.y, linje }, meta) : null),
     }
   }
   for (const g of svgEl?.querySelectorAll?.('[data-layer="bro"]') ?? []) {
@@ -244,6 +247,7 @@ export function samleBruer(kartbruer, nvdb) {
     }
     if (!funn) return k
     igjen.delete(funn)
+    if (k.kjent) return k
     return {
       ...funn,
       navn: k.navngitt || funn.navn === UTEN_NAVN ? k.navn : funn.navn,

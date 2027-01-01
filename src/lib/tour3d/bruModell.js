@@ -28,7 +28,7 @@ const BREDDE = { Stibro: 1.6, Traktorbro: 3.2, 'G/S-bru': 3.5, Jernbanebru: 6 }
 
 const LANG_FORM = new Set(['heng', 'skraastag', 'bue', 'fagverk', 'flyte'])
 /** Synlig på avstand, som landemerke. Resten kommer når man er tett på, som husene. Ren. */
-export const erStorBru = (b) => (b.lengde ?? 0) >= 100
+export const erStorBru = (b) => !!b.kjent || (b.lengde ?? 0) >= 100
   || (LANG_FORM.has(b.form) && Math.max(b.spenn ?? 0, (b.lengde ?? 0) * 0.6) >= 40)
 
 const MAKS_STIGNING = 0.12
@@ -48,6 +48,23 @@ export function glattHoyder(p) {
   return p.map((q) => {
     const t = (q[3] - a[3]) / L
     return [q[0], q[1], rett(t) + pil * 4 * Math.max(0, t * (1 - t)), q[3]]
+  })
+}
+
+/** Hvelvene langs broen: midten `c`, radien `r` og stykket fra–til hvert av dem bærer. Ren. */
+export function hvelvdeling(L, S, hvelv) {
+  if (!hvelv) {
+    const n = klem(Math.round(L / S), 1, 20), b = L / n
+    return Array.from({ length: n }, (_, k) => ({ fra: k * b, til: (k + 1) * b, c: (k + 0.5) * b, r: Math.min(S, b * 0.86) / 2 }))
+  }
+  const sum = hvelv.reduce((a, v) => a + v, 0)
+  const skala = Math.min(1, (L * 0.92) / sum)
+  const mur = (L - sum * skala) / (hvelv.length + 1)
+  let s = mur
+  return hvelv.map((v, i) => {
+    const r = (v * skala) / 2, c = s + r
+    s += 2 * r + mur
+    return { fra: i ? c - r - mur / 2 : 0, til: i < hvelv.length - 1 ? c + r + mur / 2 : L, c, r }
   })
 }
 
@@ -186,20 +203,17 @@ export function bruGeometri(bru, bakke, coords) {
   }
 
   if (form === 'hvelv') {
-    const n = klem(Math.round(L / S), 1, 20)
-    const b = L / n
     const snitt = []
-    for (let k = 0; k < n; k++) {
-      const c = (k + 0.5) * b, r = Math.min(S, b * 0.86) / 2
+    for (const { fra, til: slutt, c, r } of hvelvdeling(L, S, bru.hvelv)) {
       const krone = ved(c).z - klem(r * 0.16, 0.5, 1.2)
       const fot = Math.max(Math.min(bakkeVed(c - r), bakkeVed(c), bakkeVed(c + r)) - 1, krone - r * 1.05)
       const ned = (s) => Math.min(fot, bakkeVed(s)) - 2
-      snitt.push([k * b, ned(k * b), ved(k * b).z], [c - r - 0.01, ned(c - r), ved(c - r).z])
+      snitt.push([fra, ned(fra), ved(fra).z], [c - r - 0.01, ned(c - r), ved(c - r).z])
       for (let i = 0; i <= 12; i++) {
         const s = c - r * Math.cos((Math.PI * i) / 12)
         snitt.push([s, fot + (krone - fot) * Math.sin((Math.PI * i) / 12), ved(s).z])
       }
-      snitt.push([c + r + 0.01, ned(c + r), ved(c + r).z], [(k + 1) * b, ned((k + 1) * b), ved((k + 1) * b).z])
+      snitt.push([c + r + 0.01, ned(c + r), ved(c + r).z], [slutt, ned(slutt), ved(slutt).z])
     }
     baand(snitt, -h, h, mat, dekke)
     for (const v of [-1, 1]) baand(sz.map(([s, z]) => [s, z, z + 0.9]), v > 0 ? h - 0.4 : -h, v > 0 ? h : -h + 0.4, STEINKANT)
