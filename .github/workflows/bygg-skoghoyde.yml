@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       fylke:
-        description: 'Fylkesnummer (33 = Buskerud)'
+        description: 'Fylkesnummer (33 = Buskerud, 46 = Vestland, 56 = Finnmark)'
         required: true
       bare_mal:
         description: 'Bare mål: skriv ingenting, ikke commit'

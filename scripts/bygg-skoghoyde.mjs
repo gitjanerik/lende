@@ -4,10 +4,11 @@
 //
 //   node scripts/bygg-skoghoyde.mjs --fylke 33 --mal    måler, skriver ingenting
 //   node scripts/bygg-skoghoyde.mjs --fylke 33          legger fylket til flisene
-//   … --boks minE,minN,maxE,maxN                        en boks i EPSG:25832
+//   … --boks minE,minN,maxE,maxN [--sone33]             en boks i EPSG:25832
 //
 // En kjøring fyller bare rutene den har målt, så fylkene kan tas ett om gangen.
 
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,11 +33,17 @@ const PROVER = RUTE_M / PROVE_M
 const BLOKK = BLOKK_M / RUTE_M
 // Hus, master og feilmålinger skal ikke løfte snittet.
 const MAKS_TRE_M = 35
+// Langs riksgrensen mangler overflatemodellen mens terrenget er med, og da blir forskjellen
+// dypt negativ. Det er ikke målt skog på 0 m.
+const UMULIG_M = -3
 
-const MODELL = (navn) => ({
-  url: `https://wcs.geonorge.no/skwms1/wcs.hoyde-${navn}-nhm-25832`,
-  coverage: `NHM_${navn.toUpperCase()}_25832`,
+// Sone 32-modellen stopper i Trøndelag. Nord for det svarer sone 33 i de samme koordinatene.
+const SONE33 = new Set(['18', '55', '56'])
+const MODELL = (navn, sone) => ({
+  url: `https://wcs.geonorge.no/skwms1/wcs.hoyde-${navn}-nhm-258${sone}`,
+  coverage: `NHM_${navn.toUpperCase()}_258${sone}`,
   bboxCrs: 'EPSG:25832',
+  ...(sone === 33 ? { responseCrs: 'EPSG:25832' } : {}),
 })
 
 /** Fyller rutene med midtpunktet inni ringene (partall–oddetall). Ren. */
@@ -73,7 +80,7 @@ export function snittHoyde(dom, dtm, side = BLOKK, prover = PROVER) {
       for (let j = 0; j < prover; j++) {
         for (let i = 0; i < prover; i++) {
           const q = (r * prover + j) * kol + k * prover + i
-          if (dom[q] < -100 || dtm[q] < -100) continue
+          if (dom[q] < -100 || dtm[q] < -100 || dom[q] - dtm[q] < UMULIG_M) continue
           sum += Math.min(MAKS_TRE_M, Math.max(0, dom[q] - dtm[q]))
           n++
         }
@@ -135,6 +142,7 @@ async function kjor() {
   const arg = (navn) => { const i = process.argv.indexOf(`--${navn}`); return i > 0 ? process.argv[i + 1] : null }
   const bareMaal = process.argv.includes('--mal')
   const fylke = arg('fylke')
+  const sone = SONE33.has(fylke) || process.argv.includes('--sone33') ? 33 : 32
   const boks = arg('boks')?.split(',').map(Number)
   if (!fylke && boks?.length !== 4) throw new Error('Gi --fylke <nr> eller --boks minE,minN,maxE,maxN')
   const deler = fylke ? await fylkeRinger(fylke)
@@ -171,7 +179,7 @@ async function kjor() {
         tall.blokker++
         let dom, dtm
         try {
-          [dom, dtm] = await Promise.all(['dom', 'dtm'].map((m) => medForsok(() => fetchWCSDtm(boksen, PROVE_M, MODELL(m), { timeoutMs: 90_000 }))))
+          [dom, dtm] = await Promise.all(['dom', 'dtm'].map((m) => medForsok(() => fetchWCSDtm(boksen, PROVE_M, MODELL(m, sone), { timeoutMs: 90_000 }))))
         } catch (feil) {
           tall.feilet++
           console.warn(`  blokk ${e},${n} uteble: ${feil.message}`)
@@ -182,8 +190,9 @@ async function kjor() {
           for (let k = 0; k < BLOKK; k++) {
             const i = (r0 + r) * SIDE + k0 + k
             const v = h[r * BLOKK + k]
-            if (!maske[i] || !Number.isFinite(v)) continue
-            ruter[i] = kodeHoyde(v)
+            if (!maske[i]) continue
+            ruter[i] = Number.isFinite(v) ? kodeHoyde(v) : 0
+            if (!ruter[i]) continue
             tall.ruter++
             tall.trinn[v < 2.5 ? 0 : v < 6 ? 1 : 2]++
           }
@@ -207,7 +216,13 @@ async function kjor() {
   if (tall.feilet) throw new Error(`${tall.feilet} blokker uteble. Kjør på nytt, så fylles hullene.`)
   if (bareMaal) return
   const fliser = readdirSync(UT).filter((f) => f.endsWith('.bin')).map((f) => f.slice(0, -4)).sort()
-  writeFileSync(join(UT, 'manifest.json'), JSON.stringify({ versjon: 1, flisM: FLIS_M, ruteM: RUTE_M, fliser }))
+  // Manifestet er cache-nøkkelen til flisene. Uten innholdet i den ville en ny bake med de
+  // samme flisene aldri nådd en telefon som har lastet dem før.
+  const sum = createHash('sha256')
+  for (const f of fliser) sum.update(readFileSync(join(UT, `${f}.bin`)))
+  writeFileSync(join(UT, 'manifest.json'), JSON.stringify({
+    versjon: 1, flisM: FLIS_M, ruteM: RUTE_M, innhold: sum.digest('hex').slice(0, 12), fliser,
+  }))
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await kjor()

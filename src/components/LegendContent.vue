@@ -261,7 +261,7 @@ function sampleSvg(category, code) {
               <div class="flex-1 basis-40 min-w-0">
                 <div class="text-sm leading-tight">{{ t.navn }}</div>
                 <div class="text-[10px] mt-0.5" :class="isDark ? 'text-white/70' : 'text-zinc-500'">
-                  Der skogen er målt, foreløpig i Buskerud
+                  Der skogen er målt
                 </div>
               </div>
             </div>

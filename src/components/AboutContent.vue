@@ -496,7 +496,8 @@ function tilPersonvern() {
               eller åpen, og lysest i fjellskogen opp mot skoggrensen. Høyden er
               forskjellen mellom Kartverkets overflatemodell og terrenget. Skoggrensen er
               regnet ut fra hvor skogen slutter i liene i hver del av landet, og synker
-              mot nord og ut mot kysten. Foreløpig er bare Buskerud målt.</li>
+              mot nord og ut mot kysten. Hele fastlandet er målt; i eldre kart kommer
+              tonene når kartet bygges på nytt.</li>
             <li><strong class="text-ink">Stier og veier</strong> hentes fra tre
               kilder: OpenStreetMap, Kartverkets
               <strong class="text-ink">Turrutebasen</strong> for merkede fotruter,

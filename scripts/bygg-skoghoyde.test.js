@@ -41,4 +41,9 @@ describe('baken', () => {
     expect(snittHoyde(dom, dtm, 1, 4)[0]).toBeCloseTo((16 + 35) / 16)
     expect(snittHoyde(dom.fill(-9999, 0, 9), dtm, 1, 4)[0]).toBeNaN()
   })
+  it('regner terreng uten overflatemodell som ikke målt, ikke som snau skog', () => {
+    const dtm = new Float32Array(16).fill(240)
+    expect(snittHoyde(new Float32Array(16), dtm, 1, 4)[0]).toBeNaN()
+    expect(snittHoyde(new Float32Array(16).fill(239.9), dtm, 1, 4)[0]).toBe(0)
+  })
 })
