@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.40: 3D-sjekken tåler at Kartverket er nede
+
+Ingen endring i appen. Røyktesten av 3D-knappene og tekststørrelsen trenger høydedata, og ble rød når Kartverkets høydetjeneste var nede. Nå hoppes den over da, slik som de andre høydesjekkene. Den hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test.
+
+---
+
 ## 2027-01-01 — v10.2.38: Tolv kjente bygg til i 3D, fra Lindesnes til Vardø
 
 Nye bygg med egen form i 3D er Mjøstårnet, Heddal stavkirke, Røros kirke, Kongsberg kirke, Kristiansand domkirke, Lindesnes fyr, Fredriksten festning i Halden, Vågan kirke (Lofotkatedralen), Svolvær kirke, Nordlyskatedralen i Alta, Hammerfest kirke og Vardøhus festning med stjerneformen. Alle bygger på Kartverkets laserdata, står i listen i «Om» og kan åpnes fra 2D-kartet.

@@ -36,8 +36,8 @@ import { appMistetWcs, kartverketNede } from './wcsProbe.mjs'
 // og proben får 5xx eller ingen forbindelse nå. Ellers er det røde vårt.
 class HoppetOver extends Error {}
 const konsollLinjer = []
-async function hoppUtenHoydedata(hva) {
-  if (appMistetWcs(konsollLinjer) && await kartverketNede()) {
+async function hoppUtenHoydedata(hva, linjer = konsollLinjer) {
+  if (appMistetWcs(linjer) && await kartverketNede()) {
     throw new HoppetOver(`Kartverkets høydetjeneste (WCS) svarer ikke — ${hva} kan ikke prøves uten DEM`)
   }
 }
@@ -5311,13 +5311,18 @@ const SJEKKER = [
       // Berøring: med mus ligger navigasjonssøyla på høyre side og tar bredde.
       const ctx = await egenKontekst(desktop, { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
       const page = await ctx.newPage()
+      const linjer = []
+      page.on('console', (m) => linjer.push(m.text()))
       try {
         await page.goto(`${BASE}/kart/vardasen`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
         await page.waitForFunction(() => !!document.querySelector('svg.isom-map'), null, { timeout: 30_000 })
         await lukkDrawer(page)
         await klikkSnarvei(page, 'tre-d')
         const natt = page.locator(SOLMAANE_STEG.map((n) => `button[aria-label="${n}"]`).join(','))
-        await natt.first().waitFor({ timeout: 60_000 })
+        await natt.first().waitFor({ timeout: 60_000 }).catch(async (e) => {
+          await hoppUtenHoydedata('3D-knappene', linjer)
+          throw e
+        })
         if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
         const svar = []
         for (const [b, h, skala] of maal) {
