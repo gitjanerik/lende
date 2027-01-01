@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.37: Ishavskatedralen, Vikingskipet og tre bygg til i 3D
+
+Kjente bygg i 3D dekker nå også Nord-Norge. Nye bygg er Ishavskatedralen og Tromsø domkirke i Tromsø, Vikingskipet og Hamardomen i Hamar, og Garmo stavkirke på Maihaugen i Lillehammer. Alle bygger på Kartverkets laserdata, som nå hentes fra dekningen for hele landet når bygget ligger i nord. Byggene står i listen i «Om» og kan åpnes fra 2D-kartet.
+
+---
+
 ## 2027-01-01 — v10.2.36: Holmenkollen og kjente bygg i fire byer til
 
 Åtte nye bygg har fått egen form i 3D: Holmenkollbakken og Akershus slott i Oslo, Nidarosdomen og Kristiansten festning i Trondheim, Håkonshallen og Rosenkrantztårnet i Bergen, Stavanger domkirke og Bragernes kirke i Drammen. Holmenkollbakken er formet for hånd, fordi tilløpet svever over bakken. De andre er regnet ut av Kartverkets laserdata. Alle står i listen i «Om» og kan åpnes fra 2D-kartet.

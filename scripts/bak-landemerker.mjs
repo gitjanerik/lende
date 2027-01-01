@@ -15,8 +15,10 @@ import { buildMapHeadless } from '../mcp/headless.js'
 
 const FORMER = new URL('../src/lib/landemerker/former.json', import.meta.url)
 const UTSNITT = new URL('../public/landemerker/', import.meta.url)
-const WCS = (t) => ({
-  url: `https://wcs.geonorge.no/skwms1/wcs.hoyde-${t}-nhm-25832`, coverage: `NHM_${t.toUpperCase()}_25832`, bboxCrs: 'EPSG:25832',
+// Sone 33 dekker hele landet, men må regnes om. Sone 32 stopper sør for Nord-Norge.
+const WCS = (t, sone) => ({
+  url: `https://wcs.geonorge.no/skwms1/wcs.hoyde-${t}-nhm-258${sone}`, coverage: `NHM_${t.toUpperCase()}_258${sone}`,
+  bboxCrs: 'EPSG:25832', ...(sone === 33 && { responseCrs: 'EPSG:25832' }),
 })
 const KANT = 4
 
@@ -53,7 +55,7 @@ async function bakForm(l) {
     maxE: Math.ceil(Math.max(...hj.map((p) => p[0]))), maxN: Math.ceil(Math.max(...hj.map((p) => p[1]))),
   }
   const B = bb.maxE - bb.minE, H = bb.maxN - bb.minN
-  const [dom, dtm] = await Promise.all(['dom', 'dtm'].map((t) => flereForsok(() => fetchWCSDtm(bb, 1, WCS(t), {}))))
+  const [dom, dtm] = await Promise.all(['dom', 'dtm'].map((t) => flereForsok(() => fetchWCSDtm(bb, 1, WCS(t, l.midt[1] > 7.2e6 ? 33 : 32), {}))))
   const hoyde = new Float32Array(b * h).fill(NaN)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < b; x++) {
@@ -69,6 +71,22 @@ async function bakForm(l) {
   return pakkForm(form, { origo: [u0, v0], triangulate: (ytre, hull) => ShapeUtils.triangulateShape(v2(ytre), hull.map(v2)) })
 }
 
+// En innsjø følger med i hel størrelse, og Mjøsa alene er 600 kB. Ringene klippes litt utenfor arket.
+function klippFlater(svg, b, h, marg = 20) {
+  const kanter = [[0, -marg, 1], [0, b + marg, -1], [1, -marg, 1], [1, h + marg, -1]]
+  const klipp = (ring) => kanter.reduce((r, [akse, grense, fortegn]) => r.flatMap((p, i) => {
+    const q = r[(i + 1) % r.length], dp = (p[akse] - grense) * fortegn, dq = (q[akse] - grense) * fortegn
+    const snitt = () => p.map((v, k) => Math.round((v + ((q[k] - v) * dp) / (dp - dq)) * 10) / 10)
+    return [...(dp >= 0 ? [p] : []), ...((dp >= 0) !== (dq >= 0) ? [snitt()] : [])]
+  }), ring)
+  return svg.replace(/<path d="([^"]{5000,})"(?=[^>]*fill-rule="evenodd")/g, (hele, d) => {
+    if (/[^MLZ\d.,\s-]/.test(d)) return hele
+    const ringer = d.split('Z').map((r) => r.match(/-?[\d.]+,-?[\d.]+/g)?.map((p) => p.split(',').map(Number)))
+    const ny = ringer.filter(Boolean).map(klipp).filter((r) => r.length > 2)
+    return `<path d="${ny.map((r) => `M${r.map((p) => p.join(',')).join('L')}Z`).join(' ')}"`
+  })
+}
+
 async function bakUtsnitt(l) {
   const [lon, lat] = (() => { const p = utm32ToWgs84(...l.midt); return [p.lon, p.lat] })()
   const r = Math.max(...l.fot.flat().map((p) => Math.hypot(...p)))
@@ -81,7 +99,7 @@ async function bakUtsnitt(l) {
   const meta = { minE, minN, widthM, heightM }
   if (!landemerkerPaaArket(meta).some((q) => q.id === l.id)) throw new Error('bygget får ikke plass i utsnittet')
   const { cols, rows, transform, noData, resolution, source, data } = kart.dem
-  const ut = { meta, dem: { cols, rows, transform, noData, resolution, source, data: Array.from(data, (v) => Math.round(v * 10)) }, svg: kart.svg }
+  const ut = { meta, dem: { cols, rows, transform, noData, resolution, source, data: Array.from(data, (v) => Math.round(v * 10)) }, svg: klippFlater(kart.svg, widthM, heightM) }
   mkdirSync(UTSNITT, { recursive: true })
   const tekst = JSON.stringify(ut)
   writeFileSync(new URL(`${l.id}.json`, UTSNITT), tekst)
