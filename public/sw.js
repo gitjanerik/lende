@@ -16,7 +16,7 @@
  *       Everything else → network only (Google Fonts, opentype from CDN, etc.)
  */
 
-const CACHE_VERSION = '10.2.33'
+const CACHE_VERSION = '10.2.34'
 // NAVNENE MÅ HA `lende-`-PREFIKSET, og det er ikke pynt: opprydningen under
 // gjenkjenner sine egne cacher på det, og github.io er ÉN origin delt med
 // eierens andre Pages-prosjekter — en opprydning uten prefiks ville slettet
@@ -219,8 +219,9 @@ self.addEventListener('fetch', (e) => {
 
   // Dybdekurver per innsjø (data/innsjo-dybde/<vatnlnr>.json) → network-first
   // med cache som offline-fallback. Én fil hentes først når innsjøen åpnes i
-  // 3D, og en innsjø man har sett skal kunne åpnes igjen uten dekning.
-  if (url.pathname.startsWith(`${BASE}data/innsjo-dybde/`)) {
+  // 3D, og en innsjø man har sett skal kunne åpnes igjen uten dekning. Det
+  // samme gjelder kartutsnittene under «Kjente bygg i 3D» i «Om».
+  if (url.pathname.startsWith(`${BASE}data/innsjo-dybde/`) || url.pathname.startsWith(`${BASE}landemerker/`)) {
     e.respondWith(
       fetch(req).then((res) => {
         if (res && res.ok) {

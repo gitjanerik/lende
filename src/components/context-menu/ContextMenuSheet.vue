@@ -30,6 +30,9 @@ const props = defineProps({
   // Når sola når punktet i dag — se useSolHer.
   solHer: { type: Object, default: null },
   onSollys3d: { type: Function, required: true },
+  // Landemerket trykket traff, når det har en egen 3D-modell (landemerker/register.js).
+  landemerke: { type: Object, default: null },
+  onLandemerke3d: { type: Function, required: true },
   expandedRedCat: { type: String, default: null },
   mapDataLabel: { type: String, default: '' },
   // Kart-fakta i headeren: «1:10 000» og «Høydekurver pr 5 m».
@@ -589,6 +592,17 @@ function formatDistance(m) {
               · {{ formatDistanceM(contextMenuInfo.place.distM) }}
             </span>
           </span>
+        </div>
+        <div v-if="landemerke" data-landemerke class="flex flex-col text-[12px]">
+          <span class="text-ink-4">Kjent bygg</span>
+          <span class="text-ink">{{ landemerke.navn }}<span class="text-ink-3"> · {{ landemerke.aar }}</span></span>
+          <button type="button" data-landemerke-3d
+                  class="self-start min-h-11 min-w-11 text-left text-[12px] font-medium text-aksent-300
+                         underline underline-offset-2 rounded
+                         focus-visible:outline-2 focus-visible:outline-aksent-400"
+                  @click="onLandemerke3d">
+            Se {{ landemerke.kort }} i 3D
+          </button>
         </div>
         <div v-if="contextMenuInfo.fromUser"
              class="flex flex-col text-[12px]">

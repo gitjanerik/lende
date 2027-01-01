@@ -593,8 +593,8 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
     return { pos, target }
   }
 
-  function stedPose({ x, y, z, radiusM }) {
-    return framePose({ camera, dem, coords, target: new Vector3(x, y, z), radiusM })
+  function stedPose({ x, y, z, radiusM, dirXZ = null }) {
+    return framePose({ camera, dem, coords, target: new Vector3(x, y, z), radiusM, dirXZ })
   }
 
   function applyPose({ pos, target }, { animate = false, tid = TRANSITION_S } = {}) {
@@ -1024,6 +1024,9 @@ export async function createFreeRig({ camera, dem, coords, domElement, autoRotat
       const { x, y } = coords.toSvg(maal.x, maal.z)
       return { x, y, pxPerM, r }
     },
+
+    /** Den langsomme runden rundt blikkpunktet, av eller på. */
+    settSnurr(v) { controls.autoRotate = !!v },
 
     settNedsveip(fn) { paaNedsveip = fn },
 

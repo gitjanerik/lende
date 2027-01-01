@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.34: Kjente bygg i 3D
+
+Kjente bygg i Oslo har fått sin egen form i 3D, så det er lettere å se hvor du er: Slottet, Operahuset, MUNCH, Plaza, Posthuset, Rådhuset, Barcode, Deichman, Stortinget, domkirken, Nationaltheatret, Universitetet og Spektrum. Form og høyde er målt i Kartverkets laserdata og forenklet, mens vinduer og farger er omtrentlige. Byggene står i stedet for de vanlige husene og kan slås av under Kartlag. Trykk på bygget i 2D-kartet, så finner du en lenke rett til det i 3D. «Om» har fått en egen, søkbar liste der hvert bygg vises i sakte rotasjon på et lite kart, og en billedserie som viser veien fra laserpunkter til ferdig modell. Kilder og lisenser står i «Om» og i ATTRIBUTION.md.
+
+---
+
 ## 2027-01-01 — v10.2.33: Stibroene kommer med i 3D
 
 Broene på stier og traktorveier står nå også i 3D, som enkle trebroer. De leses ut av kartet, der OpenStreetMap er kilden, så de er med på lagrede kart og uten nett. Nye kart husker i tillegg navnet på broen og om den er en hengebro eller har en annen særpreget form. Kortet sier at materiale, bredde og høyde er anslått. Finnes broen også hos Statens vegvesen, vises den bare én gang, med opplysningene derfra. Kilden står i «Om».
