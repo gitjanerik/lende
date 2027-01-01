@@ -5278,8 +5278,11 @@ const SJEKKER = [
       return `${morgen.tekst} → ${middag.tekst}; nålekortet sa «${undertekst}»`
     },
   },
-  {
-    navn: '3D: knappene følger tekststørrelsen, og kartet er fritt ved siden av Sollys',
+  ...[
+    ['mobil', [[328, 687, 1], [328, 687, 1.5], [328, 687, 2]]],
+    ['liten og liggende', [[320, 568, 2], [733, 309, 2], [733, 309, 1]]],
+  ].map(([skjerm, maal]) => ({
+    navn: `3D: knappene følger tekststørrelsen, og kartet er fritt ved siden av Sollys (${skjerm})`,
     domene: 'Viewer3D + Tour3dSollys',
     maksMs: 120_000,
     async kjør(desktop) {
@@ -5295,7 +5298,7 @@ const SJEKKER = [
         await natt.first().waitFor({ timeout: 60_000 })
         if (await natt.first().getAttribute('aria-label') === 'Bytt til dag') await natt.first().click()
         const svar = []
-        for (const [b, h, skala] of [[328, 687, 1], [328, 687, 1.5], [328, 687, 2], [320, 568, 2], [733, 309, 2], [733, 309, 1]]) {
+        for (const [b, h, skala] of maal) {
           await page.setViewportSize({ width: b, height: h })
           await settSkala3d(page, skala * 100)
           await page.waitForTimeout(300)
@@ -5342,7 +5345,7 @@ const SJEKKER = [
         return svar.join(', ')
       } finally { await ctx.close().catch(() => {}) }
     },
-  },
+  })),
   {
     navn: '3D: sollys-panelet sier om fjellene rundt kartet er med',
     domene: 'fjellRundt + Tour3dSollys',
