@@ -5492,6 +5492,25 @@ const SJEKKER = [
           lokasjon: { geometri: { wkt } },
         }
       }
+      // En tidligere sjekk kan ha åpnet 3D og lagret de ekte broene.
+      await page.evaluate(async () => {
+        const db = await new Promise((ok, feil) => {
+          const r = indexedDB.open('lende-cache')
+          r.onsuccess = () => ok(r.result)
+          r.onerror = () => feil(r.error)
+        })
+        for (const navn of db.objectStoreNames) {
+          await new Promise((ok, feil) => {
+            const tx = db.transaction(navn, 'readwrite')
+            tx.objectStore(navn).delete(IDBKeyRange.bound('bruer1:', 'bruer1:~'))
+            tx.oncomplete = ok
+            tx.onerror = () => feil(tx.error)
+          })
+        }
+        db.close()
+      })
+      await page.reload({ waitUntil: 'domcontentloaded' })
+      await page.waitForTimeout(1500)
       const objekter = [
         objekt(11, 'Røykbrua', 'Hengebru (731)', 600, 0, { 'Lengste spenn': 400, Materialtype: 'Stål', Byggeår: 1999 }),
         objekt(12, 'Småbrua', 'Platebru (211)', 12, 300),
