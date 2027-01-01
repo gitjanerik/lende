@@ -30,6 +30,14 @@ Vinduer og farger er tegnet omtrentlig for hånd.
 | Nationaltheatret | Oslo | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Universitetet i Oslo, Domus Media | Oslo | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Oslo Spektrum | Oslo | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Holmenkollbakken | Oslo | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Akershus slott | Oslo | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Nidarosdomen | Trondheim | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Kristiansten festning | Trondheim | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Håkonshallen | Bergen | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Rosenkrantztårnet | Bergen | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Stavanger domkirke | Stavanger | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Bragernes kirke | Drammen | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 <!-- /modeller -->
 
 ## Ønsket, men ikke på plass
@@ -37,9 +45,8 @@ Vinduer og farger er tegnet omtrentlig for hånd.
 <!-- mangler -->
 | Bygg | By | Hvorfor |
 |---|---|---|
-| Akershus festning | Oslo | Ingen fri modell funnet. Kan bygges av laserdata. |
+| Ishavskatedralen | Tromsø | Laserdataene der er i en annen kartsone. Oppslaget må utvides først. |
 | Astrup Fearnley Museet | Oslo | Ingen fri modell funnet. Kan bygges av laserdata. |
-| Holmenkollbakken | Oslo | Ingen fri modell funnet. Kan bygges av laserdata. |
 <!-- /mangler -->
 
 ## Vurdert og ikke brukt

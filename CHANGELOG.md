@@ -1,3 +1,9 @@
+## 2027-01-01 — v10.2.36: Holmenkollen og kjente bygg i fire byer til
+
+Åtte nye bygg har fått egen form i 3D: Holmenkollbakken og Akershus slott i Oslo, Nidarosdomen og Kristiansten festning i Trondheim, Håkonshallen og Rosenkrantztårnet i Bergen, Stavanger domkirke og Bragernes kirke i Drammen. Holmenkollbakken er formet for hånd, fordi tilløpet svever over bakken. De andre er regnet ut av Kartverkets laserdata. Alle står i listen i «Om» og kan åpnes fra 2D-kartet.
+
+---
+
 ## 2027-01-01 — v10.2.35: Broen får navn og fakta i 2D
 
 Trykk på en bro i 2D-kartet, så viser infopanelet navnet, hva slags bro det er, lengde, spenn, bredde, materiale og byggeår. Opplysningene kommer fra Statens vegvesen, slik som i 3D, med lenke til Vegkart. Broer på stier og traktorveier hentes fra OpenStreetMap. «Se broen i 3D» åpner 3D rett på broen, sett fra siden. Det virker også på nabofliser, og broer du har sett før, huskes uten nett.

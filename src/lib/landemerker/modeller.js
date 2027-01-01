@@ -197,13 +197,17 @@ function raadhuset(b) {
 /** Formen er utledet av laserdata (takform.js, scripts/bak-landemerker.mjs). Fargene er satt for hånd. */
 function fraLaser(b, l) {
   const { tak, vegger } = FORMER[l.id]
-  const { vegg, takfarge = '#9a9f9d', glass = '#56646e', etasje = 3.8, vindu = 2.4 } = l.laser
+  const { vegg, takfarge = '#9a9f9d', glass = '#56646e', etasje = 3.8, vindu = 2.4, spir = [] } = l.laser
   const avstand = (r, u, v) => Math.hypot(...[0, 1].map((k) => {
     const a = r.map((p) => p[k]), q = k ? v : u
     return Math.max(0, Math.min(...a) - q, q - Math.max(...a))
   }))
   const farge = (u, v) => (Array.isArray(vegg)
     ? vegg[l.fot.map((r, i) => [avstand(r, u, v), i]).sort((a, b) => a[0] - b[0])[0][1]] : vegg)
+  for (const [u, v, r, h0, h1] of spir) {
+    b.kloss(u - r, v - r, u + r, v + r, h0 - 10, h0, farge(u, v))
+    b.soyle(u, v, r * 1.25, h0, h1, takfarge, { r1: 0.1 })
+  }
   for (let i = 0; i < tak.length; i += 9) {
     b.flate([0, 3, 6].map((k) => [tak[i + k] / 10, tak[i + k + 1] / 10, tak[i + k + 2] / 10]), takfarge)
   }
@@ -219,7 +223,42 @@ function fraLaser(b, l) {
   }
 }
 
-const MODELLER = { slottet, operaen, munch, plaza, posthuset, raadhuset }
+function holmenkollen(b) {
+  const staal = '#c3c8ca', lys = '#e2e5e5', glass = '#7f95a0', bane = '#f3f5f4', under = '#8e9699'
+  // Tilløpet: [u, overkant, underkant]. Underkanten står i lufta fra hodet og ned til fjellet.
+  const snitt = [[-21, 421, 406], [-12, 415.5, 402], [0, 408, 395.5], [12, 399.5, 388], [24, 390, 379], [36, 382.5, 371], [48, 377, 364], [60, 375.5, 364]]
+  for (let i = 1; i < snitt.length; i++) {
+    const [u0, t0, n0] = snitt[i - 1], [u1, t1, n1] = snitt[i]
+    for (const v of [-6, 5]) {
+      b.flate([[u0, v, n0], [u1, v, n1], [u1, v, t1 + 2.5], [u0, v, t0 + 2.5]], staal)
+      b.flate([[u1, v + 1, n1], [u0, v + 1, n0], [u0, v + 1, t0 + 2.5], [u1, v + 1, t1 + 2.5]], staal)
+      b.flate([[u0, v, t0 + 2.5], [u1, v, t1 + 2.5], [u1, v + 1, t1 + 2.5], [u0, v + 1, t0 + 2.5]], lys)
+    }
+    b.flate([[u0, -5, t0], [u1, -5, t1], [u1, 5, t1], [u0, 5, t0]], bane)
+    b.flate([[u0, 5, n0], [u1, 5, n1], [u1, -5, n1], [u0, -5, n0]], under)
+  }
+  b.flate([[60, -6, 364], [60, 6, 364], [60, 6, 375.5], [60, -6, 375.5]], staal)
+  // Hodet på toppen, med utsiktsplata.
+  b.vegger([[-37, -6.5], [-20, -6.5], [-20, 6.5], [-37, 6.5]], 408, 423.4, staal)
+  b.flate([[-37, -6.5, 423.4], [-20, -6.5, 423.4], [-20, 6.5, 423.4], [-37, 6.5, 423.4]], lys)
+  b.flate([[-37, 6.5, 408], [-20, 6.5, 408], [-20, -6.5, 408], [-37, -6.5, 408]], under)
+  const rad = { antall: 1, farge: glass, marg: 0.6 }
+  b.vinduer([-37, -6.5], [-20, -6.5], [[418, 421.5]], { ...rad, bredde: 15 })
+  b.vinduer([-20, 6.5], [-37, 6.5], [[418, 421.5]], { ...rad, bredde: 15 })
+  b.vinduer([-37, 6.5], [-37, -6.5], [[411, 421.5]], { ...rad, bredde: 11 })
+  // Vindskjermene som åpner seg på hver side av unnarennet.
+  for (const side of [[[36, -6], [54, -10.5], [66, -14], [78, -19], [96, -26]], [[36, 6], [54, 11], [66, 16], [78, 20], [96, 28]]]) {
+    const topp = [382.5, 384, 386, 388, 386]
+    for (let i = 1; i < side.length; i++) {
+      const [p, q] = [side[i - 1], side[i]]
+      const f = [[...p, 360], [...q, 360], [...q, topp[i]], [...p, topp[i - 1]]]
+      b.flate(f, lys)
+      b.flate([...f].reverse(), lys)
+    }
+  }
+}
+
+const MODELLER = { slottet, operaen, munch, plaza, posthuset, raadhuset, holmenkollen }
 
 /** @returns {{form: {pos, nor, col}, detalj: {pos, nor, col}}} i [u, v, moh]. Ren. */
 export function byggModell(id) {

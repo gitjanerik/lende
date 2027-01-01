@@ -55,8 +55,8 @@ const roterer = ref(false)
       </li>
     </ol>
     <p class="text-[12px] leading-relaxed text-ink-3">
-      Slottet, Operahuset, MUNCH, Plaza, Posthuset og Rådhuset er formet for hånd, med grunnflate
-      og høyde målt i de samme dataene. Høydedata © Kartverket (CC BY 4.0), bearbeidet.
+      Slottet, Operahuset, MUNCH, Plaza, Posthuset, Rådhuset og Holmenkollbakken er formet for hånd,
+      med grunnflate og høyde målt i de samme dataene. Høydedata © Kartverket (CC BY 4.0), bearbeidet.
     </p>
   </section>
 </template>
