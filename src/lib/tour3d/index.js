@@ -3,7 +3,7 @@
 
 export { create3dScene } from './scene3d.js'
 export { bruNaaler, hentBruer } from '../nvdbBruer.js'
-export { utenDoble } from '../stibruer.js'
+export { samleBruer } from '../stibruer.js'
 export { collectMapFeatures, findParkingSpots, findPauseSpots, loadNveFeatures } from './tourData.js'
 export {
   collectAllFeatures, loadHeritageForMap, clusterFeaturesByMeters, PIN_GROUPS, countByGroup,

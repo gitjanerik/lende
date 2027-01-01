@@ -3,7 +3,7 @@
 
 import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial } from 'three'
 import { sampleElevation } from '../demSampling.js'
-import { linjeLengde, tynnLinje } from '../nvdbBruer.js'
+import { erBanebru, linjeLengde, sporbredde, tynnLinje } from '../nvdbBruer.js'
 import { festLys } from './kartmodell.js'
 import { husAlfa } from './modellSkygge.js'
 
@@ -20,6 +20,8 @@ const UKJENT = farge('#b8b5ad')
 const ASFALT = farge('#6a6c70')
 const TREDEKKE = farge('#b98a58')
 const STEINKANT = farge('#a8a096')
+const PUKK = farge('#7d766c')
+const SKINNE = farge('#4b4744')
 const KABEL = farge('#e3e6e6')
 
 const BREDDE = { Stibro: 1.6, Traktorbro: 3.2, 'G/S-bru': 3.5, Jernbanebru: 6 }
@@ -164,7 +166,7 @@ export function bruGeometri(bru, bakke, coords) {
   const tre = bru.materiale === 'Tre'
   const mat = MATERIALE[bru.materiale] ?? (bru.form === 'hvelv' ? MATERIALE.Stein : UKJENT)
   const gange = bru.kategori === 'G/S-bru' || bru.kategori === 'Stibro'
-  const w = klem(bru.bredde ?? BREDDE[bru.kategori] ?? 8, 1.2, 45)
+  const w = klem((erBanebru(bru) ? Math.max(bru.bredde ?? 0, sporbredde(bru) ?? 0) || null : bru.bredde) ?? BREDDE[bru.kategori] ?? 8, 1.2, 45)
   const h = w / 2
   const form = bru.form
   const S = klem(bru.spenn ?? (LANG_FORM.has(form) ? L * (L > 120 ? 0.5 : 0.8) : Math.min(L, 22)), 2, L)
@@ -172,9 +174,16 @@ export function bruGeometri(bru, bakke, coords) {
   const tykk = ['heng', 'skraastag', 'bue', 'fagverk', 'sprengverk', 'flyte'].includes(form)
     ? klem(S / 120, 0.5, 3.5)
     : form === 'kasse' ? klem(S / 18, 1, 5) : form === 'plate' ? klem(S / 22, 0.4, 1.4) : klem(S / 18, 0.5, 2.6)
-  const dekke = tre || (gange && form === 'heng') ? TREDEKKE : ASFALT
+  const bane = erBanebru(bru)
+  const dekke = bane ? PUKK : tre || (gange && form === 'heng') ? TREDEKKE : ASFALT
   const sz = P.map((p, i) => [sum[i], p[2]])
   const bakkeVed = (s) => { const q = ved(s); return grunn(q.x, q.y) }
+
+  if (bane) {
+    for (const v of bru.spor ?? [0]) {
+      for (const r of [-0.75, 0.75]) baand(sz.map(([s, z]) => [s, z, z + 0.25]), v + r - 0.15, v + r + 0.15, SKINNE)
+    }
+  }
 
   if (form === 'hvelv') {
     const n = klem(Math.round(L / S), 1, 20)

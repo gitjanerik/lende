@@ -659,7 +659,7 @@ async function byggMotor() {
     const {
       create3dScene, collectAllFeatures, collectMapFeatures,
       findParkingSpots, findPauseSpots, loadNveFeatures, loadHeritageForMap,
-      clusterFeaturesByMeters, PIN_GROUPS, countByGroup, hentBruer, bruNaaler, utenDoble,
+      clusterFeaturesByMeters, PIN_GROUPS, countByGroup, hentBruer, bruNaaler, samleBruer,
     } = mod
 
     pinGroups.value = PIN_GROUPS
@@ -882,7 +882,7 @@ async function byggMotor() {
       loadNveFeatures({ meta, signal: abort.signal }).then(merge),
       loadHeritageForMap({ meta, signal: abort.signal }).then(merge),
       hentBruer(meta, { signal: abort.signal }).catch(() => []).then((fraVegen) => {
-        const alle = [...fraVegen, ...utenDoble(stibruer, fraVegen)]
+        const alle = samleBruer(stibruer, fraVegen)
         if (fraVegen.length) visBruer(alle)
         merge(bruNaaler(alle))
       }),

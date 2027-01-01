@@ -24,6 +24,10 @@ export const FORMNAVN = {
   fagverk: 'Fagverksbro', sprengverk: 'Sprengverksbro', heng: 'Hengebro', skraastag: 'Skråstagbro',
   flyte: 'Flytebro', bevegelig: 'Bevegelig bro', ukjent: 'Bro',
 }
+const BANEBRUER = { Jernbanebru: 'Jernbanebro', 'T-banebru': 'T-banebro', Trikkebru: 'Trikkebro' }
+export const erBanebru = (b) => b.kategori in BANEBRUER
+export const UTEN_NAVN = 'Bro uten navn'
+
 const LANDEMERKE = new Set(['hvelv', 'bue', 'fagverk', 'sprengverk', 'heng', 'skraastag', 'flyte', 'bevegelig'])
 
 /**
@@ -158,7 +162,9 @@ export function tolkBru(o) {
   const veg = veger.length === 1 ? veger[0] : null
   const lengde = pos(e.Lengde)
   const funn = midtlinje({
-    flate: egen.length && erFlate ? egen[0] : null, egen: erFlate ? null : egen[0], veg, lengde,
+    flate: egen.length && erFlate ? egen[0] : null, egen: erFlate ? null : egen[0], lengde,
+    // Veien går UNDER en jernbanebro, så den sier ikke hvor broen går.
+    veg: e.Brukategori === 'Jernbanebru' ? null : veg,
   })
   const alt = (erFlate ? egen[0] : funn?.linje ?? egen[0] ?? veg) ?? []
   if (!alt.length) return null
@@ -166,7 +172,7 @@ export function tolkBru(o) {
   const m = linje ? linjeMidt(linje) : alt[Math.floor(alt.length / 2)]
   return {
     id: o.id,
-    navn: e.Navn?.trim() || 'Bro uten navn',
+    navn: e.Navn?.trim() || UTEN_NAVN,
     form,
     kategori: e.Brukategori,
     materiale: e.Materialtype ?? null,
@@ -191,8 +197,9 @@ function linjeMidt(linje) {
 }
 
 /** «Hengebro», og «Trebro» når materialet sier mer enn formen. Ren. */
-export function bruNavn({ form, materiale, kilde }) {
+export function bruNavn({ form, materiale, kilde, kategori }) {
   const vanlig = ['bjelke', 'plate', 'kasse', 'ukjent'].includes(form)
+  if (vanlig && BANEBRUER[kategori]) return BANEBRUER[kategori]
   if (vanlig && kilde === 'kart') return 'Enkel bro'
   if (vanlig && materiale === 'Tre') return 'Trebro'
   return FORMNAVN[form] ?? FORMNAVN.ukjent
@@ -272,6 +279,10 @@ export async function hentBruerVed({ minE, minN, heightM }, x, y, valg) {
   }))
 }
 
+const ENKELTSPOR_M = 5.5
+/** Bredden sporene trenger, eller null når broen ikke bærer kjente spor. Ren. */
+export const sporbredde = (b) => (b.spor?.length ? b.spor.at(-1) - b.spor[0] + ENKELTSPOR_M : null)
+
 const TREFF_M = 12
 
 function avstandTilLinje(linje, x, y) {
@@ -290,7 +301,7 @@ export function bruVed(bruer, x, y) {
   let best = TREFF_M, funn = null
   for (const b of bruer) {
     const d = b.linje
-      ? Math.max(0, avstandTilLinje(b.linje, x, y) - (b.bredde ?? 0) / 2)
+      ? Math.max(0, avstandTilLinje(b.linje, x, y) - Math.max(b.bredde ?? 0, sporbredde(b) ?? 0) / 2)
       : Math.hypot(b.x - x, b.y - y)
     if (d < best) { best = d; funn = b }
   }
@@ -318,6 +329,7 @@ export const bruFakta = (b) => [
   ['Lengde', b.lengde && meter(b.lengde)],
   ['Lengste spenn', b.spenn && meter(b.spenn)],
   ['Bredde', b.bredde && meter(b.bredde)],
+  ['Spor', b.spor?.length > 1 && b.spor.length],
   ['Materiale', b.kilde !== 'kart' && b.materiale],
   ['Bygget', b.byggeaar],
 ].filter(([, v]) => v)
@@ -356,6 +368,6 @@ export function bruAnslag(b) {
     hvelv: 'hvelvene', sprengverk: 'skråstøttene', flyte: 'pontongene',
   }[b.form]
   if (form) ut.push(form)
-  else if (b.kilde !== 'kart') ut.push('pilarene')
+  else if (b.kilde !== 'kart' || erBanebru(b)) ut.push('pilarene')
   return ut
 }

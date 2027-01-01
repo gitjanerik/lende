@@ -29,14 +29,14 @@ export function useBruHer({ contextMenuPoint, contextMenuOpen, meta, lesSvg }) {
     avbryt = new AbortController()
     const { signal } = avbryt
     try {
-      const [{ hentBruerVed, bruVed }, { utenDoble }, sti] = await Promise.all([
+      const [{ hentBruerVed, bruVed }, { samleBruer }, sti] = await Promise.all([
         import('../lib/nvdbBruer.js'), import('../lib/stibruer.js'), lesStibruer(),
       ])
       if (min !== token) return
       bruHer.value = bruVed(sti, p.svgX, p.svgY)
       const fraVegen = await hentBruerVed(m, p.svgX, p.svgY, { signal })
       if (min !== token) return
-      bruHer.value = bruVed([...fraVegen, ...utenDoble(sti, fraVegen)], p.svgX, p.svgY)
+      bruHer.value = bruVed(samleBruer(sti, fraVegen), p.svgX, p.svgY)
     } catch (e) {
       if (min === token) console.warn('[bro] Vegdatabanken svarte ikke:', e)
     }
