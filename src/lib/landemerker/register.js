@@ -153,11 +153,40 @@ export const LANDEMERKER = [
     fot: [[[-29, -12], [27, -12], [27, 12], [-29, 12]]],
     laser: { vegg: '#a5563f', takfarge: '#5f6568', vindu: 0, spir: [[-23, 0, 5.2, 46, 72]], valg: { avvik: 2, minFlateM2: 14, tolM: 1.2 } }, ...EGEN,
   },
+  {
+    id: 'ishavskatedralen', navn: 'Ishavskatedralen', kort: 'Ishavskatedralen', by: 'Tromsø', aar: '1965', arkitekt: 'Jan Inge Hovig',
+    midt: [886166.7, 7758279], vinkel: -45.4, front: 165, bakke: 25, hoyde: 32,
+    fot: [[[-26, -14], [0, -9], [26, -11], [26, 10], [0, 8], [-26, 13]]],
+    ...EGEN,
+  },
+  {
+    id: 'tromsodomkirke', navn: 'Tromsø domkirke', kort: 'Domkirken', by: 'Tromsø', aar: '1861', arkitekt: 'Christian Heinrich Grosch',
+    midt: [884978, 7758161.5], vinkel: -4, front: 215, bakke: 8, hoyde: 34,
+    fot: [[[-20, -10], [21, -10], [21, 11], [-20, 11]], [[-27, -4], [-19, -4], [-19, 6], [-27, 6]]],
+    laser: { vegg: '#d9c48f', takfarge: '#6b7275', vindu: 0, spir: [[-22, 1.2, 2.8, 28, 42]], valg: { avvik: 1.5, minFlateM2: 18, tolM: 1.3 } }, ...EGEN,
+  },
+  {
+    id: 'vikingskipet', navn: 'Vikingskipet', kort: 'Vikingskipet', by: 'Hamar', aar: '1992', arkitekt: 'Niels Torp og Biong & Biong',
+    midt: [614361, 6741562], vinkel: 67.3, front: 195, bakke: 127, hoyde: 31,
+    fot: [[[-128, 0], [-100, -24], [-60, -45], [-20, -53], [20, -53], [60, -43], [100, -21], [127, 0], [100, 21], [60, 47], [20, 54], [-20, 54], [-60, 54], [-100, 29]]],
+    ...EGEN,
+  },
+  {
+    id: 'hamardomen', navn: 'Hamardomen', kort: 'Hamardomen', by: 'Hamar', aar: '1998', arkitekt: 'Lund & Slaatto',
+    midt: [610951, 6741348], vinkel: 19, front: 245, bakke: 137.5, hoyde: 15.5,
+    fot: [[[-33, -27], [33, -27], [33, 8], [-33, 8]]],
+    ...EGEN,
+  },
+  {
+    id: 'garmo', navn: 'Garmo stavkirke', kort: 'Garmo stavkirke', by: 'Lillehammer', aar: 'Rundt 1150', arkitekt: 'Ukjent, gjenreist på Maihaugen i 1921',
+    midt: [579566.8, 6776040], vinkel: 27, front: 250, bakke: 251.3, hoyde: 15,
+    fot: [[[-9, -7], [11, -7], [11, 8.5], [-9, 8.5]]],
+    ...EGEN,
+  },
 ]
 
 /** Ønsket, men uten en modell vi kan bruke ennå. Vises i ATTRIBUTION.md. */
 export const MANGLER = [
-  { navn: 'Ishavskatedralen', by: 'Tromsø', hvorfor: 'Laserdataene der er i en annen kartsone. Oppslaget må utvides først.' },
   { navn: 'Astrup Fearnley Museet', by: 'Oslo', hvorfor: 'Ingen fri modell funnet. Kan bygges av laserdata.' },
 ]
 

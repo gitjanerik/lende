@@ -38,6 +38,11 @@ Vinduer og farger er tegnet omtrentlig for hånd.
 | Rosenkrantztårnet | Bergen | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Stavanger domkirke | Stavanger | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Bragernes kirke | Drammen | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Ishavskatedralen | Tromsø | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Tromsø domkirke | Tromsø | Utledet av laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Vikingskipet | Hamar | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Hamardomen | Hamar | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Garmo stavkirke | Lillehammer | Bygget for hånd etter mål i laserdata | Lende. Høydedata © Kartverket | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 <!-- /modeller -->
 
 ## Ønsket, men ikke på plass
@@ -45,7 +50,6 @@ Vinduer og farger er tegnet omtrentlig for hånd.
 <!-- mangler -->
 | Bygg | By | Hvorfor |
 |---|---|---|
-| Ishavskatedralen | Tromsø | Laserdataene der er i en annen kartsone. Oppslaget må utvides først. |
 | Astrup Fearnley Museet | Oslo | Ingen fri modell funnet. Kan bygges av laserdata. |
 <!-- /mangler -->
 

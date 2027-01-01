@@ -258,7 +258,87 @@ function holmenkollen(b) {
   }
 }
 
-const MODELLER = { slottet, operaen, munch, plaza, posthuset, raadhuset, holmenkollen }
+function ishavskatedralen(b) {
+  const betong = '#eef0ee', kant = '#cfd4d3', glass = '#4f6a78', B = 22
+  const halv = (h) => (h - 25) / 2.4
+  // Elleve betongskiver som faller mot midten og stiger igjen, med en glasstripe i hvert sprang.
+  const topp = [57, 55.5, 52.5, 49.5, 47.5, 45, 43, 43.5, 44.5, 46, 47.5]
+  const u = (i) => -25 + i * 4.55
+  topp.forEach((h, i) => {
+    const a = u(i), c = u(i + 1), w = halv(h)
+    b.flate([[a, -w, B], [c, -w, B], [c, -0.8, h], [a, -0.8, h]], betong)
+    b.flate([[c, w, B], [a, w, B], [a, -0.8, h], [c, -0.8, h]], betong)
+    for (const [x, o] of [[a, 1], [c, -1]]) {
+      const ramme = [[x, w, B], [x, -w, B], [x, -0.8, h]]
+      b.flate(o === 1 ? ramme : [...ramme].reverse(), i === 0 || i === 10 ? glass : kant)
+    }
+  })
+  // Korset og sprossene på fasaden mot sundet.
+  const x = -25.25
+  const stolpe = (v0, v1, h0, h1) => b.flate([[x, v1, h0], [x, v0, h0], [x, v0, h1], [x, v1, h1]], betong)
+  stolpe(-1.3, -0.3, 27, 54.5)
+  stolpe(-4.6, 3, 43, 44)
+  for (const h of [30, 35]) stolpe(-halv(56.5 - (h - 25)) + 0.6, halv(56.5 - (h - 25)) - 0.6, h, h + 0.35)
+}
+
+function vikingskipet(b) {
+  const tre = '#a98a63', glass = '#5d6f78', bord = ['#b9bdbb', '#cbcfcc', '#bcc0be', '#cdd1ce', '#c0c4c2']
+  // [u, mønet, gesimsen, halv bredde], lest på tvers av taket.
+  const spant = [[-127, 130, 129, 0.5], [-120, 136, 130.5, 9], [-110, 141, 132, 16], [-100, 144, 133, 23], [-80, 151, 135.5, 35.5], [-60, 155, 137, 44.5], [-40, 156.5, 138, 50], [-20, 158, 138.5, 52.5], [0, 158.3, 138.5, 53], [20, 157.3, 138.3, 51.5], [40, 156, 137.5, 48], [60, 153.3, 136.5, 42.5], [80, 148.3, 135, 33.5], [100, 141.3, 132, 20], [110, 136.5, 130.5, 11.5], [120, 132, 129, 4], [126, 129.5, 128.5, 0.5]]
+  const andel = [0, 0.05, 0.28, 0.5, 0.72, 1], fall = [1, 0.87, 0.74, 0.55, 0.32, 0]
+  for (let i = 1; i < spant.length; i++) {
+    for (const side of [-1, 1]) {
+      const p = ([u, m, g, w], k, ned = 0) => [u, side * andel[k] * w, g + (m - g) * fall[k] - ned * Math.min(1, w / 20)]
+      const legg = (a, c, d, e, f) => b.flate(side < 0 ? [a, c, d, e] : [e, d, c, a], f)
+      const [s, t] = [spant[i - 1], spant[i]]
+      for (let k = 1; k < andel.length; k++) {
+        // Hvert bord ligger over det neste, som huden på en klinkbygd båt.
+        legg(p(s, k), p(t, k), p(t, k - 1, k > 1 ? 1.1 : 0), p(s, k - 1, k > 1 ? 1.1 : 0), bord[k - 1])
+        if (k > 1) legg(p(s, k - 1, 1.1), p(t, k - 1, 1.1), p(t, k - 1), p(s, k - 1), tre)
+      }
+      const vegg = ([u, , , w], h) => [u, side * Math.max(0.3, w - 1.5), h]
+      legg(vegg(s, 124), vegg(t, 124), vegg(t, t[2]), vegg(s, s[2]), glass)
+      legg([s[0], side * s[3], s[2]], vegg(s, s[2] - 0.3), vegg(t, t[2] - 0.3), [t[0], side * t[3], t[2]], tre)
+    }
+  }
+}
+
+function hamardomen(b) {
+  const glass = '#a9c6cf', lys = '#bcd5dc', staal = '#e6ecec', B = 135
+  // Høyt glasstelt over ruinene, med to lave fløyer og et hakk imellom.
+  const skip = [[6.8, B], [5.2, 149], [0.5, 153], [-5, 150.5], [-7, 148.5], [-7, B]]
+  const flater = (profil, u0, u1, f) => {
+    for (let i = 1; i < profil.length; i++) {
+      const [v0, h0] = profil[i - 1], [v1, h1] = profil[i]
+      b.flate([[u1, v0, h0], [u1, v1, h1], [u0, v1, h1], [u0, v0, h0]], f)
+      const n = Math.round((u1 - u0) / 3.5)
+      for (let k = 0; k <= n; k++) {
+        const u = u0 + ((u1 - u0) * k) / n
+        b.flate([[u + 0.15, v0, h0 + 0.12], [u + 0.15, v1, h1 + 0.12], [u - 0.15, v1, h1 + 0.12], [u - 0.15, v0, h0 + 0.12]], staal, b.detalj)
+      }
+    }
+    b.flate(profil.map(([v, h]) => [u1, v, h]), lys)
+    b.flate(profil.map(([v, h]) => [u0, v, h]).reverse(), lys)
+  }
+  flater(skip, -31, 31, glass)
+  flater([[-7, 148.5], [-25, 138.5], [-25.5, B], [-7, B]], -31, -2, glass)
+  flater([[-7, 148.5], [-20, 138.8], [-20.5, B], [-7, B]], 9, 31, glass)
+}
+
+function garmo(b) {
+  const vegg = '#5b4030', tak = '#453229', moene = '#6d4f3c', B = 249.5
+  b.kloss(-8.5, -3, 5.5, 3.6, B, 254.8, vegg)
+  b.valmtakU(-9, -3.7, 6, 4.3, 254.3, 260.3, tak, { gavl: vegg })
+  b.kloss(5.5, -2.2, 10, 2.8, B, 254.2, vegg)
+  b.valmtakU(5.5, -2.8, 10.5, 3.4, 253.8, 258.3, tak, { gavl: vegg })
+  b.kloss(-1.8, -6, 2.4, 7, B, 254.6, vegg)
+  b.valmtakV(-2.4, -6.5, 3, 7.5, 254.2, 258.4, tak, { gavl: vegg })
+  b.kloss(-1.1, -0.9, 1.3, 1.5, 258, 262.3, vegg)
+  b.soyle(0.1, 0.3, 1.9, 262.2, 266.5, tak, { kanter: 4, r1: 0.05 })
+  b.kloss(-9, 0.15, 6, 0.45, 260.1, 260.5, moene)
+}
+
+const MODELLER = { ishavskatedralen, vikingskipet, hamardomen, garmo, slottet, operaen, munch, plaza, posthuset, raadhuset, holmenkollen }
 
 /** @returns {{form: {pos, nor, col}, detalj: {pos, nor, col}}} i [u, v, moh]. Ren. */
 export function byggModell(id) {
