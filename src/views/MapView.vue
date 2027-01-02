@@ -820,6 +820,7 @@ function provArkBestilling() {
   arkBestilling.value = null
   if (b.ark === 'stier') apneLagret('stier')
   else if (b.ark === 'stedsmerker') apneLagret('steder')
+  else if (b.ark === 'folg' && lagredeStier.stier.value.length) onVelgSti(lagredeStier.stier.value[0].id)
 }
 watch(arkBestilling, () => provArkBestilling())
 
@@ -2052,6 +2053,7 @@ const {
   kartId: () => route.params.id ?? 'vardasen',
   erInnebygd: (id) => !!BUILTIN[id],
   highlightedFeature, contextMenuInfo, closeContextMenu, sti,
+  fulgtSti: () => lagredeStier.fulgt.value,
 })
 
 
@@ -3284,7 +3286,7 @@ const { loadMap, retryMapDetails } = useMapLoadPipeline({
   applyLayerVisibility, applyDepthLayer, applyNameLanguage,
   applyStrokeScale, applyStrokeOverrides, applyTrailColors, applyLabelScale, applyLabelFonts,
   applyHillshade: flateRelieff, applyUprightLabels,
-  renderGhostTiles, renderAnnotations, renderTracks,
+  renderGhostTiles, renderAnnotations, renderTracks, renderRoutes,
   renderMeasure, renderProximityTarget, refreshAutoTileCount,
   computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
   annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,

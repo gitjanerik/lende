@@ -12,6 +12,7 @@ import { polylineToPath } from '../lib/pathUtils.js'
 import { lagSti, sammeSti } from '../lib/lagredeStier.js'
 
 // «Mine kart» åpner et kart med riktig ark: { id, ark: 'stier' | 'stedsmerker' }.
+// Et kart fra en delt tur bestiller 'folg': den første stien følges med en gang.
 // Modul-global som `stjerneFokus`, fordi lista og kartet er to ulike visninger.
 export const arkBestilling = ref(null)
 export function bestillArk(kartId, ark) {
@@ -33,10 +34,11 @@ export function useLagredeStier({ mapId, svgHostRef, scale, pxToUserUnits, stifi
   const kanLagre = () => !!mapId && !mapId.startsWith('vardasen')
 
   async function load(preloaded) {
-    fulgtId.value = null
-    if (!kanLagre()) { stier.value = []; return }
+    if (!kanLagre()) { stier.value = []; fulgtId.value = null; return }
     const entry = preloaded ?? await loadMap(mapId)
     stier.value = Array.isArray(entry?.stier) ? entry.stier : []
+    // Kartet lastes på nytt når detaljene er ferdige, og da følges stien fortsatt.
+    if (!stier.value.some((s) => s.id === fulgtId.value)) fulgtId.value = null
   }
 
   async function persist() {

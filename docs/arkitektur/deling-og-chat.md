@@ -10,6 +10,9 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
   deles som direkte adresse.
 - **Aspektet må være med.** Uten det brukes mottakerens skjermform, og kartet kan
   bli dobbelt så stort som avsenderens.
+- **En lagret sti deles som selve streken** (`lib/turStrekLink.js`, `stl`/`stn`), ikke som punkter å rute
+  på nytt. En importert tur har ingen vendepunkter, og ny ruting kunne gitt en annen tur. Turer rett
+  fra Stifinneren deles fortsatt som punkter.
 - **Fila deler hele kartet** (`useKartPakke.js` → `lib/kartPakke.js`): en gzip-et
   `.lendekart` med ferdig SVG, DEM og datalag. Den virker uten dekning.
 - **«Del som offline-fil» og nedlastingen i «Mine kart» skal gi samme fil.**

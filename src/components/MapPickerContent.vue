@@ -15,6 +15,9 @@ import { useUiTextScale } from '../composables/useUiTextScale.js'
 import { useSearchKeyboard } from '../composables/useSearchKeyboard.js'
 import { bboxFromCenter, PRINT_ASPECT } from '../lib/kartUtsnitt.js'
 import { buildMapFromCenter, forhaandshentKartdata } from '../lib/byggKart.js'
+import { lesStrekQuery } from '../lib/turStrekLink.js'
+import { turTilBrukerdata } from '../lib/gpxImport.js'
+import { bestillArk } from '../composables/useLagredeStier.js'
 import { varmKartNett } from '../lib/varmNett.js'
 import { minEquidistanceForWidthKm, EQUIDISTANSE_VALG, EQUIDISTANSE_M, breddeHintFor } from '../lib/equidistanceRules.js'
 import { probeDensityCached } from '../lib/densityProbe.js'
@@ -227,6 +230,9 @@ function parseShareInvite() {
   if (hasRoundTrip && !q.hl && typeof q.tn === 'string' && q.tn.trim()) {
     customName.value = q.tn.trim().slice(0, 60)
   }
+  // En delt lagret tur bærer selve streken (lib/turStrekLink.js).
+  const strek = lesStrekQuery(q)
+  if (strek) customName.value = strek.navn
   // Navnebasert tur fra Lende-chat (lag_kart med turFraNavn/turTilNavn):
   // kartet finnes ikke ennå, så NAVNENE følger med gjennom byggingen og løses
   // mot kartets egen søkeindeks i MapView når stiene er på plass.
@@ -235,6 +241,7 @@ function parseShareInvite() {
   const hasNameTour = !!tfn && !!ttn
   return {
     hl: q.hl ? String(q.hl).slice(0, 60) : null,
+    strek,
     hasNameTour,
     tfn: hasNameTour ? tfn : null,
     ttn: hasNameTour ? ttn : null,
@@ -475,6 +482,8 @@ async function generateMap() {
   try {
     await ryddForeldreloseFliser()
     const navn = customName.value.trim() || center.value.name || 'Uten navn'
+    const strek = shareInvite.value?.strek
+    const strekData = strek ? turTilBrukerdata(strek) : null
     const { id } = await buildMapFromCenter({
       center: center.value,
       halfKm: halfKm.value,
@@ -490,7 +499,7 @@ async function generateMap() {
       klampBredde: false,
       // Chattens egne bestillinger bruker samme lenkeform, men er ikke delt.
       ...(shareInvite.value && !autoBuild.value
-        ? { brukerdata: () => ({ importertFra: { type: 'lenke' } }) } : {}),
+        ? { brukerdata: (ark) => ({ ...strekData?.(ark), importertFra: { type: 'lenke' } }) } : {}),
       onProgress: (msg) => {
         buildProgress.value = msg
         // Heuristikk for state-overgang basert på status-tekst — beholder
@@ -504,6 +513,7 @@ async function generateMap() {
     // utfordrings-share).
     const nav = { name: 'kart-vis', params: { id } }
     const inv = shareInvite.value
+    if (strek) bestillArk(id, 'folg')
     if (inv?.hl || inv?.hasPlace || inv?.hasRoundTrip || inv?.hasNameTour) {
       nav.query = {}
       if (inv.hl) nav.query.hl = inv.hl
@@ -742,7 +752,7 @@ onMounted(() => {
       </div>
       <div class="flex-1 min-w-0">
         <div class="text-[13px] font-semibold text-sky-100">
-          {{ shareInvite.hasRoundTrip ? t('share.invite.titleRoundTrip')
+          {{ shareInvite.hasRoundTrip || shareInvite.strek ? t('share.invite.titleRoundTrip')
              : shareInvite.hasPlace ? t('share.invite.titlePlace')
              : t('share.invite.title') }}
         </div>
@@ -752,7 +762,7 @@ onMounted(() => {
       </div>
     </div>
     <div class="mt-2 text-[11px] text-ink-2 leading-relaxed">
-      {{ shareInvite.hasRoundTrip ? t('share.invite.bodyRoundTrip')
+      {{ shareInvite.hasRoundTrip || shareInvite.strek ? t('share.invite.bodyRoundTrip')
          : shareInvite.hasPlace ? t('share.invite.bodyPlace')
          : t('share.invite.body') }}
     </div>

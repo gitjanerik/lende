@@ -12,18 +12,19 @@
 import { ref, computed } from 'vue'
 import { svgToWgs84 } from '../lib/utm.js'
 import { shareTourParams } from '../lib/tour3dLink.js'
+import { strekParams } from '../lib/turStrekLink.js'
 
 /**
  * @param {{
  *   meta: import('vue').Ref, mapTitle: import('vue').Ref,
  *   kartId: () => string, erInnebygd: (id: string) => boolean,
  *   highlightedFeature: import('vue').Ref, contextMenuInfo: import('vue').Ref,
- *   closeContextMenu: () => void, sti: object,
+ *   closeContextMenu: () => void, sti: object, fulgtSti?: () => object|null,
  * }} deps
  */
 export function useKartDeling({
   meta, mapTitle, kartId, erInnebygd,
-  highlightedFeature, contextMenuInfo, closeContextMenu, sti,
+  highlightedFeature, contextMenuInfo, closeContextMenu, sti, fulgtSti = () => null,
 }) {
   const shareInfo = computed(() => {
     if (!meta.value) return null
@@ -168,17 +169,22 @@ export function useKartDeling({
   // A→B-turen manglet her fram til v5.6.3: uten vendepunkt falt funksjonen ut i
   // en tom return, og knappen gjorde ingenting. Kravene til de to turformene bor
   // nå i shareTourParams, sammen med lenkeformatet og testene.
+  //
+  // En LAGRET sti deles som selve streken (turStrekLink): den kan være importert
+  // uten vendepunkter, og en ny ruting hos mottakeren kunne gitt en annen tur.
   function onShareRoundTrip() {
     if (!meta.value) return
     const erRundtur = sti.isLoop.value
-    const extra = shareTourParams({
+    const navn = mapTitle.value && mapTitle.value !== 'Uten navn' ? mapTitle.value : null
+    const lagret = fulgtSti()
+    const extra = lagret ? strekParams(lagret, (x, y) => svgToWgs84(x, y, meta.value), navn) : shareTourParams({
       isLoop: erRundtur,
       start: sti.start.value,
       destination: sti.destination.value,
       via: sti.via.value,
       routeIdx: sti.selectedRouteIdx.value,
       // Kartnavnet (tn) så mottakerens kart ikke bygges som «Uten navn».
-      name: mapTitle.value && mapTitle.value !== 'Uten navn' ? mapTitle.value : null,
+      name: navn,
       toWgs84: (p) => svgToWgs84(p.svgX, p.svgY, meta.value),
     })
     if (!extra) return

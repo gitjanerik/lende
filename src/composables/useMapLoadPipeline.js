@@ -95,7 +95,7 @@ export function useMapLoadPipeline(deps) {
     applyLayerVisibility, applyDepthLayer, applyNameLanguage,
     applyStrokeScale, applyStrokeOverrides, applyTrailColors, applyLabelScale, applyLabelFonts,
     applyHillshade, applyUprightLabels,
-    renderGhostTiles, renderAnnotations, renderTracks,
+    renderGhostTiles, renderAnnotations, renderTracks, renderRoutes,
     renderMeasure, renderProximityTarget, refreshAutoTileCount,
     computePoiAvailability, maybeHighlightFromQuery, maybeRestoreRoundTripFromQuery, mapSearch,
     annot, tracker, sti, userPos, restoreProximityAlert, stjerne, lagredeStier,
@@ -325,6 +325,7 @@ export function useMapLoadPipeline(deps) {
       renderTracks()
       await lagredeStier?.load(stored)
       lagredeStier?.render()
+      if (sti.active.value) renderRoutes()
       // Gjenoppta GPS-opptak etter et auto-kart-bytte. userPos.start() er allerede
       // kalt over (pendingAutoStartGps) og setter isWatching synkront, så
       // startRecording() lykkes. Sporet fortsetter som et nytt segment på denne flisa.
@@ -559,7 +560,9 @@ export function useMapLoadPipeline(deps) {
     kulturminneCount.value = kulturminneAntall
     // Stifinner: nytt kart → avbryt evt. aktiv modus + rydd rute-overlay, og
     // avgjør om kartet har routbare sti-/vei-lag (styrer «Naviger hit»).
-    if (sti.active.value) sti.cancel()
+    // En lagret sti har egen geometri og overlever at samme ark fylles med detaljer.
+    const folgerLagret = silent && sti.mode.value === 'following' && lagredeStier?.fulgtId.value
+    if (sti.active.value && !folgerLagret) sti.cancel()
     mapHasTrails.value = harStier
   }
 

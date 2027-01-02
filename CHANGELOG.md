@@ -1,3 +1,9 @@
+## 2027-01-02 — v10.2.42: Del rundtur virker for importerte turer
+
+«Del rundtur» gjorde ingenting når du fulgte en tur importert fra GPX. Nå deles alle lagrede stier som selve streken, så den som får lenken ser nøyaktig den samme turen, også der den går utenfor stinettet. Kartet åpner seg med turen klar til å følges, og stien ligger lagret i kartet. Følger du en lagret sti mens kartet fortsatt laster detaljer, mister ikke Lende lenger hvilken sti det er.
+
+---
+
 ## 2027-01-02 — v10.2.41: Importer en tur fra GPX
 
 «Mine kart» har fått knappen «Importer tur (GPX)» ved siden av «Importer delt kart». Velg en GPX-fil fra for eksempel ut.no, så lager Lende et kart rundt turen, gir det turens navn og lagrer ruta som en sti du kan følge, med lengde, stigning og gangtid. Punkter i fila blir stedsmerker. Er turen større enn det største kartet, lages kartet der turen starter. Importerer du samme tur igjen, åpnes kartet du alt har. Fila kan være opptil 10 MB. Importerte og delte kart har nå en merkelapp i lista, for eksempel «Tur fra UT.no» eller «Delt kart». «Prøv på nytt» på et uferdig kart tar nå vare på stiene og stedsmerkene.
