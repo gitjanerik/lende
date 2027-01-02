@@ -1,0 +1,1 @@
+.om-summary::-webkit-details-marker{display:none}.om-summary:focus-visible{outline-offset:-2px;border-radius:1rem;outline:2px solid}.om-pil{transition:transform .2s}.om-seksjon[open]>.om-summary .om-pil{transform:rotate(180deg)}@media (prefers-reduced-motion:reduce){.om-pil{transition:none}}::highlight(om-sok){color:#18181b;background-color:#ffd84a}

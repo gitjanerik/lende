@@ -1,0 +1,1 @@
+var e=Math.SQRT2;function t(e,t,n,r=1){let i=n/(111*Math.cos(e*Math.PI/180)),a=n*r/111;return{south:e-a,north:e+a,west:t-i,east:t+i}}function n(){if(typeof window>`u`)return 1;let{innerWidth:e,innerHeight:t}=window;return!e||!t?1:Math.max(1,Math.min(2.2,t/e))}export{t as n,n as r,e as t};
