@@ -60,6 +60,46 @@ export function lagSti(rute, {
   }
 }
 
+// Antatt ganghastighet for estimert tid (m/min ≈ 4 km/t).
+const WALK_M_PER_MIN = 4000 / 60
+// Naismith-tillegg: +1 min per 10 høydemeter stigning (600 m/t vertikalt).
+const ASCENT_M_PER_MIN = 10
+// Mildt tillegg for nedstigning: +1 min per 30 høydemeter fall.
+const DESCENT_M_PER_MIN = 30
+
+/** Estimert gangtid. Uten høydeprofil (`climb`) regnes bare distansen. */
+export function estGangtidMin(lengthM, climb = null) {
+  let min = lengthM / WALK_M_PER_MIN
+  if (climb) {
+    min += (climb.ascent || 0) / ASCENT_M_PER_MIN
+    min += (climb.descent || 0) / DESCENT_M_PER_MIN
+  }
+  return Math.max(1, Math.round(min))
+}
+
+/** Flytt innholdet brukeren har på et kart over til et ark med en annen utstrekning. */
+export function flyttBrukerdata(entry, tilUtmBbox) {
+  const fra = entry?.utmBbox
+  if (!fra || !tilUtmBbox) return {}
+  const dx = fra.minE - tilUtmBbox.minE, dy = tilUtmBbox.maxN - fra.maxN
+  const p = (q) => (q ? { svgX: q.svgX + dx, svgY: q.svgY + dy } : q)
+  return {
+    ...(entry.importertFra ? { importertFra: entry.importertFra } : {}),
+    ...(entry.stier?.length ? {
+      stier: entry.stier.map((s) => ({
+        ...s,
+        coordinates: s.coordinates.map(([x, y]) => [x + dx, y + dy]),
+        oppskrift: s.oppskrift && {
+          start: p(s.oppskrift.start), maal: p(s.oppskrift.maal), via: (s.oppskrift.via ?? []).map(p),
+        },
+      })),
+    } : {}),
+    ...(entry.annotations?.length ? {
+      annotations: entry.annotations.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
+    } : {}),
+  }
+}
+
 /** Samme geometri? Brukes så «Lagre» ikke lager en kopi av det som alt er lagret. */
 export function sammeSti(a, b) {
   const ka = a?.coordinates, kb = b?.coordinates

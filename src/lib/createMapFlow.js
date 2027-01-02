@@ -268,6 +268,10 @@ export async function buildMapFromCenter({
   // kart i vanlig størrelse; et lite ark har råd til finere DEM enn
   // ekvidistansen alene tilsier. `undefined` ⇒ regelen, som før.
   demResolutionM = undefined,
+  // Felter som skal lagres på kartet ved siden av SVG-en (en importert tur).
+  // Kalles ved HVER lagring, fordi koordinatene avhenger av arkets utstrekning:
+  // ({ utmBbox, pakketDem }) => felter
+  brukerdata = null,
 }) {
   // Forhåndslast MapView-chunken (439 kB, 133 kB gz + avhengigheter) SAMTIDIG
   // med at byggingen starter. Uten den lastes den først ved `router.push` etter
@@ -811,6 +815,7 @@ export async function buildMapFromCenter({
     // ark bygd med gammel kode serverte ellers gamle data i «helt nye» kart
     // (innsjøer borte-saken 2026-07-20).
     appVersion: APP_VERSION,
+    ...brukerdata?.({ utmBbox, pakketDem }),
   })
 
   // Full bygging: vent på alle kilder, slå sammen, bygg full SVG (worker).

@@ -12,6 +12,7 @@ import { unpackDem } from '../lib/demSampling.js'
 import { dekningsSkala } from '../lib/viewFit.js'
 import { buildMapFromCenter } from '../lib/byggKart.js'
 import { consumeMapFinalize, consumeMapEntry } from '../lib/ferskKart.js'
+import { flyttBrukerdata } from '../lib/lagredeStier.js'
 import { loadMap as loadStoredMap, deleteMap as deleteStoredMap } from '../lib/mapStorage.js'
 import { logPerf } from '../lib/perfLog.js'
 import { settKart, settSteg } from '../lib/frysvakt.js'
@@ -473,6 +474,7 @@ export function useMapLoadPipeline(deps) {
     buildingProgress.value = 'Prøver på nytt …'
     try {
       const { lat, lon } = svgToWgs84(centerSvg.x, centerSvg.y, meta.value)
+      const forrige = await loadStoredMap(prevId).catch(() => null)
       const { id } = await buildMapFromCenter({
         center: { lat, lon, name: mapTitle.value },
         halfKm: +(meta.value.widthM / 2000).toFixed(3),
@@ -483,6 +485,7 @@ export function useMapLoadPipeline(deps) {
         navn: mapTitle.value,
         terrainFirst: true,
         isAuto: currentMapIsAuto.value,
+        brukerdata: ({ utmBbox }) => flyttBrukerdata(forrige, utmBbox),
         onProgress: (msg) => { buildingProgress.value = msg },
       })
       try {

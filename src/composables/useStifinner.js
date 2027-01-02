@@ -28,6 +28,7 @@ import {
   MAX_SNAP_M, FAR_SNAP_M, RUTE_GRAF_OPTS, ROUTABLE_CODES, BARRIER_CODES,
 } from '../lib/routing.js'
 import { parsePathSubpaths } from '../lib/pathUtils.js'
+import { estGangtidMin } from '../lib/lagredeStier.js'
 // Nabofliser er nestede <svg x y> med flis-lokale koordinater — se
 // lib/svgNestedOffset.js for hvorfor det er en delt fil og ikke tre kopier.
 import { nestedSvgOffset } from '../lib/svgNestedOffset.js'
@@ -47,14 +48,6 @@ import { useRutePreferanse } from './useRutePreferanse.js'
 
 // Maks antall via-punkter (A + inntil 3 via + B = 5 punkter totalt).
 const MAX_VIA = 3
-
-// Antatt ganghastighet for estimert tid (m/min ≈ 4 km/t).
-const WALK_M_PER_MIN = 4000 / 60
-// Naismith-tillegg: +1 min per 10 høydemeter stigning (600 m/t vertikalt).
-const ASCENT_M_PER_MIN = 10
-// Mildt tillegg for nedstigning — bratt utfor koster også tid, men langt
-// mindre enn stigning: +1 min per 30 høydemeter fall.
-const DESCENT_M_PER_MIN = 30
 
 /**
  * @param {{ dem?: () => object|null }} [opts]
@@ -535,26 +528,13 @@ export function useStifinner(opts = {}) {
     mode.value = 'showing'
   }
 
-  // Estimert gangtid. Basis er flat gange 4 km/t; med høydeprofil (DEM-sampla
-  // ascent/descent langs ruta) legges Naismith-tillegg på, så 1,5 km med 450
-  // stigningsmeter estimeres ~67 min i stedet for urealistiske 22. Uten profil
-  // (kart uten DEM) faller vi tilbake til ren distanse som før.
-  function estWalkMinutes(lengthM, climb = null) {
-    let min = lengthM / WALK_M_PER_MIN
-    if (climb) {
-      min += (climb.ascent || 0) / ASCENT_M_PER_MIN
-      min += (climb.descent || 0) / DESCENT_M_PER_MIN
-    }
-    return Math.max(1, Math.round(min))
-  }
-
   return {
     mode, active, blocking, isLoop, destination, start, via, routes, selectedRouteIdx, error, diag,
     snapNote,
     startSnap, destSnap, viaSnaps, directDistanceM, canAddVia, MAX_VIA,
     begin, beginLoop, beginPickStart, confirmDest, beginPickLoop, confirmLoopOrigin,
     cancel, confirmStart, beginAddVia, confirmVia, removeVia, clearVia,
-    selectRoute, follow, stopFollowing, brukLagret, estWalkMinutes,
+    selectRoute, follow, stopFollowing, brukLagret, estWalkMinutes: estGangtidMin,
     // Eksponert for MapView: DEM-en kan komme etter at ruta er beregnet, og
     // grafen må da bygges på nytt med terreng-regelen.
     recompute,

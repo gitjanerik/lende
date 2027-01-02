@@ -274,6 +274,21 @@ describe('tetthets-sonderingen holder ikke det første bildet', () => {
   }, 30_000)
 })
 
+describe('brukerdata følger med i hver lagring', () => {
+  it('både terrenget og det ferdige kartet har den importerte stien', async () => {
+    const res = await buildMapFromCenter({
+      center: CENTER, halfKm: 2, aspect: 1, equidistanceM: 20, navn: 'Testkart', terrainFirst: true,
+      brukerdata: ({ utmBbox }) => ({ stier: [{ id: 's1', minE: utmBbox.minE }], importertFra: { type: 'gpx' } }),
+    })
+    const full = await res.finalize
+    expect(savedEntries.length).toBeGreaterThan(1)
+    for (const e of savedEntries) {
+      expect(e.importertFra.type).toBe('gpx')
+      expect(e.stier[0].minE).toBe(full.utmBbox.minE)
+    }
+  }, 30_000)
+})
+
 describe('Turrutebasen holder ikke kartet', () => {
   it('en Turrutebase som aldri svarer koster høyst sitt eget korte budsjett', async () => {
     const { fetchTurruteRoutes } = await import('./turrutebasenFetcher.js')
