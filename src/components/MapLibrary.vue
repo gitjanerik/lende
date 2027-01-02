@@ -206,7 +206,8 @@ async function onImportGpx(e) {
   if (!fil || buildingOnTheFly.value) return
   importFeil.value = ''
   try {
-    const { lesGpx, turAvtrykk, utsnittForTur, turTilBrukerdata } = await import('../lib/gpxImport.js')
+    const { sjekkGpxStorrelse, lesGpx, turAvtrykk, utsnittForTur, turTilBrukerdata } = await import('../lib/gpxImport.js')
+    sjekkGpxStorrelse(fil.size)
     const tur = lesGpx(await fil.text(), { filnavn: fil.name })
     const avtrykk = turAvtrykk(tur)
     const finnes = (await listMaps()).find((m) => m.importertFra?.avtrykk === avtrykk)

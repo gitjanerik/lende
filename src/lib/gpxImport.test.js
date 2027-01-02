@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { DOMParser } from 'linkedom'
-import { lesGpx, turAvtrykk, utsnittForTur, turTilBrukerdata } from './gpxImport.js'
+import { MAKS_GPX_BYTES, sjekkGpxStorrelse, lesGpx, turAvtrykk, utsnittForTur, turTilBrukerdata } from './gpxImport.js'
 import { buildKartGpx } from './gpxExport.js'
 import { importMerke } from './importMerke.js'
 import { flyttBrukerdata } from './lagredeStier.js'
@@ -48,6 +48,14 @@ describe('lesGpx', () => {
   it('avviser filer uten tur', () => {
     expect(() => les('<html></html>')).toThrow(/gyldig GPX/)
     expect(() => les('<gpx></gpx>')).toThrow(/ingen tur/)
+  })
+})
+
+describe('sjekkGpxStorrelse', () => {
+  it('slipper gjennom 1 MB og avviser alt over', () => {
+    expect(() => sjekkGpxStorrelse(MAKS_GPX_BYTES)).not.toThrow()
+    expect(() => sjekkGpxStorrelse(MAKS_GPX_BYTES + 1)).toThrow('1,1 MB')
+    expect(() => sjekkGpxStorrelse(4.2 * MAKS_GPX_BYTES)).toThrow('4,2 MB')
   })
 })
 

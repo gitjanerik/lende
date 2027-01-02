@@ -9,6 +9,8 @@ import { unpackDem } from './demSampling.js'
 import { wgs84ToUtm32, utm32ToWgs84, wgs84ToSvg, punktSkala } from './utm.js'
 import { BREDDE_MAKS_KM } from './mapDensityRules.js'
 
+export const MAKS_GPX_BYTES = 1024 * 1024
+
 const MIN_SIDE_M = 4000
 const MAKS_SIDE_M = BREDDE_MAKS_KM * 1000
 const KANT_M = 500
@@ -38,6 +40,13 @@ function lesKilde(gpx, metadata) {
   } catch {
     return null
   }
+}
+
+/** Kalles før fila leses, så en for stor fil aldri havner i minnet. */
+export function sjekkGpxStorrelse(bytes) {
+  if (bytes <= MAKS_GPX_BYTES) return
+  const mb = (Math.ceil(bytes / MAKS_GPX_BYTES * 10) / 10).toFixed(1).replace('.', ',')
+  throw new Error(`GPX-fila er for stor (${mb} MB). Grensen er 1 MB.`)
 }
 
 /**

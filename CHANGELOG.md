@@ -1,6 +1,6 @@
 ## 2027-01-02 — v10.2.41: Importer en tur fra GPX
 
-«Mine kart» har fått knappen «Importer tur (GPX)» ved siden av «Importer delt kart». Velg en GPX-fil fra for eksempel ut.no, så lager Lende et kart rundt turen, gir det turens navn og lagrer ruta som en sti du kan følge, med lengde, stigning og gangtid. Punkter i fila blir stedsmerker. Er turen større enn det største kartet, lages kartet der turen starter. Importerer du samme tur igjen, åpnes kartet du alt har. Importerte og delte kart har nå en merkelapp i lista, for eksempel «Tur fra UT.no» eller «Delt kart». «Prøv på nytt» på et uferdig kart tar nå vare på stiene og stedsmerkene.
+«Mine kart» har fått knappen «Importer tur (GPX)» ved siden av «Importer delt kart». Velg en GPX-fil fra for eksempel ut.no, så lager Lende et kart rundt turen, gir det turens navn og lagrer ruta som en sti du kan følge, med lengde, stigning og gangtid. Punkter i fila blir stedsmerker. Er turen større enn det største kartet, lages kartet der turen starter. Importerer du samme tur igjen, åpnes kartet du alt har. Fila kan være opptil 1 MB. Importerte og delte kart har nå en merkelapp i lista, for eksempel «Tur fra UT.no» eller «Delt kart». «Prøv på nytt» på et uferdig kart tar nå vare på stiene og stedsmerkene.
 
 ---
 
