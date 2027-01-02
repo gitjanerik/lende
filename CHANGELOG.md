@@ -1,3 +1,9 @@
+## 2027-01-02 — v10.2.41: Importer en tur fra GPX
+
+«Mine kart» har fått knappen «Importer tur (GPX)» ved siden av «Importer delt kart». Velg en GPX-fil fra for eksempel ut.no, så lager Lende et kart rundt turen, gir det turens navn og lagrer ruta som en sti du kan følge, med lengde, stigning og gangtid. Punkter i fila blir stedsmerker. Er turen større enn det største kartet, lages kartet der turen starter. Importerer du samme tur igjen, åpnes kartet du alt har. Importerte og delte kart har nå en merkelapp i lista, for eksempel «Tur fra UT.no» eller «Delt kart». «Prøv på nytt» på et uferdig kart tar nå vare på stiene og stedsmerkene.
+
+---
+
 ## 2027-01-01 — v10.2.40: 3D-sjekkene tåler at Kartverket er nede
 
 Ingen endring i appen. Røyktestene av 3D trenger høydedata, og kunne bli røde når Kartverkets høydetjeneste var nede. Nå hoppes de over da, slik som relieff-sjekkene. De hopper bare når appen selv har meldt at hentingen feilet og tjenesten ikke svarer på en egen prøve, så en feil hos oss gir fortsatt rød test. Vakler tjenesten, slik at appen mister den mens prøven får svar, kjøres sjekken én gang til.

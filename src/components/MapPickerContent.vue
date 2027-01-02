@@ -488,6 +488,9 @@ async function generateMap() {
       // fortsatt, så kartet holder seg responsivt.
       probe: tetthetProbe.value,
       klampBredde: false,
+      // Chattens egne bestillinger bruker samme lenkeform, men er ikke delt.
+      ...(shareInvite.value && !autoBuild.value
+        ? { brukerdata: () => ({ importertFra: { type: 'lenke' } }) } : {}),
       onProgress: (msg) => {
         buildProgress.value = msg
         // Heuristikk for state-overgang basert på status-tekst — beholder

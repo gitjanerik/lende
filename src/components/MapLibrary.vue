@@ -8,6 +8,7 @@ import { ref, computed, watch, onMounted, onActivated, onUnmounted, onDeactivate
 import { useRouter } from 'vue-router'
 import { listMaps, loadMap, deleteMap, clearAll, renameMap } from '../lib/mapStorage.js'
 import { PAKKE_FILENDELSE, lesefeilPaaNorsk } from '../lib/kartPakke.js'
+import { importMerke } from '../lib/importMerke.js'
 import { lesTaMed } from '../lib/taMed.js'
 import { APP_VERSION } from '../version.js'
 import { arkExtentFor, ryddForeldreloseFliser } from '../lib/tileCache.js'
@@ -189,6 +190,46 @@ async function onImportFil(e) {
   }
 }
 
+// ── Importer en tur (.gpx) ──────────────────────────────────────────────────
+// I motsetning til en .lendekart-fil har GPX bare streken, så kartet rundt må
+// bygges og dette krever nett.
+const gpxInput = ref(null)
+
+function onVelgGpxFil() {
+  importFeil.value = ''
+  gpxInput.value?.click()
+}
+
+async function onImportGpx(e) {
+  const fil = e.target?.files?.[0]
+  if (e.target) e.target.value = ''
+  if (!fil || buildingOnTheFly.value) return
+  importFeil.value = ''
+  try {
+    const { lesGpx, turAvtrykk, utsnittForTur, turTilBrukerdata } = await import('../lib/gpxImport.js')
+    const tur = lesGpx(await fil.text(), { filnavn: fil.name })
+    const avtrykk = turAvtrykk(tur)
+    const finnes = (await listMaps()).find((m) => m.importertFra?.avtrykk === avtrykk)
+    if (finnes) {
+      openMap(finnes.id)
+      return
+    }
+    const { forStor, ...utsnitt } = utsnittForTur(tur)
+    if (forStor && !confirm('Turen er større enn det største kartet (16 km). '
+      + 'Kartet lages der turen starter, og du kan utvide det etterpå. Fortsette?')) return
+    await byggOgAapne({
+      ...utsnitt,
+      equidistanceM: effectiveEquidistanceForWidthKm(utsnitt.halfKm * 2),
+      navn: tur.navn,
+      klampBredde: false,
+      brukerdata: turTilBrukerdata(tur, { appVersion: APP_VERSION }),
+    })
+  } catch (err) {
+    console.error('Import av GPX feilet:', err)
+    importFeil.value = lesefeilPaaNorsk(err) || err?.message || 'Kunne ikke lese GPX-fila.'
+  }
+}
+
 // ── Last ned et kart som .lendekart-fil ─────────────────────────────────────
 // Motstykket til «Importer delt kart» rett over lista, og en snarvei til det
 // «Del som offline-fil» gjør inne i kart-visningen. Veien er DELT
@@ -333,28 +374,34 @@ let byggAvbryter = null
 // et kvadratisk kart i nøyaktig den bredden, åpnet i den kartstilen. Uten dem
 // gjelder brukerens egen standardbredde og kartet åpnes som før.
 async function byggKartFra(sted) {
+  const stamp = new Date().toLocaleDateString('no-NO', { day: '2-digit', month: 'short' })
+  await byggOgAapne({
+    center: { lat: sted.lat, lon: sted.lon, name: sted.navn },
+    ...(sted.km ? { halfKm: sted.km / 2, aspect: 1 } : squareDims()),   // valgt format/bredde — standard 5 km kvadrat
+    equidistanceM: sted.km ? effectiveEquidistanceForWidthKm(sted.km) : squareEquidistance(), // auto: fineste tillatte for bredden (5/10/20 m)
+    navn: `${sted.navn} ${stamp}`,
+  }, sted.stil)
+}
+
+async function byggOgAapne(bestilling, kartstil = null) {
   if (buildingOnTheFly.value) return
   buildingOnTheFly.value = true
   buildingProgress.value = 'Henter kartdata …'
   const avbryter = byggAvbryter = new AbortController()
   try {
     await ryddForeldreloseFliser()
-    const stamp = new Date().toLocaleDateString('no-NO', { day: '2-digit', month: 'short' })
     const { id } = await buildMapFromCenter({
-      center: { lat: sted.lat, lon: sted.lon, name: sted.navn },
-      ...(sted.km ? { halfKm: sted.km / 2, aspect: 1 } : squareDims()),   // valgt format/bredde — standard 5 km kvadrat
-      equidistanceM: sted.km ? effectiveEquidistanceForWidthKm(sted.km) : squareEquidistance(), // auto: fineste tillatte for bredden (5/10/20 m)
-      navn: `${sted.navn} ${stamp}`,
+      ...bestilling,
       terrainFirst: true,   // vis terreng straks, fyll inn OSM i bakgrunnen
       signal: avbryter.signal,
       onProgress: (msg) => { buildingProgress.value = msg },
     })
     byggAvbryter = null
-    if (sted.stil) {
+    if (kartstil) {
       // Kartstilen settes av MapView ved første lasting, via samme engangs-
       // nøkkel som auto-kartene bruker for tema og lag.
       const { kartStil } = await import('../lib/kartStiler.js')
-      const stil = kartStil(sted.stil)
+      const stil = kartStil(kartstil)
       if (stil) {
         try {
           sessionStorage.setItem(`mapview-init-prefs:${id}`, JSON.stringify({ theme: stil.tema, layers: stil.lag }))
@@ -433,20 +480,39 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
   <!-- Importer et kart en turkamerat har delt som fil. Står her, mellom
        «lag nytt» og lista, fordi det er den andre måten et kart havner i
        lista på. Virker uten nett — fila inneholder alt. -->
+  <div class="mb-3 grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
   <button type="button" @click="onVelgImportFil" :disabled="importerer"
-          class="w-full mb-3 px-3 py-3 rounded-lg border border-ink/10 bg-ink/[0.04]
+          class="w-full px-3 py-3 rounded-lg border border-ink/10 bg-ink/[0.04]
                  text-ink-2 text-[14px] active:scale-[0.99] disabled:opacity-60
                  flex items-center justify-center gap-2 transition">
     <span v-if="importerer"
           class="w-4 h-4 rounded-full border-2 border-ink/20 border-t-ink/70 animate-spin shrink-0"></span>
     <svg v-else viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor"
-         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
       <polyline points="17 8 12 3 7 8"/>
       <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
     {{ importerer ? 'Importerer …' : 'Importer delt kart (fil)' }}
   </button>
+  <!-- En tur fra ut.no, en klokke eller en annen app. Lager et nytt kart rundt turen. -->
+  <button type="button" @click="onVelgGpxFil" :disabled="importerer" data-importer-gpx
+          class="w-full px-3 py-3 rounded-lg border border-ink/10 bg-ink/[0.04]
+                 text-ink-2 text-[14px] active:scale-[0.99] disabled:opacity-60
+                 flex items-center justify-center gap-2 transition">
+    <svg viewBox="0 0 24 24" class="w-[18px] h-[18px] shrink-0" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/>
+      <path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>
+    </svg>
+    Importer tur (GPX)
+  </button>
+  </div>
+  <!-- Android kjenner ikke .gpx og melder fila som octet-stream; uten den typen
+       i lista er fila grået ut i filvelgeren. -->
+  <input ref="gpxInput" type="file" class="hidden" data-gpx-input
+         accept=".gpx,application/gpx+xml,application/xml,text/xml,application/octet-stream"
+         @change="onImportGpx">
   <input ref="filInput" type="file" class="hidden"
          :accept="`${PAKKE_FILENDELSE},application/gzip`" @change="onImportFil">
   <!-- Feilmeldingen er det ENESTE brukeren har å gå etter når importen ryker,
@@ -454,6 +520,7 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
        nederst på skjermen ble ikke lest — den står nå i en egen boks, i samme
        størrelse som listeteksten. -->
   <div v-if="importFeil"
+       role="alert"
        class="-mt-1 mb-3 px-3 py-2.5 rounded-lg bg-rose-500/[0.10] border border-rose-400/30
               text-rose-200 text-[13px] leading-snug">{{ importFeil }}</div>
 
@@ -522,6 +589,16 @@ onDeactivated(() => window.removeEventListener('keydown', onWindowKeydown))
       </div>
       <div class="flex-1 min-w-0">
         <div class="font-medium text-[14px] truncate text-ink">{{ m.navn }}</div>
+        <div v-if="importMerke(m.importertFra)" data-import-merke
+             :title="importMerke(m.importertFra).tittel"
+             class="my-1 w-fit max-w-full px-2 py-0.5 rounded-full border border-ink/15 bg-ink/[0.06]
+                    text-[11px] font-medium text-ink-2 flex items-center gap-1">
+          <svg viewBox="0 0 24 24" class="w-3 h-3 shrink-0" fill="none" stroke="currentColor"
+               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+          </svg>
+          <span class="truncate">{{ importMerke(m.importertFra).tekst }}</span>
+        </div>
         <div class="text-[12px] text-ink-3 truncate">
           {{ [storrelseFor(m), m.equidistanceM ? `${m.equidistanceM} m ekv.` : '', demLabel(m.demResolutionM, m.demSource)].filter(Boolean).join(' · ') }}
         </div>
