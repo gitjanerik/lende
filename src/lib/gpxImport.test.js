@@ -52,10 +52,10 @@ describe('lesGpx', () => {
 })
 
 describe('sjekkGpxStorrelse', () => {
-  it('slipper gjennom 1 MB og avviser alt over', () => {
+  it('slipper gjennom 10 MB og avviser alt over', () => {
     expect(() => sjekkGpxStorrelse(MAKS_GPX_BYTES)).not.toThrow()
-    expect(() => sjekkGpxStorrelse(MAKS_GPX_BYTES + 1)).toThrow('1,1 MB')
-    expect(() => sjekkGpxStorrelse(4.2 * MAKS_GPX_BYTES)).toThrow('4,2 MB')
+    expect(() => sjekkGpxStorrelse(MAKS_GPX_BYTES + 1)).toThrow('10,1 MB). Grensen er 10 MB')
+    expect(() => sjekkGpxStorrelse(2.5 * MAKS_GPX_BYTES)).toThrow('25,0 MB')
   })
 })
 
@@ -101,6 +101,14 @@ describe('turTilBrukerdata', () => {
     expect(a.lengthM).toBeGreaterThan(5000)
     expect(a.gangtidMin).toBeGreaterThan(60)
     expect(lag({ utmBbox: ark }).stier[0].id).toBe(a.id)
+  })
+
+  it('tynner et tett opptak uten å endre lengden', () => {
+    const tett = Array.from({ length: 5001 }, (_, i) => [59.85 + i * 1e-6, 9.96])
+    const sti = turTilBrukerdata(les(utNo(tett)))({ utmBbox: ark }).stier[0]
+    expect(sti.coordinates.length).toBeLessThan(50)
+    expect(sti.lengthM).toBeGreaterThan(550)
+    expect(sti.lengthM).toBeLessThan(565)
   })
 
   it('følger terrenget når stien flyttes til et annet ark', () => {

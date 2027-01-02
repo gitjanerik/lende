@@ -27,6 +27,8 @@ Oversikten og reglene som alltid gjelder, står i [CLAUDE.md](../../CLAUDE.md).
 - **Stigningen regnes fra arkets DEM**, ikke fra høydene i fila, så tallet er det samme som i kartet.
 - **`importertFra` driver merkelappen i «Mine kart»** (`lib/importMerke.js`): `type: 'gpx'`, `'lenke'`,
   eller ingen type for en kartfil. `avtrykk` kjenner igjen samme tur.
+- **Streken tynnes til 1,5 m ved import.** Et opptak på 42 000 punkter ga rykk på ~0,5 s ved hver zoom
+  (målt med 4× tregere CPU). Lengde og stigning regnes før tynningen. Filgrensen er 10 MB.
 - **Filvelgeren må godta `application/octet-stream`.** Android kjenner ikke `.gpx`.
 
 ## Hva av brukerens eget som følger med

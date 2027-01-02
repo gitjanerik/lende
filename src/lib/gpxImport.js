@@ -2,6 +2,7 @@
 // gjør sporet om til en lagret sti på kartet. Selve kartet bygges av
 // createMapFlow; `turTilBrukerdata` kalles derfra når arkets utstrekning er kjent.
 
+import simplify from 'simplify-js'
 import { lagSti, estGangtidMin } from './lagredeStier.js'
 import { trackLengthM } from './gpxExport.js'
 import { sampleProfile } from './elevationProfile.js'
@@ -9,12 +10,16 @@ import { unpackDem } from './demSampling.js'
 import { wgs84ToUtm32, utm32ToWgs84, wgs84ToSvg, punktSkala } from './utm.js'
 import { BREDDE_MAKS_KM } from './mapDensityRules.js'
 
-export const MAKS_GPX_BYTES = 1024 * 1024
+const MB = 1024 * 1024
+export const MAKS_GPX_BYTES = 10 * MB
 
 const MIN_SIDE_M = 4000
 const MAKS_SIDE_M = BREDDE_MAKS_KM * 1000
 const KANT_M = 500
 const RUNDTUR_M = 100
+// Et opptak fra en klokke har titusener av punkter, og streken tegnes på nytt ved
+// hver zoom. Lengde og stigning regnes før tynningen.
+const TYNN_M = 1.5
 
 const alle = (el, navn) => [...(el?.getElementsByTagNameNS('*', navn) ?? [])]
 const barn = (el, navn) => [...(el?.children ?? [])].find((c) => c.localName === navn) ?? null
@@ -45,8 +50,8 @@ function lesKilde(gpx, metadata) {
 /** Kalles før fila leses, så en for stor fil aldri havner i minnet. */
 export function sjekkGpxStorrelse(bytes) {
   if (bytes <= MAKS_GPX_BYTES) return
-  const mb = (Math.ceil(bytes / MAKS_GPX_BYTES * 10) / 10).toFixed(1).replace('.', ',')
-  throw new Error(`GPX-fila er for stor (${mb} MB). Grensen er 1 MB.`)
+  const mb = (Math.ceil(bytes / MB * 10) / 10).toFixed(1).replace('.', ',')
+  throw new Error(`GPX-fila er for stor (${mb} MB). Grensen er ${MAKS_GPX_BYTES / MB} MB.`)
 }
 
 /**
@@ -136,7 +141,7 @@ function lagTurSti(linje, tur, nr, naa) {
     const start = points[0], slutt = points.at(-1)
     const profil = dem ? sampleProfile({ points }, dem, k) : null
     const climb = profil ? { ascent: profil.totalAscent, descent: profil.totalDescent } : null
-    return lagSti({ coordinates: points.map((p) => [p.x, p.y]), lengthM }, {
+    return lagSti({ coordinates: simplify(points, TYNN_M).map((p) => [p.x, p.y]), lengthM }, {
       id, navn, naa, climb,
       isLoop: lengthM > 5 * RUNDTUR_M && Math.hypot(start.x - slutt.x, start.y - slutt.y) < RUNDTUR_M,
       start: { svgX: start.x, svgY: start.y },
